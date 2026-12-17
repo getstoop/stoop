@@ -17,9 +17,9 @@ export const startsDay = (m: Message, prev: Message | undefined) =>
 
 // Where the "New messages" line goes: above the first message after the
 // read marker as it was when the channel opened, skipping the reader's
-// own sends (sending one is reading up to it; a reminder of theirs the
-// server delivered is not one, isOwnSend) and quiet rows, which mark
-// nothing unread. None when afterId is null.
+// own posts (nothing new to them, even one a token of theirs posted; a
+// reminder of theirs the server delivered is not one, isOwnSend) and
+// quiet rows, which mark nothing unread. None when afterId is null.
 export const firstNewMessageId = (
   messages: Message[],
   afterId: string | null,

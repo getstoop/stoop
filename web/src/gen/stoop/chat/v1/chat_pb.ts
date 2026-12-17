@@ -4350,6 +4350,12 @@ export const ChatService: GenService<{
     output: typeof ListThreadMutesResponseSchema;
   },
   /**
+   * SendMessage posts a message, a reply, or a reply also sent to the
+   * channel. From a session it also moves the author's read markers to
+   * it (the channel's, the thread's for a reply) and publishes their
+   * ChannelRead and ThreadRead before the message; through a token it
+   * moves nothing, so the post is unread for its author too.
+   *
    * @generated from rpc stoop.chat.v1.ChatService.SendMessage
    */
   sendMessage: {
@@ -4660,6 +4666,12 @@ export const ChatService: GenService<{
     output: typeof ListDirectMessageCandidatesResponseSchema;
   },
   /**
+   * MarkChannelRead moves the caller's read marker in a channel to its
+   * newest message (or to message_id if given), only forward, and reads
+   * the activity it passes. Only the app reads: a token, personal or a
+   * bot's, is refused whatever it holds (docs/architecture/messaging.md
+   * → Reads and unreads).
+   *
    * @generated from rpc stoop.chat.v1.ChatService.MarkChannelRead
    */
   markChannelRead: {
@@ -4669,7 +4681,8 @@ export const ChatService: GenService<{
   },
   /**
    * MarkThreadRead moves the caller's read marker in a thread to its
-   * newest reply (or to reply_id if given). Only forward.
+   * newest reply (or to reply_id if given). Only forward. A token is
+   * refused, as for MarkChannelRead.
    *
    * @generated from rpc stoop.chat.v1.ChatService.MarkThreadRead
    */
@@ -4696,9 +4709,9 @@ export const ChatService: GenService<{
    * what the badges show afterwards. A read of everything, of For you, or
    * of its Direct messages section also moves the caller's read markers
    * in the direct messages it read, each to the newest message whose item
-   * it read and never back, and in their threads the same way, when the
-   * credential covers preferences.manage; muted ones keep theirs, and no
-   * space channel's marker moves. Each moved marker goes out as a
+   * it read and never back, and in their threads the same way; muted ones
+   * keep theirs, and no space channel's marker moves. A token is refused,
+   * as for MarkChannelRead. Each moved marker goes out as a
    * ChannelRead or ThreadRead on the caller's personal topic, and when it
    * was asked to read anything, an ActivityRead follows.
    *

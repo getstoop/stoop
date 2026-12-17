@@ -11,7 +11,6 @@ import {
   forYouMark,
   markLabel,
   notificationsRead,
-  readsOwnPost,
   refetchesActivity,
   threadsMark,
 } from "./feed";
@@ -49,8 +48,10 @@ describe("refetchesActivity", () => {
     expect(refetchesActivity(event({ case: "messageUpdated", value: row({}) }), "me")).toBe(false);
   });
 
-  it("asks again for the reader's own post only", () => {
-    expect(refetchesActivity(event({ case: "messageCreated", value: row({}) }), "me")).toBe(true);
+  // A post that read anything says so first, with ChannelRead or
+  // ThreadRead: the message itself asks for nothing, whoever wrote it.
+  it("leaves a new message to the read that came before it", () => {
+    expect(refetchesActivity(event({ case: "messageCreated", value: row({}) }), "me")).toBe(false);
     expect(
       refetchesActivity(event({ case: "messageCreated", value: row({ author: { id: "them" } }) }), "me"),
     ).toBe(false);
@@ -66,32 +67,6 @@ describe("refetchesActivity", () => {
   it("leaves reports and everything else alone", () => {
     expect(refetchesActivity(event({ case: "reportsChanged", value: {} }), "me")).toBe(false);
     expect(refetchesActivity(event({ case: "reactionsChanged", value: {} }), "me")).toBe(false);
-  });
-});
-
-describe("readsOwnPost", () => {
-  it("is the reader's own message, and nobody else's", () => {
-    expect(readsOwnPost(row({}), "me")).toBe(true);
-    expect(readsOwnPost(row({ author: { id: "them" } }), "me")).toBe(false);
-    expect(readsOwnPost(row({}), undefined)).toBe(false);
-  });
-
-  it("counts a reply only in its thread, which moves the thread's marker", () => {
-    expect(readsOwnPost(row({ threadRootId: "root", inChannel: false }), "me")).toBe(true);
-  });
-
-  it("skips quiet system rows only: the reader's poll and its closing row count", () => {
-    const quiet = row({ quiet: true, event: { kind: { case: "channelRenamed", value: {} } } });
-    const poll = row({ event: { kind: { case: "poll", value: { question: "Friday?" } } } });
-    const closed = row({ event: { kind: { case: "pollClosed", value: { question: "Friday?" } } } });
-    expect(readsOwnPost(quiet, "me")).toBe(false);
-    expect(readsOwnPost(poll, "me")).toBe(true);
-    expect(readsOwnPost(closed, "me")).toBe(true);
-  });
-
-  it("is not the reader's reminder the server delivered", () => {
-    const reminder = row({ content: "Order the pizza", event: { kind: { case: "reminder", value: {} } } });
-    expect(readsOwnPost(reminder, "me")).toBe(false);
   });
 });
 

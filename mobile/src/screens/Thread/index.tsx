@@ -161,19 +161,15 @@ export default function Thread({
   // Read while on screen, again for each new reply, and again whenever
   // the count comes back above nothing (a page read on the server before
   // the read landed after it), so the read wins. A read that fails is
-  // asked for again after a moment, or on the next change. A new reply of
-  // the reader's own needs none (threadReadDue).
+  // asked for again after a moment, or on the next change (threadReadDue).
   const replyCount = root?.thread?.replyCount ?? 0;
   const unread = root?.thread?.unreadCount ?? 0;
-  const newestIsMine = !!header && replies.at(-1)?.author?.id === header.myUserId;
   const readAt = useRef(-1);
   const [retries, setRetries] = useState(0);
   useEffect(() => {
     if (!decided || replyCount === 0 || !focused || !active) return;
-    const due = threadReadDue(readAt.current, replyCount, unread, newestIsMine);
-    if (due === "done") return;
+    if (threadReadDue(readAt.current, replyCount, unread) === "done") return;
     readAt.current = replyCount;
-    if (due === "covered") return;
     let left = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     engine.readThread(rootId).catch(() => {
@@ -184,7 +180,7 @@ export default function Thread({
       left = true;
       clearTimeout(timer);
     };
-  }, [decided, replyCount, unread, newestIsMine, focused, active, engine, rootId, retries]);
+  }, [decided, replyCount, unread, focused, active, engine, rootId, retries]);
 
   // Newest first, for a list drawn from the bottom up.
   const rows = useMemo(

@@ -3,8 +3,8 @@ import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { isPostedForAuthor } from "./unreads";
 
-// Alerts are the reader's unread mention and reply activity items about
-// messages past their marker, counted by the server on Channel.alertCount and
+// Alerts are the reader's unread mention and reply activity items,
+// counted by the server on Channel.alertCount and
 // Space.alertCount (docs/architecture/messaging.md → Alert counts). The
 // badges show those numbers as given; this file holds what a client adds
 // between answers: the one total, and how a live arrival is judged.
