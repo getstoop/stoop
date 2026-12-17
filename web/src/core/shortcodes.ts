@@ -224,6 +224,25 @@ export function aliasesFor(emoji: string): string[] {
   return ALIASES_BY_EMOJI.get(emoji) ?? [];
 }
 
+// The name an emoji is shown by: its first alias, else its snake_cased
+// Unicode name, even one an alias took for another emoji (🐈 is "cat",
+// though :cat: types 🐱). Looked up without variation selectors or skin
+// tones, so "❤" and "☺︎" find "❤️" and "☺️", and a toned thumb its plain
+// one. Undefined for one the list doesn't have.
+const bare = (emoji: string) =>
+  emoji.replace(/[\uFE0E\uFE0F]|[\u{1F3FB}-\u{1F3FF}]/gu, "");
+const NAME_BY_EMOJI = new Map<string, string>();
+const name = (emoji: string, code: string) => {
+  const key = bare(emoji);
+  if (!NAME_BY_EMOJI.has(key)) NAME_BY_EMOJI.set(key, code);
+};
+for (const [code, emoji] of ALIASES) name(emoji, code);
+for (const [, entries] of EMOJI_GROUPS)
+  for (const [emoji, unicodeName] of entries) name(emoji, slug(unicodeName));
+export function nameForEmoji(emoji: string): string | undefined {
+  return NAME_BY_EMOJI.get(bare(emoji));
+}
+
 const CODE_CHARS = "a-z0-9_+\\-";
 // A ":code:" in Markdown, an underscore in it perhaps escaped: the web
 // editor writes "__" as "\_\_" so it is not read as underline.

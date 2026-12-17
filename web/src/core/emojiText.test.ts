@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clusters, emojiOnly, splitEmoji } from "./emojiText";
+import { clusters, emojiOnly, graphemeList, splitEmoji } from "./emojiText";
 
 const PARTY = "<%00000000-0000-4000-8000-000000000004:party_time>";
 
@@ -68,5 +68,11 @@ describe("clusters", () => {
         Array.from(segmenter.segment(sample), ({ segment }) => segment),
       );
     }
+  });
+});
+
+describe("graphemeList", () => {
+  it("keeps each emoji whole, with its selectors and joins", () => {
+    expect(graphemeList("😂👍🏽☺︎🧑‍💻")).toEqual(["😂", "👍🏽", "☺︎", "🧑‍💻"]);
   });
 });

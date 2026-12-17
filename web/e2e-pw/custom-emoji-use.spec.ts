@@ -76,7 +76,13 @@ test("custom emoji in messages, reactions and the picker", async ({
 
   const first = "the resident";
   await expect(image(B, first, cat)).toBeVisible();
-  await expect(image(B, first, cat)).toHaveAttribute("title", `:${cat}:`);
+  // Hovered, it shows large over its name.
+  await image(B, first, cat).hover();
+  await expect(B.getByRole("tooltip")).toHaveText(`:${cat}:`);
+  await expect(
+    B.getByRole("tooltip").locator(".emoji-tip-figure img.custom-emoji"),
+  ).toBeVisible();
+  await B.mouse.move(0, 0);
   await expect(image(B, first, party)).toHaveAttribute(
     "src",
     `/files/${partyEmoji.fileId}`,
@@ -165,10 +171,23 @@ test("custom emoji in messages, reactions and the picker", async ({
     "src",
     `/files/${partyEmoji.fileId}`,
   );
-  await expect(chip(A)).toHaveAttribute(
-    "title",
-    `bea${suffix} reacted with :${party}:`,
+  await chip(A).hover();
+  await expect(A.getByRole("tooltip")).toHaveText(
+    `:${party}:bea${suffix} reacted`,
   );
+  // Below the chip, off the message, unless that would run past the
+  // bottom of the message list: then above.
+  const tipBox = await A.getByRole("tooltip").boundingBox();
+  const chipBox = await chip(A).boundingBox();
+  const listBox = await A.locator(".message-list").boundingBox();
+  if (!tipBox || !chipBox || !listBox) throw new Error("no boxes");
+  const chipBottom = chipBox.y + chipBox.height;
+  if (chipBottom + 8 + tipBox.height <= listBox.y + listBox.height) {
+    expect(tipBox.y).toBeGreaterThanOrEqual(chipBottom);
+  } else {
+    expect(tipBox.y + tipBox.height).toBeLessThanOrEqual(chipBox.y);
+  }
+  await A.mouse.move(0, 0);
   await expect(chip(A)).toHaveAttribute(
     "aria-label",
     new RegExp(`^:${party}: 1, bea${suffix}$`),

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   aliasesFor,
   emojiForShortcode,
+  nameForEmoji,
   replaceShortcodes,
   searchShortcodes,
   shortcodeQueryAt,
@@ -250,5 +251,36 @@ describe("aliasesFor", () => {
 
   it("gives an empty list for an emoji with no alias", () => {
     expect(aliasesFor("🥑")).toEqual([]);
+  });
+});
+
+describe("nameForEmoji", () => {
+  it("prefers the alias", () => {
+    expect(nameForEmoji("😂")).toBe("joy");
+    expect(nameForEmoji("👍")).toBe("+1");
+  });
+
+  it("falls back to the Unicode name", () => {
+    expect(nameForEmoji("🫠")).toBe("melting_face");
+    expect(nameForEmoji("🇨🇦")).toBe("flag_canada");
+  });
+
+  it("finds an emoji with or without its variation selector", () => {
+    expect(nameForEmoji("❤️")).toBe("heart");
+    expect(nameForEmoji("❤")).toBe("heart");
+    expect(nameForEmoji("☺︎")).toBe("smiling_face");
+  });
+
+  it("names an emoji whose Unicode name an alias took", () => {
+    expect(nameForEmoji("🐈")).toBe("cat");
+    expect(nameForEmoji("🐱")).toBe("cat");
+  });
+
+  it("names a skin-toned emoji by its plain one", () => {
+    expect(nameForEmoji("👍🏽")).toBe("+1");
+  });
+
+  it("has nothing for what is not an emoji", () => {
+    expect(nameForEmoji("a")).toBeUndefined();
   });
 });

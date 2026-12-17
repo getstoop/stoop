@@ -8,7 +8,7 @@ import {
 } from "../api/mentionClasses";
 import { useServerOrigins } from "../api/queries";
 import { linkedMessage } from "../api/shareLinks";
-import { splitEmoji } from "../core/emojiText";
+import { graphemeList, splitEmoji } from "../core/emojiText";
 import {
   type Block,
   type Inline,
@@ -29,7 +29,7 @@ import {
 } from "../core/mentions";
 import type { Group } from "../gen/stoop/chat/v1/group_pb";
 import { ChannelPlaceLink } from "./ChannelPlaceLink";
-import { CustomEmojiImage } from "./CustomEmojiImage";
+import { EmojiTip } from "./EmojiTip";
 import { MessageLink } from "./MessageLink";
 
 // Renders a message's Markdown as React nodes. A mention token is a pill
@@ -98,9 +98,12 @@ export function MessageBody({
           {splitEmoji(part.text).map((run, j) =>
             run.emoji ? (
               // biome-ignore lint/suspicious/noArrayIndexKey: static split of one string
-              <span key={j} className="emoji">
-                {run.text}
-              </span>
+              <Fragment key={j}>
+                {graphemeList(run.text).map((glyph, k) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: static split of one string
+                  <EmojiTip key={k} emoji={glyph} />
+                ))}
+              </Fragment>
             ) : (
               // biome-ignore lint/suspicious/noArrayIndexKey: static split of one string
               <Fragment key={j}>{marked(run.text, highlight)}</Fragment>
@@ -174,7 +177,7 @@ export function MessageBody({
   // leaves the words.
   const emoji = (ref: MentionRef, key: number): ReactNode => {
     const found = customEmoji.index?.get(ref.id);
-    if (found) return <CustomEmojiImage key={key} emoji={found} />;
+    if (found) return <EmojiTip key={key} emoji={found} />;
     const name = mentionText(ref);
     if (customEmoji.index || customEmoji.failed) {
       return <Fragment key={key}>{text(name)}</Fragment>;
