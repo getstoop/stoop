@@ -434,12 +434,10 @@ func TestCancelLinePreviewsInActivity(t *testing.T) {
 	fixture := newSystemRows(t)
 	card := fixture.event(fixture.cat, &chatv1.CreateEventRequest{Title: "Movie night"})
 	line := fixture.record(fixture.cat, fixture.channel, eventChanged{EventID: card.Id, Title: "Movie night", Cancelled: true})
-	authors, err := fixture.svc.resolveAuthors(context.Background(), []string{authctx.UserID(fixture.cat)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	about := alert{kind: "mention", msg: line, spaceID: &fixture.spaceID, author: authors[authctx.UserID(fixture.cat)]}
-	if err := fixture.svc.recordMentions(context.Background(), about, []string{authctx.UserID(fixture.bea)}); err != nil {
+	if err := fixture.svc.inTx(context.Background(), func(qtx *dbgen.Queries) error {
+		_, err := recordMentions(context.Background(), qtx, line, fixture.channel, []string{authctx.UserID(fixture.bea)})
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
 	items := fixture.activity(fixture.bea)

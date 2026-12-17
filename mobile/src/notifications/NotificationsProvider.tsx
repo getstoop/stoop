@@ -99,7 +99,6 @@ function ServerNotifications({ server, manyServers }: { server: SavedServer; man
           channelId,
           threadRootId,
           muted,
-          read: !!item.readAt,
           held: dndHolds(server.id),
           kind: item.kind,
           alerts: alertPrefs(),

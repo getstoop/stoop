@@ -18,7 +18,10 @@ import (
 // NextChannelSeq that is its first statement as in pin, or
 // LockChannelNoKey on the membership paths below), and no two of them
 // wait on each other's rows. A removal from a space is the one exception
-// to "first", below. The retention sweep, the one hard delete, holds the
+// to "first", below. A message's activity items are written in the same
+// transaction (recordActivity), and a read shares the channel row before
+// it moves a marker (ShareChannel), so the items are wholly before or
+// wholly after any read. The retention sweep, the one hard delete, holds the
 // channel row the same way (retention_sweep.go).
 //
 // A transaction that holds more than one channel row takes them in id
@@ -38,12 +41,12 @@ import (
 // takes the departing person's own space_members row first
 // (removeMember), so nobody can add them to a private channel while it
 // lists theirs. It then holds those channels FOR NO KEY UPDATE
-// (LockChannelNoKey), which shuts out every other writer of a channel
-// but lets a foreign-key check through, so nothing that only points a
-// new row at the channel (an alert, a read marker) waits on it. Adding
-// people to a private channel and taking one person out of it
-// (addMembers, removeFromChannel) hold their one channel the same way,
-// for the same reason; an add against a space delete is among the
+// (LockChannelNoKey), which shuts out every other writer of a channel,
+// a message's alerts and a read marker included, but lets a foreign-key
+// check through, so nothing that only points a new row at the channel (a
+// mute, a reminder) waits on it. Adding people to a private channel and
+// taking one person out of it (addMembers, removeFromChannel) hold their
+// one channel the same way, for the same reason; an add against a space delete is among the
 // accepted cases below. After the locks the removal waits only on rows
 // its own statements and cascade take: the person's activity items, channel memberships and
 // group memberships, and, for a bot, credential_bounds (auth's): each of
@@ -67,6 +70,10 @@ import (
 //     and then checks a membership, or holds channels in another order:
 //     a reorder, an add to a private channel, a group save. The delete's
 //     cascade takes memberships, channels and groups in its own order.
+//   - A space delete against a message that alerts someone: the items
+//     point at the space, so the send checks that row while it holds the
+//     channel, and the delete holds it while its cascade reaches the
+//     channel.
 //   - A ban whose removal is the one that fails: BanMember commits the
 //     ban first, so the person is banned but still a member; the caller
 //     gets the error, and banning again finishes it.

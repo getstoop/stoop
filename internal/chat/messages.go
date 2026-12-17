@@ -146,6 +146,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	var rootSeq int64 // the root's position once its summary changed
 	var threadMarker string
 	var threadRootID *string
+	var items []dbgen.ActivityItem
 	if threadRoot != nil {
 		threadRootID = &threadRoot.ID
 	}
@@ -202,16 +203,21 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 			if threadMarker, err = markThreadRead(ctx, qtx, userID, channel.ID, threadRoot.ID, row.ID); err != nil {
 				return err
 			}
-			if !alsoSend {
-				return nil
-			}
 		}
 		// The channel's newest message, and the author has of course read
 		// it, and everything above it, mentions included.
-		if err := qtx.SetChannelLastMessage(ctx, dbgen.SetChannelLastMessageParams{ID: channel.ID, LastMessageID: &row.ID}); err != nil {
-			return fmt.Errorf("bump channel: %w", err)
+		if row.InChannel {
+			if err := qtx.SetChannelLastMessage(ctx, dbgen.SetChannelLastMessageParams{ID: channel.ID, LastMessageID: &row.ID}); err != nil {
+				return fmt.Errorf("bump channel: %w", err)
+			}
+			if err := markChannelRead(ctx, qtx, userID, channel.ID, row.ID); err != nil {
+				return err
+			}
 		}
-		return markChannelRead(ctx, qtx, userID, channel.ID, row.ID)
+		// Last: at the most people this is the longest part of the
+		// transaction.
+		items, err = recordActivity(ctx, qtx, row, channel, participants, parent, mentioned)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -265,7 +271,11 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	}
 	previewedRow := row
 	previewedRow.Content = names.current(row.Content)
-	s.recordActivity(ctx, previewedRow, channel, participants, parent, mentioned, msg.Author, attachments)
+	firstAttachment := ""
+	if len(attachments) > 0 {
+		firstAttachment = attachments[0].label()
+	}
+	s.publishActivity(items, previewedRow, msg.Author, firstAttachment)
 	if previewing {
 		s.unfurlLater(row.ID, userID, channel.ID, linksToFetch)
 	}

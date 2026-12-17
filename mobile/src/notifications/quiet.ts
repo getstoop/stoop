@@ -3,8 +3,8 @@ import type { FocusedPlace } from "./focus";
 
 // What a notification would be about, as far as staying quiet goes.
 // Where it landed is in an activity item and in a notification's data
-// alike; muted and read are the item's alone, and are left out by a
-// caller that has only the data. Held is do not disturb, the phone's
+// alike; muted is the item's alone, and is left out by a caller that has
+// only the data. Held is do not disturb, the phone's
 // switch or the server's account's (src/dnd), a plain answer so whatever
 // raises a notification can give it. An empty threadRootId is no thread,
 // as the server sends it. Kind is the activity kind and alerts the
@@ -17,7 +17,6 @@ export type Arrival = {
   channelId: string;
   threadRootId?: string;
   muted?: boolean;
-  read?: boolean;
   held?: boolean;
   kind?: number;
   alerts?: KindSwitches;
@@ -25,13 +24,13 @@ export type Arrival = {
 };
 
 // Whether an arrival gets no notification: it came from somewhere muted
-// (the server's stamp, so it holds for a space never opened here), it is
-// read already, do not disturb holds it, its kind's or its server's switch is off, or
-// the person is reading where it landed. A thread's
-// reply is quiet only on that thread's screen, so it still rings while
-// its channel is the screen; anything else is quiet on its channel's.
+// (the server's stamp, so it holds for a space never opened here), do not
+// disturb holds it, its kind's or its server's switch is off, or the
+// person is reading where it landed. A thread's reply is quiet only on
+// that thread's screen, so it still rings while its channel is the
+// screen; anything else is quiet on its channel's.
 export function staysQuiet(arrival: Arrival, focused: FocusedPlace | null): boolean {
-  if (arrival.muted || arrival.read || arrival.held || arrival.serverOff) return true;
+  if (arrival.muted || arrival.held || arrival.serverOff) return true;
   if (arrival.alerts && arrival.kind !== undefined && !kindAlerts(arrival.alerts, arrival.kind)) return true;
   if (!focused || focused.serverId !== arrival.serverId) return false;
   if (arrival.threadRootId) return focused.threadRootId === arrival.threadRootId;

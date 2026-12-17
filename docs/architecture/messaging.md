@@ -107,20 +107,28 @@ deliberate:
    channel's people or a group of its space.
 5. **Resolve the reply parent**, which must be a message in the same
    channel, and the authors the event will carry.
-6. **One transaction**: insert the message, its `message_attachments`,
-   `message_links` and mention rows, bump `channels.last_message_id`, and
-   mark the channel read for the author. A failure here — say a file
-   already attached to another message — saves nothing and fails the send.
-7. **Publish** `MessageCreated` to the channel's audience.
-8. **Record activity**: mentions, then the reply target, then DM
+6. **One transaction**, which takes the channel's row first
+   ([channel-log.md](channel-log.md)): insert the message, its
+   `message_attachments`, `message_links` and mention rows, bump
+   `channels.last_message_id`, mark the channel read for the author, and
+   write the [activity items](#activity) (`recordActivity`): mentions,
+   then the reply target, then the people in the thread, then DM
    participants — each step skipping anyone an earlier step already told.
+   A failure here — a file already attached to another message, say, or an
+   item that can't be written — saves nothing, publishes nothing and
+   fails the send.
+7. **Publish** `MessageCreated` to the channel's audience, then
+   `ThreadChanged` for a reply.
+8. **Publish the activity**: an `ActivityItemCreated` to each recipient
+   (`publishActivity`), which push also hears.
 9. **Queue the unfurl** for any links, which will republish the message as
    `MessageUpdated` when previews land.
 
-After step 6 nothing fails the send: the message is saved, so a failed
-activity write is logged and the request still succeeds. An edit or a
-reaction is the same: if the message cannot be reloaded after the save,
-the request succeeds with no message and no event goes out.
+After step 6 nothing fails the send: the message and its activity are
+saved, and what is left (names for previews, publishing, the unfurl) is
+best effort. An edit or a reaction is the same: if the message cannot be
+reloaded after the save, the request succeeds with no message and no
+event goes out.
 
 ## Message format
 
@@ -1114,11 +1122,20 @@ the four that are about a message the reader can read. An item goes read when th
 it read, or when the read marker of the timeline its message is in passes
 it: the channel's for a message the channel shows, the thread's for a
 reply, and only the thread's for a `thread_reply`
-([Reads and unreads](#reads-and-unreads)). An item for a message the
-reader's marker has already passed is born read, `read_at` set as it is
-written and carried on its `ActivityItemCreated`: the message is
-published before its activity is recorded, so a client with the channel
-or thread on screen can move the marker in between.
+([Reads and unreads](#reads-and-unreads)).
+
+**A message's items are saved with the message**, in the transaction that
+posts it, on every path that posts one with alerts: `SendMessage`, a
+poll's creation and close, a delivered reminder, and an event's start,
+change and cancel. That transaction holds the channel's row and a read
+takes it too, so an item is there for any read that can pass its message,
+and an alert can't be lost behind a message that was posted: if an item
+can't be written the request fails, or the job's run leaves the reminder
+or the start for its next one. `ActivityItemCreated` goes out after the
+commit, behind `MessageCreated`. It carries the item as written, so if a
+client answers the message's event with a read before then, the item is
+already read when it arrives; push asks again before it sends
+([push-payload.md](push-payload.md)).
 
 **On the web Activity is a sidebar of cards** (`routes/Activity/`),
 in the slot a space's channel list takes, with what a card opened beside
@@ -1146,11 +1163,11 @@ earlier one told. Being mentioned in a reply in a DM is one entry, not
 three.
 
 **Blocked people raise nothing, and nobody is told about a room they're
-no longer in or have muted.** `notify` filters every recipient list
+no longer in or have muted.** `writeActivity` filters every recipient list
 through `withoutBlockers`, then `ChannelMembersAmong`, then `MutedAmong`
 (the recipient's own mute of the channel, its space or the message's
-thread), so all three apply once, at the point of delivery, rather than
-in each record path. A message row outlives its author's leave, kick or
+thread), so all three apply once, next to the write and under the
+channel's row, rather than in each record path. A message row outlives its author's leave, kick or
 ban, and a quote of it would otherwise hand them the new message's text.
 A muted recipient gets no item and no `ActivityItemCreated`: an item
 there would never be listed as new or read, and an unread item is never
@@ -1158,10 +1175,12 @@ swept, so they would pile up. Someone an earlier step would have told
 but for their mute is not told by a later one either: the steps skip
 whoever an earlier one named, and each goes through the same filter.
 
-**Delivery is batched.** Every step goes through `notify`, which
-filters blockers, readers and mutes and writes every remaining
+**The writes are batched.** Every step goes through `writeActivity`,
+which filters blockers, readers and mutes and writes every remaining
 recipient's item in one query each, so a `@channel` costs the same
-handful of queries in any size of space.
+handful of queries in any size of space. The insert itself grows with the
+recipients, and the channel's row is held for it: other sends and reads
+in that channel wait for a large `@channel` to finish.
 
 ### One item per message
 
@@ -1237,8 +1256,7 @@ activity says so with its own `ChannelRead` or `ThreadRead`.
 The cost is more rows: a conversation's message makes one per other
 participant and a thread's reply one per person in it. Nothing is
 written for a muted recipient, read items are swept
-([Retention](#retention)), and an item whose message the recipient's
-marker has already passed is born read.
+([Retention](#retention)), and an item a marker has passed is read.
 
 The event goes out for every item, so a desktop banner fires per message
 unless that conversation is on screen and focused, and a push is queued
@@ -1300,10 +1318,10 @@ shows) stays unread until the thread is read or a later message in the
 conversation is.
 
 The stored marker is the bound, not the request's target: the marker
-only moves forward, and an item written after the read is born read by
-the same rule (`CreateActivityItems`), since
-`MessageCreated` goes out before the activity is written and a live
-client may have read the message by then. Only a credential that covers
+only moves forward. A read and a message's posting take turns on the
+channel's row (`ShareChannel`, `seq.go`), so a read either finds a
+message's items and reads them, or comes first and leaves its marker
+before the message. Only a credential that covers
 `activity.read` clears anything: a token that posts or reads as the
 person leaves their feed as it was. So a mention clears when its message
 is read, however far down the feed it sits; `MarkActivityRead` remains
@@ -1866,10 +1884,9 @@ rest: they carry words someone wrote and they are not quiet.
   same person takes the channel row and then marks their activity read,
   so the other order deadlocks), and records a "left" row whose author
   is the person who went. Both hold it `FOR NO KEY UPDATE`
-  (`LockChannelNoKey`), as a departure from the space does: an alert
-  being written for someone else in the channel, which may hold the
-  departing person's alert, gets its foreign-key check through rather
-  than wait on the removal. A removal records exactly what a leave does:
+  (`LockChannelNoKey`), as a departure from the space does: a message
+  being posted there, alerts included, waits for the removal, while a
+  foreign-key check on the channel goes through. A removal records exactly what a leave does:
   nothing stores or shows who removed them. The people who remain, read
   in the same transaction, get `channel_member_left` and then the row;
   the person who went gets only `channel_deleted`. Making a
@@ -1893,9 +1910,9 @@ rest: they carry words someone wrote and they are not quiet.
   positions in id order for this), so two removals sharing channels, or
   a removal and a reorder, never wait on each other in a circle. The
   channels are held `FOR NO KEY UPDATE` (`LockChannelNoKey`): every
-  other writer of the channel waits, but a foreign-key check does not,
-  so an alert being written for someone else there goes through rather
-  than wait on the removal while holding the departing person's alert.
+  other writer of the channel waits, a message and its alerts included,
+  but a foreign-key check does not, so a row that only points at the
+  channel (a mute, a reminder) goes through.
   Taking the membership row before the channel rows is the one
   exception to `seq.go`'s rule. After its locks the removal waits only
   on rows its own statements and cascade take (the person's alerts,
@@ -2088,13 +2105,13 @@ line words it already.
   app turns a local time into the instant; the server judges only that
   it is ahead. One
   transaction locks the channel row, records the row (`recordEvent`,
-  which makes it the channel's last message) and moves the author's
-  read marker to it (`markChannelRead`). After the commit a closed
+  which makes it the channel's last message), moves the author's
+  read marker to it (`markChannelRead`) and, in a direct message or
+  group conversation, writes the other participants the `dm` activity
+  item a message would give them (`recordActivity`, whose conversation
+  step is the only one with anything to do). After the commit a closed
   conversation is put back on its lists (`reopenDM`), the row goes out
-  as `message_created`, and in a direct message or group conversation
-  the other participants get the `dm` activity item a message would
-  give them (`recordActivity`, whose conversation step is the only one
-  with anything to do). In a channel a poll marks unread and alerts
+  as `message_created`, and the items go out after it. In a channel a poll marks unread and alerts
   nobody. An `@name` in a question is plain text and mentions no one.
 - **Voting** (`SetPollVote`, `poll_votes.go`). The request is the
   caller's whole selection, as option ids: it replaces what they chose
@@ -2137,8 +2154,8 @@ line words it already.
   `FailedPrecondition`, and nothing reopens a poll), counts the votes,
   writes `closed_at` and `closed_by` into the poll's `data` (the
   `ClosePoll` query, which takes only a live row of kind 7), stamps the
-  poll, records the closing row (`recordEvent`, the next seq) and moves
-  the closer's read marker to it. Under the lock no vote lands between
+  poll, records the closing row (`recordEvent`, the next seq), moves
+  the closer's read marker to it and writes its activity items. Under the lock no vote lands between
   the count and the close, so a racing vote is either in the outcome or
   refused. The outcome is every option with the most votes when that is
   at least one, in the poll's order, each with that count and, on a
@@ -2367,12 +2384,15 @@ are shared by the two apps.
      (one statement, for a removal that landed since step 1); then it
      reads the channel's people, and records the row (`recordEvent`)
      with the checked text, its two mention flags and its
-     `message_mentions` rows, as `SendMessage` stores a message's.
+     `message_mentions` rows, as `SendMessage` stores a message's. The
+     people it mentions get the `mention` activity item a message would
+     give them, and in a direct message or group conversation everyone
+     else in it gets the `dm` item (`recordReminderActivity`), in the same
+     transaction: an item that can't be written leaves the reminder for
+     the next run.
   4. After the commit a closed conversation is put back on its lists
-     (`reopenDM`), the row goes out as `message_created`, the people it
-     mentions get the `mention` activity item a message would give them
-     (`recordMentions`), and in a direct message or group conversation
-     everyone else in it gets the `dm` item (`recordDM`).
+     (`reopenDM`), the row goes out as `message_created`, and its
+     activity items go out after it.
 
   Step 1 runs before the transaction, as a request's checks do, because
   it reads through the pool and the ports: a transaction that held the
@@ -2396,7 +2416,7 @@ are shared by the two apps.
   read leaves it for the next run, so no disagreement between two checks
   can keep one waiting. Otherwise a
   block in that window still posts, and someone
-  who left in it keeps the token that names them, though `notify` asks
+  who left in it keeps the token that names them, though `writeActivity` asks
   again who can read the channel before it writes their alert.
 - **Dropped or kept.** A reminder is dropped, with no word to anyone,
   only when the refusal is the person's standing: `NotFound`,
@@ -2432,7 +2452,7 @@ are shared by the two apps.
   unread for everyone. The people it mentions are alerted as a
   message's mention alerts them: the `mention` item, the live event and
   the push, less anyone who blocked the person who set it, and quietly
-  for anyone who muted the place (`notify`, with nothing of its own).
+  for anyone who muted the place (`writeActivity`, with nothing of its own).
   Nobody else is alerted. **A reminder's mentions do not leave its
   author out.** A message's do, since its author is at the keyboard;
   the person who set a reminder is not, so one that names them alerts
@@ -2662,11 +2682,12 @@ newer, the release that carries events.
      channel lock holds a private channel's membership still for that
      read. Leaving a space locks no public channel's row, so in a
      public channel someone going can leave between the read and the
-     commit and keep their `message_mentions` row; `notify` asks again
-     who can read the channel, so they get no item and no push.
-  4. After the commit the line goes out as `message_created` and the
-     people going get the `mention` activity item, live event and push
-     a message's mention would give them (`recordMentions`).
+     commit and keep their `message_mentions` row; `writeActivity` asks
+     again who can read the channel, so they get no item and no push.
+     Everyone else going gets the `mention` activity item a message's
+     mention would give them (`recordMentions`), in the same transaction.
+  4. After the commit the line goes out as `message_created`, then the
+     live event for each item, and the push that follows it.
 
   Nothing asks what a person who created it may do: the line is posted
   in their name even if they have left the space or may no longer post
@@ -2711,7 +2732,7 @@ newer, the release that carries events.
   for its own author. Someone who is not going, or did not answer, gets
   the unread mark alone. Blocks follow the line's author: someone going
   who has blocked the creator gets no item, no push and no count
-  (`notify`, `CountAlerts`), which is accepted. Someone who answered
+  (`writeActivity`, `CountAlerts`), which is accepted. Someone who answered
   and has since left the channel or the space is not named.
 - **Editing** (`UpdateEvent`). Only the creator edits, where they may
   still post (`writableChannel` and the post policy, as `EditMessage`
@@ -2750,8 +2771,8 @@ newer, the release that carries events.
   A changed title or details posts none. Everyone who is Going and may
   read the channel now (`ListEventGoers`, read under the channel lock),
   except whoever made the change, is written to `message_mentions` for
-  the line, and after the commit `recordMentions` gives each of them
-  what a mention gives: an Activity item, the badge and a push, with
+  the line and gets what a mention gives: an Activity item, saved with
+  the line (`recordMentions`), the badge and a push, with
   the preview "Event changed: " and the title, less anyone who blocked
   the line's author. The line marks the channel unread like any row
   that is not quiet, and its author's read marker moves to it
@@ -2971,7 +2992,7 @@ as the fifth kind, `report` (`report_activity.go`,
   author. A server admin who has not joined gets none. Someone who
   becomes a moderator later gets an item at the case's next filing, not
   for the cases already open; the count shows them those.
-- **Its own path, not `notify`.** `notify`'s rules are about reading a
+- **Its own path, not `writeActivity`.** `writeActivity`'s rules are about reading a
   channel, and none of them apply: a moderator who blocked the reporter
   still gets the item (and a later block leaves it:
   `DeleteActivityForBlocked` skips reports), channel membership is not

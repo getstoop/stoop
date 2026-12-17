@@ -99,11 +99,11 @@ func (s *Service) dmBlocked(ctx context.Context, participants []string, userID s
 
 // withoutBlockers drops the recipients who have blocked authorID: their
 // alerts from that person are not delivered.
-func (s *Service) withoutBlockers(ctx context.Context, authorID string, ids []string) ([]string, error) {
+func withoutBlockers(ctx context.Context, queries *dbgen.Queries, authorID string, ids []string) ([]string, error) {
 	if len(ids) == 0 {
 		return ids, nil
 	}
-	blockers, err := s.q.BlockersAmong(ctx, dbgen.BlockersAmongParams{UserID: authorID, Ids: ids})
+	blockers, err := queries.BlockersAmong(ctx, dbgen.BlockersAmongParams{UserID: authorID, Ids: ids})
 	if err != nil {
 		return nil, fmt.Errorf("check blocks: %w", err)
 	}

@@ -346,6 +346,7 @@ func (s *Service) CreatePoll(ctx context.Context, req *connect.Request[chatv1.Cr
 		return nil, err
 	}
 	var row messageRow
+	var items []dbgen.ActivityItem
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel row before any other (seq.go).
 		if _, err := qtx.LockChannel(ctx, channel.ID); err != nil {
@@ -356,7 +357,13 @@ func (s *Service) CreatePoll(ctx context.Context, req *connect.Request[chatv1.Cr
 			return err
 		}
 		// The author has read their own poll, and everything above it.
-		return markChannelRead(ctx, qtx, userID, channel.ID, row.ID)
+		if err := markChannelRead(ctx, qtx, userID, channel.ID, row.ID); err != nil {
+			return err
+		}
+		// With no mention, quote or thread, the conversation step is all
+		// this runs: in a channel a poll only marks unread.
+		items, err = recordActivity(ctx, qtx, row, channel, participants, nil, nil)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -375,11 +382,7 @@ func (s *Service) CreatePoll(ctx context.Context, req *connect.Request[chatv1.Cr
 			Payload: &realtimev1.ServerEvent_MessageCreated{MessageCreated: message},
 		}))
 	}
-	// In a channel a poll only marks unread: with no mention, quote or
-	// thread, the conversation step is all recordActivity would run.
-	if isDM(channel) {
-		s.recordActivity(ctx, row, channel, participants, nil, nil, authorOrUnknown(authors, userID), nil)
-	}
+	s.publishActivity(items, row, authorOrUnknown(authors, userID), "")
 	return connect.NewResponse(&chatv1.CreatePollResponse{Message: message}), nil
 }
 

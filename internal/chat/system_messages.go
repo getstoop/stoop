@@ -229,7 +229,8 @@ func (event postPolicyChanged) proto(map[string]*chatv1.MessageAuthor) *chatv1.S
 //
 // It marks nothing read, records no activity and writes no mentions, and
 // the channel's post policy does not apply: a caller whose row is not
-// quiet does what of those it needs (CreatePoll, deliverReminder). A quiet row leaves the
+// quiet does what of those it needs, in the same transaction
+// (CreatePoll, deliverReminder). A quiet row leaves the
 // channel's last message alone. An event about a message is refused
 // unless that message is shown in this channel and is one the event may
 // be about (checkAbout): a closing row is only ever about a closed poll.

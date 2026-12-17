@@ -85,6 +85,7 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 	}
 	var closing messageRow
 	var pollSeq int64
+	var items []dbgen.ActivityItem
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel row before any other (seq.go).
 		if _, err := qtx.LockChannel(ctx, channel.ID); err != nil {
@@ -133,7 +134,12 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 			return err
 		}
 		// The closer has read their own closing row, and everything above it.
-		return markChannelRead(ctx, qtx, userID, channel.ID, closing.ID)
+		if err := markChannelRead(ctx, qtx, userID, channel.ID, closing.ID); err != nil {
+			return err
+		}
+		// In a channel a closing row only marks unread, as a poll does.
+		items, err = recordActivity(ctx, qtx, closing, channel, participants, nil, nil)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -164,9 +170,6 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 			Payload: &realtimev1.ServerEvent_MessageCreated{MessageCreated: row},
 		}))
 	}
-	// In a channel a closing row only marks unread, as a poll does.
-	if isDM(channel) {
-		s.recordActivity(ctx, closing, channel, participants, nil, nil, authorOrUnknown(authors, userID), nil)
-	}
+	s.publishActivity(items, closing, authorOrUnknown(authors, userID), "")
 	return connect.NewResponse(&chatv1.ClosePollResponse{Message: out}), nil
 }

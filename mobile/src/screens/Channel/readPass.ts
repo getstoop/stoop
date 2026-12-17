@@ -3,8 +3,7 @@
 // leaves behind. Moving it reads, on the server, the activity about
 // every message it passes, and the alert counts follow the marker
 // (docs/architecture/messaging.md → Reads and unreads, Alert counts), so
-// nothing is read here; an item recorded after the marker passed its
-// message is born read.
+// nothing is read here.
 
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 

@@ -20,10 +20,10 @@ registration, as the webhook subscriber does for spaces with hooks; the
 event carries `user_id`, the recipient). It then drops the item, cheapest
 check first, when:
 
-1. it was **born read** (`read_at` set), or it is **muted** for the
-   recipient (`muted`, their channel, space or thread mute; chat writes
-   no item, and so publishes none, for a recipient who has muted where
-   the message is, and this is the same rule asked again);
+1. it is **muted** for the recipient (`muted`, their channel, space or
+   thread mute; chat writes no item, and so publishes none, for a
+   recipient who has muted where the message is, and this is the same
+   rule asked again);
 2. push is **off** server-wide (the `Policy` port; there is no setting
    yet, so it is always on);
 3. the recipient is on **do not disturb**;

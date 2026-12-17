@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -33,95 +32,68 @@ const (
 	previewLen             = 140
 )
 
-// recordActivity tells the people a new message concerns: mentions, then
-// the reply target, then a thread's root author and earlier repliers,
-// then DM participants. The message is already saved and published, so a
-// failure here is logged and the send still succeeds.
-func (s *Service) recordActivity(ctx context.Context, msg messageRow, channel dbgen.Channel, participants []string, parent *messageRow, mentioned []string, author *chatv1.MessageAuthor, attachments []FileRecord) {
-	about := alert{msg: msg, spaceID: channel.SpaceID, author: author}
-	if len(attachments) > 0 {
-		about.firstAttachment = attachments[0].label()
-	}
-	warn := func(step string, err error) {
-		slog.Default().Warn("activity: could not record "+step, "message_id", msg.ID, "err", err)
-	}
-	if err := s.recordMentions(ctx, about, mentioned); err != nil {
-		warn("mentions", err)
+// recordActivity writes the items that tell the people a new message
+// concerns: mentions, then the reply target, then a thread's root author
+// and earlier repliers, then DM participants. It runs inside the
+// transaction that posts the message, which holds the channel row
+// (seq.go), and a read takes that row too before it moves a marker: so
+// the items are there for any read that can see the message, and a write
+// that fails takes the message with it. It returns the items in that
+// order, for publishActivity once the transaction has committed.
+func recordActivity(ctx context.Context, qtx *dbgen.Queries, msg messageRow, channel dbgen.Channel, participants []string, parent *messageRow, mentioned []string) ([]dbgen.ActivityItem, error) {
+	items, err := recordMentions(ctx, qtx, msg, channel, mentioned)
+	if err != nil {
+		return nil, err
 	}
 	told := map[string]bool{msg.AuthorID: true}
 	for _, id := range mentioned {
 		told[id] = true
 	}
-	if parent != nil {
-		if err := s.recordReply(ctx, about, parent.AuthorID, mentioned); err != nil {
-			warn("reply", err)
+	// The replied-to author, unless they are the replier or were mentioned
+	// in the same message: one alert is enough.
+	if parent != nil && !told[parent.AuthorID] {
+		replied, err := writeActivity(ctx, qtx, activityKindReply, msg, channel, []string{parent.AuthorID})
+		if err != nil {
+			return nil, err
 		}
+		items = append(items, replied...)
 		told[parent.AuthorID] = true
 	}
 	if msg.ThreadRootID != nil {
-		threadTold, err := s.recordThreadReply(ctx, about, *msg.ThreadRootID, told)
+		inThread, err := recordThreadReply(ctx, qtx, msg, channel, told)
 		if err != nil {
-			warn("thread reply", err)
+			return nil, err
 		}
-		for _, id := range threadTold {
-			told[id] = true
-		}
+		items = append(items, inThread...)
 	}
 	if isDM(channel) {
-		if err := s.recordDM(ctx, about, participants, told); err != nil {
-			warn("dm", err)
+		inConversation, err := recordDM(ctx, qtx, msg, channel, participants, told)
+		if err != nil {
+			return nil, err
 		}
+		items = append(items, inConversation...)
 	}
+	return items, nil
 }
 
 // recordThreadReply tells the people in a thread who haven't muted it
 // about a new reply, unless an earlier step already told them, as a
-// thread_reply item each. It returns who it told.
-func (s *Service) recordThreadReply(ctx context.Context, about alert, rootID string, told map[string]bool) ([]string, error) {
-	people, err := s.q.ThreadParticipants(ctx, dbgen.ThreadParticipantsParams{RootID: rootID, ReplyID: about.msg.ID})
+// thread_reply item each. It adds who it named to told.
+func recordThreadReply(ctx context.Context, qtx *dbgen.Queries, msg messageRow, channel dbgen.Channel, told map[string]bool) ([]dbgen.ActivityItem, error) {
+	people, err := qtx.ThreadParticipants(ctx, dbgen.ThreadParticipantsParams{RootID: *msg.ThreadRootID, ReplyID: msg.ID})
 	if err != nil {
 		return nil, fmt.Errorf("thread participants: %w", err)
 	}
-	var recipients []string
-	for _, id := range people {
-		if !told[id] {
-			recipients = append(recipients, id)
-		}
+	recipients := notTold(people, told)
+	for _, id := range recipients {
+		told[id] = true
 	}
-	about.kind = activityKindThreadReply
-	return recipients, s.notify(ctx, recipients, about)
-}
-
-// alert is one kind of activity item about a message, for its recipients.
-type alert struct {
-	kind            string
-	msg             messageRow
-	spaceID         *string
-	author          *chatv1.MessageAuthor
-	firstAttachment string
-}
-
-// preview is the alert's excerpt of its message, whose content the
-// caller has already put under current names.
-func (about alert) preview() *string {
-	preview := text.Truncate(previewOf(about.msg.Kind, about.msg.Data, about.msg.Content, about.firstAttachment), previewLen)
-	return &preview
+	return writeActivity(ctx, qtx, activityKindThreadReply, msg, channel, recipients)
 }
 
 // recordMentions tells each mentioned member.
-func (s *Service) recordMentions(ctx context.Context, about alert, mentioned []string) error {
-	about.kind = activityKindMention
-	return s.notify(ctx, mentioned, about)
-}
-
-// recordReply tells the replied-to author, unless they're the replier or
-// were already @mentioned in the same message (one alert is enough).
-func (s *Service) recordReply(ctx context.Context, about alert, parentAuthorID string, mentioned []string) error {
-	if parentAuthorID == about.msg.AuthorID || slices.Contains(mentioned, parentAuthorID) {
-		return nil
-	}
-	about.kind = activityKindReply
-	return s.notify(ctx, []string{parentAuthorID}, about)
+func recordMentions(ctx context.Context, qtx *dbgen.Queries, msg messageRow, channel dbgen.Channel, mentioned []string) ([]dbgen.ActivityItem, error) {
+	return writeActivity(ctx, qtx, activityKindMention, msg, channel, mentioned)
 }
 
 // recordDM tells a direct message's participants about a new message,
@@ -130,76 +102,84 @@ func (s *Service) recordReply(ctx context.Context, about alert, parentAuthorID s
 // enough). A delivered reminder passes only the people it mentions, so
 // the person who set it is told with the rest. See messaging.md → One
 // item per message.
-func (s *Service) recordDM(ctx context.Context, about alert, participants []string, told map[string]bool) error {
-	var recipients []string
-	for _, id := range participants {
-		if !told[id] {
-			recipients = append(recipients, id)
-		}
-	}
-	about.kind, about.spaceID = activityKindDM, nil
-	return s.notify(ctx, recipients, about)
+func recordDM(ctx context.Context, qtx *dbgen.Queries, msg messageRow, channel dbgen.Channel, participants []string, told map[string]bool) ([]dbgen.ActivityItem, error) {
+	return writeActivity(ctx, qtx, activityKindDM, msg, channel, notTold(participants, told))
 }
 
-// notify writes the alert's activity item for each recipient, one per
-// message, and delivers it live. It leaves out anyone who blocked the
+// notTold is the ids that are not in told.
+func notTold(ids []string, told map[string]bool) []string {
+	var left []string
+	for _, id := range ids {
+		if !told[id] {
+			left = append(left, id)
+		}
+	}
+	return left
+}
+
+// writeActivity writes an item of kind about msg for each recipient, one
+// per message, and returns them. It leaves out anyone who blocked the
 // author, anyone who can no longer read the channel (a quoted message's
 // author who left), and anyone who muted the channel, its space or the
 // message's thread: a muted place is not in Activity at all, and its
-// items, never read, would never be swept. Its query count does not grow
-// with the recipients.
-func (s *Service) notify(ctx context.Context, recipients []string, about alert) error {
-	recipients, err := s.withoutBlockers(ctx, about.msg.AuthorID, recipients)
+// items, never read, would never be swept. All three are asked here,
+// next to the write and under the channel row, rather than before the
+// lock, where the wait for it would let a block, a leave or a mute land
+// unseen. Its query count does not grow with the recipients.
+func writeActivity(ctx context.Context, qtx *dbgen.Queries, kind string, msg messageRow, channel dbgen.Channel, recipients []string) ([]dbgen.ActivityItem, error) {
+	recipients, err := withoutBlockers(ctx, qtx, msg.AuthorID, recipients)
 	if err != nil || len(recipients) == 0 {
-		return err
+		return nil, err
 	}
-	if recipients, err = s.q.ChannelMembersAmong(ctx, dbgen.ChannelMembersAmongParams{
-		UserIds: recipients, ChannelID: about.msg.ChannelID,
+	if recipients, err = qtx.ChannelMembersAmong(ctx, dbgen.ChannelMembersAmongParams{
+		UserIds: recipients, ChannelID: channel.ID,
 	}); err != nil {
-		return fmt.Errorf("check readers: %w", err)
+		return nil, fmt.Errorf("check readers: %w", err)
 	}
 	if len(recipients) == 0 {
-		return nil
+		return nil, nil
 	}
-	muted, err := s.mutedAmong(ctx, recipients, about.msg.ChannelID, about.spaceID, about.msg.ThreadRootID)
+	muted, err := mutedAmong(ctx, qtx, recipients, channel, msg.ThreadRootID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	recipients = slices.DeleteFunc(recipients, func(id string) bool { return muted[id] })
 	if len(recipients) == 0 {
-		return nil
+		return nil, nil
 	}
-	items, err := s.writeActivityItems(ctx, recipients, about)
+	ids := make([]string, len(recipients))
+	for index := range recipients {
+		ids[index] = rowid.New()
+	}
+	items, err := qtx.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
+		Ids: ids, UserIds: recipients, Kind: kind, SpaceID: channel.SpaceID,
+		ChannelID: channel.ID, MessageID: msg.ID, ActorID: msg.AuthorID,
+	})
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("create %s activity items: %w", kind, err)
 	}
+	return items, nil
+}
+
+// publishActivity delivers a saved message's new items live, each to its
+// recipient; push hears them from the same events. The caller has put
+// the message's content under current names, and firstAttachment is the
+// label of its first attachment, "" for none.
+func (s *Service) publishActivity(items []dbgen.ActivityItem, msg messageRow, author *chatv1.MessageAuthor, firstAttachment string) {
+	if len(items) == 0 {
+		return
+	}
+	preview := text.Truncate(previewOf(msg.Kind, msg.Data, msg.Content, firstAttachment), previewLen)
 	for _, item := range items {
 		s.bus.Publish(events.UserTopic(item.UserID), events.Stamp(&realtimev1.ServerEvent{
 			Payload: &realtimev1.ServerEvent_ActivityItemCreated{
 				ActivityItemCreated: &realtimev1.ActivityItemCreated{
-					Item:   toProtoActivityItem(item, about.preview(), about.msg.ThreadRootID, about.author, false),
+					Item:   toProtoActivityItem(item, &preview, msg.ThreadRootID, author, false),
 					UserId: item.UserID,
 				},
 			},
 		}))
 	}
-	return nil
-}
-
-// writeActivityItems writes the alert's item for each recipient.
-func (s *Service) writeActivityItems(ctx context.Context, recipients []string, about alert) ([]dbgen.ActivityItem, error) {
-	ids := make([]string, len(recipients))
-	for index := range recipients {
-		ids[index] = rowid.New()
-	}
-	items, err := s.q.CreateActivityItems(ctx, dbgen.CreateActivityItemsParams{
-		Ids: ids, UserIds: recipients, Kind: about.kind, SpaceID: about.spaceID,
-		ChannelID: about.msg.ChannelID, MessageID: about.msg.ID, ActorID: about.msg.AuthorID,
-	})
-	if err != nil {
-		return nil, fmt.Errorf("create %s activity items: %w", about.kind, err)
-	}
-	return items, nil
 }
 
 var errActivityNeedsReads = errors.New("reading activity needs reading messages and direct messages as well")
@@ -383,10 +363,11 @@ func toProtoActivityItem(item dbgen.ActivityItem, preview, threadRootID *string,
 
 // mutedAmong is each recipient's effective mute for where a message is:
 // their own channel row, their own space row, or their own row for its
-// thread. spaceID is nil for a direct message, threadRootID outside a
-// thread.
-func (s *Service) mutedAmong(ctx context.Context, userIDs []string, channelID string, spaceID, threadRootID *string) (map[string]bool, error) {
-	mutedIDs, err := s.q.MutedAmong(ctx, dbgen.MutedAmongParams{UserIds: userIDs, ChannelID: channelID, SpaceID: spaceID, ThreadRootID: threadRootID})
+// thread. threadRootID is nil outside a thread.
+func mutedAmong(ctx context.Context, queries *dbgen.Queries, userIDs []string, channel dbgen.Channel, threadRootID *string) (map[string]bool, error) {
+	mutedIDs, err := queries.MutedAmong(ctx, dbgen.MutedAmongParams{
+		UserIds: userIDs, ChannelID: channel.ID, SpaceID: channel.SpaceID, ThreadRootID: threadRootID,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("muted among: %w", err)
 	}

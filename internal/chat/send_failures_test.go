@@ -53,25 +53,43 @@ func mentionSpace(t *testing.T) (*pgxpool.Pool, *chat.Service, context.Context, 
 	return pool, svc, casey, created.Msg.DefaultChannel.Id, spaceEvents, mentionOf(ada)
 }
 
-// The message is saved before activity is recorded: activity that fails
-// to write is logged, and the sender and the channel still see it sent.
-func TestFailedActivityDoesNotFailTheSend(t *testing.T) {
-	pool, svc, casey, channelID, spaceEvents, adaMention := mentionSpace(t)
-	refuseInserts(t, pool, "activity_items")
-
-	sent, err := svc.SendMessage(casey, connect.NewRequest(&chatv1.SendMessageRequest{
-		ChannelId: channelID, Content: "hey " + adaMention,
-	}))
+// The activity a message raises is saved with it: when an item fails to
+// write, nothing of the send is kept and nobody is told, whichever step
+// raised it.
+func TestFailedActivityRollsBackTheSend(t *testing.T) {
+	pool, bus, svc := newTestService(t)
+	casey := newUser(t, pool, "casey", authctx.RoleMember)
+	ada := newUser(t, pool, "ada", authctx.RoleMember)
+	created, err := svc.CreateSpace(casey, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
 	if err != nil {
-		t.Fatalf("send reported failure after the message was saved: %v", err)
+		t.Fatal(err)
 	}
-	if count := messageCount(t, pool, channelID); count != 1 {
-		t.Errorf("%d messages in the channel, want 1", count)
+	spaceID, channelID := created.Msg.Space.Id, created.Msg.DefaultChannel.Id
+	joinSpace(t, svc, casey, spaceID, ada)
+	asked, err := svc.SendMessage(ada, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: "who has the ladder?"}))
+	if err != nil {
+		t.Fatal(err)
 	}
-	created := nextEvent(t, spaceEvents).GetMessageCreated()
-	if created == nil || created.Id != sent.Msg.Message.Id {
-		t.Errorf("want MessageCreated for %s, got %v", sent.Msg.Message.Id, created)
+	conversation := openDM(t, svc, casey, authctx.UserID(ada)).Channel.Id
+	refuseInserts(t, pool, "activity_items")
+	heard := bus.Subscribe(events.SpaceTopic(spaceID), events.UserTopic(authctx.UserID(ada)), events.UserTopic(authctx.UserID(casey)))
+	defer heard.Close()
+
+	for name, req := range map[string]*chatv1.SendMessageRequest{
+		"a mention":        {ChannelId: channelID, Content: "hey " + mentionOf(ada)},
+		"a quote":          {ChannelId: channelID, Content: "me", ReplyToMessageId: asked.Msg.Message.Id},
+		"a thread reply":   {ChannelId: channelID, Content: "me", ThreadRootId: asked.Msg.Message.Id},
+		"a direct message": {ChannelId: conversation, Content: "hey"},
+	} {
+		before := messageCount(t, pool, req.ChannelId)
+		if _, err := svc.SendMessage(casey, connect.NewRequest(req)); err == nil {
+			t.Errorf("%s: the failed activity write was not reported", name)
+		}
+		if count := messageCount(t, pool, req.ChannelId); count != before {
+			t.Errorf("%s: %d messages after a failed send, want %d", name, count, before)
+		}
 	}
+	noEvent(t, heard)
 }
 
 // A mention row belongs to the message: when it fails to write, nothing
