@@ -1142,8 +1142,9 @@ already read when it arrives; push asks again before it sends
 
 **On the web Activity is a sidebar of cards** (`routes/Activity/`),
 in the slot a space's channel list takes, with what a card opened beside
-it (`/activity/s/<space>/c/<channel>` or `/activity/dm/<channel>`). Two
-tabs, For you and Threads (`?tab=threads`). For you holds Direct
+it (`/activity/s/<space>/c/<channel>` or `/activity/dm/<channel>`). Three
+tabs, For you, Threads (`?tab=threads`) and Reactions
+(`?tab=reactions`). For you holds Direct
 messages, then Mentions and replies, each with a button by its heading
 that marks that section read; Threads holds New; both end in Seen, with
 "You're all caught up!" above it when nothing is new. A card is a
@@ -1157,6 +1158,12 @@ the red counts on channels and spaces clear with them. The web
 holds each tab's answer from `ListActivityCards` and fetches it again,
 debounced, on the events that can change it; it merges nothing itself.
 Muted places and reports are not in it.
+Reactions keeps no read state: it shows `ListReactionCards`, one card
+per message of the reader's that others reacted to, with the six most
+used emoji and a "+N" for the rest, and opens a card as a mention card
+opens. It has no dot, no Mark all read and no sections, and feeds no
+badge; it is fetched when the tab opens and when the window regains
+focus, never on an event.
 
 **Each message raises at most one activity item per person.** The ordering
 in `SendMessage` enforces it: mentions first, then the reply target unless

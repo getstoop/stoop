@@ -70,6 +70,10 @@
   font-weight: 400;
 }
 
+.activity-mark-all.held {
+  visibility: hidden;
+}
+
 /* The text tabs (the kit's), set in from the sidebar's edges. */
 .activity-tabs {
   padding: 0 16px;

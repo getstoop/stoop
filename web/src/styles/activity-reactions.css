@@ -1,0 +1,91 @@
+/* ---- Activity: the Reactions tab's cards. ---- */
+
+/* No section heading above them: the list's own room. */
+.activity-reactions {
+  padding-top: 8px;
+}
+
+/* A reaction card (activity.css .activity-card) has four lines: who and
+   when, the place, the emoji, then the reader's message. */
+.activity-reaction .activity-avatar {
+  grid-row: span 4;
+}
+
+.activity-reaction .activity-place {
+  grid-column: 2 / -1;
+}
+
+/* Who reacted: the names give way, never "and 12 others". */
+.activity-reaction-who {
+  display: flex;
+  white-space: pre;
+}
+
+.activity-reaction-who > span {
+  flex: none;
+}
+
+.activity-reaction-who > .activity-reaction-names {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-reaction-chips {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+/* An emoji and how many reacted with it; "+4" for the kinds left out. */
+.activity-reaction-chip {
+  /* off-scale: the design's chip, a touch shorter than a message's. */
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* On a lifted card (hovered or open) the chips take the card's resting
+   ground, so they still stand out. */
+.activity-reaction:hover .activity-reaction-chip,
+.activity-reaction.open .activity-reaction-chip {
+  background: var(--panel);
+}
+
+.activity-reaction-chip .reaction-emoji {
+  font-size: var(--text-ui);
+}
+
+.activity-reaction-chip .reaction-emoji .custom-emoji {
+  width: 16px;
+  height: 16px;
+}
+
+.activity-reaction-chip.more {
+  color: var(--text-muted);
+}
+
+/* The reader's message, quoted, two lines at most. */
+.activity-reaction-quote {
+  grid-column: 2 / -1;
+  margin-top: 2px;
+  padding-left: 8px;
+  border-left: 2px solid var(--border);
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}

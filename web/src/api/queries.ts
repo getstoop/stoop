@@ -5,6 +5,7 @@ import {
   useQueries,
   useQuery,
 } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { type SharedSpace, sharedSpaces } from "../core/profile";
 import { serverOrigins } from "../core/shareLinks";
 import { ActivityTab } from "../gen/stoop/chat/v1/activity_pb";
@@ -442,6 +443,27 @@ export function useActivityFlags() {
     threadsAlert: data.threadsAlert,
     threadsUnread: data.threadsUnread,
   };
+}
+
+// The Activity sidebar's Reactions tab: the reader's messages others
+// reacted to lately. No event refetches it (it is kept out of
+// ["activity"]); it is fetched again each time the tab opens, when the
+// page comes back into view (the query defaults) and when the window
+// takes focus while it stayed in view (side by side, the desktop shell),
+// which the defaults miss.
+export function useReactionCards() {
+  const query = useQuery({
+    queryKey: ["reaction-cards"],
+    queryFn: async () => (await chatClient.listReactionCards({})).cards,
+  });
+  const { refetch } = query;
+  useEffect(() => {
+    // Joins a fetch already out (the defaults' own, on coming into view).
+    const refresh = () => void refetch({ cancelRefetch: false });
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [refetch]);
+  return query;
 }
 
 // Instance admins only: which Stoop this is. Fixed for the life of the

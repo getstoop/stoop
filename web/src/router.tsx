@@ -6,6 +6,11 @@ import {
 import { safeRedirect } from "./api/safeRedirect";
 import { ActivityLayout } from "./routes/Activity";
 import { ActivityIndex } from "./routes/Activity/ActivityIndex";
+import {
+  type TabSearch,
+  tabFromSearch,
+  tabSearch,
+} from "./routes/Activity/cards";
 import { AdminPage } from "./routes/Admin";
 import { AppShell } from "./routes/AppShell";
 import { ChannelView } from "./routes/Channel";
@@ -229,13 +234,13 @@ const adminRoute = createRoute({
 
 // Activity: the cards in the sidebar slot, the place a card opened (or
 // the channel that was open when Activity was) via Outlet. ?tab=threads
-// picks the Threads tab; For you is the default.
+// or ?tab=reactions picks that tab; For you is the default.
 const activityRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/activity",
   component: ActivityLayout,
-  validateSearch: (search: Record<string, unknown>): { tab?: "threads" } => ({
-    tab: search.tab === "threads" ? "threads" : undefined,
+  validateSearch: (search: Record<string, unknown>): { tab?: TabSearch } => ({
+    tab: tabSearch(tabFromSearch(search.tab as string | undefined)),
   }),
 });
 

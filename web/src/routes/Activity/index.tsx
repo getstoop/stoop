@@ -31,19 +31,26 @@ import {
   stacks,
   type TabName,
   tabFromSearch,
+  tabSearch,
 } from "./cards";
+import { ReactionList } from "./ReactionList";
 
 // /activity: the cards in the sidebar slot (so the phone drawer works
-// unchanged), what a card opened via Outlet. Two tabs, For you and
-// Threads, the open one in ?tab=, each with a dot while it holds
-// something new; each shows its new cards in sections, then Seen.
-// Opening a card keeps the sidebar and lights the card.
+// unchanged), what a card opened via Outlet. Three tabs, the open one in
+// ?tab=. For you and Threads each have a dot while they hold something
+// new, and show their new cards in sections, then Seen. Reactions keeps
+// no read state: it lists the reader's messages others reacted to
+// (ReactionList). Opening a card keeps the sidebar and lights the card.
 export function ActivityLayout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { tab?: string };
   const tab = tabFromSearch(search.tab);
   const { data } = useActivityCards(apiTab(tab));
+  // The cards this tab lists: none on Reactions (ReactionList), where
+  // For you's answer only gives the dots.
+  const reactions = tab === "reactions";
+  const listed = reactions ? undefined : data;
   // Both tabs' badge flags, from the answer the rail keeps current (For
   // you's), or the open tab's until that one has landed.
   const flags = useActivityFlags() ?? data;
@@ -59,10 +66,7 @@ export function ActivityLayout() {
   const showTab = (next: TabName) =>
     navigate({
       to: ".",
-      search: (prev) => ({
-        ...prev,
-        tab: next === "threads" ? ("threads" as const) : undefined,
-      }),
+      search: (prev) => ({ ...prev, tab: tabSearch(next) }),
     });
 
   // The stacks open, by stackId.
@@ -102,10 +106,14 @@ export function ActivityLayout() {
         <header className="sidebar-header">
           <div className="sidebar-header-row">
             <span className="space-name">Activity</span>
+            {/* Reactions has nothing to mark; the button keeps its room
+                there, so the tabs hold still. */}
             <button
               type="button"
-              className="chip activity-mark-all"
+              className={`chip activity-mark-all ${reactions ? "held" : ""}`}
               onClick={markAll}
+              disabled={reactions}
+              aria-hidden={reactions || undefined}
             >
               Mark all read
             </button>
@@ -124,6 +132,7 @@ export function ActivityLayout() {
               label: "Threads",
               mark: activityMark(!!flags?.threadsAlert, !!flags?.threadsUnread),
             },
+            { id: "reactions", label: "Reactions" },
           ]}
           selected={tab}
           onSelect={showTab}
@@ -137,11 +146,18 @@ export function ActivityLayout() {
           role="tabpanel"
           aria-labelledby={textTabId(TAB_ID_PREFIX, tab)}
         >
-          {data && !data.cards.some((card) => card.unread) && (
+          {reactions && (
+            <ReactionList
+              channelId={channelId}
+              messageId={messageId}
+              onOpen={setMessageId}
+            />
+          )}
+          {listed && !listed.cards.some((card) => card.unread) && (
             <p className="muted activity-caught-up">You're all caught up!</p>
           )}
-          {data &&
-            sectionsOf(tab, data.cards).map((section) => (
+          {listed &&
+            sectionsOf(tab, listed.cards).map((section) => (
               <section key={section.name} aria-label={section.name}>
                 <h2 className="activity-section-head eyebrow">
                   {section.name}
