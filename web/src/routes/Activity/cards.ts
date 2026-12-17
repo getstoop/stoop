@@ -12,11 +12,19 @@ import {
 // which card is open, what the badges show, and where the rail's
 // Activity link leads.
 
-export type TabName = "for-you" | "threads";
+export type TabName = "for-you" | "threads" | "reactions";
+
+// The tab as the address carries it: For you, the default, is left out.
+export type TabSearch = Exclude<TabName, "for-you">;
 
 export const tabFromSearch = (tab: string | undefined): TabName =>
-  tab === "threads" ? "threads" : "for-you";
+  tab === "threads" || tab === "reactions" ? tab : "for-you";
 
+export const tabSearch = (tab: TabName): TabSearch | undefined =>
+  tab === "for-you" ? undefined : tab;
+
+// The ListActivityCards tab a sidebar tab shows. Reactions shows none of
+// its cards (reactions.ts); For you's answer still carries the dots.
 export const apiTab = (tab: TabName) =>
   tab === "threads" ? ActivityTab.THREADS : ActivityTab.FOR_YOU;
 
@@ -92,12 +100,12 @@ export type ActivityTarget =
   | {
       to: "/activity/dm/$channelId";
       params: { channelId: string };
-      search: { tab?: "threads"; m?: string; t?: string };
+      search: { tab?: TabSearch; m?: string; t?: string };
     }
   | {
       to: "/activity/s/$spaceId/c/$channelId";
       params: { spaceId: string; channelId: string };
-      search: { tab?: "threads"; m?: string; t?: string };
+      search: { tab?: TabSearch; m?: string; t?: string };
     };
 
 function target(
@@ -105,7 +113,7 @@ function target(
   tab: TabName,
   at: { m?: string; t?: string },
 ): ActivityTarget {
-  const search = { ...(tab === "threads" ? { tab } : {}), ...at };
+  const search = { ...(tab === "for-you" ? {} : { tab }), ...at };
   return card.kind === ActivityCardKind.DM
     ? {
         to: "/activity/dm/$channelId",

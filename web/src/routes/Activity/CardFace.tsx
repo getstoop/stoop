@@ -1,10 +1,9 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { ReactNode } from "react";
 import { useDirectMessages } from "../../api/dms";
-import { useChannels, useMe, useSpaces } from "../../api/queries";
+import { useMe } from "../../api/queries";
 import { Avatar } from "../../components/Avatar";
 import { AvatarStack } from "../../components/AvatarStack";
-import { ChannelName } from "../../components/ChannelName";
 import { DeletedMark } from "../../components/DeletedMark";
 import { activityTime } from "../../core/activity";
 import { fullDateTime } from "../../core/dates";
@@ -15,6 +14,7 @@ import {
 } from "../../gen/stoop/chat/v1/activity_pb";
 import { ItemText } from "./ItemText";
 import { KindGlyph } from "./KindGlyph";
+import { Place } from "./Place";
 
 // What every card shows, a link's or a stack's: the face with its kind
 // glyph, the title and the time, the place and a chip, then the newest
@@ -75,27 +75,17 @@ export function CardFace({
         {when ? activityTime(when, true) : ""}
       </span>
       <span className="muted activity-place">
-        {isDM ? "Direct message" : <Place card={card} />}
+        {isDM ? (
+          "Direct message"
+        ) : (
+          <Place spaceId={card.spaceId} channelId={card.channelId} />
+        )}
       </span>
       <span className="activity-chip-slot">{chip}</span>
       <span className={`activity-line ${lineClass}`.trim()}>
         {sayer && <span className="muted">{who}: </span>}
         {newest && <ItemText item={newest} />}
       </span>
-    </>
-  );
-}
-
-// A channel and, where there is more than one space, its space.
-function Place({ card }: { card: ActivityCard }) {
-  const { data: spaces } = useSpaces();
-  const { data: channels } = useChannels(card.spaceId);
-  const space = spaces?.find((s) => s.id === card.spaceId);
-  const channel = channels?.find((c) => c.id === card.channelId);
-  return (
-    <>
-      {channel ? <ChannelName channel={channel} /> : "…"}
-      {space && (spaces?.length ?? 0) > 1 && ` · ${space.name}`}
     </>
   );
 }

@@ -444,6 +444,17 @@ export function useActivityFlags() {
   };
 }
 
+// The Activity sidebar's Reactions tab: the reader's messages others
+// reacted to lately. No event refetches it (it is kept out of
+// ["activity"]); it is fetched again each time the tab opens and when the
+// window regains focus, the query defaults.
+export function useReactionCards() {
+  return useQuery({
+    queryKey: ["reaction-cards"],
+    queryFn: async () => (await chatClient.listReactionCards({})).cards,
+  });
+}
+
 // Instance admins only: which Stoop this is. Fixed for the life of the
 // process, so never refetched.
 export function useBuildInfo(enabled: boolean) {

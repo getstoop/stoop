@@ -160,7 +160,7 @@ socket closing with 4002 ([realtime.md](realtime.md#the-client-side)).
     /                           home
     /admin           ?tab=accounts|reports|spaces|hosting|login|storage|integrations
                      ?tab=integrations&bot=<id>  one bot's page
-    /activity       ?tab=threads   the Activity cards in the sidebar slot
+    /activity       ?tab=threads|reactions  the Activity cards in the sidebar slot
       /                         nothing open
       /dm/$channelId ?m=<id> ?t=<root>  ChannelView, a conversation
       /s/$spaceId/c/$channelId  ?m=<id> ?t=<root>  ChannelView, a channel

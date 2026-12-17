@@ -24,6 +24,7 @@ import { ChannelKind } from "../../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useMarkChannelRead } from "../../hooks/useMarkChannelRead";
 import { useVoiceStore } from "../../stores/voice";
+import { tabFromSearch, tabSearch } from "../Activity/cards";
 import { DMTitle } from "../DirectMessages/DMTitle";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
@@ -121,7 +122,7 @@ export function ChannelView() {
       navigate({
         to: "/activity",
         search: (prev) => ({
-          tab: prev.tab === "threads" ? prev.tab : undefined,
+          tab: tabSearch(tabFromSearch(prev.tab)),
         }),
         replace: true,
       });

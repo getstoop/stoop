@@ -8,6 +8,7 @@ import { mentionText } from "../core/mentions";
 import { nameForEmoji } from "../core/shortcodes";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import { CustomEmojiImage } from "./CustomEmojiImage";
+import { ReactionEmoji } from "./ReactionEmoji";
 import { Tooltip } from "./Tooltip";
 
 // How many reactors a chip's tooltip names before "and N others".
@@ -85,18 +86,11 @@ export function ReactionBar({
                 me && toggleReaction(message, reaction.emoji, me.id)
               }
             >
-              {/* While the list loads the image's place is held empty; a
-                list that failed to load leaves the name. */}
               <span className="reaction-emoji" aria-hidden="true">
-                {!custom ? (
-                  reaction.emoji
-                ) : image ? (
-                  <CustomEmojiImage emoji={image} named={false} />
-                ) : customEmoji.failed ? (
-                  label
-                ) : (
-                  <span className="custom-emoji" />
-                )}
+                <ReactionEmoji
+                  emoji={reaction.emoji}
+                  customEmoji={customEmoji}
+                />
               </span>
               <span className="reaction-count">{reaction.userIds.length}</span>
             </button>

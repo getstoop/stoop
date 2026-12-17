@@ -18,6 +18,8 @@ import {
   railActivityTarget,
   sectionsOf,
   stackId,
+  tabFromSearch,
+  tabSearch,
 } from "./cards";
 
 const at = (seconds: number): Timestamp =>
@@ -290,5 +292,20 @@ describe("isOpenCard", () => {
     const dm = card("d", ActivityCardKind.DM);
     expect(isOpenCard(dm, { channelId: "c1" })).toBe(true);
     expect(isOpenCard(dm, { channelId: "c2" })).toBe(false);
+  });
+});
+
+describe("tabFromSearch and tabSearch", () => {
+  it("reads the three tabs, For you by default", () => {
+    expect(tabFromSearch("threads")).toBe("threads");
+    expect(tabFromSearch("reactions")).toBe("reactions");
+    expect(tabFromSearch(undefined)).toBe("for-you");
+    expect(tabFromSearch("other")).toBe("for-you");
+  });
+
+  it("leaves For you out of the address", () => {
+    expect(tabSearch("for-you")).toBeUndefined();
+    expect(tabSearch("threads")).toBe("threads");
+    expect(tabSearch("reactions")).toBe("reactions");
   });
 });

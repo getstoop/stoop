@@ -5,7 +5,8 @@ import { channelLink, expect, rowByText, seed, signIn, test } from "./lib";
 // conversation is one card; a thread is one card, with an @ when a reply
 // names you; mentions from one person in one channel stack and expand in
 // place; Mark all read clears only the open tab; a muted channel leaves
-// no card. The sections, links and the rail link's rules are
+// no card. Reactions (STOOP-718) lists the reader's reacted-to messages,
+// one card each, with no read state. The sections, links and the rail link's rules are
 // routes/Activity/cards.test.ts.
 
 const BASE = process.env.STOOP_E2E_BASE_URL ?? "http://localhost:8091";
@@ -405,4 +406,83 @@ test("a long list scrolls under the heading and tabs", async ({ browser }) => {
     A.getByRole("button", { name: "Mark all read" }),
   ).toBeInViewport();
   await expect(tab(A, "Threads")).toBeInViewport();
+});
+
+const react = (token: string, messageId: string, emoji: string) =>
+  rpc("chat.v1.ChatService/ToggleReaction", { messageId, emoji }, token);
+
+test("Reactions lists your reacted-to messages and opens them", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed({
+    users: ["ada", "bea", "cid", "dan"],
+  });
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada, "/activity?tab=reactions");
+  await expect(tab(A, "Reactions")).toHaveAttribute("aria-selected", "true");
+  await expect(A.locator(".activity-caught-up")).toHaveText(
+    "No reactions to your messages in the last 30 days.",
+  );
+  await expect(
+    A.getByRole("button", { name: "Mark all read" }),
+    "nothing to mark",
+  ).toHaveCount(0);
+
+  const words =
+    "I'll order pizza for Friday at seven, and if anyone has a preference for toppings or needs something without cheese, say so here before Thursday night so I can get it all in one go.";
+  const { message: pizza } = await send(tokens.ada, channels.general, words);
+  const { message: root } = await send(tokens.bea, channels.general, "chairs?");
+  const { message: reply } = await send(
+    tokens.ada,
+    channels.general,
+    "I have four folding ones",
+    root.id,
+  );
+  const emoji = ["👍", "🎉", "😂", "❤️", "👀", "🙌", "🔥", "✅"];
+  for (const e of emoji) await react(tokens.bea, pizza.id, e);
+  await react(tokens.cid, pizza.id, "👍");
+  await react(tokens.dan, pizza.id, "👍");
+  await react(tokens.cid, reply.id, "🙌");
+
+  // No live updates: the list is fetched again as the tab opens.
+  await tab(A, "For you").click();
+  await tab(A, "Reactions").click();
+  await expect(A).toHaveURL(/tab=reactions/);
+  const cards = A.locator(".activity-list .activity-reaction");
+  await expect(
+    cards,
+    "one card per message, newest reaction first",
+  ).toHaveCount(2);
+  await expect(cards.nth(0).locator(".activity-reaction-quote")).toHaveText(
+    "I have four folding ones",
+  );
+  await expect(cards.nth(0).locator(".activity-card-title")).toHaveText(/^cid/);
+  const busy = cards.nth(1);
+  await expect(busy.locator(".activity-card-title")).toHaveText(
+    /^dan\d+, cid\d+ and bea\d+$/,
+  );
+  await expect(busy.locator(".activity-place")).toContainText("general");
+  await expect(
+    busy.locator(".activity-reaction-chip"),
+    "the most used first, ties newest first; six, then the kinds left",
+  ).toHaveText(["👍3", "✅1", "🔥1", "🙌1", "👀1", "❤️1", "+2"]);
+  await expect(busy.locator(".activity-reaction-quote")).toHaveText(words);
+  await expect(tab(A, "Reactions").locator(".text-tab-dot")).toHaveCount(0);
+
+  // A card opens at the message, as a mention does, the sidebar beside it.
+  await busy.click();
+  await expect(A).toHaveURL(
+    new RegExp(`/activity/s/[^/]+/c/${channels.general}.*tab=reactions`),
+  );
+  await expect(rowByText(A, "toppings")).toBeVisible();
+  await expect(A.locator(".activity-sidebar")).toBeVisible();
+  await expect(busy).toHaveClass(/\bopen\b/);
+
+  // A reply opens its thread in the side panel.
+  await cards.nth(0).click();
+  await expect(A.locator(".side-panel"), "the thread opens").toContainText(
+    "I have four folding ones",
+  );
+  await expect(A.locator(".activity-reaction.open")).toHaveCount(1);
+  await expect(cards.nth(0)).toHaveClass(/\bopen\b/);
 });

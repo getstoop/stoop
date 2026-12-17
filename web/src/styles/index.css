@@ -35,6 +35,7 @@
 @import "./channel-links.css";
 @import "./activity.css";
 @import "./activity-stack.css";
+@import "./activity-reactions.css";
 @import "./composer.css";
 @import "./rich-editor.css";
 @import "./invites.css";

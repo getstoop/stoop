@@ -57,7 +57,11 @@ import { Permission } from "../gen/stoop/access/v1/access_pb";
 import { useConnectionStore } from "../stores/connection";
 import { prompt } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
-import { activityMark as markOf, railActivityTarget } from "./Activity/cards";
+import {
+  activityMark as markOf,
+  railActivityTarget,
+  type TabSearch,
+} from "./Activity/cards";
 import { readingPlace } from "./Activity/readingPlace";
 
 // AppShell guards every authenticated route: it verifies the session,
@@ -203,7 +207,7 @@ function SpaceRail() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const inActivity =
     pathname === "/activity" || pathname.startsWith("/activity/");
-  const { tab } = useSearch({ strict: false }) as { tab?: "threads" };
+  const { tab } = useSearch({ strict: false }) as { tab?: TabSearch };
   const activityTarget = railActivityTarget(pathname);
   // Direct messages: a badge counting the messages the rows count
   // (api/dms.ts → dmUnreadTotal). No unread tab: every unread message
