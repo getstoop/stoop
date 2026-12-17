@@ -654,11 +654,15 @@ export function Composer({
   const focusedFor = useRef<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new channel or thread is what triggers the focus
   useEffect(() => {
+    // A voice room's chat in between: coming back is a new opening.
+    if (!focusOnOpen) focusedFor.current = null;
     if (!focusOnOpen || touchKeyboard || focusedFor.current === openedKey) {
       return;
     }
-    focusedFor.current = openedKey;
+    // Counted in the frame, so one cancelled (StrictMode's second run)
+    // does not count as done.
     const frame = requestAnimationFrame(() => {
+      focusedFor.current = openedKey;
       if (!typingElsewhere(boxRef.current)) inputRef.current?.focusAtEnd();
     });
     return () => cancelAnimationFrame(frame);
@@ -1092,9 +1096,6 @@ export function Composer({
   );
 }
 
-// A reminder whose answer came when its composer was gone (the person
-// moved to a view with none): said in a notice dialog, naming where it
-// posts, so it is never set without a word. There is no Undo there.
 // Whether the caret is in a field outside this composer: an input, a
 // text area or another editor.
 function typingElsewhere(box: HTMLElement | null): boolean {
@@ -1107,6 +1108,9 @@ function typingElsewhere(box: HTMLElement | null): boolean {
   );
 }
 
+// A reminder whose answer came when its composer was gone (the person
+// moved to a view with none): said in a notice dialog, naming where it
+// posts, so it is never set without a word. There is no Undo there.
 function reminderSetElsewhere(set: SetReminder, where: string) {
   notice({
     title: "Reminder set",
