@@ -14,16 +14,26 @@ export const REACTION_CHIPS = 6;
 // Who reacted, as a group conversation is titled (core/dms dmTitle):
 // "Rosa", "Rosa and Theo", "Rosa, Theo and Dev", "Rosa, Theo and 12
 // others". The server sends the newest three reactors and how many
-// there are.
-export function reactorsLine(reactors: MessageAuthor[], count: number): string {
+// there are. Split so the card can cut the names short and never the
+// count: `names` is everyone named, `others` " and 12 others" or "".
+export function reactorsLine(
+  reactors: MessageAuthor[],
+  count: number,
+): { names: string; others: string } {
   const names = reactors.slice(0, 2).map((p) => personName(p) || "Someone");
-  if (names.length === 0) return "Someone";
+  if (names.length === 0) return { names: "Someone", others: "" };
   const rest = Math.max(count, names.length) - names.length;
-  if (rest === 0) return names.join(" and ");
+  if (rest === 0) return { names: names.join(" and "), others: "" };
   if (rest === 1 && reactors[2]) {
-    return `${names.join(", ")} and ${personName(reactors[2]) || "Someone"}`;
+    return {
+      names: `${names.join(", ")} and ${personName(reactors[2]) || "Someone"}`,
+      others: "",
+    };
   }
-  return `${names.join(", ")} and ${rest === 1 ? "1 other" : `${rest} others`}`;
+  return {
+    names: names.join(", "),
+    others: ` and ${rest === 1 ? "1 other" : `${rest} others`}`,
+  };
 }
 
 // The chips a card shows: the first six emoji (the server sends the

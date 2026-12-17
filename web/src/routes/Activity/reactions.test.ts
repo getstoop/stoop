@@ -35,36 +35,48 @@ const card = (over: Partial<ReactionCard> = {}): ReactionCard =>
     ...over,
   }) as ReactionCard;
 
+// The line as the card shows it.
+const line = (reactors: MessageAuthor[], count: number) => {
+  const { names, others } = reactorsLine(reactors, count);
+  return names + others;
+};
+
 describe("reactorsLine", () => {
   it("names one reactor", () => {
-    expect(reactorsLine([rosa], 1)).toBe("Rosa Lind");
+    expect(line([rosa], 1)).toBe("Rosa Lind");
   });
 
   it("names two with and", () => {
-    expect(reactorsLine([rosa, theo], 2)).toBe("Rosa Lind and Theo Marsh");
+    expect(line([rosa, theo], 2)).toBe("Rosa Lind and Theo Marsh");
   });
 
   it("names the third of three, as a group conversation's title does", () => {
-    expect(reactorsLine([rosa, theo, dev], 3)).toBe(
+    expect(line([rosa, theo, dev], 3)).toBe(
       "Rosa Lind, Theo Marsh and Dev Okafor",
     );
   });
 
   it("counts the rest past two", () => {
-    expect(reactorsLine([rosa, theo, dev], 14)).toBe(
+    expect(line([rosa, theo, dev], 14)).toBe(
       "Rosa Lind, Theo Marsh and 12 others",
     );
   });
 
   it("says 1 other when the third is not sent", () => {
-    expect(reactorsLine([rosa, theo], 3)).toBe(
-      "Rosa Lind, Theo Marsh and 1 other",
-    );
+    expect(line([rosa, theo], 3)).toBe("Rosa Lind, Theo Marsh and 1 other");
+  });
+
+  it("keeps the count apart from the names, so only the names are cut", () => {
+    expect(reactorsLine([rosa, theo, dev], 14)).toEqual({
+      names: "Rosa Lind, Theo Marsh",
+      others: " and 12 others",
+    });
+    expect(reactorsLine([rosa, theo, dev], 3).others).toBe("");
   });
 
   it("falls back to the username, then Someone", () => {
-    expect(reactorsLine([person("", "rosa")], 1)).toBe("rosa");
-    expect(reactorsLine([], 0)).toBe("Someone");
+    expect(line([person("", "rosa")], 1)).toBe("rosa");
+    expect(line([], 0)).toBe("Someone");
   });
 });
 

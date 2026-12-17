@@ -33,6 +33,7 @@ export function ReactionCard({
   );
   const face = card.reactors[0];
   const when = card.latestAt ? timestampDate(card.latestAt) : undefined;
+  const who = reactorsLine(card.reactors, card.reactorCount);
 
   return (
     <Link
@@ -53,8 +54,9 @@ export function ReactionCard({
           <span className="visually-hidden">Reaction</span>
         </span>
       </span>
-      <span className="activity-card-title">
-        {reactorsLine(card.reactors, card.reactorCount)}
+      <span className="activity-card-title activity-reaction-who">
+        <span className="activity-reaction-names">{who.names}</span>
+        {who.others && <span>{who.others}</span>}
       </span>
       <span
         className="muted small activity-time"

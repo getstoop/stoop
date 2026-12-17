@@ -15,6 +15,23 @@
   grid-column: 2 / -1;
 }
 
+/* Who reacted: the names give way, never "and 12 others". */
+.activity-reaction-who {
+  display: flex;
+  white-space: pre;
+}
+
+.activity-reaction-who > span {
+  flex: none;
+}
+
+.activity-reaction-who > .activity-reaction-names {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .activity-reaction-chips {
   grid-column: 2 / -1;
   display: flex;
