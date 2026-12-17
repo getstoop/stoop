@@ -23,7 +23,8 @@ export const themes = {
     "scrim": "rgba(0, 0, 0, 0.55)",
     "okSoft": "rgba(88, 179, 116, 0.18)",
     "warnSoft": "rgba(224, 168, 60, 0.2)",
-    "dangerSoft": "rgba(224, 92, 92, 0.18)"
+    "dangerSoft": "rgba(224, 92, 92, 0.18)",
+    "accentMine": "rgba(226, 114, 91, 0.24)"
   },
   "daylight": {
     "scheme": "light",
@@ -45,7 +46,8 @@ export const themes = {
     "scrim": "rgba(30, 25, 20, 0.45)",
     "okSoft": "rgba(63, 143, 91, 0.18)",
     "warnSoft": "rgba(176, 121, 26, 0.2)",
-    "dangerSoft": "rgba(199, 74, 74, 0.18)"
+    "dangerSoft": "rgba(199, 74, 74, 0.18)",
+    "accentMine": "rgba(181, 72, 47, 0.24)"
   },
   "dusk": {
     "scheme": "dark",
@@ -67,7 +69,8 @@ export const themes = {
     "scrim": "rgba(10, 8, 30, 0.6)",
     "okSoft": "rgba(108, 196, 140, 0.18)",
     "warnSoft": "rgba(240, 179, 90, 0.2)",
-    "dangerSoft": "rgba(239, 112, 112, 0.18)"
+    "dangerSoft": "rgba(239, 112, 112, 0.18)",
+    "accentMine": "rgba(240, 179, 90, 0.24)"
   },
   "bodega": {
     "scheme": "dark",
@@ -89,7 +92,8 @@ export const themes = {
     "scrim": "rgba(5, 15, 12, 0.6)",
     "okSoft": "rgba(122, 211, 154, 0.18)",
     "warnSoft": "rgba(232, 197, 71, 0.2)",
-    "dangerSoft": "rgba(239, 122, 106, 0.18)"
+    "dangerSoft": "rgba(239, 122, 106, 0.18)",
+    "accentMine": "rgba(232, 197, 71, 0.24)"
   },
   "newsprint": {
     "scheme": "light",
@@ -111,7 +115,8 @@ export const themes = {
     "scrim": "rgba(29, 31, 32, 0.45)",
     "okSoft": "rgba(47, 143, 87, 0.18)",
     "warnSoft": "rgba(154, 107, 15, 0.2)",
-    "dangerSoft": "rgba(194, 63, 63, 0.18)"
+    "dangerSoft": "rgba(194, 63, 63, 0.18)",
+    "accentMine": "rgba(65, 97, 128, 0.24)"
   },
   "blackout": {
     "scheme": "dark",
@@ -133,7 +138,8 @@ export const themes = {
     "scrim": "rgba(0, 0, 0, 0.75)",
     "okSoft": "rgba(95, 240, 138, 0.18)",
     "warnSoft": "rgba(255, 214, 10, 0.2)",
-    "dangerSoft": "rgba(255, 107, 107, 0.18)"
+    "dangerSoft": "rgba(255, 107, 107, 0.18)",
+    "accentMine": "rgba(255, 214, 10, 0.24)"
   },
   "fireEscape": {
     "scheme": "dark",
@@ -155,7 +161,8 @@ export const themes = {
     "scrim": "rgba(0, 0, 0, 0.55)",
     "okSoft": "rgba(88, 179, 116, 0.18)",
     "warnSoft": "rgba(224, 168, 60, 0.2)",
-    "dangerSoft": "rgba(224, 92, 92, 0.18)"
+    "dangerSoft": "rgba(224, 92, 92, 0.18)",
+    "accentMine": "rgba(138, 166, 200, 0.24)"
   },
   "nightcap": {
     "scheme": "dark",
@@ -177,7 +184,8 @@ export const themes = {
     "scrim": "rgba(15, 8, 6, 0.6)",
     "okSoft": "rgba(124, 196, 143, 0.18)",
     "warnSoft": "rgba(224, 176, 85, 0.2)",
-    "dangerSoft": "rgba(234, 111, 85, 0.18)"
+    "dangerSoft": "rgba(234, 111, 85, 0.18)",
+    "accentMine": "rgba(217, 142, 156, 0.24)"
   },
   "nightBus": {
     "scheme": "dark",
@@ -199,7 +207,8 @@ export const themes = {
     "scrim": "rgba(10, 12, 26, 0.62)",
     "okSoft": "rgba(121, 211, 165, 0.18)",
     "warnSoft": "rgba(226, 178, 99, 0.2)",
-    "dangerSoft": "rgba(255, 138, 128, 0.18)"
+    "dangerSoft": "rgba(255, 138, 128, 0.18)",
+    "accentMine": "rgba(181, 171, 252, 0.24)"
   },
   "mailbox": {
     "scheme": "dark",
@@ -221,7 +230,8 @@ export const themes = {
     "scrim": "rgba(5, 11, 20, 0.62)",
     "okSoft": "rgba(103, 206, 160, 0.18)",
     "warnSoft": "rgba(228, 182, 92, 0.2)",
-    "dangerSoft": "rgba(240, 130, 122, 0.18)"
+    "dangerSoft": "rgba(240, 130, 122, 0.18)",
+    "accentMine": "rgba(116, 189, 242, 0.24)"
   },
   "subwayTile": {
     "scheme": "light",
@@ -243,7 +253,8 @@ export const themes = {
     "scrim": "rgba(20, 30, 25, 0.45)",
     "okSoft": "rgba(0, 132, 58, 0.18)",
     "warnSoft": "rgba(163, 125, 0, 0.2)",
-    "dangerSoft": "rgba(211, 39, 31, 0.18)"
+    "dangerSoft": "rgba(211, 39, 31, 0.18)",
+    "accentMine": "rgba(30, 107, 71, 0.24)"
   },
   "pigeon": {
     "scheme": "light",
@@ -265,7 +276,8 @@ export const themes = {
     "scrim": "rgba(28, 28, 40, 0.45)",
     "okSoft": "rgba(47, 143, 78, 0.18)",
     "warnSoft": "rgba(184, 118, 19, 0.2)",
-    "dangerSoft": "rgba(207, 70, 61, 0.18)"
+    "dangerSoft": "rgba(207, 70, 61, 0.18)",
+    "accentMine": "rgba(106, 72, 207, 0.24)"
   },
   "laundromat": {
     "scheme": "light",
@@ -287,7 +299,8 @@ export const themes = {
     "scrim": "rgba(15, 35, 30, 0.45)",
     "okSoft": "rgba(31, 143, 95, 0.18)",
     "warnSoft": "rgba(197, 130, 23, 0.2)",
-    "dangerSoft": "rgba(209, 64, 64, 0.18)"
+    "dangerSoft": "rgba(209, 64, 64, 0.18)",
+    "accentMine": "rgba(194, 38, 106, 0.24)"
   },
   "boardwalk": {
     "scheme": "light",
@@ -309,7 +322,8 @@ export const themes = {
     "scrim": "rgba(35, 25, 10, 0.45)",
     "okSoft": "rgba(63, 143, 91, 0.18)",
     "warnSoft": "rgba(176, 122, 14, 0.2)",
-    "dangerSoft": "rgba(207, 74, 58, 0.18)"
+    "dangerSoft": "rgba(207, 74, 58, 0.18)",
+    "accentMine": "rgba(26, 106, 163, 0.24)"
   },
   "whiteout": {
     "scheme": "light",
@@ -331,7 +345,8 @@ export const themes = {
     "scrim": "rgba(0, 0, 0, 0.55)",
     "okSoft": "rgba(0, 122, 51, 0.18)",
     "warnSoft": "rgba(138, 90, 0, 0.2)",
-    "dangerSoft": "rgba(212, 0, 0, 0.18)"
+    "dangerSoft": "rgba(212, 0, 0, 0.18)",
+    "accentMine": "rgba(0, 51, 204, 0.24)"
   },
   "library": {
     "scheme": "light",
@@ -353,7 +368,8 @@ export const themes = {
     "scrim": "rgba(45, 35, 20, 0.4)",
     "okSoft": "rgba(79, 143, 96, 0.18)",
     "warnSoft": "rgba(163, 122, 28, 0.2)",
-    "dangerSoft": "rgba(184, 80, 63, 0.18)"
+    "dangerSoft": "rgba(184, 80, 63, 0.18)",
+    "accentMine": "rgba(47, 110, 80, 0.24)"
   },
   "ginkgo": {
     "scheme": "light",
@@ -375,7 +391,8 @@ export const themes = {
     "scrim": "rgba(25, 30, 20, 0.45)",
     "okSoft": "rgba(63, 138, 79, 0.18)",
     "warnSoft": "rgba(176, 125, 0, 0.2)",
-    "dangerSoft": "rgba(196, 69, 58, 0.18)"
+    "dangerSoft": "rgba(196, 69, 58, 0.18)",
+    "accentMine": "rgba(129, 98, 0, 0.24)"
   },
   "rooftop": {
     "scheme": "dark",
@@ -397,7 +414,8 @@ export const themes = {
     "scrim": "rgba(20, 24, 36, 0.6)",
     "okSoft": "rgba(127, 211, 161, 0.18)",
     "warnSoft": "rgba(240, 194, 107, 0.2)",
-    "dangerSoft": "rgba(242, 139, 130, 0.18)"
+    "dangerSoft": "rgba(242, 139, 130, 0.18)",
+    "accentMine": "rgba(246, 169, 126, 0.24)"
   },
   "waterTower": {
     "scheme": "dark",
@@ -419,7 +437,8 @@ export const themes = {
     "scrim": "rgba(25, 15, 10, 0.6)",
     "okSoft": "rgba(134, 207, 156, 0.18)",
     "warnSoft": "rgba(239, 192, 106, 0.2)",
-    "dangerSoft": "rgba(242, 139, 120, 0.18)"
+    "dangerSoft": "rgba(242, 139, 120, 0.18)",
+    "accentMine": "rgba(143, 201, 240, 0.24)"
   },
   "streetlight": {
     "scheme": "dark",
@@ -441,7 +460,8 @@ export const themes = {
     "scrim": "rgba(10, 6, 0, 0.65)",
     "okSoft": "rgba(168, 201, 106, 0.18)",
     "warnSoft": "rgba(245, 165, 36, 0.2)",
-    "dangerSoft": "rgba(240, 112, 90, 0.18)"
+    "dangerSoft": "rgba(240, 112, 90, 0.18)",
+    "accentMine": "rgba(245, 165, 36, 0.24)"
   },
   "neon": {
     "scheme": "dark",
@@ -463,7 +483,8 @@ export const themes = {
     "scrim": "rgba(5, 5, 15, 0.7)",
     "okSoft": "rgba(75, 227, 192, 0.18)",
     "warnSoft": "rgba(255, 207, 77, 0.2)",
-    "dangerSoft": "rgba(255, 107, 107, 0.18)"
+    "dangerSoft": "rgba(255, 107, 107, 0.18)",
+    "accentMine": "rgba(255, 95, 176, 0.24)"
   },
   "ferry": {
     "scheme": "dark",
@@ -485,7 +506,8 @@ export const themes = {
     "scrim": "rgba(3, 12, 16, 0.62)",
     "okSoft": "rgba(98, 207, 154, 0.18)",
     "warnSoft": "rgba(242, 193, 78, 0.2)",
-    "dangerSoft": "rgba(242, 122, 106, 0.18)"
+    "dangerSoft": "rgba(242, 122, 106, 0.18)",
+    "accentMine": "rgba(255, 145, 66, 0.24)"
   },
   "bikeLane": {
     "scheme": "dark",
@@ -507,7 +529,8 @@ export const themes = {
     "scrim": "rgba(0, 0, 0, 0.6)",
     "okSoft": "rgba(88, 212, 120, 0.18)",
     "warnSoft": "rgba(240, 197, 65, 0.2)",
-    "dangerSoft": "rgba(255, 107, 94, 0.18)"
+    "dangerSoft": "rgba(255, 107, 94, 0.18)",
+    "accentMine": "rgba(88, 212, 120, 0.24)"
   },
   "crosswalk": {
     "scheme": "dark",
@@ -529,7 +552,8 @@ export const themes = {
     "scrim": "rgba(0, 0, 0, 0.6)",
     "okSoft": "rgba(127, 198, 242, 0.18)",
     "warnSoft": "rgba(201, 229, 80, 0.2)",
-    "dangerSoft": "rgba(242, 122, 61, 0.18)"
+    "dangerSoft": "rgba(242, 122, 61, 0.18)",
+    "accentMine": "rgba(201, 229, 80, 0.24)"
   },
   "concrete": {
     "scheme": "dark",
@@ -551,7 +575,8 @@ export const themes = {
     "scrim": "rgba(0, 0, 0, 0.65)",
     "okSoft": "rgba(143, 191, 154, 0.18)",
     "warnSoft": "rgba(217, 185, 106, 0.2)",
-    "dangerSoft": "rgba(217, 128, 128, 0.18)"
+    "dangerSoft": "rgba(217, 128, 128, 0.18)",
+    "accentMine": "rgba(255, 255, 255, 0.24)"
   },
   "scaffolding": {
     "scheme": "dark",
@@ -573,7 +598,8 @@ export const themes = {
     "scrim": "rgba(15, 25, 20, 0.6)",
     "okSoft": "rgba(134, 210, 156, 0.18)",
     "warnSoft": "rgba(240, 199, 106, 0.2)",
-    "dangerSoft": "rgba(242, 140, 122, 0.18)"
+    "dangerSoft": "rgba(242, 140, 122, 0.18)",
+    "accentMine": "rgba(255, 164, 92, 0.24)"
   },
   "sidewalkChalk": {
     "scheme": "dark",
@@ -595,7 +621,8 @@ export const themes = {
     "scrim": "rgba(20, 17, 14, 0.6)",
     "okSoft": "rgba(169, 217, 160, 0.18)",
     "warnSoft": "rgba(241, 210, 122, 0.2)",
-    "dangerSoft": "rgba(243, 154, 142, 0.18)"
+    "dangerSoft": "rgba(243, 154, 142, 0.18)",
+    "accentMine": "rgba(233, 180, 230, 0.24)"
   }
 } as const;
 

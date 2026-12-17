@@ -24,7 +24,7 @@
 
 .reaction-chip.mine {
   border-color: transparent;
-  background: var(--accent-soft);
+  background: var(--accent-mine);
   color: var(--text);
 }
 
