@@ -1237,6 +1237,22 @@ you card; `threads_unread`, an unread thread card; and `threads_alert`,
 an unread mention or reply inside a thread, which is the difference
 between a thread that moved and one that asks for the person.
 
+**The Reactions tab keeps no read state.** Reactions write no activity
+items ([Edits, deletions, reactions,
+replies](#edits-deletions-reactions-replies)), so `ListReactionCards`
+(`reaction_cards.sql`) reads `message_reactions` as they stand: the
+caller's messages that someone else reacted to in the last 30 days, at
+most 50, the newest reaction first, one card per message. A card holds
+every reaction on its message by others, old ones too, one entry per
+emoji, the most-used first (ties: the most recently added); its three
+newest reactors; and how many people reacted. The caller's own
+reactions never count. Left out, as on the other tabs: a channel the
+caller can no longer read and a channel, space or thread they muted. A
+deleted message has no reactions left to list. Nothing on it moves a
+badge, a marker or push, and a reaction from someone the caller blocked
+is listed, as the timeline shows it: hiding a blocked person is the
+app's ([permissions.md](permissions.md#blocks)).
+
 **Mark all read** takes a tab, and on For you a section (direct
 messages, or mentions and replies). Like every read, only the app may
 ask ([Reads and unreads](#reads-and-unreads)). `MarkActivityRead` with `all` reads

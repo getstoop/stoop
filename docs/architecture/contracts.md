@@ -104,7 +104,7 @@ Grouped by what they touch rather than declaration order:
 - **Direct messages** — `OpenDirectMessage`, `ListDirectMessages`,
   `ListDirectMessageCandidates`, `SetDirectMessageClosed`
 - **Attention** — `MarkChannelRead`, `ListActivityCards`,
-  `MarkActivityRead`
+  `ListReactionCards`, `MarkActivityRead`
 
 `LookupInvite` is public because an invited stranger has to see what they
 are being invited to before they have an account to see it with. It answers
