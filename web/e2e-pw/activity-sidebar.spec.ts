@@ -457,6 +457,12 @@ test("Reactions lists your reacted-to messages and opens them", async ({
     "I have four folding ones",
   );
   await expect(cards.nth(0).locator(".activity-card-title")).toHaveText(/^cid/);
+  // The window taking focus while the page stayed in view fetches it too.
+  await react(tokens.dan, reply.id, "🙌");
+  await A.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(cards.nth(0).locator(".activity-card-title")).toHaveText(
+    /^dan\d+ and cid\d+$/,
+  );
   const busy = cards.nth(1);
   await expect(busy.locator(".activity-card-title")).toHaveText(
     /^dan\d+, cid\d+ and bea\d+$/,
