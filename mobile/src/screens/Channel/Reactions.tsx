@@ -100,7 +100,7 @@ function makeStyles(theme: Theme) {
       backgroundColor: theme.raised,
     },
     mine: {
-      borderColor: theme.accent,
+      borderColor: "transparent",
       backgroundColor: theme.accentSoft,
     },
     // As the menu's quick reactions take a press.

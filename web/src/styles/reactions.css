@@ -22,14 +22,14 @@
   line-height: 18px;
 }
 
-.reaction-chip:hover {
-  border-color: var(--accent);
+.reaction-chip.mine {
+  border-color: transparent;
+  background: var(--accent-soft);
   color: var(--text);
 }
 
-.reaction-chip.mine {
+.reaction-chip:hover {
   border-color: var(--accent);
-  background: var(--accent-soft);
   color: var(--text);
 }
 
