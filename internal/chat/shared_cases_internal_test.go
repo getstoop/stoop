@@ -83,8 +83,8 @@ func TestSharedBlocks(t *testing.T) {
 	}
 }
 
-// The client lists every link; the server keeps the first three, which
-// no shared case passes.
+// Both sides list every link; the server previews the first three
+// (recordLinks).
 func TestSharedLinks(t *testing.T) {
 	for _, tc := range loadSharedCases(t).Links {
 		got := extractLinks(tc.In)

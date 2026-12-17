@@ -6302,7 +6302,9 @@ func (*DeleteMessageResponse) Descriptor() ([]byte, []int) {
 type DismissLinkPreviewRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	MessageId string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	// The card's URL, as LinkPreview.url gives it.
+	// The card's URL, as LinkPreview.url gives it, or any link in the
+	// message's content, fetched or not: a link to a message on this server
+	// gets the client's own card.
 	Url           string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

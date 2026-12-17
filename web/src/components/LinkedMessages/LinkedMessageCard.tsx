@@ -22,6 +22,7 @@ import { ChannelName } from "../ChannelName";
 import { ChannelPlaceLink } from "../ChannelPlaceLink";
 import { DeletedMark } from "../DeletedMark";
 import { EventPreview } from "../EventPreview";
+import { CloseIcon } from "../Icons";
 import { MessageBody } from "../MessageBody";
 import { PollPreview } from "../PollPreview";
 import { ReminderPreview } from "../ReminderPreview";
@@ -32,7 +33,14 @@ import { LinkedMessageThumbs } from "./LinkedMessageThumbs";
 // are left out; with neither words nor images, its first file is named in
 // brief, as a reply strip names it. Nothing for a message
 // the reader can't see, one that is gone, or one in a private channel.
-export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
+// onDismiss offers a ×, as on a link preview.
+export function LinkedMessageCard({
+  target,
+  onDismiss,
+}: {
+  target: LinkedMessage;
+  onDismiss?: () => void;
+}) {
   const { spaceId, channelId, messageId, threadRootId } = target;
   const { data: me } = useMe();
   const { data: spaces } = useSpaces();
@@ -59,67 +67,80 @@ export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
     (a) => attachmentKind(a) === "image",
   );
   return (
-    <div className="link-preview linked-message">
-      <ChannelPlaceLink
-        className="linked-message-head"
-        spaceId={spaceId}
-        channelId={channelId}
-        search={messageSearch(messageId, threadRootId)}
-      >
-        <Avatar
-          name={who}
-          fileId={message.author?.avatarFileId ?? ""}
-          kind={message.author?.kind}
-          size="small"
-        />
-        <span className="linked-message-title">
-          <strong>
-            {who}
-            <BotMark kind={message.author?.kind} />
-            <DeletedMark deleted={message.author?.deleted} />
-          </strong>
-          <span
-            className="muted small"
-            title={when ? fullDateTime(when) : undefined}
-          >
-            {when ? shortDateTime(when) : ""}
-          </span>
-        </span>
-        <span className="linked-message-where muted">
-          Posted in <ChannelName channel={channel} />
-        </span>
-      </ChannelPlaceLink>
-      {pollPreview(message) !== null ? (
-        <div className="linked-message-body message-content">
-          <PollPreview message={message} />
-        </div>
-      ) : isEventCard(message) ? (
-        <div className="linked-message-body message-content">
-          <EventPreview message={message} />
-        </div>
-      ) : isReminderRow(message) ? (
-        <div className="linked-message-body message-content">
-          <ReminderPreview message={message} />
-        </div>
-      ) : message.content ? (
-        <div className="linked-message-body message-content">
-          <MessageBody
-            content={message.content}
-            members={membersById}
-            groups={groups}
-            channels={linkable}
-            mentionsEntireChannel={message.mentionsEntireChannel}
-            mentionsHere={message.mentionsHere}
-            myUserId={me?.id}
+    <div className="link-preview-card">
+      <div className="link-preview linked-message">
+        <ChannelPlaceLink
+          className="linked-message-head"
+          spaceId={spaceId}
+          channelId={channelId}
+          search={messageSearch(messageId, threadRootId)}
+        >
+          <Avatar
+            name={who}
+            fileId={message.author?.avatarFileId ?? ""}
+            kind={message.author?.kind}
+            size="small"
           />
-        </div>
-      ) : (
-        message.attachments.length > 0 &&
-        !hasImages && (
-          <div className="linked-message-body">{messagePreview(message)}</div>
-        )
+          <span className="linked-message-title">
+            <strong>
+              {who}
+              <BotMark kind={message.author?.kind} />
+              <DeletedMark deleted={message.author?.deleted} />
+            </strong>
+            <span
+              className="muted small"
+              title={when ? fullDateTime(when) : undefined}
+            >
+              {when ? shortDateTime(when) : ""}
+            </span>
+          </span>
+          <span className="linked-message-where muted">
+            Posted in <ChannelName channel={channel} />
+          </span>
+        </ChannelPlaceLink>
+        {pollPreview(message) !== null ? (
+          <div className="linked-message-body message-content">
+            <PollPreview message={message} />
+          </div>
+        ) : isEventCard(message) ? (
+          <div className="linked-message-body message-content">
+            <EventPreview message={message} />
+          </div>
+        ) : isReminderRow(message) ? (
+          <div className="linked-message-body message-content">
+            <ReminderPreview message={message} />
+          </div>
+        ) : message.content ? (
+          <div className="linked-message-body message-content">
+            <MessageBody
+              content={message.content}
+              members={membersById}
+              groups={groups}
+              channels={linkable}
+              mentionsEntireChannel={message.mentionsEntireChannel}
+              mentionsHere={message.mentionsHere}
+              myUserId={me?.id}
+            />
+          </div>
+        ) : (
+          message.attachments.length > 0 &&
+          !hasImages && (
+            <div className="linked-message-body">{messagePreview(message)}</div>
+          )
+        )}
+        <LinkedMessageThumbs attachments={message.attachments} />
+      </div>
+      {onDismiss && (
+        <button
+          type="button"
+          className="icon-button link-preview-dismiss"
+          aria-label="Remove preview"
+          title="Remove preview"
+          onClick={onDismiss}
+        >
+          <CloseIcon />
+        </button>
       )}
-      <LinkedMessageThumbs attachments={message.attachments} />
     </div>
   );
 }
