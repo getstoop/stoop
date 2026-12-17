@@ -35,9 +35,7 @@ test("the composer takes the caret on opening", async ({ browser }) => {
   await composer.blur();
   const row = rowByText(A, "a thread to start");
   await row.hover();
-  await row
-    .locator('.message-action[aria-label="Reply in thread"]')
-    .click();
+  await row.locator('.message-action[aria-label="Reply in thread"]').click();
   await expect(panelComposer, "a thread's box has the caret").toBeFocused();
 
   await A.locator(".member-row", { hasText: `bea${suffix}` }).click();
