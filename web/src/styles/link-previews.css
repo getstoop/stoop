@@ -151,8 +151,8 @@
 }
 
 /* Two lines, with an ellipsis where the clamp can count them. The height
-   holds a code block to two lines too: the clamp doesn't count lines in
-   a box that scrolls. */
+   caps a code block too, whose lines the clamp doesn't count (a box that
+   scrolls). */
 .linked-message-body {
   font-size: var(--text-ui);
   overflow: hidden;
@@ -160,6 +160,15 @@
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+/* A code block in the card shows its first two lines whole: no margin
+   or padding above them, and nothing of a third. */
+.linked-message-body .md-pre {
+  max-height: calc(2lh + 2 * var(--md-pre-border-width));
+  margin: 0;
+  padding-block: 0;
+  overflow: hidden;
 }
 
 /* A linked message's images: small squares under its words. */
