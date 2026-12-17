@@ -2522,10 +2522,10 @@ push (below), in a build with a relay set.
   server clear all of that server's. Both systems take a tapped
   notification out themselves. Not cleared: a thread's reply also sent
   to the channel, by the channel's read (its data doesn't say it is in
-  the channel; the thread's read clears it); a notification still
-  waiting for its names when the read lands, which then shows; and
-  anything by the person's own message sent from another device, for
-  which the server sends no ChannelRead.
+  the channel; the thread's read clears it); and a notification still
+  waiting for its names when the read lands, which then shows. The
+  person's own message sent from another device clears what it read:
+  the server sends its ChannelRead or ThreadRead too.
 - The icon's badge is every saved server's total added up
   (`src/alerts/store.ts` `waitingEverywhere`), each the server's count
   of the mentions and replies in its spaces still unread plus one per

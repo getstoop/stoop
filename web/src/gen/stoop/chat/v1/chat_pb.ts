@@ -4606,8 +4606,6 @@ export const ChatService: GenService<{
     output: typeof ToggleReactionResponseSchema;
   },
   /**
-   * MarkChannelRead moves the caller's read marker to the channel's newest
-   * message (or to message_id if given). Members only.
    * Direct messages. A DM is a channel with no space; messages, read
    * markers and reactions use the channel RPCs above. Instance admins get
    * no RPC into other people's DMs.

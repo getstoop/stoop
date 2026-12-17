@@ -144,7 +144,7 @@ the first tool call instead: see [If something fails](#if-something-fails).
 | Tool | What it does |
 | --- | --- |
 | `whoami` | Says which account the token acts as and what it may do. |
-| `list_spaces` | Lists your spaces, with your role and what's unread and what the token may do in each. A bot token's list is its one space, with the role Bot. |
+| `list_spaces` | Lists your spaces, with your role and what's unread and what the token may do in each. A bot token's list is its one space, with the role Bot and no unread counts. |
 | `list_channels` | Lists the channels in a space that you can see. |
 | `list_direct_messages` | Lists your direct-message conversations, newest first, with who is in each. |
 | `find_member` | Finds people in a space by name or handle (at most 25). |
