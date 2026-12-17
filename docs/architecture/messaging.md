@@ -3564,7 +3564,10 @@ A link to a message on this server shows the message instead of a card
 for the page (`components/LinkedMessages`). The reader's own app fetches
 it with `ListMessages`, so a reader who can't read the message gets no
 card, and each reader sees it as they would in its channel. The card is
-a preview: the words clamp to two lines, and attachments are left out.
+a preview: the words clamp to two lines, images show as small squares
+under them (up to four, from their thumbnails), and other files are left
+out; a message with neither words nor images names its first file, as a
+reply strip does.
 The app shows none for a private channel or a direct message, even to
 someone in it. The link preview setting does not apply: nothing outside
 the server is contacted.

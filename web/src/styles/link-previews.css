@@ -161,3 +161,19 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+/* A linked message's images: small squares under its words. */
+.linked-message-thumbs {
+  display: flex;
+  gap: 4px;
+}
+
+.linked-message-thumbs img {
+  /* off-scale: a thumbnail's side */
+  width: 48px;
+  /* off-scale: square */
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+}

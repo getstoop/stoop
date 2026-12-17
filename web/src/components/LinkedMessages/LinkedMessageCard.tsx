@@ -9,8 +9,10 @@ import {
   useSpaces,
 } from "../../api/queries";
 import { type LinkedMessage, messageSearch } from "../../api/shareLinks";
+import { attachmentKind } from "../../core/attachments";
 import { fullDateTime, shortDateTime } from "../../core/dates";
 import { mentionMembers } from "../../core/mentions";
+import { messagePreview } from "../../core/messagePreview";
 import { pollPreview } from "../../core/polls";
 import { isReminderRow } from "../../core/reminders";
 import { isEventCard } from "../../core/scheduledEvents";
@@ -23,9 +25,12 @@ import { EventPreview } from "../EventPreview";
 import { MessageBody } from "../MessageBody";
 import { PollPreview } from "../PollPreview";
 import { ReminderPreview } from "../ReminderPreview";
+import { LinkedMessageThumbs } from "./LinkedMessageThumbs";
 
 // The linked message itself: who said it, when and where, then the words
-// clamped to two lines, without its attachments. Nothing for a message
+// clamped to two lines and its images as small squares. Its other files
+// are left out; with neither words nor images, its first file is named in
+// brief, as a reply strip names it. Nothing for a message
 // the reader can't see, one that is gone, or one in a private channel.
 export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
   const { spaceId, channelId, messageId, threadRootId } = target;
@@ -50,6 +55,9 @@ export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
   const who = message.author?.displayName || message.author?.username || "…";
   const when = message.createdAt ? timestampDate(message.createdAt) : null;
   const membersById = mentionMembers(members);
+  const hasImages = message.attachments.some(
+    (a) => attachmentKind(a) === "image",
+  );
   return (
     <div className="link-preview linked-message">
       <ChannelPlaceLink
@@ -93,21 +101,25 @@ export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
         <div className="linked-message-body message-content">
           <ReminderPreview message={message} />
         </div>
+      ) : message.content ? (
+        <div className="linked-message-body message-content">
+          <MessageBody
+            content={message.content}
+            members={membersById}
+            groups={groups}
+            channels={linkable}
+            mentionsEntireChannel={message.mentionsEntireChannel}
+            mentionsHere={message.mentionsHere}
+            myUserId={me?.id}
+          />
+        </div>
       ) : (
-        message.content && (
-          <div className="linked-message-body message-content">
-            <MessageBody
-              content={message.content}
-              members={membersById}
-              groups={groups}
-              channels={linkable}
-              mentionsEntireChannel={message.mentionsEntireChannel}
-              mentionsHere={message.mentionsHere}
-              myUserId={me?.id}
-            />
-          </div>
+        message.attachments.length > 0 &&
+        !hasImages && (
+          <div className="linked-message-body">{messagePreview(message)}</div>
         )
       )}
+      <LinkedMessageThumbs attachments={message.attachments} />
     </div>
   );
 }
