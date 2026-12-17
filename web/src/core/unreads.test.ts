@@ -7,6 +7,7 @@ import {
 } from "../gen/stoop/chat/v1/message_pb";
 import {
   badgeCount,
+  channelReadPatch,
   isOwnSend,
   isPostedForAuthor,
   isUnread,
@@ -178,5 +179,20 @@ describe("isUnread", () => {
   // bold the row.
   it("is read when the read mark is ahead", () => {
     expect(isUnread(channel("general", "01", "02"))).toBe(false);
+  });
+});
+
+describe("channelReadPatch", () => {
+  const held = { lastMessageId: "m5", unreadCount: 3 } as Channel;
+
+  it("zeroes the count when the marker reaches the newest message", () => {
+    expect(channelReadPatch(held, "m5")).toEqual({
+      lastReadMessageId: "m5",
+      unreadCount: 0,
+    });
+  });
+
+  it("leaves the count to a refetch when the marker stops short", () => {
+    expect(channelReadPatch(held, "m3")).toEqual({ lastReadMessageId: "m3" });
   });
 });

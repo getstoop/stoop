@@ -50,6 +50,20 @@ export function withArrival(
     : { lastMessageId: message.id, unreadCount: channel.unreadCount + 1 };
 }
 
+// What a ChannelRead does to a held channel: the marker moves to where
+// it says, and the unread count goes to 0 when nothing held is past it.
+// A marker short of the newest message (read elsewhere up to a point, or
+// Activity reading a conversation up to the messages it listed) leaves
+// what is past it unread, and the count is left for a refetch to say.
+export function channelReadPatch(
+  c: Channel,
+  marker: string,
+): Partial<Pick<Channel, "lastReadMessageId" | "unreadCount">> {
+  return c.lastMessageId > marker
+    ? { lastReadMessageId: marker }
+    : { lastReadMessageId: marker, unreadCount: 0 };
+}
+
 export function isUnread(c: Channel): boolean {
   return c.lastMessageId !== "" && c.lastMessageId > c.lastReadMessageId;
 }

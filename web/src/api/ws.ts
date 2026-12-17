@@ -4,7 +4,7 @@ import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
 import { isAnswerOnly, isEventCard } from "../core/scheduledEvents";
-import { isOwnSend, withArrival } from "../core/unreads";
+import { channelReadPatch, isOwnSend, withArrival } from "../core/unreads";
 import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message, MessageAuthor } from "../gen/stoop/chat/v1/message_pb";
@@ -428,17 +428,22 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       else refetchAlerts(queryClient, s.spaceId);
       break;
     }
-    case "channelRead":
-      // Read on another device (or this one); clear it everywhere.
-      patchChannel(
-        queryClient,
-        payload.value.spaceId,
-        payload.value.channelId,
-        {
-          lastReadMessageId: payload.value.lastReadMessageId,
-          unreadCount: 0,
-        },
-      );
+    case "channelRead": {
+      // Read on another device (or this one); clear it everywhere, or
+      // ask again when the marker stopped short of the newest message.
+      const read = payload.value;
+      let behind = false;
+      patchChannel(queryClient, read.spaceId, read.channelId, (c) => {
+        behind = c.lastMessageId > read.lastReadMessageId;
+        return channelReadPatch(c, read.lastReadMessageId);
+      });
+      if (behind && read.spaceId === "") refetchDirectMessages(queryClient);
+      else if (behind) {
+        queryClient.invalidateQueries({
+          queryKey: ["channels", read.spaceId],
+          exact: true,
+        });
+      }
       // A message read as it landed left its conversation's preview
       // behind. After the patch: writing to the list clears the mark that
       // asks an unmounted list to refetch.
@@ -455,6 +460,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         payload.value.channelId,
       );
       break;
+    }
     case "messageUpdated": {
       // The card as held before this update, read before the log takes it.
       const before =
