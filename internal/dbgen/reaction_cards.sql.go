@@ -14,6 +14,7 @@ const listCardReactions = `-- name: ListCardReactions :many
 SELECT message_id, emoji, user_id, created_at
 FROM message_reactions
 WHERE message_id = ANY($1::uuid[]) AND user_id <> $2::uuid
+  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $2::uuid AND b.blocked_id = message_reactions.user_id)
 ORDER BY message_id, created_at, user_id, emoji
 `
 
@@ -30,7 +31,8 @@ type ListCardReactionsRow struct {
 }
 
 // ListCardReactions is every reaction on the given messages by someone
-// other than the person, each message's in the order they were added.
+// other than the person and not blocked by them, each message's in the
+// order they were added.
 func (q *Queries) ListCardReactions(ctx context.Context, arg ListCardReactionsParams) ([]ListCardReactionsRow, error) {
 	rows, err := q.db.Query(ctx, listCardReactions, arg.MessageIds, arg.UserID)
 	if err != nil {
@@ -63,12 +65,17 @@ SELECT m.id, m.channel_id, c.space_id, m.thread_root_id, m.content, m.kind, m.da
     max(r.created_at)::timestamptz AS latest_at
 FROM messages m
 JOIN message_reactions r ON r.message_id = m.id AND r.user_id <> $1::uuid AND r.created_at >= $2::timestamptz
+    AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $1::uuid AND b.blocked_id = r.user_id)
 JOIN channels c ON c.id = m.channel_id
 WHERE m.author_id = $1::uuid
   AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = m.channel_id AND cr.user_id = $1::uuid)
   AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = $1::uuid AND cm.channel_id = m.channel_id)
   AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = $1::uuid AND sm.space_id = c.space_id)
   AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = $1::uuid AND tm.root_message_id = m.thread_root_id)
+  AND NOT EXISTS (
+    SELECT 1 FROM dm_members d JOIN user_blocks b ON b.blocked_id = d.user_id AND b.blocker_id = $1::uuid
+    WHERE d.channel_id = m.channel_id
+  )
 GROUP BY m.id, c.space_id
 ORDER BY latest_at DESC, m.id DESC
 LIMIT $3::int
@@ -99,11 +106,15 @@ type ListReactionCardsRow struct {
 // ListReactionCards is the person's messages that someone else reacted
 // to since since, newest such reaction first, at most card_limit. The
 // plan joins their messages (messages_author_idx) with the window's
-// reactions (message_reactions_recent_idx). Left out: a message in a channel the person can
-// no longer read, and one in a channel, space or thread they muted. A
-// deleted message has no reactions (TombstoneMessage removes them), so
-// it never has a card. latest_at is the newest reaction by someone else:
-// when any is in the window, the newest is too.
+// reactions (message_reactions_recent_idx). Left out: a message in a
+// channel the person can no longer read, and one in a channel, space or
+// thread they muted. Someone they blocked is left out as Activity leaves
+// them out (DeleteActivityForBlocked): their reactions count for
+// nothing, and a direct message they are in, which the person's list
+// hides, has no cards. A deleted message has no reactions
+// (TombstoneMessage removes them), so it never has a card. latest_at is
+// the newest counted reaction: when any is in the window, the newest is
+// too.
 func (q *Queries) ListReactionCards(ctx context.Context, arg ListReactionCardsParams) ([]ListReactionCardsRow, error) {
 	rows, err := q.db.Query(ctx, listReactionCards, arg.UserID, arg.Since, arg.CardLimit)
 	if err != nil {

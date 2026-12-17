@@ -4737,8 +4737,9 @@ export const ChatService: GenService<{
    * ListReactionCards returns the Activity sidebar's Reactions tab: the
    * caller's messages that others reacted to in the last 30 days, at most
    * 50, newest reaction first. It keeps no read state and leaves out the
-   * caller's own reactions, deleted messages, muted places and channels
-   * the caller can no longer read.
+   * caller's own reactions, reactions by people the caller blocked,
+   * deleted messages, muted places and channels the caller can no longer
+   * read.
    *
    * @generated from rpc stoop.chat.v1.ChatService.ListReactionCards
    */

@@ -140,14 +140,15 @@ message ReactionCard {
   string thread_root_id = 4;
   // A short excerpt of the caller's message, as ActivityItem.preview.
   string preview = 5;
-  // Every reaction on the message by someone other than the caller, one
-  // entry per emoji, the most-used first (ties: the most recently added
-  // first). Each entry's user_ids leave the caller out.
+  // Every reaction on the message by someone other than the caller or a
+  // person they blocked, one entry per emoji, the most-used first (ties:
+  // the most recently added first). Each entry's user_ids leave them out.
   repeated Reaction reactions = 6;
   // The people who reacted, newest reaction first, at most 3: reactors[0]
   // is the card's avatar, the first two are named.
   repeated MessageAuthor reactors = 7;
-  // How many different people reacted, the caller left out.
+  // How many different people reacted, the caller and anyone they
+  // blocked left out.
   int32 reactor_count = 8;
   // When the newest of those reactions was added: the card's time.
   google.protobuf.Timestamp latest_at = 9;

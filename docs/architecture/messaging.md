@@ -1247,11 +1247,13 @@ every reaction on its message by others, old ones too, one entry per
 emoji, the most-used first (ties: the most recently added); its three
 newest reactors; and how many people reacted. The caller's own
 reactions never count. Left out, as on the other tabs: a channel the
-caller can no longer read and a channel, space or thread they muted. A
-deleted message has no reactions left to list. Nothing on it moves a
-badge, a marker or push, and a reaction from someone the caller blocked
-is listed, as the timeline shows it: hiding a blocked person is the
-app's ([permissions.md](permissions.md#blocks)).
+caller can no longer read and a channel, space or thread they muted.
+Someone the caller blocked is left out as Activity leaves them out:
+their reactions count for nothing (no card, reactor or entry of
+theirs), and a direct message they are in, hidden from the caller's
+list, has no cards. Unblocking brings them back, since nothing was
+deleted. A deleted message has no reactions left to list. Nothing on
+it moves a badge, a marker or push.
 
 **Mark all read** takes a tab, and on For you a section (direct
 messages, or mentions and replies). Like every read, only the app may

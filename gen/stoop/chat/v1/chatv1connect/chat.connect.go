@@ -521,8 +521,9 @@ type ChatServiceClient interface {
 	// ListReactionCards returns the Activity sidebar's Reactions tab: the
 	// caller's messages that others reacted to in the last 30 days, at most
 	// 50, newest reaction first. It keeps no read state and leaves out the
-	// caller's own reactions, deleted messages, muted places and channels
-	// the caller can no longer read.
+	// caller's own reactions, reactions by people the caller blocked,
+	// deleted messages, muted places and channels the caller can no longer
+	// read.
 	ListReactionCards(context.Context, *connect.Request[v1.ListReactionCardsRequest]) (*connect.Response[v1.ListReactionCardsResponse], error)
 	// MarkActivityRead marks the given activity items read, or all of them,
 	// or all of one Activity tab or section, or whole cards, and returns
@@ -1858,8 +1859,9 @@ type ChatServiceHandler interface {
 	// ListReactionCards returns the Activity sidebar's Reactions tab: the
 	// caller's messages that others reacted to in the last 30 days, at most
 	// 50, newest reaction first. It keeps no read state and leaves out the
-	// caller's own reactions, deleted messages, muted places and channels
-	// the caller can no longer read.
+	// caller's own reactions, reactions by people the caller blocked,
+	// deleted messages, muted places and channels the caller can no longer
+	// read.
 	ListReactionCards(context.Context, *connect.Request[v1.ListReactionCardsRequest]) (*connect.Response[v1.ListReactionCardsResponse], error)
 	// MarkActivityRead marks the given activity items read, or all of them,
 	// or all of one Activity tab or section, or whole cards, and returns

@@ -587,14 +587,15 @@ type ReactionCard struct {
 	ThreadRootId string `protobuf:"bytes,4,opt,name=thread_root_id,json=threadRootId,proto3" json:"thread_root_id,omitempty"`
 	// A short excerpt of the caller's message, as ActivityItem.preview.
 	Preview string `protobuf:"bytes,5,opt,name=preview,proto3" json:"preview,omitempty"`
-	// Every reaction on the message by someone other than the caller, one
-	// entry per emoji, the most-used first (ties: the most recently added
-	// first). Each entry's user_ids leave the caller out.
+	// Every reaction on the message by someone other than the caller or a
+	// person they blocked, one entry per emoji, the most-used first (ties:
+	// the most recently added first). Each entry's user_ids leave them out.
 	Reactions []*Reaction `protobuf:"bytes,6,rep,name=reactions,proto3" json:"reactions,omitempty"`
 	// The people who reacted, newest reaction first, at most 3: reactors[0]
 	// is the card's avatar, the first two are named.
 	Reactors []*MessageAuthor `protobuf:"bytes,7,rep,name=reactors,proto3" json:"reactors,omitempty"`
-	// How many different people reacted, the caller left out.
+	// How many different people reacted, the caller and anyone they
+	// blocked left out.
 	ReactorCount int32 `protobuf:"varint,8,opt,name=reactor_count,json=reactorCount,proto3" json:"reactor_count,omitempty"`
 	// When the newest of those reactions was added: the card's time.
 	LatestAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`

@@ -269,9 +269,9 @@ export type ReactionCard = Message<"stoop.chat.v1.ReactionCard"> & {
   preview: string;
 
   /**
-   * Every reaction on the message by someone other than the caller, one
-   * entry per emoji, the most-used first (ties: the most recently added
-   * first). Each entry's user_ids leave the caller out.
+   * Every reaction on the message by someone other than the caller or a
+   * person they blocked, one entry per emoji, the most-used first (ties:
+   * the most recently added first). Each entry's user_ids leave them out.
    *
    * @generated from field: repeated stoop.chat.v1.Reaction reactions = 6;
    */
@@ -286,7 +286,8 @@ export type ReactionCard = Message<"stoop.chat.v1.ReactionCard"> & {
   reactors: MessageAuthor[];
 
   /**
-   * How many different people reacted, the caller left out.
+   * How many different people reacted, the caller and anyone they
+   * blocked left out.
    *
    * @generated from field: int32 reactor_count = 8;
    */

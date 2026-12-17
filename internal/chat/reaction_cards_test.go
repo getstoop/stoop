@@ -268,3 +268,48 @@ func TestReactionCardsToken(t *testing.T) {
 		}
 	}
 }
+
+// Someone ada blocked counts for nothing, as in Activity: not in a
+// card's reactions, reactors or count, and a card only they reacted to
+// is gone, with any card in a conversation they are in, even one
+// someone else reacted to. Unblocking
+// brings it all back.
+func TestReactionCardsLeaveOutBlocked(t *testing.T) {
+	fixture := newCardsFixture(t)
+	both := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "porch light"})
+	onlyBea := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "ladder"})
+	inDM := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst"})
+	fixture.react(fixture.bea, inDM, "👍")
+	group := openDM(t, fixture.svc, fixture.ada, fixture.beaID, fixture.caseyID).Channel.Id
+	inGroup := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: group, Content: "all three"})
+	fixture.react(fixture.casey, inGroup, "👀")
+	fixture.react(fixture.casey, both, "🔥")
+	fixture.react(fixture.bea, onlyBea, "👍")
+	fixture.react(fixture.bea, both, "👍")
+	fixture.react(fixture.bea, both, "🔥")
+	card := fixture.expectReactionCards(both, onlyBea, inGroup, inDM)[0]
+	if card.ReactorCount != 2 || groupsOf(card) != "🔥:2 👍:1" || card.Reactors[0].Id != fixture.beaID {
+		t.Fatalf("before the block: %d reactors, %q", card.ReactorCount, groupsOf(card))
+	}
+
+	if _, err := fixture.svc.BlockUser(fixture.ada, connect.NewRequest(&chatv1.BlockUserRequest{UserId: fixture.beaID})); err != nil {
+		t.Fatal(err)
+	}
+	card = fixture.expectReactionCards(both)[0]
+	if card.ReactorCount != 1 || len(card.Reactors) != 1 || card.Reactors[0].Id != fixture.caseyID || groupsOf(card) != "🔥:1" {
+		t.Errorf("after the block: %d reactors, %q", card.ReactorCount, groupsOf(card))
+	}
+	if got := strings.Join(card.Reactions[0].UserIds, " "); got != fixture.caseyID {
+		t.Errorf("🔥 people = %q, want casey alone", got)
+	}
+	// Bea's later reactions on both moved nothing: casey's is its time.
+	fixture.reactedAt(both, fixture.caseyID, time.Now().Add(-time.Hour))
+	if got := fixture.expectReactionCards(both)[0].LatestAt.AsTime(); time.Since(got) < 59*time.Minute {
+		t.Errorf("latest_at = %v, want casey's reaction", got)
+	}
+
+	if _, err := fixture.svc.UnblockUser(fixture.ada, connect.NewRequest(&chatv1.UnblockUserRequest{UserId: fixture.beaID})); err != nil {
+		t.Fatal(err)
+	}
+	fixture.expectReactionCards(both, onlyBea, inGroup, inDM)
+}
