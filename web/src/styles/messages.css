@@ -245,7 +245,7 @@
   white-space: nowrap;
   font: inherit;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--text);
   background: none;
   border: none;
   padding: 0;

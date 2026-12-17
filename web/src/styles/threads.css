@@ -49,7 +49,7 @@
 }
 
 /* The root whose thread is in the side panel: a neutral step up, so the
-   accent marks inside it (name, mentions, links, reactions) stand alone. */
+   accent marks inside it (mentions, links, reactions) stand alone. */
 .message.thread-open {
   background: var(--raised);
 }
