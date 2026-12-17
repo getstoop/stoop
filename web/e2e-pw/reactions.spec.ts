@@ -64,15 +64,15 @@ test("reacting to a message", async ({ browser }) => {
     /mine/,
   );
 
-  // A sees it live with B's name in the tooltip, not highlighted.
+  // A sees it live with B's name in its label, not highlighted.
   await expect(chips(A), "A sees the chip live").toHaveCount(1);
   await expect(count(A, "👍"), "A sees count 1").toHaveText("1");
   await expect(
     chip(A, "👍"),
     "not highlighted for A, who hasn't reacted",
   ).not.toHaveClass(/mine/);
-  await expect(chip(A, "👍"), "tooltip names B").toHaveAttribute(
-    "title",
+  await expect(chip(A, "👍"), "label names B").toHaveAttribute(
+    "aria-label",
     new RegExp(`bea${suffix}`),
   );
 
@@ -80,12 +80,12 @@ test("reacting to a message", async ({ browser }) => {
   await chip(A, "👍").click();
   await expect(count(A, "👍"), "A's click makes it 2").toHaveText("2");
   await expect(chip(A, "👍"), "and highlighted for A").toHaveClass(/mine/);
-  await expect(chip(A, "👍"), "tooltip still names B").toHaveAttribute(
-    "title",
+  await expect(chip(A, "👍"), "label still names B").toHaveAttribute(
+    "aria-label",
     new RegExp(`bea${suffix}`),
   );
-  await expect(chip(A, "👍"), "tooltip names A too").toHaveAttribute(
-    "title",
+  await expect(chip(A, "👍"), "label names A too").toHaveAttribute(
+    "aria-label",
     new RegExp(`ada${suffix}`),
   );
   await expect(count(B, "👍"), "B sees 2").toHaveText("2");
