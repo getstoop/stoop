@@ -20,8 +20,8 @@ import (
 // its channel. author_id is who did it, data holds the kind's own values
 // as JSON, and the clients write every word from the event on the wire.
 // A poll and its closing row are system messages too (polls.go), and so
-// are a delivered reminder (reminders.go) and an event's card and the
-// lines about it (scheduled_events.go).
+// are a delivered reminder (reminders.go), an event's card and the lines
+// about it (scheduled_events.go), and a new member's welcome (invites.go).
 
 // The messages.kind values. 0 is a message someone wrote; a stored number
 // never changes meaning.
@@ -38,6 +38,7 @@ const (
 	kindScheduledEvent    int16 = 10
 	kindEventStarted      int16 = 11
 	kindEventChanged      int16 = 12
+	kindMemberWelcomed    int16 = 13
 )
 
 // systemKind is what the server knows about one kind.
@@ -68,6 +69,7 @@ var systemKinds = map[int16]systemKind{
 	kindScheduledEvent:    {pinnable: true, authorDeletes: true, decode: decodeEvent[scheduledEvent]},
 	kindEventStarted:      {decode: decodeEvent[eventStarted]},
 	kindEventChanged:      {decode: decodeEvent[eventChanged]},
+	kindMemberWelcomed:    {quiet: true, decode: decodeEvent[memberWelcomed]},
 }
 
 // systemEvent is one kind's event. Its JSON form is the row's data.
@@ -148,6 +150,15 @@ type memberLeft struct{ bareEvent }
 func (memberLeft) kind() int16 { return kindMemberLeft }
 func (memberLeft) proto(map[string]*chatv1.MessageAuthor) *chatv1.SystemEvent {
 	return &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_MemberLeft{MemberLeft: &chatv1.MemberLeft{}}}
+}
+
+// memberWelcomed: the author joined the space through an invite, and
+// this is its landing channel greeting them (joinWithCode, invites.go).
+type memberWelcomed struct{ bareEvent }
+
+func (memberWelcomed) kind() int16 { return kindMemberWelcomed }
+func (memberWelcomed) proto(map[string]*chatv1.MessageAuthor) *chatv1.SystemEvent {
+	return &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_MemberWelcomed{MemberWelcomed: &chatv1.MemberWelcomed{}}}
 }
 
 type channelRenamed struct {

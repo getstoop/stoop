@@ -417,16 +417,17 @@ type SchemaFloor struct {
 }
 
 type Space struct {
-	ID               string
-	Name             string
-	OwnerID          string
-	CreatedAt        time.Time
-	MembersCanInvite bool
-	IconFileID       *string
-	Description      string
-	Welcome          string
-	DefaultChannelID *string
-	VoiceEnabled     bool
+	ID                string
+	Name              string
+	OwnerID           string
+	CreatedAt         time.Time
+	MembersCanInvite  bool
+	IconFileID        *string
+	Description       string
+	Welcome           string
+	DefaultChannelID  *string
+	VoiceEnabled      bool
+	WelcomeNewMembers bool
 }
 
 type SpaceBan struct {

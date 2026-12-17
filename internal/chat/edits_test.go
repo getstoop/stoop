@@ -16,6 +16,7 @@ func TestEditAndDelete(t *testing.T) {
 	cal := newUser(t, pool, "cal", authctx.RoleMember)
 	sp, _ := svc.CreateSpace(owner, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
 	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
+	noWelcome(t, svc, owner, spaceID)
 	inv, _ := svc.CreateInvite(owner, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: spaceID}))
 	if _, err := svc.JoinSpace(bea, connect.NewRequest(&chatv1.JoinSpaceRequest{Code: inv.Msg.Invite.Code})); err != nil {
 		t.Fatal(err)

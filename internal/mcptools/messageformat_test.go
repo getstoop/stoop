@@ -22,6 +22,8 @@ func TestMessageBlockSystemKinds(t *testing.T) {
 			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  added Bob (@bob), Helper (@helper) [bot]"},
 		{"left", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_MemberLeft{MemberLeft: &chatv1.MemberLeft{}}}, "",
 			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  left or was removed"},
+		{"welcomed", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_MemberWelcomed{MemberWelcomed: &chatv1.MemberWelcomed{}}}, "",
+			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  Welcome, Ada Quill (@ada)!"},
 		{"renamed", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_ChannelRenamed{ChannelRenamed: &chatv1.ChannelRenamed{OldName: "misc", NewName: "general"}}}, "",
 			"- Ada Quill (@ada) · id: m1 · 2026-12-01T10:00:00Z · system\n  renamed the channel from #misc to #general"},
 		{"topic cleared", &chatv1.SystemEvent{Kind: &chatv1.SystemEvent_TopicChanged{TopicChanged: &chatv1.TopicChanged{}}}, "",

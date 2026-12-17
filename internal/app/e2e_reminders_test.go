@@ -62,6 +62,7 @@ func TestE2EReminderRequests(t *testing.T) {
 	casey := site.person("casey")
 	ada := site.person("ada")
 	spaceID, general := site.space(casey, "The Stoop")
+	site.noWelcome(casey, spaceID)
 	site.join(ada, site.invite(casey, spaceID))
 	undo := func(token, id string) reply {
 		return site.rpc(token, chatService+"DeleteReminder", map[string]any{"id": id})
@@ -152,6 +153,7 @@ func TestE2EReminderIsDeliveredByTheJob(t *testing.T) {
 	ada := site.person("ada")
 	bea := site.person("bea")
 	spaceID, general := site.space(casey, "The Stoop")
+	site.noWelcome(casey, spaceID)
 	code := site.invite(casey, spaceID)
 	site.join(ada, code)
 	site.join(bea, code)

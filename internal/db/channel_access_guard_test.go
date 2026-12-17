@@ -17,6 +17,7 @@ var channelReadsWithoutTheView = map[string]string{
 	"LockChannel":                "a row lock inside DeleteChannel and the message deletes, after their permission checks (internal/chat/seq.go)",
 	"LockChannelKeyShare":        "a row lock against a delete on an event's voice room, inside CreateEvent and UpdateEvent after eventRoom's access check (internal/chat/seq.go)",
 	"LockChannelNoKey":           "LockChannel's row lock in a mode foreign-key checks pass, inside membership changes after their checks (internal/chat/seq.go)",
+	"LockWelcomeChannel":         "a row lock inside an invite join, on a public text channel of the space being joined (internal/chat/invites.go)",
 	"ShareChannel":               "a shared row lock inside MarkChannelRead and MarkThreadRead, after accessChannel",
 	"CountPublicChannelsInSpace": "counts the channels everyone sees, for the last-channel rule",
 	"ListChannelIDsByKind":       "a space's voice rooms to clear on a kick; ids only, never returned to a client",

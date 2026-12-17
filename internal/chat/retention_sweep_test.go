@@ -30,6 +30,7 @@ func TestMessageRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
+	noWelcome(t, svc, casey, spaceID)
 	inv, err := svc.CreateInvite(casey, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: spaceID}))
 	if err != nil {
 		t.Fatal(err)

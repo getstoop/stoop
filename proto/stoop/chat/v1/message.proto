@@ -175,6 +175,7 @@ message SystemEvent {
     ScheduledEvent scheduled_event = 10;
     EventStarted event_started = 11;
     EventChanged event_changed = 12;
+    MemberWelcomed member_welcomed = 13;
   }
 }
 
@@ -186,6 +187,11 @@ message MembersAdded {
 
 // MemberLeft: the author left the channel or was removed from it.
 message MemberLeft {}
+
+// MemberWelcomed: the author joined the space through an invite and this
+// is the space's landing channel greeting them. Quiet. Posted only while
+// Space.welcome_new_members is on.
+message MemberWelcomed {}
 
 message ChannelRenamed {
   string old_name = 1;

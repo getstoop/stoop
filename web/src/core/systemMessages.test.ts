@@ -118,6 +118,20 @@ describe("systemLine", () => {
     });
   });
 
+  it("welcomes a new member by name, the name a person part", () => {
+    const message = row({ case: "memberWelcomed", value: {} });
+    expect(said(message)).toEqual({
+      glyph: "arrow-in",
+      text: "Welcome, Maya Okafor!",
+    });
+    expect(systemLine(message)?.parts).toEqual([
+      { kind: "text", text: "Welcome, " },
+      { kind: "person", person: message.author },
+      { kind: "text", text: "!" },
+    ]);
+    expect(systemLine(message, true)?.fold).toBeUndefined();
+  });
+
   it("says a rename, the new name the current one", () => {
     const message = row({
       case: "channelRenamed",

@@ -1766,9 +1766,11 @@ their transaction, for people and bots alike: a request in flight when
 the policy changes was allowed when it was made. An event's start line, posted
 later with no caller, asks the bot's recorded token ([Events](#events)).
 Nothing else a caller does writes a row into a channel that can be an
-announcement channel: the people rows of a private channel are in
-private channels, which never are, and a delete or a dismissed preview
-writes no new row.
+announcement channel, but for the welcome an invite join records
+([System messages](#system-messages) → Welcomes), which is the
+server's and goes in whatever the policy: the people rows of a private
+channel are in private channels, which never are, and a delete or a
+dismissed preview writes no new row.
 It stays out of `writableChannel` because reactions go through that too.
 
 Voice channels and DMs are always `everyone`.
@@ -1782,8 +1784,9 @@ announcement mode switched. It is a message row so that paging, the
 channel log, live delivery and retention carry it with no second stream
 to merge. `UpdateChannel` records the three channel changes, a private
 channel's membership calls record who was added and who left, every way
-of leaving a space records "left" in its private channels, and `pin`
-records a pin. A [poll](#polls), its closing row, a delivered
+of leaving a space records "left" in its private channels, `pin`
+records a pin, and joining a space through an invite records a welcome
+in its landing channel. A [poll](#polls), its closing row, a delivered
 [reminder](#reminders) and an [event](#events)'s card and the two lines
 about it are system messages too, and the kinds that differ from the
 rest: they carry words someone wrote and they are not quiet.
@@ -1802,6 +1805,7 @@ rest: they carry words someone wrote and they are not quiet.
 | 10 | `scheduled_event` | an [event](#events)'s card | no | yes | yes | the title |
 | 11 | `event_started` | an event reaching its start | no | no | no | the title |
 | 12 | `event_changed` | an event moved, its place changed, or cancelled | no | no | no | the title |
+| 13 | `member_welcomed` | someone joined the space through an invite | yes | no | no | empty |
 
 - **The row.** `kind` is 0 for a message someone wrote and the kind's
   number otherwise; `data` is the kind's own values as JSON (user ids,
@@ -1818,7 +1822,7 @@ rest: they carry words someone wrote and they are not quiet.
 - **Quiet.** `quiet` says the row marks nothing unread. It is written
   once at insert, from the kind, and stored so that SQL and both clients
   filter on it without knowing the list of kinds; a row keeps the
-  behaviour it was written with. The six kinds that record housekeeping
+  behaviour it was written with. The seven kinds that record housekeeping
   are quiet; the two [poll](#polls) kinds, a
   [reminder](#reminders) and the three [event](#events) kinds are not,
   and count as a message does. A quiet row is
@@ -2016,6 +2020,25 @@ rest: they carry words someone wrote and they are not quiet.
   a private channel, a group save), since the delete's cascade takes
   them in its own order; and a ban whose removal is the one that fails, which leaves the
   person banned but still a member until the ban is made again.
+- **Welcomes** (`joinWithCode`, `invites.go`). Joining a space through
+  an invite, `JoinSpace` with a code or signing up with one
+  (`RedeemInvite`), records a `member_welcomed` row by the new member,
+  which the clients read as "Welcome, Name!". It goes in the space's
+  landing channel: `default_channel_id` while that is a public text
+  channel, otherwise the first public text channel in the order the
+  clients list them (position, then age), as `landingChannel` in
+  `web/src/api/channels.ts` picks it for someone who can see only public
+  channels. A space with `welcome_new_members` off (`UpdateSpace`,
+  under `space.manage`; on by default) or with no such channel records
+  nothing. The join's transaction holds that channel first
+  (`LockWelcomeChannel`, `FOR NO KEY UPDATE`), before the invite and
+  the membership rows; following the link again as a member, and the
+  second of two joins at once that finds the membership already there,
+  record nothing, and neither does the server admin's invite-free join
+  (`joinAsInstanceAdmin`). After the commit `member_joined` goes out,
+  then the row's `message_created`, to the space. The row is quiet, so
+  it marks nothing unread and alerts nobody, and the channel's post
+  policy does not apply: an announcement channel takes it too.
 - **Pins** (`pin`, `pins.go`). One transaction stamps the pinned message
   (its seq, the first statement, takes the channel row), creates the pin
   and records a row by the

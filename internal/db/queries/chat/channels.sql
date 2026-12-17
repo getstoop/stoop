@@ -73,6 +73,22 @@ SELECT id FROM channels WHERE id = $1 FOR UPDATE;
 -- name: LockChannelNoKey :one
 SELECT id FROM channels WHERE id = $1 FOR NO KEY UPDATE;
 
+-- LockWelcomeChannel is the channel a space welcomes someone joining
+-- through an invite in, held as LockChannelNoKey holds one: the landing
+-- channel (default_channel_id) while it is a public text channel, else
+-- the first public text channel in the order the clients list them
+-- (position, then age). No row when the space has welcoming off or no
+-- such channel. Only the channel row is locked, not the space's.
+-- name: LockWelcomeChannel :one
+SELECT c.* FROM channels c
+JOIN spaces s ON s.id = c.space_id
+WHERE s.id = sqlc.arg(space_id)::uuid
+  AND s.welcome_new_members
+  AND c.kind = 1 AND NOT c.private
+ORDER BY c.id IS NOT DISTINCT FROM s.default_channel_id DESC, c.position, c.created_at
+LIMIT 1
+FOR NO KEY UPDATE OF c;
+
 -- LockChannelKeyShare holds a channel's row against a delete alone, as a
 -- foreign-key check on a row pointing at it does: an event takes its
 -- voice room this way, in id order with its own channel (seq.go).

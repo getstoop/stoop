@@ -333,6 +333,9 @@ func (s *Service) RedeemInvite(ctx context.Context, code, userID string) (string
 }
 
 // joinWithCode is the shared redemption path for JoinSpace and RedeemInvite.
+// A new membership is greeted with a quiet memberWelcomed line in the
+// landing channel while the space has welcome_new_members on; someone
+// already in, or who got in a moment before (the race below), is not.
 func (s *Service) joinWithCode(ctx context.Context, userID, rawCode string) (dbgen.Space, Role, error) {
 	code := strings.TrimSpace(rawCode)
 	if code == "" {
@@ -373,7 +376,22 @@ func (s *Service) joinWithCode(ctx context.Context, userID, rawCode string) (dbg
 		return dbgen.Space{}, "", err
 	}
 
+	var (
+		welcomeChannel dbgen.Channel
+		welcomed       string
+	)
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
+		welcomed = ""
+		// The welcome line goes in the landing channel, held first: the
+		// channel row comes before any other row the transaction writes
+		// (seq.go). No row: the space has welcoming off, or no public
+		// text channel to say it in.
+		channel, err := qtx.LockWelcomeChannel(ctx, space.ID)
+		welcoming := err == nil
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("lock welcome channel: %w", err)
+		}
+		welcomeChannel = channel
 		if _, err := qtx.ConsumeInvite(ctx, code); err != nil {
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return fmt.Errorf("consume invite: %w", err)
@@ -403,7 +421,12 @@ func (s *Service) joinWithCode(ctx context.Context, userID, rawCode string) (dbg
 		}); err != nil {
 			return fmt.Errorf("record invite use: %w", err)
 		}
-		return nil
+		if !welcoming {
+			return nil
+		}
+		row, err := recordEvent(ctx, qtx, welcomeChannel, userID, memberWelcomed{})
+		welcomed = row.ID
+		return err
 	})
 	if errors.Is(err, errAlreadyMember) {
 		member, err := s.actorForUser(ctx, space.ID, userID, authctx.IsAdmin(ctx) && authctx.UserID(ctx) == userID)
@@ -417,6 +440,9 @@ func (s *Service) joinWithCode(ctx context.Context, userID, rawCode string) (dbg
 	}
 
 	s.publishSpaceJoined(userID, space, memberActor(granted, authctx.IsAdmin(ctx)))
+	if event := s.systemMessageEvent(ctx, welcomeChannel, welcomed); event != nil {
+		s.publishChannel(ctx, welcomeChannel, event)
+	}
 	return space, granted, nil
 }
 
@@ -443,6 +469,8 @@ func (s *Service) roleGrantedBy(ctx context.Context, invite dbgen.Invite) (Role,
 // joinAsInstanceAdmin is the invite-free join available to the server
 // operator. They enter as a plain member: their admin powers come from the
 // instance role, so demoting them later leaves an ordinary membership.
+// Nobody is welcomed: the operator dropping in to look after a space is
+// not someone the space invited.
 func (s *Service) joinAsInstanceAdmin(ctx context.Context, userID, spaceID string) (*connect.Response[chatv1.JoinSpaceResponse], error) {
 	if !authctx.Allows(ctx, authctx.SpacesJoinAny) {
 		return nil, connect.NewError(connect.CodePermissionDenied,
