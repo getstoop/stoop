@@ -303,18 +303,24 @@ test("mentions notify, badge and read", async ({ browser }) => {
     A.locator(".space-rail-list .pill-badge"),
     "and the space badge, which counted the mention it read",
   ).toHaveCount(0);
+  // Checked from Activity: opening the space opens #general, which a
+  // page with attention reads.
+  await expect(
+    A.locator(".space-rail-list .pill-dot"),
+    "but the space is still unread: the marker did not move",
+  ).toHaveCount(1);
   await A.locator(".space-rail-list a.space-pill").click();
   await expect(
     channelLink(A, "general").locator(".channel-badge"),
     "#general has no badge",
   ).toHaveCount(0);
-  await expect(
-    channelLink(A, "general"),
-    "but is still unread: its marker did not move",
-  ).toHaveClass(/unread/);
   await focus(A);
   await channelLink(A, "general").click();
   await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+  await expect(
+    A.locator(".space-rail-list .pill-dot"),
+    "and opening it reads it",
+  ).toHaveCount(0);
 
   // More mentions than the feed's first page holds. The badge is the
   // server's count of A's unread mentions and replies, so sixty
