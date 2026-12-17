@@ -22,6 +22,10 @@ export type RichRun = {
   fill?: string;
   fillId?: number;
   fillPad?: number;
+  // A ring inside the fill's edge, this many points wide: the reader's
+  // own mention.
+  fillBorder?: string;
+  fillBorderWidth?: number;
   // A drawn mark in place of the run's words, in the run's colour and at
   // its size: the person or group after a mention's handle, as web's
   // pill has (messages.css). Its text is a placeholder the views replace.

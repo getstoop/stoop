@@ -37,13 +37,20 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
   // How far outside a character a tap still counts: past the widest pad.
   private val slop: Float
   private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+  private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
   // Scratch for segments(), on the view's thread only.
   private val selection = Path()
   private val region = Region()
   private val clip = Region()
   private val piece = Rect()
 
-  private data class BoxKey(val id: Int, val color: Int, val pad: Float)
+  private data class BoxKey(
+    val id: Int,
+    val color: Int,
+    val pad: Float,
+    val border: Int? = null,
+    val borderWidth: Float = 0f,
+  )
 
   init {
     val textColor = doc.textColor?.let { ColorCompat.toArgb(it) } ?: Color.BLACK
@@ -64,7 +71,7 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
     fun closeFill() {
       fill?.let {
         pad(it.pad)
-        boxes.add(Box(fillStart, text.length, it.color, false))
+        boxes.add(Box(fillStart, text.length, it.color, false, it.border, it.borderWidth))
       }
       fill = null
     }
@@ -85,7 +92,13 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
       }
       val fillPad = run.fillPad ?: 4.0
       val fillKey = run.fillId?.let { id ->
-        run.fill?.let { BoxKey(id, ColorCompat.toArgb(it), fillPad.toFloat() * density) }
+        run.fill?.let {
+          BoxKey(
+            id, ColorCompat.toArgb(it), fillPad.toFloat() * density,
+            run.fillBorder?.let { border -> ColorCompat.toArgb(border) },
+            (run.fillBorderWidth ?: 0.0).toFloat() * density,
+          )
+        }
       }
       if (spoilerKey != spoiler) {
         closeSpoiler()
@@ -189,6 +202,16 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
         fillPaint.color = box.color
         for (rect in boxRects(box.start, box.end)) {
           canvas.drawRoundRect(rect, radius, radius, fillPaint)
+          // The ring sits inside the box, as web's inset shadow does.
+          val border = box.border
+          if (border != null && box.borderWidth > 0f) {
+            val inset = box.borderWidth / 2
+            ringPaint.color = border
+            ringPaint.strokeWidth = box.borderWidth
+            rect.inset(inset, inset)
+            val r = max(0f, radius - inset)
+            canvas.drawRoundRect(rect, r, r, ringPaint)
+          }
         }
       }
     }

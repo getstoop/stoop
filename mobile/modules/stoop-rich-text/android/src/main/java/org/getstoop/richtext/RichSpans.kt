@@ -195,8 +195,16 @@ internal class LinkMark(val id: Int, val url: String)
 
 internal class CoveredMark(val id: Int)
 
-// A rounded box behind [start, end), its pads included.
-internal class Box(val start: Int, val end: Int, val color: Int, val spoiler: Boolean)
+// A rounded box behind [start, end), its pads included, ringed inside its
+// edge when border is set (borderWidth in px).
+internal class Box(
+  val start: Int,
+  val end: Int,
+  val color: Int,
+  val spoiler: Boolean,
+  val border: Int? = null,
+  val borderWidth: Float = 0f,
+)
 
 // A link or channel pill's words, for its screen reader element.
 internal class LinkInfo(val id: Int, val url: String, val hidden: Boolean, val start: Int) {

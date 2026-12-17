@@ -36,13 +36,14 @@
 
   --md-link-color: var(--accent);
 
-  /* The mention pill (messages.css); me: one naming the reader. */
+  /* The mention pill (mentions.css); me: one naming the reader, the
+     same pill ringed in the accent. */
   --md-mention-bg: var(--accent-soft);
   --md-mention-color: var(--accent);
   --md-mention-pad-x: 4px;
   --md-mention-weight: 600;
-  --md-mention-me-bg: var(--accent);
-  --md-mention-me-color: var(--on-accent);
+  --md-mention-me-border: var(--accent);
+  --md-mention-me-border-width: 1px;
 
   /* Emoji among words (messages.css), and a message that is only emoji,
      against the text size. */

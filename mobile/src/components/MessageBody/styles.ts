@@ -42,9 +42,9 @@ export function makeStyles(theme: Theme) {
       backgroundColor: theme[markdown.mentionBg],
       fontWeight: markdown.mentionWeight,
     },
-    mentionMe: {
-      color: theme[markdown.mentionMeColor],
-      backgroundColor: theme[markdown.mentionMeBg],
+    // A person's or group's mention: the accent words alone.
+    bare: {
+      backgroundColor: "transparent",
     },
     covered: {
       color: "transparent",

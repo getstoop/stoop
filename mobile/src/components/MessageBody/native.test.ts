@@ -156,28 +156,31 @@ describe("buildDoc: spoilers", () => {
 });
 
 describe("buildDoc: pills", () => {
-  it("draws a person mention as a pill, the reader's own filled", () => {
+  it("draws someone else's mention as accent words, the reader's own ringed", () => {
     const { doc } = build(`<@u:${DEE}:dee> and <@u:${ME}:ada>`);
     const dee = runWith(doc, "@dee");
-    expect(dee.fill).toBe(theme[markdown.mentionBg]);
+    expect(dee.fill).toBeUndefined();
     expect(dee.color).toBe(theme[markdown.mentionColor]);
     expect(dee.weight).toBe(markdown.mentionWeight);
     expect(dee.link).toBeUndefined();
     const me = runWith(doc, "@ada");
-    expect(me.fill).toBe(theme[markdown.mentionMeBg]);
-    expect(me.color).toBe(theme[markdown.mentionMeColor]);
-    expect(me.fillId).not.toBe(dee.fillId);
+    expect(me.fill).toBe("transparent");
+    expect(me.color).toBe(theme[markdown.mentionColor]);
+    expect(me.fillBorder).toBe(theme[markdown.mentionMeBorder]);
+    expect(me.fillBorderWidth).toBe(markdown.mentionMeBorderWidth);
+    expect(dee.fillBorder).toBeUndefined();
   });
 
-  it("ends a mention's pill with its glyph, a person's or a group's", () => {
-    const { doc } = build(`<@u:${DEE}:dee> and <@g:${DEE}:crew>`);
+  it("ends a mention with its glyph, a person's or a group's", () => {
+    const { doc } = build(`<@u:${ME}:ada> and <@g:${DEE}:crew>`);
     const glyphs = doc.runs.filter((run) => run.glyph);
     expect(glyphs.map((run) => run.glyph)).toEqual(["person", "group"]);
-    const dee = runWith(doc, "@dee");
-    expect(doc.runs[doc.runs.indexOf(dee) + 1]).toBe(glyphs[0]);
-    expect(glyphs[0].fillId).toBe(dee.fillId);
-    expect(glyphs[0].color).toBe(dee.color);
-    expect(glyphs[1].fillId).toBe(runWith(doc, "@crew").fillId);
+    const ada = runWith(doc, "@ada");
+    expect(doc.runs[doc.runs.indexOf(ada) + 1]).toBe(glyphs[0]);
+    expect(glyphs[0].fillId).toBe(ada.fillId);
+    expect(glyphs[0].color).toBe(ada.color);
+    expect(glyphs[1].fill).toBeUndefined();
+    expect(glyphs[1].color).toBe(runWith(doc, "@crew").color);
   });
 
   it("keeps a mention's glyph out of the words a screen reader is given", () => {
@@ -195,7 +198,7 @@ describe("buildDoc: pills", () => {
     expect(runWith(build("for @here").doc, "@here").fill).toBeUndefined();
     const carried = runWith(build("for @here", { mentionsHere: true }).doc, "@here");
     expect(carried.text).toBe("@here");
-    expect(carried.fill).toBe(theme[markdown.mentionMeBg]);
+    expect(carried.fillBorder).toBe(theme[markdown.mentionMeBorder]);
   });
 
   it("gives inline code its own box", () => {
@@ -396,9 +399,9 @@ describe("firstCovered", () => {
 
 describe("buildDoc: padding", () => {
   it("pads each box by its own value", () => {
-    const { doc } = build(`\`code\` <@u:${DEE}:dee>`);
+    const { doc } = build(`\`code\` <@u:${ME}:ada>`);
     expect(runWith(doc, "code").fillPad).toBe(markdown.codePadX);
-    expect(runWith(doc, "@dee").fillPad).toBe(markdown.mentionPadX);
+    expect(runWith(doc, "@ada").fillPad).toBe(markdown.mentionPadX);
     expect(doc.spoilerPad).toBe(markdown.spoilerPadX);
   });
 });
@@ -445,10 +448,10 @@ describe("buildDoc: a reminder's text", () => {
     }).doc;
   const text = `<@u:${DEE}:dee> and <@u:${ME}:maya>: *pizza* at https://example.com in <#${RANDOM}:random> @channel`;
 
-  it("draws a token as a message's mention, the reader's own filled", () => {
+  it("draws a token as a message's mention, the reader's own ringed", () => {
     const doc = reminder(text);
-    expect(runWith(doc, "@dee").fill).toBe(theme[markdown.mentionBg]);
-    expect(runWith(doc, "@maya").fill).toBe(theme[markdown.mentionMeBg]);
+    expect(runWith(doc, "@dee").fill).toBeUndefined();
+    expect(runWith(doc, "@maya").fillBorder).toBe(theme[markdown.mentionMeBorder]);
     const channel = runWith(doc, "#random");
     expect(channel.fill).toBe(theme[markdown.mentionBg]);
     expect(channel.link).toBe(`channel:${RANDOM}`);
@@ -465,8 +468,8 @@ describe("buildDoc: a reminder's text", () => {
 
   it("marks @channel only when the row carried it", () => {
     expect(runWith(reminder(text), "@channel").fill).toBeUndefined();
-    expect(runWith(reminder(text, { mentionsEntireChannel: true }), "@channel").fill).toBe(
-      theme[markdown.mentionMeBg],
+    expect(runWith(reminder(text, { mentionsEntireChannel: true }), "@channel").fillBorder).toBe(
+      theme[markdown.mentionMeBorder],
     );
   });
 

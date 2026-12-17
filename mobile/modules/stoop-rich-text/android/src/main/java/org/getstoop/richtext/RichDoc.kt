@@ -30,6 +30,9 @@ class RichRun : Record {
   @Field val fill: Color? = null
   @Field val fillId: Int? = null
   @Field val fillPad: Double? = null
+  // A ring inside the fill's edge, fillBorderWidth dp wide.
+  @Field val fillBorder: Color? = null
+  @Field val fillBorderWidth: Double? = null
 
   // A drawn mark in place of the run's words ("person" or "group"), in
   // the run's colour and at its size: what ends a mention's pill.

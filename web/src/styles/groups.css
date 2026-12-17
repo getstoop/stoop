@@ -1,6 +1,6 @@
 /* ---- Groups, the sets of members one mention reaches at once: Space
    settings → Groups, the picker's group rows and the group card. The
-   pill's glyph is with the other pills in messages.css. ---- */
+   pill's glyph is with the other pills in mentions.css. ---- */
 
 .groups-head {
   display: flex;
