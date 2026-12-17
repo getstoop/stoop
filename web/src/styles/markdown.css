@@ -36,7 +36,7 @@
 
   --md-link-color: var(--accent);
 
-  /* The mention pill (messages.css); me: one naming the reader, the
+  /* The mention pill (mentions.css); me: one naming the reader, the
      same pill ringed in the accent. */
   --md-mention-bg: var(--accent-soft);
   --md-mention-color: var(--accent);

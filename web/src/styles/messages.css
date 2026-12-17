@@ -1,4 +1,4 @@
-/* ---- Channel view: header, the message list, rows, toolbar, replies, mentions. ---- */
+/* ---- Channel view: header, the message list, rows, toolbar, replies. Mentions are in mentions.css. ---- */
 
 .channel-view {
   flex: 1;
@@ -270,14 +270,6 @@
   overflow-wrap: break-word;
 }
 
-.mention {
-  color: var(--md-mention-color);
-  font-weight: var(--md-mention-weight);
-  background: var(--md-mention-bg);
-  border-radius: var(--radius-sm);
-  padding: 0 var(--md-mention-pad-x);
-}
-
 .message-content.emoji-only > .md-lines {
   font-size: calc(var(--md-emoji-only-scale) * 1em);
   line-height: var(--leading-tight);
@@ -293,59 +285,6 @@
 
 .emoji-only .emoji {
   font-size: inherit;
-}
-
-button.mention {
-  border: 0;
-  font: inherit;
-  font-weight: var(--md-mention-weight);
-  line-height: inherit;
-  cursor: pointer;
-}
-
-button.mention:hover {
-  text-decoration: underline;
-}
-
-/* Someone else's mention is its accent words alone; a #channel link keeps
-   the pill. */
-.mention:is(.person, .bot, .group):not(.me) {
-  background: none;
-  padding: 0;
-}
-
-/* Our own: no fill, a ring drawn inside the pill's edge, so it takes no
-   room. */
-.mention.me {
-  background: none;
-  box-shadow: inset 0 0 0 var(--md-mention-me-border-width)
-    var(--md-mention-me-border);
-}
-
-/* The person, bot or group glyph (Icons.tsx), in the pill's own colour. */
-.mention.person::after,
-.mention.bot::after,
-.mention.group::after {
-  content: "";
-  display: inline-block;
-  width: 0.85em;
-  height: 0.85em;
-  margin-left: 3px;
-  vertical-align: -0.08em;
-  background: currentColor;
-  mask: var(--mention-glyph) center / contain no-repeat;
-}
-
-.mention.person {
-  --mention-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1'/%3E%3C/svg%3E");
-}
-
-.mention.bot {
-  --mention-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Crect x='4' y='9' width='16' height='11' rx='3'/%3E%3Cpath d='M12 9V5M2 13v4M22 13v4'/%3E%3Ccircle cx='12' cy='4' r='1' fill='black'/%3E%3Ccircle cx='9' cy='14.5' r='1.2' fill='black' stroke='none'/%3E%3Ccircle cx='15' cy='14.5' r='1.2' fill='black' stroke='none'/%3E%3C/svg%3E");
-}
-
-.mention.group {
-  --mention-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
 }
 
 /* A voice channel's header: the hash is the voice glyph, and a Join

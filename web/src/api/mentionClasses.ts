@@ -7,7 +7,7 @@ import type { Member } from "../gen/stoop/chat/v1/member_pb";
 // and how it parses is shared with the app in core/mentions.ts.
 
 // A person's mention: a person or bot glyph, and the accent ring when it
-// is us (otherwise the accent words alone, messages.css).
+// is us (otherwise the accent words alone, mentions.css).
 export function mentionClass(member: Member | undefined, myUserId?: string) {
   const glyph = isBot(member?.kind) ? "bot" : "person";
   const mine = myUserId && member?.userId === myUserId ? "me" : "";
