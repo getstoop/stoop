@@ -254,7 +254,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	// be fetched arrive later as MessageUpdated.
 	if previewing {
 		if previews, err := s.linkPreviewsByMessage(ctx, []string{row.ID}); err == nil {
-			msg.LinkPreviews = previews[row.ID]
+			msg.LinkPreviews = previews[row.ID].previews
 		}
 	}
 	if isDM(channel) {
@@ -550,7 +550,8 @@ func (s *Service) hydrateMessages(ctx context.Context, spaceID string, rows []db
 		message.Event = eventProto(row.Kind, rowEvents[index], authors)
 		message.Reactions = reactions[row.ID]
 		message.Attachments = attachments[row.ID]
-		message.LinkPreviews = previews[row.ID]
+		message.LinkPreviews = previews[row.ID].previews
+		message.DismissedLinkUrls = previews[row.ID].dismissed
 		message.Pinned = pinned[row.ID]
 		message.Thread = toProtoThread(row.ThreadReplyCount, row.ThreadLastReplyAt, row.ThreadRecentAuthorIds, authors)
 		if row.InChannel && row.ThreadRootID != nil {

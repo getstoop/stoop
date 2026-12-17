@@ -509,9 +509,13 @@ type Message struct {
 	// The message a system message is about, as a reply's quote is sent:
 	// only message_id once that message is deleted, and unset once the
 	// retention sweep has removed it.
-	Reference     *ReplyRef `protobuf:"bytes,24,opt,name=reference,proto3" json:"reference,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Reference *ReplyRef `protobuf:"bytes,24,opt,name=reference,proto3" json:"reference,omitempty"`
+	// The links in content whose card someone took off this message
+	// (DismissLinkPreview), whether or not the server fetched a preview for
+	// them. A client draws no card of its own for these either.
+	DismissedLinkUrls []string `protobuf:"bytes,25,rep,name=dismissed_link_urls,json=dismissedLinkUrls,proto3" json:"dismissed_link_urls,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
@@ -708,6 +712,13 @@ func (x *Message) GetQuiet() bool {
 func (x *Message) GetReference() *ReplyRef {
 	if x != nil {
 		return x.Reference
+	}
+	return nil
+}
+
+func (x *Message) GetDismissedLinkUrls() []string {
+	if x != nil {
+		return x.DismissedLinkUrls
 	}
 	return nil
 }
@@ -2236,7 +2247,7 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\vduration_ms\x18\n" +
 	" \x01(\x05R\n" +
 	"durationMs\x12\x1a\n" +
-	"\bwaveform\x18\v \x01(\fR\bwaveform\"\xff\a\n" +
+	"\bwaveform\x18\v \x01(\fR\bwaveform\"\xaf\b\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2266,7 +2277,8 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\x03seq\x18\x15 \x01(\x03R\x03seq\x120\n" +
 	"\x05event\x18\x16 \x01(\v2\x1a.stoop.chat.v1.SystemEventR\x05event\x12\x14\n" +
 	"\x05quiet\x18\x17 \x01(\bR\x05quiet\x125\n" +
-	"\treference\x18\x18 \x01(\v2\x17.stoop.chat.v1.ReplyRefR\treference\"\xe2\x06\n" +
+	"\treference\x18\x18 \x01(\v2\x17.stoop.chat.v1.ReplyRefR\treference\x12.\n" +
+	"\x13dismissed_link_urls\x18\x19 \x03(\tR\x11dismissedLinkUrls\"\xe2\x06\n" +
 	"\vSystemEvent\x12B\n" +
 	"\rmembers_added\x18\x01 \x01(\v2\x1b.stoop.chat.v1.MembersAddedH\x00R\fmembersAdded\x12<\n" +
 	"\vmember_left\x18\x02 \x01(\v2\x19.stoop.chat.v1.MemberLeftH\x00R\n" +

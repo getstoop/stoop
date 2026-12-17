@@ -78,15 +78,14 @@ const (
 	unfurlTimeout = 20 * time.Second
 )
 
-// extractLinks finds up to maxLinksPerMessage distinct http(s) URLs in
-// message content, in order of appearance: the link nodes of the same
-// parse the client renders from, so code is skipped and a URL ends where
-// the client's does.
+// extractLinks finds the distinct http(s) URLs in message content, in
+// order of appearance: the link nodes of the same parse the client renders
+// from, so code is skipped and a URL ends where the client's does.
 func extractLinks(content string) []string {
 	seen := map[string]bool{}
 	var out []string
-	var walk func(nodes []inlineNode) bool
-	walk = func(nodes []inlineNode) bool {
+	var walk func(nodes []inlineNode)
+	walk = func(nodes []inlineNode) {
 		for _, n := range nodes {
 			switch n.kind {
 			case inlineLink:
@@ -95,37 +94,27 @@ func extractLinks(content string) []string {
 				}
 				seen[n.text] = true
 				out = append(out, n.text)
-				if len(out) == maxLinksPerMessage {
-					return true
-				}
 			case inlineStyled:
-				if walk(n.children) {
-					return true
-				}
+				walk(n.children)
 			}
 		}
-		return false
 	}
 	for _, b := range parseMarkdown(content) {
 		for _, l := range b.lines {
-			if walk(l) {
-				return out
-			}
+			walk(l)
 		}
 		for _, it := range b.items {
-			if walk(it) {
-				return out
-			}
+			walk(it)
 		}
 	}
 	return out
 }
 
 // recordLinks replaces a message's link rows (within the caller's
-// transaction) and returns the URLs that still need fetching. A card
-// dismissed before an edit stays dismissed, and isn't fetched again; the
-// caller holds the message row, so no dismissal lands in between
-// (DismissLinkPreview).
+// transaction) and returns the URLs that still need fetching: the first
+// maxLinksPerMessage get previews. A card dismissed before an edit stays
+// dismissed, and isn't fetched again, past the cap too; the caller holds
+// the message row, so no dismissal lands in between (DismissLinkPreview).
 func (s *Service) recordLinks(ctx context.Context, q *dbgen.Queries, messageID string, urls []string) ([]string, error) {
 	dismissedURLs, err := q.ListDismissedMessageLinks(ctx, messageID)
 	if err != nil {
@@ -136,10 +125,13 @@ func (s *Service) recordLinks(ctx context.Context, q *dbgen.Queries, messageID s
 	}
 	var stale []string
 	for i, u := range urls {
+		dismissed := slices.Contains(dismissedURLs, u)
+		if i >= maxLinksPerMessage && !dismissed {
+			continue
+		}
 		if err := q.EnsureLinkPreview(ctx, u); err != nil {
 			return nil, err
 		}
-		dismissed := slices.Contains(dismissedURLs, u)
 		if err := q.InsertMessageLink(ctx, dbgen.InsertMessageLinkParams{MessageID: messageID, Position: int32(i), Url: u, Dismissed: dismissed}); err != nil {
 			return nil, err
 		}
@@ -158,8 +150,8 @@ func (s *Service) recordLinks(ctx context.Context, q *dbgen.Queries, messageID s
 }
 
 // dropRemovedLinks deletes the link rows an edit took out of a message.
-// For an edit made while previews are off: nothing new is recorded, and
-// a card must not outlive its link.
+// For an edit made while previews are off: nothing new is recorded, a
+// card must not outlive its link, and a dismissal stays with its link.
 func (s *Service) dropRemovedLinks(ctx context.Context, queries *dbgen.Queries, messageID string, urls []string) error {
 	if urls == nil {
 		// A nil list is NULL to Postgres, which would match nothing.
@@ -168,8 +160,9 @@ func (s *Service) dropRemovedLinks(ctx context.Context, queries *dbgen.Queries, 
 	return queries.DeleteMessageLinksExcept(ctx, dbgen.DeleteMessageLinksExceptParams{MessageID: messageID, Urls: urls})
 }
 
-// DismissLinkPreview hides one link's card on a message. Who may is
-// DeleteMessage's rule: the author, or a moderator outside DMs.
+// DismissLinkPreview hides one link's card on a message: an outside
+// preview, or the client's own card for a link to a message here. Who may
+// is DeleteMessage's rule: the author, or a moderator outside DMs.
 func (s *Service) DismissLinkPreview(ctx context.Context, req *connect.Request[chatv1.DismissLinkPreviewRequest]) (*connect.Response[chatv1.DismissLinkPreviewResponse], error) {
 	msg, err := s.q.GetMessage(ctx, req.Msg.MessageId)
 	if err != nil {
@@ -203,13 +196,22 @@ func (s *Service) DismissLinkPreview(ctx context.Context, req *connect.Request[c
 			return err
 		}
 		dismissed, err := qtx.DismissMessageLink(ctx, dbgen.DismissMessageLinkParams{MessageID: msg.ID, Url: req.Msg.Url})
+		if err != nil || dismissed > 0 {
+			return err
+		}
+		// No row: a link sent while previews were off, or past the cap.
+		// Read under the stamp, so an edit can't have taken it out since.
+		current, err := qtx.GetMessage(ctx, msg.ID)
 		if err != nil {
 			return err
 		}
-		if dismissed == 0 {
+		if !slices.Contains(extractLinks(current.Content), req.Msg.Url) {
 			return errUnchanged
 		}
-		return nil
+		if err := qtx.EnsureLinkPreview(ctx, req.Msg.Url); err != nil {
+			return err
+		}
+		return qtx.DismissUnrecordedMessageLink(ctx, dbgen.DismissUnrecordedMessageLinkParams{MessageID: msg.ID, Url: req.Msg.Url})
 	})
 	if errors.Is(err, errUnchanged) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("the message has no preview for that link"))
@@ -322,8 +324,15 @@ func (s *Service) republish(ctx context.Context, messageID, channelID string) {
 	}))
 }
 
-// linkPreviewsByMessage loads fetched previews for a set of messages.
-func (s *Service) linkPreviewsByMessage(ctx context.Context, messageIDs []string) (map[string][]*chatv1.LinkPreview, error) {
+// messageLinks is what a message carries about its links.
+type messageLinks struct {
+	previews  []*chatv1.LinkPreview
+	dismissed []string
+}
+
+// linkPreviewsByMessage loads fetched previews and dismissed links for a
+// set of messages.
+func (s *Service) linkPreviewsByMessage(ctx context.Context, messageIDs []string) (map[string]messageLinks, error) {
 	if len(messageIDs) == 0 {
 		return nil, nil
 	}
@@ -331,8 +340,14 @@ func (s *Service) linkPreviewsByMessage(ctx context.Context, messageIDs []string
 	if err != nil {
 		return nil, err
 	}
-	out := map[string][]*chatv1.LinkPreview{}
+	out := map[string]messageLinks{}
 	for _, r := range rows {
+		links := out[r.MessageID]
+		if r.Dismissed {
+			links.dismissed = append(links.dismissed, r.Url)
+			out[r.MessageID] = links
+			continue
+		}
 		p := &chatv1.LinkPreview{
 			Url: r.Url, Title: r.Title, Description: r.Description, SiteName: r.SiteName,
 			ImageWidth: r.ImageWidth, ImageHeight: r.ImageHeight,
@@ -340,7 +355,8 @@ func (s *Service) linkPreviewsByMessage(ctx context.Context, messageIDs []string
 		if r.ImageFileID != nil {
 			p.ImageFileId = *r.ImageFileID
 		}
-		out[r.MessageID] = append(out[r.MessageID], p)
+		links.previews = append(links.previews, p)
+		out[r.MessageID] = links
 	}
 	return out, nil
 }

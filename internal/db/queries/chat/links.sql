@@ -33,9 +33,20 @@ DELETE FROM message_links WHERE message_id = $1;
 DELETE FROM message_links
 WHERE message_id = sqlc.arg(message_id) AND NOT (url = ANY(sqlc.arg(urls)::text[]));
 
+-- DismissUnrecordedMessageLink records a dismissal for a link that has
+-- no row: one sent while previews were off, or past the cap. The
+-- position follows the message's other rows; a dismissed row is never
+-- shown, so its place among them doesn't matter.
+-- name: DismissUnrecordedMessageLink :exec
+INSERT INTO message_links (message_id, position, url, dismissed)
+SELECT sqlc.arg(message_id), COALESCE(MAX(position) + 1, 0), sqlc.arg(url), true
+FROM message_links WHERE message_id = sqlc.arg(message_id);
+
+-- ListLinkPreviewsForMessages loads each message's fetched previews and,
+-- fetched or not, its dismissed links.
 -- name: ListLinkPreviewsForMessages :many
-SELECT ml.message_id, ml.position, p.*
+SELECT ml.message_id, ml.position, ml.dismissed, p.*
 FROM message_links ml
 JOIN link_previews p ON p.url = ml.url
-WHERE ml.message_id = ANY($1::uuid[]) AND p.state = 'ok' AND NOT ml.dismissed
+WHERE ml.message_id = ANY($1::uuid[]) AND (ml.dismissed OR p.state = 'ok')
 ORDER BY ml.message_id, ml.position;

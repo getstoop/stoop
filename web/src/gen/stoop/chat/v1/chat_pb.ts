@@ -2745,7 +2745,9 @@ export type DismissLinkPreviewRequest = Message<"stoop.chat.v1.DismissLinkPrevie
   messageId: string;
 
   /**
-   * The card's URL, as LinkPreview.url gives it.
+   * The card's URL, as LinkPreview.url gives it, or any link in the
+   * message's content, fetched or not: a link to a message on this server
+   * gets the client's own card.
    *
    * @generated from field: string url = 2;
    */
