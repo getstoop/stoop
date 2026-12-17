@@ -287,6 +287,12 @@ service ChatService {
   // card, then up to 50 read cards from the last 7 days, newest first in each,
   // plus what both tabs' badges show.
   rpc ListActivityCards(ListActivityCardsRequest) returns (ListActivityCardsResponse) {}
+  // ListReactionCards returns the Activity sidebar's Reactions tab: the
+  // caller's messages that others reacted to in the last 30 days, at most
+  // 50, newest reaction first. It keeps no read state and leaves out the
+  // caller's own reactions, deleted messages, muted places and channels
+  // the caller can no longer read.
+  rpc ListReactionCards(ListReactionCardsRequest) returns (ListReactionCardsResponse) {}
   // MarkActivityRead marks the given activity items read, or all of them,
   // or all of one Activity tab or section, or whole cards, and returns
   // what the badges show afterwards. A read of everything, of For you, or
@@ -441,6 +447,13 @@ message ListActivityCardsResponse {
   bool threads_alert = 3;
   // A Threads card is unread, with or without such an item.
   bool threads_unread = 4;
+}
+
+message ListReactionCardsRequest {}
+
+message ListReactionCardsResponse {
+  // Newest reaction first.
+  repeated ReactionCard cards = 1;
 }
 
 message MarkActivityReadRequest {
