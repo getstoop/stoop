@@ -147,20 +147,26 @@ export function useRowHandlers(spaceId: string, channelId: string) {
   }, []);
 
   // The card goes for everyone; the server's update for the message
-  // takes it out of the row.
-  const dismissPreview = useCallback(async (message: Message, url: string) => {
-    const ok = await confirm({
-      title: "Remove this preview?",
-      body: "It's removed for everyone.",
-      action: "Remove",
-    });
-    if (!ok) return;
-    try {
-      await chatClient.dismissLinkPreview({ messageId: message.id, url });
-    } catch (err) {
-      notice({ title: "Couldn't remove the preview", body: errorText(err) });
-    }
-  }, []);
+  // takes it out of the row. A linked message's card may stand for more
+  // than one link to it.
+  const dismissPreview = useCallback(
+    async (message: Message, urls: string[]) => {
+      const ok = await confirm({
+        title: "Remove this preview?",
+        body: "It's removed for everyone.",
+        action: "Remove",
+      });
+      if (!ok) return;
+      try {
+        for (const url of urls) {
+          await chatClient.dismissLinkPreview({ messageId: message.id, url });
+        }
+      } catch (err) {
+        notice({ title: "Couldn't remove the preview", body: errorText(err) });
+      }
+    },
+    [],
+  );
 
   const showCard = useCallback((userId: string, anchor: DOMRect) => {
     setGroupCard(null);
