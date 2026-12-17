@@ -643,6 +643,18 @@ export function Composer({
   const pickCommand = (command: Command) =>
     openCommand({ command, text: pickedText(outgoing().content, command) });
 
+  // Opening a text channel or a thread puts the caret in the box, after
+  // any draft, so typing can start at once. Not with an on-screen
+  // keyboard, which would cover the messages being opened. A frame later,
+  // so the stored draft is in the field first.
+  const focusOnOpen = textChannel || !!threadRootId;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new channel or thread is what triggers the focus
+  useEffect(() => {
+    if (!focusOnOpen || touchKeyboard) return;
+    const frame = requestAnimationFrame(() => inputRef.current?.focusAtEnd());
+    return () => cancelAnimationFrame(frame);
+  }, [channelId, threadRootId, focusOnOpen]);
+
   // Focus the box when a reply is started.
   useEffect(() => {
     if (replyTo) inputRef.current?.focus();

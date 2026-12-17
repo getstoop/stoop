@@ -56,6 +56,8 @@ export interface RichField {
   // The draft to send, with a handle still at the caret made a mention.
   sendable(): string;
   focus(): void;
+  // Focus with the caret at the end of what is there.
+  focusAtEnd(): void;
 }
 
 function docFrom(markdown: string): Node {
@@ -215,12 +217,13 @@ export function RichEditor({
       },
     });
     viewRef.current = view;
-    if (autoFocus) {
+    const focusAtEnd = () => {
       view.dispatch(
         view.state.tr.setSelection(Selection.atEnd(view.state.doc)),
       );
       view.focus();
-    }
+    };
+    if (autoFocus) focusAtEnd();
     fieldRef.current = {
       format: (format) => {
         // In a link the button opens it to edit; elsewhere, to add one.
@@ -274,6 +277,7 @@ export function RichEditor({
         return toMarkdown(view.state.doc.toJSON());
       },
       focus: () => view.focus(),
+      focusAtEnd,
     };
     return () => {
       view.destroy();
