@@ -15,7 +15,7 @@ func registerSpaces(server *mcp.Server, clients Clients) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_spaces",
 		Description: "Lists the Stoop spaces (communities) the account is in, with each space's id, " +
-			"role, unread state, description and what the token may do there. " +
+			"role, description and what the token may do there, and for a person's account its unread state. " +
 			"Use a space id with list_channels.",
 		Annotations: readOnly("List spaces"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ listSpacesInput) (*mcp.CallToolResult, any, error) {
@@ -23,18 +23,24 @@ func registerSpaces(server *mcp.Server, clients Clients) {
 		if err != nil {
 			return apiError(err), nil, nil
 		}
-		return textResult(formatSpaces(resp.Msg.GetSpaces())), nil, nil
+		reads, err := readsMessages(ctx, clients)
+		if err != nil {
+			return apiError(err), nil, nil
+		}
+		return textResult(formatSpaces(resp.Msg.GetSpaces(), reads)), nil, nil
 	})
 }
 
-func formatSpaces(spaces []*chatv1.Space) string {
+// formatSpaces lists spaces, with what is unread in each when reads: a
+// bot reads nothing, so for one it would only ever say everything.
+func formatSpaces(spaces []*chatv1.Space, reads bool) string {
 	out := []string{countLine(len(spaces), "space", "spaces")}
 	for _, space := range spaces {
 		out = append(out,
 			item(space.GetName(), space.GetId(),
 				field("role", spaceRoleName(space.GetMyRole())),
-				flag(space.GetHasUnread(), "unread"),
-				countField("mentions and replies", space.GetAlertCount()),
+				flag(reads && space.GetHasUnread(), "unread"),
+				countField("mentions and replies", unlessBot(reads, space.GetAlertCount())),
 				flag(space.GetMuted(), "muted"),
 			),
 			detail(space.GetDescription()),

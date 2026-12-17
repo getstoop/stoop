@@ -25,7 +25,7 @@ func (fake channelsChat) ListChannels(_ context.Context, req *connect.Request[ch
 }
 
 func TestListChannels(t *testing.T) {
-	tools := startHarness(t, fakes{Chat: channelsChat{spaceID: "s1", channels: []*chatv1.Channel{
+	tools := startHarness(t, fakes{Auth: personAuth, Chat: channelsChat{spaceID: "s1", channels: []*chatv1.Channel{
 		{Id: "c1", Name: "general", Kind: chatv1.ChannelKind_CHANNEL_KIND_TEXT, UnreadCount: 3, AlertCount: 1, Topic: "Anything goes."},
 		{Id: "c2", Name: "news", Kind: chatv1.ChannelKind_CHANNEL_KIND_TEXT, PostPolicy: chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_ADMINS},
 		{Id: "c3", Name: "staff", Kind: chatv1.ChannelKind_CHANNEL_KIND_TEXT, Private: true, Muted: true},
@@ -55,4 +55,13 @@ func TestListChannelsNeedsSpaceID(t *testing.T) {
 	if !got.IsError || got.Text != "space_id is required: take it from list_spaces." {
 		t.Errorf("got %+v", got)
 	}
+}
+
+// A bot's channels come without unread counts (TestListSpacesForABot).
+func TestListChannelsForABot(t *testing.T) {
+	tools := startHarness(t, fakes{Auth: botAuth, Chat: channelsChat{spaceID: "s1", channels: []*chatv1.Channel{
+		{Id: "c1", Name: "general", Kind: chatv1.ChannelKind_CHANNEL_KIND_TEXT, UnreadCount: 3, AlertCount: 1},
+	}}}, Options{})
+	wantText(t, tools.call(t, "list_channels", map[string]any{"space_id": "s1"}), `1 channel.
+- general · id: c1 · kind: text`)
 }

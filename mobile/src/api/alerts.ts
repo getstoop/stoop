@@ -6,8 +6,8 @@ import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { chatClient } from "./clients";
 
 // What a server's badges add up: the spaces the account is in, each
-// with the server's count of what is addressed to the reader past their
-// marker (`alertCount`, `muted`), and its direct messages, each with
+// with the server's count of the mentions and replies still unread for
+// the reader (`alertCount`, `muted`), and its direct messages, each with
 // what is unread there. Two lists, asked for together, by the Activity
 // and Messages tabs' badges and the app's icon (src/alerts) and by the
 // switcher and You for the other servers (useWaiting).
@@ -34,15 +34,17 @@ export async function loadAlertLists(origin: string, token: string): Promise<Ale
 // changing (what the reader can read is what is counted). Someone
 // leaving a space is rare enough to ask on without knowing whether it
 // was the reader. Ready follows a reconnect, when anything may have been
-// missed. An activity item is not here: its message already counts; nor
-// is a poll's update, a vote, or an event card's, an answer, which mark
-// nothing unread.
+// missed. Activity read anywhere (ActivityRead) lowers the counts, which
+// are of unread activity items. A new activity item is not here: its
+// message already counts; nor is a poll's update, a vote, or an event
+// card's, an answer, which mark nothing unread.
 export function touchesAlerts(event: ServerEvent): boolean {
   const payload = event.payload;
   switch (payload.case) {
     case "messageUpdated":
       return !isPollRow(payload.value) && !isEventCard(payload.value);
     case "ready":
+    case "activityRead":
     case "messageCreated":
     case "messageDeleted":
     case "channelRead":

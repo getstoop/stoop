@@ -144,7 +144,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	var linksToFetch []string
 	var thread dbgen.Thread
 	var rootSeq int64 // the root's position once its summary changed
-	var threadMarker string
+	var threadMarker, channelMarker string
 	var threadRootID *string
 	var items []dbgen.ActivityItem
 	if threadRoot != nil {
@@ -189,7 +189,8 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 		// A thread reply leaves the channel's newest message and the
 		// author's channel read marker alone: neither is about the thread,
 		// unless it is also sent to the channel. The author has read the
-		// thread up to their own reply.
+		// thread up to their own reply, when they post from the app
+		// (markThreadRead: a token reads nothing).
 		if threadRoot != nil {
 			if thread, err = qtx.RecordThreadReply(ctx, dbgen.RecordThreadReplyParams{
 				RootID: threadRoot.ID, ReplyID: &row.ID, ReplyAt: &row.CreatedAt, AuthorID: userID,
@@ -204,13 +205,14 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 				return err
 			}
 		}
-		// The channel's newest message, and the author has of course read
-		// it, and everything above it, mentions included.
+		// The channel's newest message, and the author, posting from the
+		// app, has of course read it, and everything above it, mentions
+		// included (markChannelRead: a token reads nothing).
 		if row.InChannel {
 			if err := qtx.SetChannelLastMessage(ctx, dbgen.SetChannelLastMessageParams{ID: channel.ID, LastMessageID: &row.ID}); err != nil {
 				return fmt.Errorf("bump channel: %w", err)
 			}
-			if err := markChannelRead(ctx, qtx, userID, channel.ID, row.ID); err != nil {
+			if channelMarker, err = markChannelRead(ctx, qtx, userID, channel.ID, row.ID); err != nil {
 				return err
 			}
 		}
@@ -258,6 +260,13 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	if isDM(channel) {
 		s.reopenDM(ctx, channel)
 	}
+	// The author's markers first, when the post moved them (a session's
+	// alone), so their devices hold the marker by the time the message
+	// lands and show it read.
+	s.publishChannelRead(userID, channel, channelMarker)
+	if threadRoot != nil {
+		s.publishThreadRead(userID, channel, threadRoot.ID, threadMarker)
+	}
 	// Everyone who can see the channel receives the event; clients filter
 	// by channel_id. The sender's own client receives it too — one code path.
 	s.publishTo(channel, participants, events.Stamp(&realtimev1.ServerEvent{
@@ -267,7 +276,6 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 		if ev := s.threadChanged(ctx, channel, threadRoot.ID, &thread, rootSeq); ev != nil {
 			s.publishTo(channel, participants, ev)
 		}
-		s.publishThreadRead(userID, channel, threadRoot.ID, threadMarker)
 	}
 	previewedRow := row
 	previewedRow.Content = names.current(row.Content)

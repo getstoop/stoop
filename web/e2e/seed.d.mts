@@ -87,6 +87,12 @@ export function createBotToken(
   name?: string,
 ): Promise<{ id: string; secret: string }>;
 
+export function createPersonalToken(
+  token: string,
+  permissions: string[],
+  name?: string,
+): Promise<{ id: string; secret: string }>;
+
 export function setServerAdmin(
   token: string,
   userId: string,

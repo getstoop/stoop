@@ -386,6 +386,11 @@ type ChatServiceClient interface {
 	// ListThreadMutes returns the threads the caller muted, newest mute
 	// first, in channels they can still read.
 	ListThreadMutes(context.Context, *connect.Request[v1.ListThreadMutesRequest]) (*connect.Response[v1.ListThreadMutesResponse], error)
+	// SendMessage posts a message, a reply, or a reply also sent to the
+	// channel. From a session it also moves the author's read markers to
+	// it (the channel's, the thread's for a reply) and publishes their
+	// ChannelRead and ThreadRead before the message; through a token it
+	// moves nothing, so the post is unread for its author too.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// CreatePoll posts a poll: a question with 2 to 10 options, text or
 	// times, that the channel votes on. Whoever may send a message here
@@ -470,8 +475,6 @@ type ChatServiceClient interface {
 	// present. Channel members only. Reactions never notify anyone and never
 	// affect unread state.
 	ToggleReaction(context.Context, *connect.Request[v1.ToggleReactionRequest]) (*connect.Response[v1.ToggleReactionResponse], error)
-	// MarkChannelRead moves the caller's read marker to the channel's newest
-	// message (or to message_id if given). Members only.
 	// Direct messages. A DM is a channel with no space; messages, read
 	// markers and reactions use the channel RPCs above. Instance admins get
 	// no RPC into other people's DMs.
@@ -498,9 +501,15 @@ type ChatServiceClient interface {
 	// conversation with: the people they share a space with, minus blocks in
 	// either direction. Instance admins get the same list, not every account.
 	ListDirectMessageCandidates(context.Context, *connect.Request[v1.ListDirectMessageCandidatesRequest]) (*connect.Response[v1.ListDirectMessageCandidatesResponse], error)
+	// MarkChannelRead moves the caller's read marker in a channel to its
+	// newest message (or to message_id if given), only forward, and reads
+	// the activity it passes. Only the app reads: a token, personal or a
+	// bot's, is refused whatever it holds (docs/architecture/messaging.md
+	// → Reads and unreads).
 	MarkChannelRead(context.Context, *connect.Request[v1.MarkChannelReadRequest]) (*connect.Response[v1.MarkChannelReadResponse], error)
 	// MarkThreadRead moves the caller's read marker in a thread to its
-	// newest reply (or to reply_id if given). Only forward.
+	// newest reply (or to reply_id if given). Only forward. A token is
+	// refused, as for MarkChannelRead.
 	MarkThreadRead(context.Context, *connect.Request[v1.MarkThreadReadRequest]) (*connect.Response[v1.MarkThreadReadResponse], error)
 	// ListActivityCards returns one tab of the Activity sidebar: every unread
 	// card, then up to 50 read cards from the last 7 days, newest first in each,
@@ -508,9 +517,14 @@ type ChatServiceClient interface {
 	ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error)
 	// MarkActivityRead marks the given activity items read, or all of them,
 	// or all of one Activity tab or section, or whole cards, and returns
-	// what the badges show afterwards. It moves no channel or thread read
-	// marker. When it was asked to read anything, the caller's personal
-	// topic gets an ActivityRead.
+	// what the badges show afterwards. A read of everything, of For you, or
+	// of its Direct messages section also moves the caller's read markers
+	// in the direct messages it read, each to the newest message whose item
+	// it read and never back, and in their threads the same way; muted ones
+	// keep theirs, and no space channel's marker moves. A token is refused,
+	// as for MarkChannelRead. Each moved marker goes out as a
+	// ChannelRead or ThreadRead on the caller's personal topic, and when it
+	// was asked to read anything, an ActivityRead follows.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
 	// ReportMessage reports a message in a space's channel to the space's
 	// moderators, with a reason and an optional note. Whoever can read the
@@ -1691,6 +1705,11 @@ type ChatServiceHandler interface {
 	// ListThreadMutes returns the threads the caller muted, newest mute
 	// first, in channels they can still read.
 	ListThreadMutes(context.Context, *connect.Request[v1.ListThreadMutesRequest]) (*connect.Response[v1.ListThreadMutesResponse], error)
+	// SendMessage posts a message, a reply, or a reply also sent to the
+	// channel. From a session it also moves the author's read markers to
+	// it (the channel's, the thread's for a reply) and publishes their
+	// ChannelRead and ThreadRead before the message; through a token it
+	// moves nothing, so the post is unread for its author too.
 	SendMessage(context.Context, *connect.Request[v1.SendMessageRequest]) (*connect.Response[v1.SendMessageResponse], error)
 	// CreatePoll posts a poll: a question with 2 to 10 options, text or
 	// times, that the channel votes on. Whoever may send a message here
@@ -1775,8 +1794,6 @@ type ChatServiceHandler interface {
 	// present. Channel members only. Reactions never notify anyone and never
 	// affect unread state.
 	ToggleReaction(context.Context, *connect.Request[v1.ToggleReactionRequest]) (*connect.Response[v1.ToggleReactionResponse], error)
-	// MarkChannelRead moves the caller's read marker to the channel's newest
-	// message (or to message_id if given). Members only.
 	// Direct messages. A DM is a channel with no space; messages, read
 	// markers and reactions use the channel RPCs above. Instance admins get
 	// no RPC into other people's DMs.
@@ -1803,9 +1820,15 @@ type ChatServiceHandler interface {
 	// conversation with: the people they share a space with, minus blocks in
 	// either direction. Instance admins get the same list, not every account.
 	ListDirectMessageCandidates(context.Context, *connect.Request[v1.ListDirectMessageCandidatesRequest]) (*connect.Response[v1.ListDirectMessageCandidatesResponse], error)
+	// MarkChannelRead moves the caller's read marker in a channel to its
+	// newest message (or to message_id if given), only forward, and reads
+	// the activity it passes. Only the app reads: a token, personal or a
+	// bot's, is refused whatever it holds (docs/architecture/messaging.md
+	// → Reads and unreads).
 	MarkChannelRead(context.Context, *connect.Request[v1.MarkChannelReadRequest]) (*connect.Response[v1.MarkChannelReadResponse], error)
 	// MarkThreadRead moves the caller's read marker in a thread to its
-	// newest reply (or to reply_id if given). Only forward.
+	// newest reply (or to reply_id if given). Only forward. A token is
+	// refused, as for MarkChannelRead.
 	MarkThreadRead(context.Context, *connect.Request[v1.MarkThreadReadRequest]) (*connect.Response[v1.MarkThreadReadResponse], error)
 	// ListActivityCards returns one tab of the Activity sidebar: every unread
 	// card, then up to 50 read cards from the last 7 days, newest first in each,
@@ -1813,9 +1836,14 @@ type ChatServiceHandler interface {
 	ListActivityCards(context.Context, *connect.Request[v1.ListActivityCardsRequest]) (*connect.Response[v1.ListActivityCardsResponse], error)
 	// MarkActivityRead marks the given activity items read, or all of them,
 	// or all of one Activity tab or section, or whole cards, and returns
-	// what the badges show afterwards. It moves no channel or thread read
-	// marker. When it was asked to read anything, the caller's personal
-	// topic gets an ActivityRead.
+	// what the badges show afterwards. A read of everything, of For you, or
+	// of its Direct messages section also moves the caller's read markers
+	// in the direct messages it read, each to the newest message whose item
+	// it read and never back, and in their threads the same way; muted ones
+	// keep theirs, and no space channel's marker moves. A token is refused,
+	// as for MarkChannelRead. Each moved marker goes out as a
+	// ChannelRead or ThreadRead on the caller's personal topic, and when it
+	// was asked to read anything, an ActivityRead follows.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
 	// ReportMessage reports a message in a space's channel to the space's
 	// moderators, with a reason and an optional note. Whoever can read the

@@ -174,6 +174,18 @@ export async function createBotToken(
   return { id: res.token.id, secret: res.secret };
 }
 
+// A personal token for the session's own account, as Profile → Tokens
+// makes one; permissions are the wire's names, as for a bot token. The
+// session must be a fresh sign-in, which a seeded one is.
+export async function createPersonalToken(token, permissions, name = "script") {
+  const res = await rpc(
+    "auth.v1.AuthService/CreatePersonalToken",
+    { name, permissions },
+    token,
+  );
+  return { id: res.token.id, secret: res.secret };
+}
+
 // Makes someone a server admin or takes it away.
 export async function setServerAdmin(token, userId, admin) {
   await rpc(

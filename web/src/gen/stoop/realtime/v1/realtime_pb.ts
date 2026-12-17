@@ -1134,9 +1134,11 @@ export const ChannelReadSchema: GenMessage<ChannelRead> = /*@__PURE__*/
 /**
  * ActivityRead is delivered on a person's personal topic when their
  * MarkActivityRead read something by id, by card or all at once, so their
- * other tabs and devices fetch Activity again. It carries what the badges
- * show afterwards, as MarkActivityReadResponse does. A read marker moving
- * reads activity too and says so with ChannelRead or ThreadRead instead.
+ * other tabs and devices fetch Activity again, and the channel and space
+ * lists, whose alert counts are of unread activity items. It carries what
+ * the Activity badges show afterwards, as MarkActivityReadResponse does.
+ * A read marker moving reads activity too and says so with ChannelRead
+ * or ThreadRead instead.
  *
  * @generated from message stoop.realtime.v1.ActivityRead
  */

@@ -4,7 +4,7 @@ import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
 import { isAnswerOnly, isEventCard } from "../core/scheduledEvents";
-import { isOwnSend, withArrival } from "../core/unreads";
+import { channelReadPatch, withArrival } from "../core/unreads";
 import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message, MessageAuthor } from "../gen/stoop/chat/v1/message_pb";
@@ -25,7 +25,12 @@ import {
   refetchActivityAfterRead,
   setActivityFlags,
 } from "./activity";
-import { noteAlert, refetchAlerts, refetchAlertsIfAny } from "./alerts";
+import {
+  noteAlert,
+  refetchAlerts,
+  refetchAlertsIfAny,
+  refetchEveryAlertIfAny,
+} from "./alerts";
 import {
   applyEvent as applyToLog,
   forget,
@@ -338,21 +343,15 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       if (m.quiet) break;
       noteMentionInThread(queryClient, m);
       const { userId, activeChannelId } = useConnectionStore.getState();
-      // Our own send moved our marker on the server; a reminder of ours
-      // that the server delivered did not, so it lands as anyone's row.
-      const mine = isOwnSend(m, userId);
       // A reply that stays in its thread is not in the channel's timeline
       // and does not make the channel unread. Addressed to us, it is an
       // alert against the thread's marker, unless the thread is the one
-      // open and being looked at; our own reply moves that marker.
+      // open and being looked at. Our own reply from the app moved that
+      // marker, and its ThreadRead came first.
       if (m.threadRootId && !m.inChannel) {
         const readingThread =
           m.threadRootId === openThreadRootId() && hasAttention();
-        if (mine) {
-          // Only ahead of the ThreadRead the server sends for our own
-          // reply, which refetches the same lists.
-          refetchAlertsIfAny(queryClient, m.spaceId, m.channelId);
-        } else if (
+        if (
           addressesMe(m, userId) &&
           !readingThread &&
           !fromBlocked(queryClient, m)
@@ -362,22 +361,25 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         break;
       }
       const reading = m.channelId === activeChannelId && hasAttention();
-      // The channel's newest message moved; if it's ours (or we're looking
-      // right at it) the read marker follows, otherwise it goes bold.
-      patchChannel(queryClient, m.spaceId, m.channelId, (c) =>
-        withArrival(c, m, userId, reading),
-      );
+      // The channel's newest message moved. Read already when our marker
+      // is at it: the server moved it for our own post from the app, and
+      // its ChannelRead came first and did the rest. Else read if we're
+      // looking right at it, and otherwise it goes bold.
+      let alreadyRead = false;
+      patchChannel(queryClient, m.spaceId, m.channelId, (c) => {
+        alreadyRead = m.id <= c.lastReadMessageId;
+        return withArrival(c, m, reading);
+      });
       // A conversation's preview line. Not while it is read as it lands:
       // the list could answer from before the read and show it unread
-      // again, so the ChannelRead that follows asks instead.
-      if (m.spaceId === "" && (mine || !reading)) {
+      // again, so the ChannelRead that follows asks instead. A post whose
+      // ChannelRead came first is already read on the server.
+      if (m.spaceId === "" && (alreadyRead || !reading)) {
         refetchDirectMessages(queryClient);
       }
-      if (mine) {
-        // Sending moved our read marker without a ChannelRead.
-        refetchActivityAfterRead(queryClient, m.channelId);
-        refetchAlertsIfAny(queryClient, m.spaceId, m.channelId);
-      } else if (reading) {
+      // The ChannelRead before it refetched what the read changes.
+      if (alreadyRead) break;
+      if (reading) {
         // Seen as it landed; the hook for the channel on screen tells the
         // server (useMarkChannelRead), and the ChannelRead that answers is
         // what reads the activity and the alert the message may be.
@@ -423,17 +425,22 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       else refetchAlerts(queryClient, s.spaceId);
       break;
     }
-    case "channelRead":
-      // Read on another device (or this one); clear it everywhere.
-      patchChannel(
-        queryClient,
-        payload.value.spaceId,
-        payload.value.channelId,
-        {
-          lastReadMessageId: payload.value.lastReadMessageId,
-          unreadCount: 0,
-        },
-      );
+    case "channelRead": {
+      // Read on another device (or this one); clear it everywhere, or
+      // ask again when the marker stopped short of the newest message.
+      const read = payload.value;
+      let behind = false;
+      patchChannel(queryClient, read.spaceId, read.channelId, (c) => {
+        behind = c.lastMessageId > read.lastReadMessageId;
+        return channelReadPatch(c, read.lastReadMessageId);
+      });
+      if (behind && read.spaceId === "") refetchDirectMessages(queryClient);
+      else if (behind) {
+        queryClient.invalidateQueries({
+          queryKey: ["channels", read.spaceId],
+          exact: true,
+        });
+      }
       // A message read as it landed left its conversation's preview
       // behind. After the patch: writing to the list clears the mark that
       // asks an unmounted list to refetch.
@@ -450,6 +457,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         payload.value.channelId,
       );
       break;
+    }
     case "messageUpdated": {
       // The card as held before this update, read before the log takes it.
       const before =
@@ -502,9 +510,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     }
     case "activityRead": {
-      // Read here or on another device: the dots now, the cards after.
+      // Read here or on another device: the dots now, the cards after,
+      // and the alert counts, which are of unread items too.
       setActivityFlags(queryClient, payload.value);
       refetchActivity(queryClient);
+      refetchEveryAlertIfAny(queryClient);
       break;
     }
     case "threadRead": {

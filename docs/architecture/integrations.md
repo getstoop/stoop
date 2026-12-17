@@ -35,7 +35,11 @@ is `bot`, which nobody else holds and nothing changes
 ([permissions.md](permissions.md#the-bot-role)). Membership is set
 on the bot and nowhere else: chat's `AddMember` refuses a bot, and a
 bot's own token can't redeem an invite, leave a space, create one, or
-open a direct message, whatever it was granted. Every bot is made
+open a direct message, whatever it was granted. Nor does it read: no
+token moves a read marker, so a bot's never move and its unread counts
+mean nothing (the MCP tools leave them out for a bot), and a person's
+own token posting for them leaves the post unread for them
+([messaging.md](messaging.md#reads-and-unreads)). Every bot is made
 deliberately by the server admin it is tied to. It acts only through
 the tokens it holds
 ([identity.md](identity.md#bots-and-their-credentials)):

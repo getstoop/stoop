@@ -7,6 +7,7 @@ import {
 } from "../gen/stoop/chat/v1/message_pb";
 import {
   badgeCount,
+  channelReadPatch,
   isOwnSend,
   isPostedForAuthor,
   isUnread,
@@ -99,38 +100,38 @@ describe("isOwnSend", () => {
 });
 
 describe("withArrival", () => {
-  const held = { unreadCount: 2 };
+  // The rule is the marker's, not the author's: a row at or behind it is
+  // read (the server sent the ChannelRead for a post from the app before
+  // the post), and any other row is unread unless the channel is being
+  // read, whoever wrote it.
+  const held = { unreadCount: 2, lastReadMessageId: "m5" };
 
-  it("reads up to the reader's own send, wherever they are looking", () => {
-    expect(withArrival(held, row(), "me", false)).toEqual({
+  it("is read when the marker already reached it", () => {
+    expect(
+      withArrival({ ...held, lastReadMessageId: "m9" }, row(), false),
+    ).toEqual({
       lastMessageId: "m9",
-      lastReadMessageId: "m9",
       unreadCount: 0,
     });
   });
 
-  it("counts someone else's row unread, unless the channel is being read", () => {
-    const theirs = row({ author: { id: "ada" } });
-    expect(withArrival(held, theirs, "me", false)).toEqual({
+  it("counts a row past the marker unread, the reader's own included", () => {
+    expect(withArrival(held, row(), false)).toEqual({
       lastMessageId: "m9",
       unreadCount: 3,
     });
-    expect(withArrival(held, theirs, "me", true)).toEqual({
+    expect(withArrival(held, row({ author: { id: "ada" } }), false)).toEqual({
       lastMessageId: "m9",
-      lastReadMessageId: "m9",
-      unreadCount: 0,
+      unreadCount: 3,
+    });
+    expect(withArrival(held, reminder(), false)).toEqual({
+      lastMessageId: "m9",
+      unreadCount: 3,
     });
   });
 
-  it("treats the reader's delivered reminder as someone else's row", () => {
-    // Not looking: one more unread, and the marker stays where it was,
-    // so what was unread before it still is.
-    expect(withArrival(held, reminder(), "me", false)).toEqual({
-      lastMessageId: "m9",
-      unreadCount: 3,
-    });
-    // Looking: read as it lands, which the channel's hook tells the server.
-    expect(withArrival(held, reminder(), "me", true)).toEqual({
+  it("reads a row past the marker as it lands in the channel being read", () => {
+    expect(withArrival(held, row({ author: { id: "ada" } }), true)).toEqual({
       lastMessageId: "m9",
       lastReadMessageId: "m9",
       unreadCount: 0,
@@ -178,5 +179,20 @@ describe("isUnread", () => {
   // bold the row.
   it("is read when the read mark is ahead", () => {
     expect(isUnread(channel("general", "01", "02"))).toBe(false);
+  });
+});
+
+describe("channelReadPatch", () => {
+  const held = { lastMessageId: "m5", unreadCount: 3 } as Channel;
+
+  it("zeroes the count when the marker reaches the newest message", () => {
+    expect(channelReadPatch(held, "m5")).toEqual({
+      lastReadMessageId: "m5",
+      unreadCount: 0,
+    });
+  });
+
+  it("leaves the count to a refetch when the marker stops short", () => {
+    expect(channelReadPatch(held, "m3")).toEqual({ lastReadMessageId: "m3" });
   });
 });

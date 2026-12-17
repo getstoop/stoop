@@ -255,7 +255,7 @@ the server side.
 | 30 | `channel_muted` | user | Keeps a person's other devices in step. |
 | 31 | `space_muted` | user | Same, for a whole space's mute. |
 | 33 | `do_not_disturb_changed` | user | Do not disturb set on any device, so every other device holds alerts alike. Also how the gateway learns of it. |
-| 20 | `channel_read` | user | Same, for the read marker. |
+| 20 | `channel_read` | user | Same, for the read marker, moved by a read or by the person's own post from the app. A post's comes before its `message_created`, so a device holds the marker when the post lands and shows it read by the marker. Only a session moves a marker ([messaging.md](messaging.md#reads-and-unreads)). |
 | 13 | `space_joined` | user | Also the gateway's cue to subscribe. |
 | 16 | `space_updated` | space | |
 | 17 | `space_deleted` | space | |

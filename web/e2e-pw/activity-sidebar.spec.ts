@@ -53,8 +53,13 @@ test("a DM is one card under Direct messages, read by its button", async ({
   browser,
 }) => {
   const { tokens, ids } = await seed();
-  const A = await (await browser.newContext()).newPage();
+  const context = await browser.newContext();
+  const A = await context.newPage();
   await signIn(A, tokens.ada, "/activity");
+  // A second tab of A's, away from Activity, follows the read.
+  const other = await context.newPage();
+  await signIn(other, tokens.ada);
+  const dmsBadge = (p: Page) => p.locator(".space-pill.dms .pill-badge");
 
   const { directMessage } = await rpc(
     "chat.v1.ChatService/OpenDirectMessage",
@@ -78,6 +83,8 @@ test("a DM is one card under Direct messages, read by its button", async ({
     "the rail's red dot, in view while Activity is open",
   ).toBeVisible();
   await expect(tab(A, "For you").locator(".text-tab-dot.alert")).toHaveCount(1);
+  await expect(dmsBadge(A), "the Messages badge counts them").toHaveText("3");
+  await expect(dmsBadge(other)).toHaveText("3");
 
   // It unfolds to its messages and a link to the conversation.
   await head.click();
@@ -99,6 +106,13 @@ test("a DM is one card under Direct messages, read by its button", async ({
       ".space-pill.activity .pill-dot, .space-pill.activity .pill-alert",
     ),
   ).toHaveCount(0);
+  // Reading the direct messages in Activity reads the conversation too,
+  // in every tab.
+  await expect(dmsBadge(A), "the Messages badge clears").toHaveCount(0);
+  await expect(dmsBadge(other), "in the other tab too").toHaveCount(0);
+  // A message after the read is unread again.
+  await send(tokens.bea, directMessage.channel.id, "one more thing");
+  await expect(dmsBadge(A)).toHaveText("1");
 });
 
 test("a thread is one card, with an @ when a reply names you", async ({

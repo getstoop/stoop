@@ -16,13 +16,13 @@ export function isPostedForAuthor(message: Message): boolean {
   return kind === "reminder" || kind === "eventStarted";
 }
 
-// Whether a row is the reader's own send, which moved their read marker
-// to it on the server: a row they authored, a poll and its closing row
-// included. Not one the server posted in their name (isPostedForAuthor):
-// for unread and read-marking it is a row from someone else. Every place
-// that asks "did the reader just read up to here by posting" asks this;
-// whether the row is quiet, or in a thread, is each caller's own
-// question.
+// Whether a row is the reader's own post: one they authored, a poll and
+// its closing row included, and not one the server posted in their name
+// (isPostedForAuthor). The "New messages" line skips them
+// (core/grouping.ts). Whether a row is read is not this: it is read when
+// the reader's marker is at or past it, which the server moves, and says
+// so, only for what they post from the app
+// (docs/architecture/messaging.md → Reads and unreads).
 export function isOwnSend(
   message: Message,
   me: string | null | undefined,
@@ -32,22 +32,39 @@ export function isOwnSend(
 
 // What a row arriving in a channel's timeline does to the reader's
 // record of the channel, until the server's next answer: it is the
-// newest message, read if it is the reader's own send or they are
-// looking at the channel (reading), and one more unread otherwise.
+// newest message, read if the reader's marker is already at it (the
+// server sends a post's ChannelRead before the post) or they are looking
+// at the channel (reading), and one more unread otherwise.
 export function withArrival(
-  channel: Pick<Channel, "unreadCount">,
+  channel: Pick<Channel, "unreadCount" | "lastReadMessageId">,
   message: Message,
-  me: string | null | undefined,
   reading: boolean,
 ): Pick<Channel, "lastMessageId" | "unreadCount"> &
   Partial<Pick<Channel, "lastReadMessageId">> {
-  return isOwnSend(message, me) || reading
+  if (message.id <= channel.lastReadMessageId) {
+    return { lastMessageId: message.id, unreadCount: 0 };
+  }
+  return reading
     ? {
         lastMessageId: message.id,
         lastReadMessageId: message.id,
         unreadCount: 0,
       }
     : { lastMessageId: message.id, unreadCount: channel.unreadCount + 1 };
+}
+
+// What a ChannelRead does to a held channel: the marker moves to where
+// it says, and the unread count goes to 0 when nothing held is past it.
+// A marker short of the newest message (read elsewhere up to a point, or
+// Activity reading a conversation up to the messages it listed) leaves
+// what is past it unread, and the count is left for a refetch to say.
+export function channelReadPatch(
+  c: Channel,
+  marker: string,
+): Partial<Pick<Channel, "lastReadMessageId" | "unreadCount">> {
+  return c.lastMessageId > marker
+    ? { lastReadMessageId: marker }
+    : { lastReadMessageId: marker, unreadCount: 0 };
 }
 
 export function isUnread(c: Channel): boolean {

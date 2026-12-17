@@ -4350,6 +4350,12 @@ export const ChatService: GenService<{
     output: typeof ListThreadMutesResponseSchema;
   },
   /**
+   * SendMessage posts a message, a reply, or a reply also sent to the
+   * channel. From a session it also moves the author's read markers to
+   * it (the channel's, the thread's for a reply) and publishes their
+   * ChannelRead and ThreadRead before the message; through a token it
+   * moves nothing, so the post is unread for its author too.
+   *
    * @generated from rpc stoop.chat.v1.ChatService.SendMessage
    */
   sendMessage: {
@@ -4600,8 +4606,6 @@ export const ChatService: GenService<{
     output: typeof ToggleReactionResponseSchema;
   },
   /**
-   * MarkChannelRead moves the caller's read marker to the channel's newest
-   * message (or to message_id if given). Members only.
    * Direct messages. A DM is a channel with no space; messages, read
    * markers and reactions use the channel RPCs above. Instance admins get
    * no RPC into other people's DMs.
@@ -4660,6 +4664,12 @@ export const ChatService: GenService<{
     output: typeof ListDirectMessageCandidatesResponseSchema;
   },
   /**
+   * MarkChannelRead moves the caller's read marker in a channel to its
+   * newest message (or to message_id if given), only forward, and reads
+   * the activity it passes. Only the app reads: a token, personal or a
+   * bot's, is refused whatever it holds (docs/architecture/messaging.md
+   * → Reads and unreads).
+   *
    * @generated from rpc stoop.chat.v1.ChatService.MarkChannelRead
    */
   markChannelRead: {
@@ -4669,7 +4679,8 @@ export const ChatService: GenService<{
   },
   /**
    * MarkThreadRead moves the caller's read marker in a thread to its
-   * newest reply (or to reply_id if given). Only forward.
+   * newest reply (or to reply_id if given). Only forward. A token is
+   * refused, as for MarkChannelRead.
    *
    * @generated from rpc stoop.chat.v1.ChatService.MarkThreadRead
    */
@@ -4693,9 +4704,14 @@ export const ChatService: GenService<{
   /**
    * MarkActivityRead marks the given activity items read, or all of them,
    * or all of one Activity tab or section, or whole cards, and returns
-   * what the badges show afterwards. It moves no channel or thread read
-   * marker. When it was asked to read anything, the caller's personal
-   * topic gets an ActivityRead.
+   * what the badges show afterwards. A read of everything, of For you, or
+   * of its Direct messages section also moves the caller's read markers
+   * in the direct messages it read, each to the newest message whose item
+   * it read and never back, and in their threads the same way; muted ones
+   * keep theirs, and no space channel's marker moves. A token is refused,
+   * as for MarkChannelRead. Each moved marker goes out as a
+   * ChannelRead or ThreadRead on the caller's personal topic, and when it
+   * was asked to read anything, an ActivityRead follows.
    *
    * @generated from rpc stoop.chat.v1.ChatService.MarkActivityRead
    */

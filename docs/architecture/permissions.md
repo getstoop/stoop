@@ -432,6 +432,15 @@ function over a table, which is what lets it be tested exhaustively rather
 than through the RPCs. `canActOn(actor, targetRole)`, the rule for who
 may act on whom, is pure too.
 
+A few things only the app does, whatever a token holds: leaving a space
+and reading, which is moving a read marker (`MarkChannelRead`,
+`MarkThreadRead`, a post's own read) or marking activity read
+(`MarkActivityRead`). `refuseToken` in the same file refuses every
+credential but a session with the reason ("leaving a space needs the
+app, not a token", "marking read needs the app, not a token"), and
+`fromSession` is what a post asks before it moves its author's markers
+([messaging.md](messaging.md#reads-and-unreads)).
+
 Instance actions have the same two gates without a table lookup:
 `authctx.Allows` checks the instance role and the credential, and the
 instance and files modules wrap it as `requireAction`. Inheritance lives in

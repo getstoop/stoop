@@ -32,7 +32,8 @@ export function mentionLabel(n: number): string {
 // among the next), or anything that could change what one space's
 // channels show (`eventSpaceId`), in any space, since each is also what
 // the space's mark and badge are counted from. Ready follows a
-// reconnect, when anything may have been missed. An event in a direct
+// reconnect, when anything may have been missed, and ActivityRead names
+// no space but can lower any space's badge. An event in a direct
 // message is no space's. A space's reports changing (ReportsChanged, to
 // its moderators alone) and a role changing in it reload too, for the
 // space's count of open reports (`openReportCount`, a moderator's
@@ -40,6 +41,7 @@ export function mentionLabel(n: number): string {
 export function touchesSpaces(event: ServerEvent): boolean {
   switch (event.payload.case) {
     case "ready":
+    case "activityRead":
     case "spaceJoined":
     case "reportsChanged":
     case "memberRoleChanged":

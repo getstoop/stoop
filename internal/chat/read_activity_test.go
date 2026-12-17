@@ -2,9 +2,11 @@ package chat_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
@@ -369,26 +371,61 @@ func TestDMReadClearsActivity(t *testing.T) {
 	}
 }
 
-// A credential that can't read activity can't clear it either: a token
-// that posts and reads as ada leaves her items as they were.
-func TestTokenReadLeavesActivity(t *testing.T) {
+// Only the app reads. Whatever a token holds, a personal token or a
+// bot's, MarkChannelRead, MarkThreadRead and MarkActivityRead refuse it
+// with the reason, and nothing moves: no marker, no item.
+func TestReadingRefusesTokens(t *testing.T) {
 	fx := newReadActivityFixture(t)
+	root := fx.send(fx.ada, &chatv1.SendMessageRequest{Content: "a thread"})
+	fx.send(fx.bea, &chatv1.SendMessageRequest{Content: mentionOf(fx.ada) + " in it", ThreadRootId: root.Id})
 	mention := fx.send(fx.bea, &chatv1.SendMessageRequest{Content: mentionOf(fx.ada) + " ping"})
 	id, _ := authctx.From(fx.ada)
-	id.Credential = authctx.Credential{
-		Kind:   authctx.CredentialPersonalToken,
-		Grants: []authctx.Action{authctx.SpaceRead, authctx.MessagesRead, authctx.MessagesPost, authctx.PreferencesManage},
+	var everything []authctx.Action
+	for _, action := range authctx.AllActions() {
+		if action.GrantableTo(authctx.CredentialPersonalToken) {
+			everything = append(everything, action)
+		}
 	}
-	token := authctx.WithIdentity(context.Background(), id)
-	fx.send(token, &chatv1.SendMessageRequest{Content: "posted by a script"})
-	fx.readChannel(token, "")
-	if got, _ := fx.unread(fx.ada); len(got) != 1 {
-		t.Errorf("a token without activity.read cleared ada's items: unread %v", got)
+	before := fx.markers(id.UserID, root.Id)
+	tokens := map[string]context.Context{}
+	for name, credential := range map[string]authctx.Credential{
+		"a personal token with every grant": {ID: uuid.NewString(), Kind: authctx.CredentialPersonalToken, Grants: everything},
+		"a bot token":                       {ID: uuid.NewString(), Kind: authctx.CredentialBotToken, Spaces: []string{fx.spaceID}},
+	} {
+		with := id
+		with.Credential = credential
+		tokens[name] = authctx.WithIdentity(context.Background(), with)
+	}
+	for name, token := range tokens {
+		_, channelErr := fx.svc.MarkChannelRead(token, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fx.channelID}))
+		_, threadErr := fx.svc.MarkThreadRead(token, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id}))
+		_, activityErr := fx.svc.MarkActivityRead(token, connect.NewRequest(&chatv1.MarkActivityReadRequest{All: true}))
+		for call, err := range map[string]error{"MarkChannelRead": channelErr, "MarkThreadRead": threadErr, "MarkActivityRead": activityErr} {
+			if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), "marking read needs the app, not a token") {
+				t.Errorf("%s through %s: %v, want refused", call, name, err)
+			}
+		}
+	}
+	if got, _ := fx.unread(fx.ada); len(got) != 2 {
+		t.Errorf("ada's unread after the tokens = %v, want the two mentions", got)
 	} else if _, ok := got[mention.Id]; !ok {
 		t.Errorf("ada's unread = %v, want bea's mention", got)
 	}
-	fx.readChannel(fx.ada, "")
-	if got, _ := fx.unread(fx.ada); len(got) != 0 {
-		t.Errorf("ada's own read left unread %v", got)
+	if after := fx.markers(id.UserID, root.Id); after != before {
+		t.Errorf("ada's markers %v → %v: a token moved them", before, after)
 	}
+}
+
+// markers is a person's channel and thread markers in the fixture's
+// channel, as text, "" for none.
+func (fx *readActivityFixture) markers(userID, rootID string) [2]string {
+	fx.t.Helper()
+	var out [2]string
+	if err := fx.pool.QueryRow(context.Background(),
+		`SELECT COALESCE((SELECT last_read_message_id::text FROM channel_reads WHERE user_id = $1 AND channel_id = $2), ''),
+		        COALESCE((SELECT last_read_message_id::text FROM thread_reads WHERE user_id = $1 AND root_message_id = $3), '')`,
+		userID, fx.channelID, rootID).Scan(&out[0], &out[1]); err != nil {
+		fx.t.Fatal(err)
+	}
+	return out
 }

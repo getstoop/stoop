@@ -3,8 +3,8 @@ import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { isPostedForAuthor } from "./unreads";
 
-// Alerts are the messages addressed to the reader past their read
-// markers, counted by the server on Channel.alertCount and
+// Alerts are the reader's unread mention and reply activity items,
+// counted by the server on Channel.alertCount and
 // Space.alertCount (docs/architecture/messaging.md → Alert counts). The
 // badges show those numbers as given; this file holds what a client adds
 // between answers: the one total, and how a live arrival is judged.
@@ -33,8 +33,8 @@ export function alertingTotal(
   return total;
 }
 
-// Whether a message is addressed to the reader the way the server counts
-// alerts (CountAlerts): it names them (@channel and @here reach everyone
+// Whether a message is addressed to the reader the way the server writes
+// the mention and reply items it counts as alerts: it names them (@channel and @here reach everyone
 // there), or it replies to a message of theirs. Their own never is, with
 // one exception: a row the server posted in their name that names them
 // (isPostedForAuthor), since they are not at the keyboard when it posts.

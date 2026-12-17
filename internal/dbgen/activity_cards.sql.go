@@ -61,6 +61,113 @@ func (q *Queries) ActivityAlerts(ctx context.Context, userID string) (ActivityAl
 	return i, err
 }
 
+const advanceConversationReads = `-- name: AdvanceConversationReads :many
+INSERT INTO channel_reads (user_id, channel_id, last_read_message_id)
+SELECT DISTINCT ON (m.channel_id) $1::uuid, m.channel_id, m.id
+FROM messages m
+WHERE m.id = ANY($2::uuid[])
+  AND m.channel_id = ANY($3::uuid[])
+  AND m.in_channel
+  AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = $1::uuid AND tm.root_message_id = m.thread_root_id)
+ORDER BY m.channel_id, m.id DESC
+ON CONFLICT (user_id, channel_id) DO UPDATE
+SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
+WHERE channel_reads.last_read_message_id < EXCLUDED.last_read_message_id
+RETURNING channel_id, last_read_message_id
+`
+
+type AdvanceConversationReadsParams struct {
+	UserID     string
+	MessageIds []string
+	ChannelIds []string
+}
+
+type AdvanceConversationReadsRow struct {
+	ChannelID         string
+	LastReadMessageID string
+}
+
+// AdvanceConversationReads moves a person's read marker in each of the
+// named conversations to the newest message of message_ids its timeline
+// shows (in_channel), leaving out a reply in a thread they muted. A
+// marker never moves back, and only the markers that moved come back.
+// message_ids are the messages whose items the request read: a message
+// that arrived after it stays unread.
+func (q *Queries) AdvanceConversationReads(ctx context.Context, arg AdvanceConversationReadsParams) ([]AdvanceConversationReadsRow, error) {
+	rows, err := q.db.Query(ctx, advanceConversationReads, arg.UserID, arg.MessageIds, arg.ChannelIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdvanceConversationReadsRow
+	for rows.Next() {
+		var i AdvanceConversationReadsRow
+		if err := rows.Scan(&i.ChannelID, &i.LastReadMessageID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const advanceConversationThreadReads = `-- name: AdvanceConversationThreadReads :many
+WITH moved AS (
+    INSERT INTO thread_reads (user_id, root_message_id, last_read_message_id)
+    SELECT DISTINCT ON (m.thread_root_id) $1::uuid, m.thread_root_id, m.id
+    FROM messages m
+    WHERE m.id = ANY($2::uuid[])
+      AND m.channel_id = ANY($3::uuid[])
+      AND m.thread_root_id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = $1::uuid AND tm.root_message_id = m.thread_root_id)
+    ORDER BY m.thread_root_id, m.id DESC
+    ON CONFLICT (user_id, root_message_id) DO UPDATE
+    SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
+    WHERE thread_reads.last_read_message_id < EXCLUDED.last_read_message_id
+    RETURNING root_message_id, last_read_message_id
+)
+SELECT root.channel_id, moved.root_message_id, moved.last_read_message_id
+FROM moved JOIN messages root ON root.id = moved.root_message_id
+`
+
+type AdvanceConversationThreadReadsParams struct {
+	UserID     string
+	MessageIds []string
+	ChannelIds []string
+}
+
+type AdvanceConversationThreadReadsRow struct {
+	ChannelID         string
+	RootMessageID     string
+	LastReadMessageID string
+}
+
+// AdvanceConversationThreadReads is AdvanceConversationReads for the
+// threads in those conversations: each thread's marker moves to the
+// newest of its replies among message_ids. Each moved marker comes back
+// with its thread's channel.
+func (q *Queries) AdvanceConversationThreadReads(ctx context.Context, arg AdvanceConversationThreadReadsParams) ([]AdvanceConversationThreadReadsRow, error) {
+	rows, err := q.db.Query(ctx, advanceConversationThreadReads, arg.UserID, arg.MessageIds, arg.ChannelIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdvanceConversationThreadReadsRow
+	for rows.Next() {
+		var i AdvanceConversationThreadReadsRow
+		if err := rows.Scan(&i.ChannelID, &i.RootMessageID, &i.LastReadMessageID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActivityCards = `-- name: ListActivityCards :many
 
 WITH picked AS (
@@ -229,6 +336,42 @@ func (q *Queries) ListActivityCards(ctx context.Context, arg ListActivityCardsPa
 	return items, nil
 }
 
+const listActivityConversations = `-- name: ListActivityConversations :many
+SELECT DISTINCT a.channel_id::uuid AS channel_id
+FROM activity_items a
+WHERE a.user_id = $1::uuid AND a.read_at IS NULL AND a.space_id IS NULL
+  AND a.channel_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+ORDER BY 1
+`
+
+// ListActivityConversations is the direct messages, in id order, where
+// a person has an unread item and has not muted the conversation.
+// Marking the direct messages read in Activity moves their markers
+// (chat.MarkActivityRead), and takes these rows first. A conversation
+// is never left (its members stay), and a reply in a thread they muted
+// moves no marker (the Advance queries below leave it out), so neither
+// needs asking here.
+func (q *Queries) ListActivityConversations(ctx context.Context, userID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listActivityConversations, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var channel_id string
+		if err := rows.Scan(&channel_id); err != nil {
+			return nil, err
+		}
+		items = append(items, channel_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActivityThreadRoots = `-- name: ListActivityThreadRoots :many
 SELECT m.id, m.content, m.kind, m.data,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS first_file_id
@@ -325,13 +468,17 @@ func (q *Queries) MarkActivityCardsRead(ctx context.Context, arg MarkActivityCar
 	return items, nil
 }
 
-const markActivityTabRead = `-- name: MarkActivityTabRead :exec
-UPDATE activity_items a SET read_at = now()
-FROM messages m
-WHERE a.user_id = $1::uuid AND a.read_at IS NULL
-  AND m.id = a.message_id
-  AND (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = $2::bool
-  AND ($3::bool IS NULL OR (a.space_id IS NULL) = $3::bool)
+const markActivityTabRead = `-- name: MarkActivityTabRead :many
+WITH done AS (
+    UPDATE activity_items a SET read_at = now()
+    FROM messages m
+    WHERE a.user_id = $1::uuid AND a.read_at IS NULL
+      AND m.id = a.message_id
+      AND (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = $2::bool
+      AND ($3::bool IS NULL OR (a.space_id IS NULL) = $3::bool)
+    RETURNING a.message_id, a.space_id
+)
+SELECT done.message_id::uuid FROM done WHERE done.space_id IS NULL
 `
 
 type MarkActivityTabReadParams struct {
@@ -346,8 +493,24 @@ type MarkActivityTabReadParams struct {
 // section: true reads the direct messages' items alone, false the
 // channels' mentions and replies alone, and NULL both. A report has no
 // message and is left alone. Items from a muted place are read with the
-// rest: nothing lists them.
-func (q *Queries) MarkActivityTabRead(ctx context.Context, arg MarkActivityTabReadParams) error {
-	_, err := q.db.Exec(ctx, markActivityTabRead, arg.UserID, arg.Threads, arg.DirectMessages)
-	return err
+// rest: nothing lists them. It returns the messages of the direct
+// messages' items it read, for the markers chat.MarkActivityRead moves.
+func (q *Queries) MarkActivityTabRead(ctx context.Context, arg MarkActivityTabReadParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, markActivityTabRead, arg.UserID, arg.Threads, arg.DirectMessages)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var done_message_id string
+		if err := rows.Scan(&done_message_id); err != nil {
+			return nil, err
+		}
+		items = append(items, done_message_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

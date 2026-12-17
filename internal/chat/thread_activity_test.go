@@ -152,7 +152,7 @@ func TestThreadActivityInADM(t *testing.T) {
 	if _, err := pool.Exec(context.Background(), `UPDATE users SET role = 'admin' WHERE id = $1`, authctx.UserID(ada)); err != nil {
 		t.Fatal(err)
 	}
-	ada = authctx.WithIdentity(context.Background(), authctx.Identity{UserID: authctx.UserID(ada), Role: authctx.RoleAdmin})
+	ada = authctx.WithIdentity(context.Background(), authctx.Identity{UserID: authctx.UserID(ada), Role: authctx.RoleAdmin, Credential: authctx.Credential{Kind: authctx.CredentialSession}})
 	dm, err := svc.OpenDirectMessage(ada, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: []string{authctx.UserID(bea)}}))
 	if err != nil {
 		t.Fatal(err)

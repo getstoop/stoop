@@ -569,9 +569,13 @@ in, and expires after 30, 90 or 365 days, or never.
 - **Some grants need company.** Reading activity is refused without
   reading messages and direct messages beside it, since every activity
   item is a preview of a message from one or the other.
-- **Leaving a space needs a session.** A token with `preferences.manage`
-  mutes, blocks and moves read markers; leaving is a decision, and the
-  app is where it is made.
+- **Leaving a space and reading need a session.** A token with
+  `preferences.manage` mutes and blocks; leaving is a decision, and the
+  app is where it is made. Reading is the app's too: no token moves a
+  read marker or marks activity read, and a token's post leaves its
+  person's markers where they were, so what it posts is unread for them
+  ([messaging.md](messaging.md#reads-and-unreads)). `activity.read` lets
+  a token list Activity, not clear it.
 - **The server setting `personal_tokens`** (`everyone`, `admins`, `off`)
   is checked every time a token is used, not only when one is made. Turning
   it down stops existing tokens; they stay listed as blocked and work again

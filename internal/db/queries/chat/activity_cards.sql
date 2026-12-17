@@ -135,14 +135,76 @@ SELECT
 -- section: true reads the direct messages' items alone, false the
 -- channels' mentions and replies alone, and NULL both. A report has no
 -- message and is left alone. Items from a muted place are read with the
--- rest: nothing lists them.
--- name: MarkActivityTabRead :exec
-UPDATE activity_items a SET read_at = now()
+-- rest: nothing lists them. It returns the messages of the direct
+-- messages' items it read, for the markers chat.MarkActivityRead moves.
+-- name: MarkActivityTabRead :many
+WITH done AS (
+    UPDATE activity_items a SET read_at = now()
+    FROM messages m
+    WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
+      AND m.id = a.message_id
+      AND (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = sqlc.arg(threads)::bool
+      AND (sqlc.narg(direct_messages)::bool IS NULL OR (a.space_id IS NULL) = sqlc.narg(direct_messages)::bool)
+    RETURNING a.message_id, a.space_id
+)
+SELECT done.message_id::uuid FROM done WHERE done.space_id IS NULL;
+
+-- ListActivityConversations is the direct messages, in id order, where
+-- a person has an unread item and has not muted the conversation.
+-- Marking the direct messages read in Activity moves their markers
+-- (chat.MarkActivityRead), and takes these rows first. A conversation
+-- is never left (its members stay), and a reply in a thread they muted
+-- moves no marker (the Advance queries below leave it out), so neither
+-- needs asking here.
+-- name: ListActivityConversations :many
+SELECT DISTINCT a.channel_id::uuid AS channel_id
+FROM activity_items a
+WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL AND a.space_id IS NULL
+  AND a.channel_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
+ORDER BY 1;
+
+-- AdvanceConversationReads moves a person's read marker in each of the
+-- named conversations to the newest message of message_ids its timeline
+-- shows (in_channel), leaving out a reply in a thread they muted. A
+-- marker never moves back, and only the markers that moved come back.
+-- message_ids are the messages whose items the request read: a message
+-- that arrived after it stays unread.
+-- name: AdvanceConversationReads :many
+INSERT INTO channel_reads (user_id, channel_id, last_read_message_id)
+SELECT DISTINCT ON (m.channel_id) sqlc.arg(user_id)::uuid, m.channel_id, m.id
 FROM messages m
-WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
-  AND m.id = a.message_id
-  AND (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = sqlc.arg(threads)::bool
-  AND (sqlc.narg(direct_messages)::bool IS NULL OR (a.space_id IS NULL) = sqlc.narg(direct_messages)::bool);
+WHERE m.id = ANY(sqlc.arg(message_ids)::uuid[])
+  AND m.channel_id = ANY(sqlc.arg(channel_ids)::uuid[])
+  AND m.in_channel
+  AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = sqlc.arg(user_id)::uuid AND tm.root_message_id = m.thread_root_id)
+ORDER BY m.channel_id, m.id DESC
+ON CONFLICT (user_id, channel_id) DO UPDATE
+SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
+WHERE channel_reads.last_read_message_id < EXCLUDED.last_read_message_id
+RETURNING channel_id, last_read_message_id;
+
+-- AdvanceConversationThreadReads is AdvanceConversationReads for the
+-- threads in those conversations: each thread's marker moves to the
+-- newest of its replies among message_ids. Each moved marker comes back
+-- with its thread's channel.
+-- name: AdvanceConversationThreadReads :many
+WITH moved AS (
+    INSERT INTO thread_reads (user_id, root_message_id, last_read_message_id)
+    SELECT DISTINCT ON (m.thread_root_id) sqlc.arg(user_id)::uuid, m.thread_root_id, m.id
+    FROM messages m
+    WHERE m.id = ANY(sqlc.arg(message_ids)::uuid[])
+      AND m.channel_id = ANY(sqlc.arg(channel_ids)::uuid[])
+      AND m.thread_root_id IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = sqlc.arg(user_id)::uuid AND tm.root_message_id = m.thread_root_id)
+    ORDER BY m.thread_root_id, m.id DESC
+    ON CONFLICT (user_id, root_message_id) DO UPDATE
+    SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
+    WHERE thread_reads.last_read_message_id < EXCLUDED.last_read_message_id
+    RETURNING root_message_id, last_read_message_id
+)
+SELECT root.channel_id, moved.root_message_id, moved.last_read_message_id
+FROM moved JOIN messages root ON root.id = moved.root_message_id;
 
 -- MarkActivityCardsRead reads every unread item on the named cards, as
 -- ListActivityCards places them: a direct message's by its channel, a

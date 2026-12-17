@@ -6,9 +6,8 @@ import { authClient, chatClient } from "./clients";
 
 // The Activity tab (src/activity): one tab's cards with what both tabs'
 // badges show, reading items, who is reading (whose handle a preview
-// lights, and whose own message moves a read marker), and the names of
-// the spaces, channels and conversations the cards point at, which a
-// card carries only as IDs.
+// lights), and the names of the spaces, channels and conversations the
+// cards point at, which a card carries only as IDs.
 
 const TIMEOUT_MS = 10000;
 

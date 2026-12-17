@@ -163,7 +163,11 @@ func TestDirectMessages(t *testing.T) {
 	if !gotMessage || !gotActivity {
 		t.Errorf("bob: message %v, dm activity %v", gotMessage, gotActivity)
 	}
-	// Alice: her own message, no activity item.
+	// Alice: her marker at her own message, then the message, and no
+	// activity item.
+	if read := nextEvent(t, aliceSub).GetChannelRead(); read == nil || read.LastReadMessageId != sent.Msg.Message.Id {
+		t.Errorf("alice: want her ChannelRead first, got %v", read)
+	}
 	if ev := nextEvent(t, aliceSub); ev.GetMessageCreated() == nil {
 		t.Errorf("alice: want her own MessageCreated, got %v", ev.Payload)
 	}
@@ -564,6 +568,9 @@ func TestNotesToSelf(t *testing.T) {
 	sent, err := svc.SendMessage(alice, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: notes.Channel.Id, Content: "buy milk"}))
 	if err != nil {
 		t.Fatalf("alice writes a note: %v", err)
+	}
+	if read := nextEvent(t, aliceSub).GetChannelRead(); read == nil || read.LastReadMessageId != sent.Msg.Message.Id {
+		t.Errorf("alice: want her ChannelRead first, got %v", read)
 	}
 	if message := nextEvent(t, aliceSub).GetMessageCreated(); message == nil || message.Id != sent.Msg.Message.Id {
 		t.Errorf("alice: want her own MessageCreated")

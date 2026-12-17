@@ -3,6 +3,7 @@ import { ActivityItemSchema } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import {
   ActivityItemCreatedSchema,
+  ActivityReadSchema,
   ChannelMutedSchema,
   ChannelReadSchema,
   MessageDeletedSchema,
@@ -64,6 +65,12 @@ describe("touchesSpace", () => {
 
   it("reloads on Ready, whatever was missed", () => {
     expect(touchesSpace(event({ case: "ready", value: {} }), "s1")).toBe(true);
+  });
+
+  // The counts are of unread activity items, and Activity read names no
+  // space: every space's screen asks again.
+  it("reloads on Activity read, which names no space", () => {
+    expect(touchesSpace(event({ case: "activityRead", value: create(ActivityReadSchema, {}) }), "s1")).toBe(true);
   });
 
   // The counts come from the server, not the feed: a mention reaches the

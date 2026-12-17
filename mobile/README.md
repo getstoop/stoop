@@ -1821,8 +1821,9 @@ cards from ListActivityCards and what both tabs' badges show (flags),
 loaded on opening, on coming back to the app, on Ready and on switching
 tabs, and loaded again a moment after any event that may have changed
 them (`activity/feed.ts` `refetchesActivity`: an item, a read marker
-moving, the reader's own post, a deletion, a mute, the reader's role or
-membership); nothing is merged on the phone. The Activity tab's badge
+moving (the reader's own post from the app moves theirs and says so
+first), a deletion, a mute, the reader's role or membership); nothing
+is merged on the phone. The Activity tab's badge
 is a dot: red for an alert on either tab, else the unread dot for a
 thread's new replies (`activity/feed.ts` `activityBadge`; on iOS the
 system's empty red badge, and `bell.badge` for the unread dot, since
@@ -1839,8 +1840,9 @@ every saved server, not only the one on screen, one loader per session
 opening, on coming back to the app and on Ready, and again, after a
 moment's quiet, on any event of that server's socket that could change
 a badge
-(`api/alerts` `touchesAlerts`: a message anywhere, a marker moving, a
-mute, a deletion, a space or a conversation coming or going), and when
+(`api/alerts` `touchesAlerts`: a message anywhere, a marker moving,
+Activity read here or elsewhere (ActivityRead), a mute, a deletion, a
+space or a conversation coming or going), and when
 the Messages tab closes a conversation, or a conversation's own menu
 closes it or blocks its person, which no event says. A load
 that fails keeps the last badges, and a session that has ended holds
@@ -1851,7 +1853,8 @@ switcher and You still ask the other servers the same two lists
 themselves, as they open, for their
 badges (`src/servers/useWaiting`). A channel screen reads nothing of
 the feed: moving the reader's marker reads, on the server, the
-activity it passes, and the badges follow the markers. A channel runs on
+activity it passes, and the red counts are of unread mentions and
+replies, so they follow both the markers and Activity. A channel runs on
 the channel log web's timeline runs on (`core/channelLog`,
 `docs/architecture/realtime.md` → The channel log on the client): one
 log for the channel, every row by id, merged by the `seq` the server
@@ -2519,14 +2522,15 @@ push (below), in a build with a relay set.
   server clear all of that server's. Both systems take a tapped
   notification out themselves. Not cleared: a thread's reply also sent
   to the channel, by the channel's read (its data doesn't say it is in
-  the channel; the thread's read clears it); a notification still
-  waiting for its names when the read lands, which then shows; and
-  anything by the person's own message sent from another device, for
-  which the server sends no ChannelRead.
+  the channel; the thread's read clears it); and a notification still
+  waiting for its names when the read lands, which then shows. The
+  person's own message sent from another device clears what it read:
+  the server sends its ChannelRead or ThreadRead too.
 - The icon's badge is every saved server's total added up
   (`src/alerts/store.ts` `waitingEverywhere`), each the server's count
-  of what is addressed to you in the spaces past your read markers plus
-  one per conversation with unread messages; a server
+  of the mentions and replies in its spaces still unread plus one per
+  conversation with unread messages (Mark all read on the direct
+  messages reads those conversations too); a server
   whose sign-in has ended, or that hasn't answered, adds nothing, and forgetting a server takes its count out.
   It is set whenever that sum changes and once more as the app goes to
   the background (`AppIconBadge.tsx`, `badge.ts`), so a badge allowed

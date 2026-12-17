@@ -1,13 +1,10 @@
 import { timestampNow } from "@bufbuild/protobuf/wkt";
-import { isSystemRow } from "@stoop/core/systemMessages";
-import { isOwnSend } from "@stoop/core/unreads";
 import {
   type ActivityCard,
   ActivityCardKind,
   ActivitySection,
   ActivityTab,
 } from "@stoop/gen/stoop/chat/v1/activity_pb";
-import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import type { ActivityFlags, ActivityRead } from "../api/activity";
 
@@ -22,8 +19,8 @@ export const ACTIVITY_REFETCH_MS = 300;
 
 // Whether an event may have changed the cards or the counts: an item
 // arrived; a read marker moved, on this phone or another device, which
-// reads the activity it passed; the reader's own post moved one
-// (readsOwnPost); a message, channel or space went, taking its items
+// reads the activity it passed (the reader's own post from the app moves
+// theirs, and says so first); a message, channel or space went, taking its items
 // with it (a thread's root deleted with its replies comes as an update);
 // a mute hides a place; or the reader's role in a space, or their
 // membership, changed what they may read. The socket's Ready is the
@@ -43,8 +40,6 @@ export function refetchesActivity(event: ServerEvent, readerId: string | undefin
       return true;
     case "messageUpdated":
       return payload.value.deleted;
-    case "messageCreated":
-      return readsOwnPost(payload.value, readerId);
     // A read on another of the reader's devices or tabs (its flags are
     // taken at once: activityReadFlags).
     case "activityRead":
@@ -55,18 +50,6 @@ export function refetchesActivity(event: ServerEvent, readerId: string | undefin
     default:
       return false;
   }
-}
-
-// Whether a new row is the reader's own post, which moves their marker
-// (the channel's, or the thread's for a reply) without a read event. A
-// quiet system message recording the reader's own action (a rename, a
-// topic) is not a send; a row that is not quiet (a poll, or its closing
-// row) moves its author's marker as a send does (CreatePoll, ClosePoll).
-// A reminder of theirs that the server delivered moves no marker
-// (isOwnSend).
-export function readsOwnPost(message: Message, readerId: string | undefined): boolean {
-  if (isSystemRow(message) && message.quiet) return false;
-  return isOwnSend(message, readerId);
 }
 
 // What a read reads: items by id, whole cards by key, one tab's (Mark

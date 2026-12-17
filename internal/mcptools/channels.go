@@ -17,7 +17,7 @@ func registerChannels(server *mcp.Server, clients Clients) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name: "list_channels",
 		Description: "Lists the channels in one Stoop space that the account can see, with each " +
-			"channel's id, kind (text, voice or announcement), whether it is private, unread counts and topic.",
+			"channel's id, kind (text, voice or announcement), whether it is private, topic, and for a person's account unread counts.",
 		Annotations: readOnly("List channels"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, input listChannelsInput) (*mcp.CallToolResult, any, error) {
 		if input.SpaceID == "" {
@@ -27,19 +27,25 @@ func registerChannels(server *mcp.Server, clients Clients) {
 		if err != nil {
 			return apiError(err), nil, nil
 		}
-		return textResult(formatChannels(resp.Msg.GetChannels())), nil, nil
+		reads, err := readsMessages(ctx, clients)
+		if err != nil {
+			return apiError(err), nil, nil
+		}
+		return textResult(formatChannels(resp.Msg.GetChannels(), reads)), nil, nil
 	})
 }
 
-func formatChannels(channels []*chatv1.Channel) string {
+// formatChannels lists channels, with their unread counts when reads (see
+// formatSpaces).
+func formatChannels(channels []*chatv1.Channel, reads bool) string {
 	out := []string{countLine(len(channels), "channel", "channels")}
 	for _, channel := range channels {
 		out = append(out,
 			item(channel.GetName(), channel.GetId(),
 				field("kind", channelKindName(channel)),
 				flag(channel.GetPrivate(), "private"),
-				countField("unread", channel.GetUnreadCount()),
-				countField("mentions and replies", channel.GetAlertCount()),
+				countField("unread", unlessBot(reads, channel.GetUnreadCount())),
+				countField("mentions and replies", unlessBot(reads, channel.GetAlertCount())),
 				flag(channel.GetMuted(), "muted"),
 			),
 			detail(channel.GetTopic()),

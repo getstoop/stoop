@@ -437,7 +437,13 @@ are testable and reusable:
   shell's signal reports instead of the page's input.
 - `unreads.ts` — the unread derivations (the bold name, the space dot)
   and the read marker's move, which route an empty space id to the DM
-  list instead of a space's channels. A message landing in the channel
+  list instead of a space's channels. Whether a landing message is read
+  is the marker's to say, not its author's (`withArrival`,
+  `core/unreads.ts`): read when the held marker is already at it, which
+  the server's `ChannelRead` for a post from the app sees to by coming
+  first ([messaging.md](messaging.md#reads-and-unreads)), or when it
+  lands in the channel being read; else unread, the reader's own post
+  through a token included. A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   on screen, so a message judged "being read" in the moment between a
@@ -450,12 +456,15 @@ are testable and reusable:
   are not reading adds one to its channel and space (`noteAlert`, which
   adds nothing for a room `isMuted` says is muted, and asks for the
   spaces list when the cache cannot say); anything that can only lower a
-  count (a read, the reader's own send, a deletion, a mute) fetches the
+  count (a read, the reader's own post's `ChannelRead`, a deletion, a mute) fetches the
   channel list and the spaces again while the held count is above zero
-  (`refetchAlertsIfAny`), and an unmute always does (`refetchAlerts`). A
+  (`refetchAlertsIfAny`), and an unmute always does (`refetchAlerts`).
+  The counts are of unread mention and reply items, so Activity read on
+  this tab or any other (`activityRead`) fetches every held channel list
+  with a count, and the spaces (`refetchEveryAlertIfAny`). A
   `channel_read` never zeroes a count: a mention in a reply the channel
-  doesn't show is counted against the thread's marker and stays until
-  that is read. A conversation's `alertCount` is always 0;
+  doesn't show is read by the thread's marker and stays until that is
+  read. A conversation's `alertCount` is always 0;
   `core/alerts.ts` counts it once while it has unread messages.
 - `mutes.ts` — the one place the effective mute is derived for the
   room-shaped surfaces. The wire carries raw per-space and per-channel
@@ -1479,7 +1488,7 @@ the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the
 window has attention (`useMarkThreadRead`), as the channel does
 (`useMarkChannelRead`); the server reads the activity each marker
-passes and recounts the alerts against it, so neither reads feed items
+passes, which takes the alerts with it, so neither reads feed items
 itself.
 
 A reply also sent to the channel is one message in both timelines: one

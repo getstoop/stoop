@@ -107,7 +107,7 @@ func (f *systemRows) voiceRoom(name string, private bool) string {
 func (f *systemRows) stranger(name string) context.Context {
 	f.t.Helper()
 	return authctx.WithIdentity(context.Background(),
-		authctx.Identity{UserID: dbtest.NewUser(f.t, f.pool, name, "member"), Role: authctx.RoleMember})
+		authctx.Identity{UserID: dbtest.NewUser(f.t, f.pool, name, "member"), Role: authctx.RoleMember, Credential: authctx.Credential{Kind: authctx.CredentialSession}})
 }
 
 // eventRows is how many scheduled_events rows and answers a card has.

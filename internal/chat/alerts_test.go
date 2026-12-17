@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
@@ -178,9 +179,9 @@ func TestAlertCountsFollowTheChannelMarker(t *testing.T) {
 	fixture.expect(fixture.bea, "read to the newest", 0, 0)
 }
 
-// A mention in a reply only its thread shows counts against the thread's
+// A mention in a reply only its thread shows is read by the thread's
 // marker: a channel read leaves it, a thread read clears it. A reply also
-// sent to the channel counts against the channel's marker only.
+// sent to the channel is read by either marker, as its activity item is.
 func TestAlertCountsInThreads(t *testing.T) {
 	fixture := newAlertsFixture(t)
 	root := fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: "thread starts here"})
@@ -204,18 +205,22 @@ func TestAlertCountsInThreads(t *testing.T) {
 	}
 	fixture.expect(fixture.bea, "thread read again", 0, 0)
 
-	// Also sent to the channel: the channel's marker is the one that counts.
+	// Also sent to the channel: either marker reads it.
 	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " for everyone", ThreadRootId: root.Id, AlsoSendToChannel: true})
 	fixture.expect(fixture.bea, "mention in a reply also sent to the channel", 1, 1)
+	fixture.markChannelRead(fixture.bea, "")
+	fixture.expect(fixture.bea, "channel read clears an also-sent reply", 0, 0)
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " for everyone again", ThreadRootId: root.Id, AlsoSendToChannel: true})
+	fixture.expect(fixture.bea, "another also-sent mention", 1, 1)
 	if _, err := fixture.svc.MarkThreadRead(fixture.bea, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
 		t.Fatal(err)
 	}
-	fixture.expect(fixture.bea, "thread read leaves an also-sent reply", 1, 1)
-	fixture.markChannelRead(fixture.bea, "")
-	fixture.expect(fixture.bea, "channel read clears an also-sent reply", 0, 0)
+	fixture.expect(fixture.bea, "thread read clears an also-sent reply", 0, 0)
 }
 
-// A deleted message stops counting, and a blocked author never counts.
+// A deleted message stops counting, and a blocked author never counts:
+// deleting a message deletes its items, and blocking deletes the ones
+// the blocked person caused.
 func TestAlertCountsSkipDeletedAndBlocked(t *testing.T) {
 	fixture := newAlertsFixture(t)
 	beas := fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "a question"})
@@ -404,4 +409,186 @@ func TestAlertCountsSkipPlaceholders(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.expect(fixture.bea, "reply deleted, its thread alive", 0, 0)
+}
+
+// A thread_reply item, for a reply in a thread the person is in that
+// neither mentions them nor replies to them, never counts.
+func TestAlertCountsSkipThreadReplies(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	root := fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "bea's thread"})
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: "joining in", ThreadRootId: root.Id})
+	var items int
+	if err := fixture.pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM activity_items WHERE user_id = $1 AND kind = 'thread_reply' AND read_at IS NULL`,
+		authctx.UserID(fixture.bea)).Scan(&items); err != nil {
+		t.Fatal(err)
+	}
+	if items != 1 {
+		t.Fatalf("bea's unread thread_reply items = %d, want 1", items)
+	}
+	fixture.expect(fixture.bea, "a plain reply in her thread", 0, 0)
+}
+
+// A mention in a voice channel's chat is in Activity but counts on no
+// channel row or space pill: the counts are of text channels.
+func TestAlertCountsAreOfTextChannels(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	voice, err := fixture.svc.CreateChannel(fixture.owner, connect.NewRequest(&chatv1.CreateChannelRequest{
+		SpaceId: fixture.spaceID, Name: "lounge", Kind: chatv1.ChannelKind_CHANNEL_KIND_VOICE,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{ChannelId: voice.Msg.Channel.Id, Content: mentionOf(fixture.bea) + " in the lounge"})
+	if got := fixture.channelAlerts(fixture.bea, voice.Msg.Channel.Id); got != 0 {
+		t.Errorf("voice channel alert_count = %d, want 0", got)
+	}
+	fixture.expect(fixture.bea, "a mention in a voice channel", 0, 0)
+}
+
+// The counts are of unread activity items, so reading them in Activity
+// clears them as opening the place would: by tab, by section, by card,
+// by id, or everything. A section or tab reads only its own: the Direct
+// messages section and the Threads tab leave a channel's mention.
+func TestAlertCountsClearWithActivity(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	beaID := authctx.UserID(fixture.bea)
+	markRead := func(req *chatv1.MarkActivityReadRequest) {
+		t.Helper()
+		if _, err := fixture.svc.MarkActivityRead(fixture.bea, connect.NewRequest(req)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	forYou, threads := chatv1.ActivityTab_ACTIVITY_TAB_FOR_YOU, chatv1.ActivityTab_ACTIVITY_TAB_THREADS
+	beas := fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "a question"})
+	root := fixture.send(fixture.cass, &chatv1.SendMessageRequest{Content: "a thread"})
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " one"})
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: "an answer", ReplyToMessageId: beas.Id})
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " in the thread", ThreadRootId: root.Id})
+	fixture.expect(fixture.bea, "a mention, a reply and a mention in a thread", 3, 3)
+
+	markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou, Section: chatv1.ActivitySection_ACTIVITY_SECTION_DIRECT_MESSAGES})
+	fixture.expect(fixture.bea, "the Direct messages section read", 3, 3)
+	markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: threads})
+	fixture.expect(fixture.bea, "the Threads tab read", 2, 2)
+	markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou, Section: chatv1.ActivitySection_ACTIVITY_SECTION_MENTIONS})
+	fixture.expect(fixture.bea, "the Mentions and replies section read", 0, 0)
+
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " two"})
+	fixture.send(fixture.cass, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " from cass"})
+	fixture.expect(fixture.bea, "two more", 2, 2)
+	markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou})
+	fixture.expect(fixture.bea, "For you read", 0, 0)
+
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " three"})
+	fixture.send(fixture.cass, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " from cass again"})
+	markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{"mentions:" + fixture.channelID + ":" + authctx.UserID(fixture.owner) + ":unread"}})
+	fixture.expect(fixture.bea, "ada's card read", 1, 1)
+	var itemID string
+	if err := fixture.pool.QueryRow(context.Background(),
+		`SELECT id::text FROM activity_items WHERE user_id = $1 AND read_at IS NULL`, beaID).Scan(&itemID); err != nil {
+		t.Fatal(err)
+	}
+	markRead(&chatv1.MarkActivityReadRequest{Ids: []string{itemID}})
+	fixture.expect(fixture.bea, "cass's item read", 0, 0)
+
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " four"})
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " in the thread again", ThreadRootId: root.Id})
+	fixture.expect(fixture.bea, "two more again", 2, 2)
+	markRead(&chatv1.MarkActivityReadRequest{All: true})
+	fixture.expect(fixture.bea, "everything read", 0, 0)
+}
+
+// A space the person has left answers no list, but the icon's total
+// counts every space: a mention left unread in a public channel there
+// stops counting with the channel no longer theirs to read.
+func TestAlertCountsStopWhenLeavingTheSpace(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " before you go"})
+	total := func() int {
+		t.Helper()
+		got, err := fixture.svc.WaitingTotal(context.Background(), authctx.UserID(fixture.bea))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := total(); got != 1 {
+		t.Fatalf("bea's total while in the space = %d, want 1", got)
+	}
+	if _, err := fixture.svc.LeaveSpace(fixture.bea, connect.NewRequest(&chatv1.LeaveSpaceRequest{SpaceId: fixture.spaceID})); err != nil {
+		t.Fatal(err)
+	}
+	if got := total(); got != 0 {
+		t.Errorf("bea's total after leaving = %d, want 0", got)
+	}
+}
+
+// A post through the person's own token reads nothing: a mention waiting
+// for them stays unread and red, the post leaves the channel unread, and
+// opening the channel clears both. A reply in a thread the same, by the
+// thread's marker.
+func TestAlertCountsStayAfterATokensPost(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	beaID := authctx.UserID(fixture.bea)
+	token := authctx.WithIdentity(context.Background(), authctx.Identity{UserID: beaID, Role: authctx.RoleMember, Kind: authctx.KindPerson,
+		Credential: authctx.Credential{ID: uuid.NewString(), Kind: authctx.CredentialPersonalToken,
+			Grants: []authctx.Action{authctx.MessagesRead, authctx.MessagesPost, authctx.PreferencesManage, authctx.ActivityRead}}})
+	unreadItems := func() int {
+		t.Helper()
+		var count int
+		if err := fixture.pool.QueryRow(context.Background(),
+			`SELECT count(*) FROM activity_items WHERE user_id = $1 AND read_at IS NULL`, beaID).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		return count
+	}
+	unread := func() int32 {
+		t.Helper()
+		res, err := fixture.svc.ListChannels(fixture.bea, connect.NewRequest(&chatv1.ListChannelsRequest{SpaceId: fixture.spaceID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, channel := range res.Msg.Channels {
+			if channel.Id == fixture.channelID {
+				return channel.UnreadCount
+			}
+		}
+		t.Fatal("general not listed")
+		return 0
+	}
+	fixture.markChannelRead(fixture.bea, "")
+	fixture.send(token, &chatv1.SendMessageRequest{Content: "posted by a script"})
+	if got := unread(); got != 1 {
+		t.Errorf("unread after the token's post alone = %d, want 1", got)
+	}
+	fixture.markChannelRead(fixture.bea, "")
+	if got := unread(); got != 0 {
+		t.Errorf("unread after opening = %d, want 0", got)
+	}
+
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " the gate"})
+	fixture.send(token, &chatv1.SendMessageRequest{Content: "posted by a script again"})
+	if got := unreadItems(); got != 1 {
+		t.Fatalf("bea's unread items after the token's post = %d, want 1", got)
+	}
+	fixture.expect(fixture.bea, "a mention, then the token's post", 1, 1)
+	if got := unread(); got != 2 {
+		t.Errorf("unread = %d, want the mention and the post", got)
+	}
+	fixture.markChannelRead(fixture.bea, "")
+	fixture.expect(fixture.bea, "opened", 0, 0)
+	if got := unreadItems(); got != 0 {
+		t.Errorf("unread items after opening = %d, want 0", got)
+	}
+
+	root := fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: "a thread"})
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "in it", ThreadRootId: root.Id})
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: mentionOf(fixture.bea) + " in it", ThreadRootId: root.Id})
+	fixture.send(token, &chatv1.SendMessageRequest{Content: "a script's reply", ThreadRootId: root.Id})
+	fixture.expect(fixture.bea, "a mention in a thread, then the token's reply", 1, 1)
+	if _, err := fixture.svc.MarkThreadRead(fixture.bea, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
+		t.Fatal(err)
+	}
+	fixture.expect(fixture.bea, "the thread opened", 0, 0)
 }
