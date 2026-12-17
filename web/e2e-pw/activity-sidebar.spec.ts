@@ -466,7 +466,10 @@ test("Reactions lists your reacted-to messages and opens them", async ({
     busy.locator(".activity-reaction-chip"),
     "the most used first, ties newest first; six, then the kinds left",
   ).toHaveText(["👍3", "✅1", "🔥1", "🙌1", "👀1", "❤️1", "+2"]);
-  await expect(busy.locator(".activity-reaction-quote")).toHaveText(words);
+  // The server's excerpt of it, cut short with an ellipsis.
+  await expect(busy.locator(".activity-reaction-quote")).toHaveText(
+    /^I'll order pizza for Friday at seven, .*…$/,
+  );
   await expect(tab(A, "Reactions").locator(".text-tab-dot")).toHaveCount(0);
 
   // A card opens at the message, as a mention does, the sidebar beside it.

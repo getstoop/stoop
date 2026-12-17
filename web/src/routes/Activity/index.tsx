@@ -49,7 +49,8 @@ export function ActivityLayout() {
   const { data } = useActivityCards(apiTab(tab));
   // The cards this tab lists: none on Reactions (ReactionList), where
   // For you's answer only gives the dots.
-  const listed = tab === "reactions" ? undefined : data;
+  const reactions = tab === "reactions";
+  const listed = reactions ? undefined : data;
   // Both tabs' badge flags, from the answer the rail keeps current (For
   // you's), or the open tab's until that one has landed.
   const flags = useActivityFlags() ?? data;
@@ -105,15 +106,17 @@ export function ActivityLayout() {
         <header className="sidebar-header">
           <div className="sidebar-header-row">
             <span className="space-name">Activity</span>
-            {tab !== "reactions" && (
-              <button
-                type="button"
-                className="chip activity-mark-all"
-                onClick={markAll}
-              >
-                Mark all read
-              </button>
-            )}
+            {/* Reactions has nothing to mark; the button keeps its room
+                there, so the tabs hold still. */}
+            <button
+              type="button"
+              className={`chip activity-mark-all ${reactions ? "held" : ""}`}
+              onClick={markAll}
+              disabled={reactions}
+              aria-hidden={reactions || undefined}
+            >
+              Mark all read
+            </button>
           </div>
         </header>
         <TextTabs
@@ -143,7 +146,7 @@ export function ActivityLayout() {
           role="tabpanel"
           aria-labelledby={textTabId(TAB_ID_PREFIX, tab)}
         >
-          {tab === "reactions" && (
+          {reactions && (
             <ReactionList
               channelId={channelId}
               messageId={messageId}

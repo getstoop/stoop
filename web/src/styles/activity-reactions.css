@@ -39,6 +39,13 @@
   white-space: nowrap;
 }
 
+/* On a lifted card (hovered or open) the chips take the card's resting
+   ground, so they still stand out. */
+.activity-reaction:hover .activity-reaction-chip,
+.activity-reaction.open .activity-reaction-chip {
+  background: var(--panel);
+}
+
 .activity-reaction-chip .reaction-emoji {
   font-size: var(--text-ui);
 }
