@@ -96,7 +96,10 @@ test("custom emoji in messages, reactions and the picker", async ({
     await lineHeight("plain words for height"),
   );
 
-  // Copying the message gives the names.
+  // Copying the message gives the names. A mouse selection takes the
+  // caret out of the composer, which has it since the channel opened;
+  // selectText does not, so it is let go first.
+  await B.locator(COMPOSER).blur();
   await rowByText(B, first).locator(".md-lines").selectText();
   await B.keyboard.press("ControlOrMeta+c");
   expect(await B.evaluate(() => navigator.clipboard.readText())).toBe(
