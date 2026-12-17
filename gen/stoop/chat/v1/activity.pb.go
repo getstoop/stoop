@@ -574,11 +574,133 @@ func (x *ActivityCard) GetFirstUnreadMessageId() string {
 	return ""
 }
 
+// ReactionCard is one of the caller's messages that others reacted to,
+// for the Activity sidebar's Reactions tab. The tab keeps no read state:
+// it is a list of recent reactions, not an inbox.
+type ReactionCard struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	MessageId string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// Empty for a direct message.
+	SpaceId   string `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	ChannelId string `protobuf:"bytes,3,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	// Set when the message is a reply in a thread: the thread to open on it.
+	ThreadRootId string `protobuf:"bytes,4,opt,name=thread_root_id,json=threadRootId,proto3" json:"thread_root_id,omitempty"`
+	// A short excerpt of the caller's message, as ActivityItem.preview.
+	Preview string `protobuf:"bytes,5,opt,name=preview,proto3" json:"preview,omitempty"`
+	// Every reaction on the message by someone other than the caller or a
+	// person they blocked, one entry per emoji, the most-used first (ties:
+	// the most recently added first). Each entry's user_ids leave them out.
+	Reactions []*Reaction `protobuf:"bytes,6,rep,name=reactions,proto3" json:"reactions,omitempty"`
+	// The people who reacted, newest reaction first, at most 3: reactors[0]
+	// is the card's avatar, the first two are named.
+	Reactors []*MessageAuthor `protobuf:"bytes,7,rep,name=reactors,proto3" json:"reactors,omitempty"`
+	// How many different people reacted, the caller and anyone they
+	// blocked left out.
+	ReactorCount int32 `protobuf:"varint,8,opt,name=reactor_count,json=reactorCount,proto3" json:"reactor_count,omitempty"`
+	// When the newest of those reactions was added: the card's time.
+	LatestAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReactionCard) Reset() {
+	*x = ReactionCard{}
+	mi := &file_stoop_chat_v1_activity_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReactionCard) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReactionCard) ProtoMessage() {}
+
+func (x *ReactionCard) ProtoReflect() protoreflect.Message {
+	mi := &file_stoop_chat_v1_activity_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReactionCard.ProtoReflect.Descriptor instead.
+func (*ReactionCard) Descriptor() ([]byte, []int) {
+	return file_stoop_chat_v1_activity_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReactionCard) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *ReactionCard) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *ReactionCard) GetChannelId() string {
+	if x != nil {
+		return x.ChannelId
+	}
+	return ""
+}
+
+func (x *ReactionCard) GetThreadRootId() string {
+	if x != nil {
+		return x.ThreadRootId
+	}
+	return ""
+}
+
+func (x *ReactionCard) GetPreview() string {
+	if x != nil {
+		return x.Preview
+	}
+	return ""
+}
+
+func (x *ReactionCard) GetReactions() []*Reaction {
+	if x != nil {
+		return x.Reactions
+	}
+	return nil
+}
+
+func (x *ReactionCard) GetReactors() []*MessageAuthor {
+	if x != nil {
+		return x.Reactors
+	}
+	return nil
+}
+
+func (x *ReactionCard) GetReactorCount() int32 {
+	if x != nil {
+		return x.ReactorCount
+	}
+	return 0
+}
+
+func (x *ReactionCard) GetLatestAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LatestAt
+	}
+	return nil
+}
+
 var File_stoop_chat_v1_activity_proto protoreflect.FileDescriptor
 
 const file_stoop_chat_v1_activity_proto_rawDesc = "" +
 	"\n" +
-	"\x1cstoop/chat/v1/activity.proto\x12\rstoop.chat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bstoop/chat/v1/message.proto\"\xff\x03\n" +
+	"\x1cstoop/chat/v1/activity.proto\x12\rstoop.chat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bstoop/chat/v1/message.proto\x1a\x1cstoop/chat/v1/reaction.proto\"\xff\x03\n" +
 	"\fActivityItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1b.stoop.chat.v1.ActivityKindR\x04kind\x12\x19\n" +
@@ -613,7 +735,19 @@ const file_stoop_chat_v1_activity_proto_rawDesc = "" +
 	"\x05items\x18\v \x03(\v2\x1b.stoop.chat.v1.ActivityItemR\x05items\x12\x1d\n" +
 	"\n" +
 	"item_count\x18\f \x01(\x05R\titemCount\x125\n" +
-	"\x17first_unread_message_id\x18\r \x01(\tR\x14firstUnreadMessageId*\xd0\x01\n" +
+	"\x17first_unread_message_id\x18\r \x01(\tR\x14firstUnreadMessageId\"\xf6\x02\n" +
+	"\fReactionCard\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x19\n" +
+	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1d\n" +
+	"\n" +
+	"channel_id\x18\x03 \x01(\tR\tchannelId\x12$\n" +
+	"\x0ethread_root_id\x18\x04 \x01(\tR\fthreadRootId\x12\x18\n" +
+	"\apreview\x18\x05 \x01(\tR\apreview\x125\n" +
+	"\treactions\x18\x06 \x03(\v2\x17.stoop.chat.v1.ReactionR\treactions\x128\n" +
+	"\breactors\x18\a \x03(\v2\x1c.stoop.chat.v1.MessageAuthorR\breactors\x12#\n" +
+	"\rreactor_count\x18\b \x01(\x05R\freactorCount\x127\n" +
+	"\tlatest_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\blatestAt*\xd0\x01\n" +
 	"\fActivityKind\x12\x1d\n" +
 	"\x19ACTIVITY_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACTIVITY_KIND_MENTION\x10\x01\x12\x17\n" +
@@ -650,7 +784,7 @@ func file_stoop_chat_v1_activity_proto_rawDescGZIP() []byte {
 }
 
 var file_stoop_chat_v1_activity_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_stoop_chat_v1_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_stoop_chat_v1_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_stoop_chat_v1_activity_proto_goTypes = []any{
 	(ActivityKind)(0),             // 0: stoop.chat.v1.ActivityKind
 	(ActivityTab)(0),              // 1: stoop.chat.v1.ActivityTab
@@ -658,22 +792,27 @@ var file_stoop_chat_v1_activity_proto_goTypes = []any{
 	(ActivityCardKind)(0),         // 3: stoop.chat.v1.ActivityCardKind
 	(*ActivityItem)(nil),          // 4: stoop.chat.v1.ActivityItem
 	(*ActivityCard)(nil),          // 5: stoop.chat.v1.ActivityCard
-	(*MessageAuthor)(nil),         // 6: stoop.chat.v1.MessageAuthor
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	(*ReactionCard)(nil),          // 6: stoop.chat.v1.ReactionCard
+	(*MessageAuthor)(nil),         // 7: stoop.chat.v1.MessageAuthor
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
+	(*Reaction)(nil),              // 9: stoop.chat.v1.Reaction
 }
 var file_stoop_chat_v1_activity_proto_depIdxs = []int32{
-	0, // 0: stoop.chat.v1.ActivityItem.kind:type_name -> stoop.chat.v1.ActivityKind
-	6, // 1: stoop.chat.v1.ActivityItem.actor:type_name -> stoop.chat.v1.MessageAuthor
-	7, // 2: stoop.chat.v1.ActivityItem.created_at:type_name -> google.protobuf.Timestamp
-	7, // 3: stoop.chat.v1.ActivityItem.read_at:type_name -> google.protobuf.Timestamp
-	3, // 4: stoop.chat.v1.ActivityCard.kind:type_name -> stoop.chat.v1.ActivityCardKind
-	7, // 5: stoop.chat.v1.ActivityCard.latest_at:type_name -> google.protobuf.Timestamp
-	4, // 6: stoop.chat.v1.ActivityCard.items:type_name -> stoop.chat.v1.ActivityItem
-	7, // [7:7] is the sub-list for method output_type
-	7, // [7:7] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	0,  // 0: stoop.chat.v1.ActivityItem.kind:type_name -> stoop.chat.v1.ActivityKind
+	7,  // 1: stoop.chat.v1.ActivityItem.actor:type_name -> stoop.chat.v1.MessageAuthor
+	8,  // 2: stoop.chat.v1.ActivityItem.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 3: stoop.chat.v1.ActivityItem.read_at:type_name -> google.protobuf.Timestamp
+	3,  // 4: stoop.chat.v1.ActivityCard.kind:type_name -> stoop.chat.v1.ActivityCardKind
+	8,  // 5: stoop.chat.v1.ActivityCard.latest_at:type_name -> google.protobuf.Timestamp
+	4,  // 6: stoop.chat.v1.ActivityCard.items:type_name -> stoop.chat.v1.ActivityItem
+	9,  // 7: stoop.chat.v1.ReactionCard.reactions:type_name -> stoop.chat.v1.Reaction
+	7,  // 8: stoop.chat.v1.ReactionCard.reactors:type_name -> stoop.chat.v1.MessageAuthor
+	8,  // 9: stoop.chat.v1.ReactionCard.latest_at:type_name -> google.protobuf.Timestamp
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_stoop_chat_v1_activity_proto_init() }
@@ -682,13 +821,14 @@ func file_stoop_chat_v1_activity_proto_init() {
 		return
 	}
 	file_stoop_chat_v1_message_proto_init()
+	file_stoop_chat_v1_reaction_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_stoop_chat_v1_activity_proto_rawDesc), len(file_stoop_chat_v1_activity_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

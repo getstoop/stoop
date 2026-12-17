@@ -4,6 +4,7 @@ package stoop.chat.v1;
 
 import "google/protobuf/timestamp.proto";
 import "stoop/chat/v1/message.proto";
+import "stoop/chat/v1/reaction.proto";
 
 enum ActivityKind {
   ACTIVITY_KIND_UNSPECIFIED = 0;
@@ -125,4 +126,30 @@ message ActivityCard {
   // A thread card with something unread: the first unread reply, where the
   // thread opens. Empty otherwise.
   string first_unread_message_id = 13;
+}
+
+// ReactionCard is one of the caller's messages that others reacted to,
+// for the Activity sidebar's Reactions tab. The tab keeps no read state:
+// it is a list of recent reactions, not an inbox.
+message ReactionCard {
+  string message_id = 1;
+  // Empty for a direct message.
+  string space_id = 2;
+  string channel_id = 3;
+  // Set when the message is a reply in a thread: the thread to open on it.
+  string thread_root_id = 4;
+  // A short excerpt of the caller's message, as ActivityItem.preview.
+  string preview = 5;
+  // Every reaction on the message by someone other than the caller or a
+  // person they blocked, one entry per emoji, the most-used first (ties:
+  // the most recently added first). Each entry's user_ids leave them out.
+  repeated Reaction reactions = 6;
+  // The people who reacted, newest reaction first, at most 3: reactors[0]
+  // is the card's avatar, the first two are named.
+  repeated MessageAuthor reactors = 7;
+  // How many different people reacted, the caller and anyone they
+  // blocked left out.
+  int32 reactor_count = 8;
+  // When the newest of those reactions was added: the card's time.
+  google.protobuf.Timestamp latest_at = 9;
 }

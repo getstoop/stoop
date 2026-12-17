@@ -8,13 +8,15 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { MessageAuthor } from "./message_pb";
 import { file_stoop_chat_v1_message } from "./message_pb";
+import type { Reaction } from "./reaction_pb";
+import { file_stoop_chat_v1_reaction } from "./reaction_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file stoop/chat/v1/activity.proto.
  */
 export const file_stoop_chat_v1_activity: GenFile = /*@__PURE__*/
-  fileDesc("ChxzdG9vcC9jaGF0L3YxL2FjdGl2aXR5LnByb3RvEg1zdG9vcC5jaGF0LnYxIvkCCgxBY3Rpdml0eUl0ZW0SCgoCaWQYASABKAkSKQoEa2luZBgCIAEoDjIbLnN0b29wLmNoYXQudjEuQWN0aXZpdHlLaW5kEhAKCHNwYWNlX2lkGAMgASgJEhIKCmNoYW5uZWxfaWQYBCABKAkSEgoKbWVzc2FnZV9pZBgFIAEoCRIrCgVhY3RvchgGIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIPCgdwcmV2aWV3GAcgASgJEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3JlYWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBW11dGVkGAogASgIEhYKDnRocmVhZF9yb290X2lkGAsgASgJEh8KF21lbnRpb25zX2VudGlyZV9jaGFubmVsGAwgASgIEhUKDW1lbnRpb25zX2hlcmUYDSABKAgi4QIKDEFjdGl2aXR5Q2FyZBILCgNrZXkYASABKAkSLQoEa2luZBgCIAEoDjIfLnN0b29wLmNoYXQudjEuQWN0aXZpdHlDYXJkS2luZBIQCghzcGFjZV9pZBgDIAEoCRISCgpjaGFubmVsX2lkGAQgASgJEhYKDnRocmVhZF9yb290X2lkGAUgASgJEhQKDHJvb3RfcHJldmlldxgGIAEoCRIOCgZ1bnJlYWQYByABKAgSEQoJbmV3X2NvdW50GAggASgFEg4KBmF0X3lvdRgJIAEoCBItCglsYXRlc3RfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEioKBWl0ZW1zGAsgAygLMhsuc3Rvb3AuY2hhdC52MS5BY3Rpdml0eUl0ZW0SEgoKaXRlbV9jb3VudBgMIAEoBRIfChdmaXJzdF91bnJlYWRfbWVzc2FnZV9pZBgNIAEoCSrQAQoMQWN0aXZpdHlLaW5kEh0KGUFDVElWSVRZX0tJTkRfVU5TUEVDSUZJRUQQABIZChVBQ1RJVklUWV9LSU5EX01FTlRJT04QARIXChNBQ1RJVklUWV9LSU5EX1JFUExZEAISFAoQQUNUSVZJVFlfS0lORF9ETRADEh4KGkFDVElWSVRZX0tJTkRfVEhSRUFEX1JFUExZEAQSGAoUQUNUSVZJVFlfS0lORF9SRVBPUlQQBRIdChlBQ1RJVklUWV9LSU5EX1VTRVJfUkVQT1JUEAYqXwoLQWN0aXZpdHlUYWISHAoYQUNUSVZJVFlfVEFCX1VOU1BFQ0lGSUVEEAASGAoUQUNUSVZJVFlfVEFCX0ZPUl9ZT1UQARIYChRBQ1RJVklUWV9UQUJfVEhSRUFEUxACKngKD0FjdGl2aXR5U2VjdGlvbhIgChxBQ1RJVklUWV9TRUNUSU9OX1VOU1BFQ0lGSUVEEAASJAogQUNUSVZJVFlfU0VDVElPTl9ESVJFQ1RfTUVTU0FHRVMQARIdChlBQ1RJVklUWV9TRUNUSU9OX01FTlRJT05TEAIqkQEKEEFjdGl2aXR5Q2FyZEtpbmQSIgoeQUNUSVZJVFlfQ0FSRF9LSU5EX1VOU1BFQ0lGSUVEEAASGQoVQUNUSVZJVFlfQ0FSRF9LSU5EX0RNEAESHQoZQUNUSVZJVFlfQ0FSRF9LSU5EX1RIUkVBRBACEh8KG0FDVElWSVRZX0NBUkRfS0lORF9NRU5USU9OUxADQqwBChFjb20uc3Rvb3AuY2hhdC52MUINQWN0aXZpdHlQcm90b1ABWjJnaXRodWIuY29tL2dldHN0b29wL3N0b29wL2dlbi9zdG9vcC9jaGF0L3YxO2NoYXR2MaICA1NDWKoCDVN0b29wLkNoYXQuVjHKAg1TdG9vcFxDaGF0XFYx4gIZU3Rvb3BcQ2hhdFxWMVxHUEJNZXRhZGF0YeoCD1N0b29wOjpDaGF0OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_stoop_chat_v1_message]);
+  fileDesc("ChxzdG9vcC9jaGF0L3YxL2FjdGl2aXR5LnByb3RvEg1zdG9vcC5jaGF0LnYxIvkCCgxBY3Rpdml0eUl0ZW0SCgoCaWQYASABKAkSKQoEa2luZBgCIAEoDjIbLnN0b29wLmNoYXQudjEuQWN0aXZpdHlLaW5kEhAKCHNwYWNlX2lkGAMgASgJEhIKCmNoYW5uZWxfaWQYBCABKAkSEgoKbWVzc2FnZV9pZBgFIAEoCRIrCgVhY3RvchgGIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchIPCgdwcmV2aWV3GAcgASgJEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3JlYWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBW11dGVkGAogASgIEhYKDnRocmVhZF9yb290X2lkGAsgASgJEh8KF21lbnRpb25zX2VudGlyZV9jaGFubmVsGAwgASgIEhUKDW1lbnRpb25zX2hlcmUYDSABKAgi4QIKDEFjdGl2aXR5Q2FyZBILCgNrZXkYASABKAkSLQoEa2luZBgCIAEoDjIfLnN0b29wLmNoYXQudjEuQWN0aXZpdHlDYXJkS2luZBIQCghzcGFjZV9pZBgDIAEoCRISCgpjaGFubmVsX2lkGAQgASgJEhYKDnRocmVhZF9yb290X2lkGAUgASgJEhQKDHJvb3RfcHJldmlldxgGIAEoCRIOCgZ1bnJlYWQYByABKAgSEQoJbmV3X2NvdW50GAggASgFEg4KBmF0X3lvdRgJIAEoCBItCglsYXRlc3RfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEioKBWl0ZW1zGAsgAygLMhsuc3Rvb3AuY2hhdC52MS5BY3Rpdml0eUl0ZW0SEgoKaXRlbV9jb3VudBgMIAEoBRIfChdmaXJzdF91bnJlYWRfbWVzc2FnZV9pZBgNIAEoCSKTAgoMUmVhY3Rpb25DYXJkEhIKCm1lc3NhZ2VfaWQYASABKAkSEAoIc3BhY2VfaWQYAiABKAkSEgoKY2hhbm5lbF9pZBgDIAEoCRIWCg50aHJlYWRfcm9vdF9pZBgEIAEoCRIPCgdwcmV2aWV3GAUgASgJEioKCXJlYWN0aW9ucxgGIAMoCzIXLnN0b29wLmNoYXQudjEuUmVhY3Rpb24SLgoIcmVhY3RvcnMYByADKAsyHC5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VBdXRob3ISFQoNcmVhY3Rvcl9jb3VudBgIIAEoBRItCglsYXRlc3RfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wKtABCgxBY3Rpdml0eUtpbmQSHQoZQUNUSVZJVFlfS0lORF9VTlNQRUNJRklFRBAAEhkKFUFDVElWSVRZX0tJTkRfTUVOVElPThABEhcKE0FDVElWSVRZX0tJTkRfUkVQTFkQAhIUChBBQ1RJVklUWV9LSU5EX0RNEAMSHgoaQUNUSVZJVFlfS0lORF9USFJFQURfUkVQTFkQBBIYChRBQ1RJVklUWV9LSU5EX1JFUE9SVBAFEh0KGUFDVElWSVRZX0tJTkRfVVNFUl9SRVBPUlQQBipfCgtBY3Rpdml0eVRhYhIcChhBQ1RJVklUWV9UQUJfVU5TUEVDSUZJRUQQABIYChRBQ1RJVklUWV9UQUJfRk9SX1lPVRABEhgKFEFDVElWSVRZX1RBQl9USFJFQURTEAIqeAoPQWN0aXZpdHlTZWN0aW9uEiAKHEFDVElWSVRZX1NFQ1RJT05fVU5TUEVDSUZJRUQQABIkCiBBQ1RJVklUWV9TRUNUSU9OX0RJUkVDVF9NRVNTQUdFUxABEh0KGUFDVElWSVRZX1NFQ1RJT05fTUVOVElPTlMQAiqRAQoQQWN0aXZpdHlDYXJkS2luZBIiCh5BQ1RJVklUWV9DQVJEX0tJTkRfVU5TUEVDSUZJRUQQABIZChVBQ1RJVklUWV9DQVJEX0tJTkRfRE0QARIdChlBQ1RJVklUWV9DQVJEX0tJTkRfVEhSRUFEEAISHwobQUNUSVZJVFlfQ0FSRF9LSU5EX01FTlRJT05TEANCrAEKEWNvbS5zdG9vcC5jaGF0LnYxQg1BY3Rpdml0eVByb3RvUAFaMmdpdGh1Yi5jb20vZ2V0c3Rvb3Avc3Rvb3AvZ2VuL3N0b29wL2NoYXQvdjE7Y2hhdHYxogIDU0NYqgINU3Rvb3AuQ2hhdC5WMcoCDVN0b29wXENoYXRcVjHiAhlTdG9vcFxDaGF0XFYxXEdQQk1ldGFkYXRh6gIPU3Rvb3A6OkNoYXQ6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_stoop_chat_v1_message, file_stoop_chat_v1_reaction]);
 
 /**
  * ActivityItem is something that happened to the recipient. It points at
@@ -226,6 +228,85 @@ export type ActivityCard = Message<"stoop.chat.v1.ActivityCard"> & {
  */
 export const ActivityCardSchema: GenMessage<ActivityCard> = /*@__PURE__*/
   messageDesc(file_stoop_chat_v1_activity, 1);
+
+/**
+ * ReactionCard is one of the caller's messages that others reacted to,
+ * for the Activity sidebar's Reactions tab. The tab keeps no read state:
+ * it is a list of recent reactions, not an inbox.
+ *
+ * @generated from message stoop.chat.v1.ReactionCard
+ */
+export type ReactionCard = Message<"stoop.chat.v1.ReactionCard"> & {
+  /**
+   * @generated from field: string message_id = 1;
+   */
+  messageId: string;
+
+  /**
+   * Empty for a direct message.
+   *
+   * @generated from field: string space_id = 2;
+   */
+  spaceId: string;
+
+  /**
+   * @generated from field: string channel_id = 3;
+   */
+  channelId: string;
+
+  /**
+   * Set when the message is a reply in a thread: the thread to open on it.
+   *
+   * @generated from field: string thread_root_id = 4;
+   */
+  threadRootId: string;
+
+  /**
+   * A short excerpt of the caller's message, as ActivityItem.preview.
+   *
+   * @generated from field: string preview = 5;
+   */
+  preview: string;
+
+  /**
+   * Every reaction on the message by someone other than the caller or a
+   * person they blocked, one entry per emoji, the most-used first (ties:
+   * the most recently added first). Each entry's user_ids leave them out.
+   *
+   * @generated from field: repeated stoop.chat.v1.Reaction reactions = 6;
+   */
+  reactions: Reaction[];
+
+  /**
+   * The people who reacted, newest reaction first, at most 3: reactors[0]
+   * is the card's avatar, the first two are named.
+   *
+   * @generated from field: repeated stoop.chat.v1.MessageAuthor reactors = 7;
+   */
+  reactors: MessageAuthor[];
+
+  /**
+   * How many different people reacted, the caller and anyone they
+   * blocked left out.
+   *
+   * @generated from field: int32 reactor_count = 8;
+   */
+  reactorCount: number;
+
+  /**
+   * When the newest of those reactions was added: the card's time.
+   *
+   * @generated from field: google.protobuf.Timestamp latest_at = 9;
+   */
+  latestAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message stoop.chat.v1.ReactionCard.
+ * Use `create(ReactionCardSchema)` to create a new message.
+ */
+export const ReactionCardSchema: GenMessage<ReactionCard> = /*@__PURE__*/
+  messageDesc(file_stoop_chat_v1_activity, 2);
 
 /**
  * @generated from enum stoop.chat.v1.ActivityKind
