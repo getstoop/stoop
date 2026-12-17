@@ -219,6 +219,11 @@ kept for what is not a switch: one of a choose-many set (a token's
 permissions, a webhook's events, the people in a new conversation) and a
 choice that rides on a submit ("Also revoke my tokens", "Show hidden").
 
+**`<Checkbox>`** is that plain checkbox, drawn by `fields.css` in the
+theme's colours (`input.checkbox`) in place of the browser's own box: off
+as a hole in the panel like the switch's track, on in the accent with a
+tick in `--on-accent`. It stays a native checkbox in every other way.
+
 **`<Select>`** is a dropdown: a native `<select>` in a `.select` wrapper
 that draws the chevron in `--text-muted`, in from the border. The select is
 still the box and takes every prop but `className`, which goes on the

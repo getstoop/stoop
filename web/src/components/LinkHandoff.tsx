@@ -1,7 +1,13 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { rememberBrowserChoice } from "../api/browserChoice";
 import { openLinkForPath, underAutomation } from "../api/desktopLinks";
 import type { SharedLinkKind } from "../api/shareLinks";
+import { Checkbox } from "./Checkbox";
 import { FrontDoor } from "./FrontDoor";
+
+// Where someone without the app gets it. The page is in the website
+// repository.
+const DOWNLOAD_URL = "https://getstoop.org/download";
 
 // What a shared link says it is. Never the name of the space, channel or
 // person it leads to: nothing about the link has been looked up at this
@@ -32,6 +38,9 @@ export function LinkHandoff({
 }) {
   const link = openLinkForPath(path);
   const fired = useRef(false);
+  // "Don't ask me again" goes with the browser choice only: choosing the
+  // app with it ticked remembers nothing.
+  const [remember, setRemember] = useState(false);
 
   useEffect(() => {
     if (fired.current || underAutomation()) return;
@@ -49,13 +58,33 @@ export function LinkHandoff({
         <a className="primary" href={link}>
           Open in the Stoop app
         </a>
-        <button
-          type="button"
-          className="link front-door-aside-link"
-          onClick={onContinue}
+        <a
+          className="link front-door-aside-link open-in-app-download"
+          href={DOWNLOAD_URL}
+          target="_blank"
+          rel="noopener noreferrer"
         >
-          Continue in this browser
-        </button>
+          Download the app
+        </a>
+        <div className="open-in-app-browser">
+          <button
+            type="button"
+            className="link front-door-aside-link"
+            onClick={() => {
+              if (remember) rememberBrowserChoice();
+              onContinue();
+            }}
+          >
+            Continue in this browser
+          </button>
+          <label className="toggle-row">
+            <Checkbox
+              checked={remember}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            <span>Don't ask me again for 30 days</span>
+          </label>
+        </div>
       </div>
     </FrontDoor>
   );

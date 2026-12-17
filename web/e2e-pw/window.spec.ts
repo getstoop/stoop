@@ -296,7 +296,7 @@ test("windowed history, jumps, paging forward and ?m= deep links", async ({
   // The link it hands the shell, resolved the way the shell resolves it —
   // its `path` against the server it names (deeplink.ts → targetUrl).
   const deep = new URL(
-    (await A.locator(".open-in-app a").getAttribute("href")) ?? "",
+    (await A.locator(".open-in-app a.primary").getAttribute("href")) ?? "",
   );
   const server = deep.searchParams.get("server");
   const target = new URL(deep.searchParams.get("path") ?? "", `${server}/`);

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Checkbox } from "../components/Checkbox";
 import { Select } from "../components/Select";
 import { Switch } from "../components/Switch";
 
@@ -53,7 +54,7 @@ export const ToggleRow: StoryObj = {
         <span>Members can create invites</span>
       </label>
       <label className="toggle-row">
-        <input type="checkbox" defaultChecked />
+        <Checkbox defaultChecked />
         <span>Also revoke my personal tokens</span>
       </label>
     </div>

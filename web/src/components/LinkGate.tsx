@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { browserChosen } from "../api/browserChoice";
 import { canOpenInApp } from "../api/desktopLinks";
 import { sharedLinkKind } from "../api/shareLinks";
 import { refreshedByNotice } from "../api/webBuild";
@@ -8,9 +9,10 @@ import { LinkHandoff } from "./LinkHandoff";
 // whole route tree, so nothing beneath it has mounted by the time the
 // choice is made — no invite looked up or redeemed, no channel opened and
 // marked read. The answer lasts as long as the page is loaded (this
-// component is never unmounted) and nothing is stored, so a fresh load
-// asks again — except the reload the refresh notice starts, which comes
-// back to where the page was (api/webBuild.ts).
+// component is never unmounted), so a fresh load asks again — unless the
+// browser was chosen with "Don't ask me again" in the last 30 days
+// (api/browserChoice.ts), or this is the reload the refresh notice
+// starts, which comes back to where the page was (api/webBuild.ts).
 // docs/architecture/desktop.md → Deep links.
 export function LinkGate({ children }: { children: ReactNode }) {
   // Where the browser landed, read once. A shared link is arrived at, not
@@ -20,7 +22,9 @@ export function LinkGate({ children }: { children: ReactNode }) {
     pathname: location.pathname,
     search: location.search,
   }));
-  const [inBrowser, setInBrowser] = useState(false);
+  // Read once, like the entry: ticking the box mid-page changes nothing
+  // here, since the gate is already being dropped.
+  const [inBrowser, setInBrowser] = useState(browserChosen);
   const kind = sharedLinkKind(entry.pathname, entry.search);
   const path = `${entry.pathname}${entry.search}`;
 
