@@ -14,7 +14,6 @@ import { mentionMembers } from "../../core/mentions";
 import { pollPreview } from "../../core/polls";
 import { isReminderRow } from "../../core/reminders";
 import { isEventCard } from "../../core/scheduledEvents";
-import { Attachments } from "../Attachments";
 import { Avatar } from "../Avatar";
 import { BotMark } from "../BotMark";
 import { ChannelName } from "../ChannelName";
@@ -26,8 +25,8 @@ import { PollPreview } from "../PollPreview";
 import { ReminderPreview } from "../ReminderPreview";
 
 // The linked message itself: who said it, when and where, then the words
-// clamped to a few lines. Nothing for a message the reader can't see, one
-// that is gone, or one in a private channel.
+// clamped to two lines, without its attachments. Nothing for a message
+// the reader can't see, one that is gone, or one in a private channel.
 export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
   const { spaceId, channelId, messageId, threadRootId } = target;
   const { data: me } = useMe();
@@ -109,7 +108,6 @@ export function LinkedMessageCard({ target }: { target: LinkedMessage }) {
           </div>
         )
       )}
-      <Attachments attachments={message.attachments} />
     </div>
   );
 }
