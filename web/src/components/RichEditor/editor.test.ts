@@ -414,8 +414,8 @@ describe("mentions", () => {
   it("draws @channel and @here only where they may be used", () => {
     expect(drawn("@channel @here")).toEqual([]);
     expect(drawn("@channel @here", true)).toEqual([
-      { text: "@channel", class: "mention" },
-      { text: "@here", class: "mention" },
+      { text: "@channel", class: "mention me" },
+      { text: "@here", class: "mention me" },
     ]);
   });
 

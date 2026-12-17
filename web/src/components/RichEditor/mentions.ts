@@ -9,6 +9,7 @@ import { Decoration, DecorationSet } from "prosemirror-view";
 import { fileUrl } from "../../api/files";
 import {
   CHANNEL_LINK_CLASS,
+  EVERYONE_CLASS,
   groupMentionClass,
   mentionClass,
 } from "../../api/mentionClasses";
@@ -143,7 +144,9 @@ export function mentionDecorations(
     )) {
       if (part.everyone) {
         decos.push(
-          Decoration.inline(at, at + part.text.length, { class: "mention" }),
+          Decoration.inline(at, at + part.text.length, {
+            class: EVERYONE_CLASS,
+          }),
         );
       }
       at += part.text.length;

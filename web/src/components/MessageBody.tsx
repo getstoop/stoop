@@ -89,7 +89,7 @@ export function MessageBody({
     splitEveryone(s, mentionsEntireChannel, mentionsHere).map((part, i) =>
       part.everyone ? (
         // biome-ignore lint/suspicious/noArrayIndexKey: static split of one string
-        <span key={i} className={myUserId ? EVERYONE_CLASS : "mention"}>
+        <span key={i} className={EVERYONE_CLASS}>
           {part.text}
         </span>
       ) : (
