@@ -77,8 +77,8 @@ func TestOneActivityItemPerMessage(t *testing.T) {
 		t.Errorf("the conversation's items = %+v, want three, the oldest alone read", got)
 	}
 
-	// A conversation read as it arrives: each message's item is born
-	// read or read by the marker, and none is folded into another.
+	// A conversation read as it arrives: each message's item is read by
+	// the marker, and none is folded into another.
 	if _, err := fx.svc.MarkChannelRead(fx.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: dmID})); err != nil {
 		t.Fatal(err)
 	}

@@ -126,9 +126,9 @@ deliberate:
 
 After step 6 nothing fails the send: the message and its activity are
 saved, and what is left (names for previews, publishing, the unfurl) is
-best effort. An edit or a
-reaction is the same: if the message cannot be reloaded after the save,
-the request succeeds with no message and no event goes out.
+best effort. An edit or a reaction is the same: if the message cannot be
+reloaded after the save, the request succeeds with no message and no
+event goes out.
 
 ## Message format
 
@@ -1884,10 +1884,9 @@ rest: they carry words someone wrote and they are not quiet.
   same person takes the channel row and then marks their activity read,
   so the other order deadlocks), and records a "left" row whose author
   is the person who went. Both hold it `FOR NO KEY UPDATE`
-  (`LockChannelNoKey`), as a departure from the space does: an alert
-  being written for someone else in the channel, which may hold the
-  departing person's alert, gets its foreign-key check through rather
-  than wait on the removal. A removal records exactly what a leave does:
+  (`LockChannelNoKey`), as a departure from the space does: a message
+  being posted there, alerts included, waits for the removal, while a
+  foreign-key check on the channel goes through. A removal records exactly what a leave does:
   nothing stores or shows who removed them. The people who remain, read
   in the same transaction, get `channel_member_left` and then the row;
   the person who went gets only `channel_deleted`. Making a
@@ -1911,9 +1910,9 @@ rest: they carry words someone wrote and they are not quiet.
   positions in id order for this), so two removals sharing channels, or
   a removal and a reorder, never wait on each other in a circle. The
   channels are held `FOR NO KEY UPDATE` (`LockChannelNoKey`): every
-  other writer of the channel waits, but a foreign-key check does not,
-  so an alert being written for someone else there goes through rather
-  than wait on the removal while holding the departing person's alert.
+  other writer of the channel waits, a message and its alerts included,
+  but a foreign-key check does not, so a row that only points at the
+  channel (a mute, a reminder) goes through.
   Taking the membership row before the channel rows is the one
   exception to `seq.go`'s rule. After its locks the removal waits only
   on rows its own statements and cascade take (the person's alerts,

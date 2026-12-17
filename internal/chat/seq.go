@@ -44,9 +44,9 @@ import (
 // (LockChannelNoKey), which shuts out every other writer of a channel,
 // a message's alerts and a read marker included, but lets a foreign-key
 // check through, so nothing that only points a new row at the channel (a
-// mute, a reminder) waits on it. Adding people to a private channel and taking one person out of it
-// (addMembers, removeFromChannel) hold their one channel the same way,
-// for the same reason; an add against a space delete is among the
+// mute, a reminder) waits on it. Adding people to a private channel and
+// taking one person out of it (addMembers, removeFromChannel) hold their
+// one channel the same way, for the same reason; an add against a space delete is among the
 // accepted cases below. After the locks the removal waits only on rows
 // its own statements and cascade take: the person's activity items, channel memberships and
 // group memberships, and, for a bot, credential_bounds (auth's): each of
