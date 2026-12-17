@@ -36,6 +36,7 @@ var Releases = []Release{
 	{"0.31.0", 89},
 	{"0.33.0", 97},
 	{"0.34.0", 101},
+	{"0.35.0", 102},
 }
 
 // OldestStartable is the oldest release that can start against a
