@@ -1821,8 +1821,9 @@ cards from ListActivityCards and what both tabs' badges show (flags),
 loaded on opening, on coming back to the app, on Ready and on switching
 tabs, and loaded again a moment after any event that may have changed
 them (`activity/feed.ts` `refetchesActivity`: an item, a read marker
-moving, the reader's own post, a deletion, a mute, the reader's role or
-membership); nothing is merged on the phone. The Activity tab's badge
+moving (the reader's own post from the app moves theirs and says so
+first), a deletion, a mute, the reader's role or membership); nothing
+is merged on the phone. The Activity tab's badge
 is a dot: red for an alert on either tab, else the unread dot for a
 thread's new replies (`activity/feed.ts` `activityBadge`; on iOS the
 system's empty red badge, and `bell.badge` for the unread dot, since

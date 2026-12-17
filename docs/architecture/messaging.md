@@ -110,15 +110,17 @@ deliberate:
 6. **One transaction**, which takes the channel's row first
    ([channel-log.md](channel-log.md)): insert the message, its
    `message_attachments`, `message_links` and mention rows, bump
-   `channels.last_message_id`, mark the channel read for the author, and
-   write the [activity items](#activity) (`recordActivity`): mentions,
+   `channels.last_message_id`, mark the channel (or for a reply the
+   thread) read for the author when they post from the app ([Reads and
+   unreads](#reads-and-unreads)), and write the [activity items](#activity) (`recordActivity`): mentions,
    then the reply target, then the people in the thread, then DM
    participants — each step skipping anyone an earlier step already told.
    A failure here — a file already attached to another message, say, or an
    item that can't be written — saves nothing, publishes nothing and
    fails the send.
-7. **Publish** `MessageCreated` to the channel's audience, then
-   `ThreadChanged` for a reply.
+7. **Publish** the author's `ChannelRead` and `ThreadRead` on their own
+   topic when step 6 moved their markers, then `MessageCreated` to the
+   channel's audience, then `ThreadChanged` for a reply.
 8. **Publish the activity**: an `ActivityItemCreated` to each recipient
    (`publishActivity`), which push also hears.
 9. **Queue the unfurl** for any links, which will republish the message as
@@ -1122,8 +1124,8 @@ the four that are about a message the reader can read. An item goes read when th
 it read, or when the read marker of the timeline its message is in passes
 it: the channel's for a message the channel shows, the thread's for a
 reply, and only the thread's for a `thread_reply`
-([Reads and unreads](#reads-and-unreads)). A marker moved by a
-credential that does not cover `activity.read` reads no item.
+([Reads and unreads](#reads-and-unreads), where only the app moves a
+marker).
 
 **A message's items are saved with the message**, in the transaction that
 posts it, on every path that posts one with alerts: `SendMessage`, a
@@ -1236,7 +1238,8 @@ an unread mention or reply inside a thread, which is the difference
 between a thread that moved and one that asks for the person.
 
 **Mark all read** takes a tab, and on For you a section (direct
-messages, or mentions and replies): `MarkActivityRead` with `all` reads
+messages, or mentions and replies). Like every read, only the app may
+ask ([Reads and unreads](#reads-and-unreads)). `MarkActivityRead` with `all` reads
 that tab's or section's unread items, and with no tab everything,
 reports included. A space's channels keep their read markers, so a
 channel stays bold, but its red count goes with the mentions and
@@ -1247,16 +1250,14 @@ messages section) also reads those conversations, so the Messages
 badge and the app icon clear with Activity's dot. In one transaction,
 holding the conversations' channel rows in id order against their
 other writers and readers (`LockChannelNoKey`, `seq.go`), so a send or
-a `MarkChannelRead` there waits for it, each conversation with an unread item Activity lists moves
-its marker to the newest message of its timeline whose item the request
+a `MarkChannelRead` there waits for it, each conversation with an
+unread item Activity lists moves its marker to the newest message of its timeline whose item the request
 read, and each thread in it moves its marker to the newest such reply.
 No newest message is looked up and the client sends no cutoff, so a
 message that arrives after the request stays unread. A marker never
 moves back, a muted conversation or thread keeps its marker, and the
 moved markers go out as `ChannelRead` and `ThreadRead` on the person's
-topic after the commit. Moving a marker takes `preferences.manage`, as
-`MarkChannelRead` and `MarkThreadRead` do: a token that holds only what
-reading Activity needs reads the items and moves no marker.
+topic after the commit.
 
 **A card is read by its key.** A card carries five items, so reading
 it by their ids would leave the rest: `MarkActivityRead` with
@@ -1296,6 +1297,20 @@ the `sweep_activity` job, on the file sweep's interval
 `channel_reads` holds one row per (user, channel): the newest message id
 they have seen. It only moves forward.
 
+**Only the app reads.** A read marker, a channel's or a thread's, moves
+only for a sign-in session, and moving one always reads the activity it
+passes. `MarkChannelRead`, `MarkThreadRead` and `MarkActivityRead`
+refuse a token, a personal one or a bot's, whatever it holds ("marking
+read needs the app, not a token"), and a post moves its author's
+markers only when it comes from a session (`markChannelRead` and
+`markThreadRead` in `internal/chat` check, for every kind of post). A
+post through a personal token leaves its author's markers and items as
+they were: the channel goes unread for them, and in a direct message
+their own message shows on Messages, until they open it. A bot reads
+nothing, so its markers never move. This is the one rule the badges
+rest on: what is unread is what the person has not read in the app, and
+a red count is their unread items ([Alert counts](#alert-counts)).
+
 Because ids are UUIDv7 and therefore ordered, **"unread" is an id
 comparison** — `channels.last_message_id > channel_reads.last_read_message_id`
 — not a count and not a scan. The space rail's dot, the channel's bold, and
@@ -1304,7 +1319,11 @@ the "anything new?" query are all that one comparison. A quiet
 and is left out of `unread_count`, so it changes none of them.
 
 `ChannelRead` is published to the reader's own `user:` topic so their other
-devices stay in step.
+devices stay in step. A post that moved its author's marker publishes
+`ChannelRead` (and for a reply `ThreadRead`) there after it commits and
+before its `MessageCreated` and `ThreadChanged`, so every device holds
+the marker by the time the post lands and shows it read by the marker,
+not by who wrote it. A token's post publishes neither.
 
 **A read marker reads the activity it passes.** When a marker moves,
 the same transaction marks read the person's activity items about
@@ -1316,9 +1335,11 @@ messages at or before the stored marker in that timeline:
 | `dm` | when its message is in the conversation | when its message is a reply in the thread |
 | `thread_reply` | never in a space; in a direct message, when the reply is at or before the marker | when the reply it points at is passed |
 
-The channel's marker moves with `MarkChannelRead` and with the author's
-own message in `SendMessage` (`MarkChannelActivityRead`); a thread's with
-`MarkThreadRead` and with the author's own reply
+The channel's marker moves with `MarkChannelRead`, with Mark all read on
+the direct messages ([Activity](#activity)), and with the author's own
+post from the app: a message, a poll, a poll's close, an event, an
+event's change or cancel (`MarkChannelActivityRead`); a thread's with
+`MarkThreadRead`, Mark all read, and the author's own reply
 (`MarkThreadActivityRead`). A `thread_reply` item is about a reply, read
 in its thread, so only the thread's marker reads it, even when the reply
 was also sent to the channel. A `dm` item goes with where its message
@@ -1339,30 +1360,23 @@ The stored marker is the bound, not the request's target: the marker
 only moves forward. A read and a message's posting take turns on the
 channel's row (`ShareChannel`, `seq.go`), so a read either finds a
 message's items and reads them, or comes first and leaves its marker
-before the message. Only a credential that covers
-`activity.read` clears anything: a token that posts or reads as the
-person leaves their feed as it was. So a mention clears when its message
-is read, however far down the feed it sits; `MarkActivityRead` remains
-for the feed itself. Clients
-learn of it from the `ChannelRead` or `ThreadRead` event, or from their
-own `MessageCreated`, and refetch the feed when it holds an unread item
-there or the server counts unread items past the cached page.
+before the message. So a mention clears when its message is read,
+however far down the feed it sits; `MarkActivityRead` remains for the
+feed itself. Clients learn of it from the `ChannelRead` or `ThreadRead`
+event, and refetch the feed when it holds an unread item there or the
+server counts unread items past the cached page.
 
 ### Alert counts
 
 The badge on a channel row, and the one on a space pill, show
 `Channel.alert_count` and `Space.alert_count`: **the reader's unread
-`mention` and `reply` activity items about messages past their
-marker**, what is addressed to them and not yet dealt with, counted by
-`CountAlerts` (`internal/db/queries/chat/alerts.sql`) whenever a
-channel list or a space list is answered. An item counts when every one
-of these holds:
+`mention` and `reply` activity items**, what is addressed to them and
+not yet dealt with, counted by `CountAlerts`
+(`internal/db/queries/chat/alerts.sql`) whenever a channel list or a
+space list is answered. An item counts when every one of these holds:
 
 - it is unread, and its kind is `mention` or `reply`: a `thread_reply`
   never counts;
-- its message is past the reader's marker: the channel's when the
-  channel shows it (`in_channel`: a top-level message, or a reply also
-  sent to the channel), the thread's for a reply only its thread shows;
 - it is in a text channel (a voice channel's chat and a direct message
   count nothing here) that the reader can read (`channel_readers`);
 - they have not muted the channel, its space, or, for a reply in a
@@ -1380,17 +1394,15 @@ with a living thread included. So an unmute brings back only what was
 written before the mute and is still unread, and an unblock brings back
 nothing.
 
-So either clears a count, whichever comes first: reading the place,
-which moves the marker past the message (and reads the item, for a
-credential that covers `activity.read`), or reading the item in
-Activity, by id, by card or with Mark all read, which leaves the
-marker. A post or a read through a token that does not cover
-`activity.read` moves the marker and leaves the item unread; the count
-clears with the marker all the same, so a channel with nothing unread
-never shows a red count that opening it could not clear. Either way
-every device follows: the web fetches the lists again on
-`ChannelRead`, `ThreadRead` and `ActivityRead`, and the phone's badges
-reload on them.
+Items are the one source: reading the place in the app moves the marker
+past the message, which reads the item ([Reads and
+unreads](#reads-and-unreads): only the app moves a marker, and moving
+one always reads what it passes), and reading it in Activity, by id, by
+card or with Mark all read, reads it there. A post through the person's
+own token reads nothing, so a mention waiting for them stays red until
+they open the place or read it in Activity. Every device follows: the
+web fetches the lists again on `ChannelRead`, `ThreadRead` and
+`ActivityRead`, and the phone's badges reload on them.
 
 A direct message's `alert_count` is always 0: every message there is
 addressed to the reader, so `unread_count` is the number, and a client
@@ -1401,9 +1413,8 @@ Bold, the white dots, `unread_count` and `has_unread` stay on the read
 markers.
 
 The count reads the person's unread items
-(`activity_items_user_unread_idx`) and, for each, its message and the
-marker it is behind or past, so its cost follows what is waiting for
-them, not the length of any channel. The rules live in that one
+(`activity_items_user_unread_idx`), so its cost follows what is waiting
+for them, not the length of any channel. The rules live in that one
 query; the per-channel `unread_count` in `ListChannelsBySpace` is kept
 apart from it on purpose.
 
@@ -2502,9 +2513,12 @@ are shared by the two apps.
   own included: they are not at the keyboard, and marking the channel
   read for them would pass over messages they have not seen. So the row
   is unread for the person who set it as it is for anyone, and both apps
-  agree with the server: a delivered reminder is not the reader's own
-  send (`isOwnSend` in `core/unreads.ts`, the one question every such
-  place asks; an [event](#events)'s start line is the other such row). Live, it counts as unread for them and leaves their
+  agree with the server, which sends no `ChannelRead` for it: a row is
+  read on arrival only when the reader's marker is already at it
+  ([Reads and unreads](#reads-and-unreads)). The "New messages" line
+  does skip the reader's own posts, but not this one (`isOwnSend` in
+  `core/unreads.ts`; an [event](#events)'s start line is the other such
+  row). Live, it counts as unread for them and leaves their
   marker alone unless they are looking at the channel, in which case it
   is read as it lands and the server is told, as for anyone's row; the
   "New messages" line can sit above it; and it reads none of their
@@ -2751,8 +2765,10 @@ newer, the release that carries events.
   within a fraction of a second of the start.
 - **Who is told at the start.** The line is the channel's last message
   and is unread for everyone, its creator included: nobody's read
-  marker moves, since nobody was at the keyboard, and both apps agree
-  (`isPostedForAuthor` in `core/unreads.ts`, which `isOwnSend` asks).
+  marker moves, since nobody was at the keyboard, so no `ChannelRead`
+  goes before it and both apps show it unread
+  (`isPostedForAuthor` in `core/unreads.ts`, which `isOwnSend` asks for
+  the "New messages" line).
   The notice is a mention and nothing else, so there is no activity
   kind, push subscription or notification setting of its own: the item
   sits with mentions, its actor is the creator and its preview is
