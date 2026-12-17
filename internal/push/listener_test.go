@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
@@ -29,7 +28,6 @@ func TestEachRuleSkips(t *testing.T) {
 		name string
 		edit func(*rig, *chatv1.ActivityItem)
 	}{
-		{"born read", func(_ *rig, item *chatv1.ActivityItem) { item.ReadAt = timestamppb.Now() }},
 		{"muted", func(_ *rig, item *chatv1.ActivityItem) { item.Muted = true }},
 		{"push off", func(bench *rig, _ *chatv1.ActivityItem) { bench.svc.UsePolicy(offPolicy{}) }},
 		{"do not disturb", func(bench *rig, _ *chatv1.ActivityItem) { bench.accounts.dnd = true }},

@@ -12,62 +12,38 @@ import (
 
 const createActivityItems = `-- name: CreateActivityItems :many
 
-WITH recipient AS (
-    SELECT unnest($6::uuid[]) AS id, unnest($7::uuid[]) AS user_id
-)
-INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id, read_at)
-SELECT r.id, r.user_id, $1::text,
-    $2::uuid, $3::uuid, m.id, $4::uuid,
-    CASE WHEN (($2::uuid IS NULL OR ($1::text <> 'thread_reply' AND m.in_channel))
-               AND EXISTS (SELECT 1 FROM channel_reads cr
-                           WHERE cr.user_id = r.user_id AND cr.channel_id = m.channel_id
-                             AND cr.last_read_message_id >= m.id))
-           OR (m.thread_root_id IS NOT NULL
-               AND EXISTS (SELECT 1 FROM thread_reads tr
-                           WHERE tr.user_id = r.user_id AND tr.root_message_id = m.thread_root_id
-                             AND tr.last_read_message_id >= m.id))
-         THEN now() END
-FROM recipient r JOIN messages m ON m.id = $5::uuid
+INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id)
+SELECT unnest($1::uuid[]), unnest($2::uuid[]), $3::text,
+    $4::uuid, $5::uuid, $6::uuid, $7::uuid
 RETURNING id, user_id, kind, space_id, channel_id, message_id, actor_id, created_at, read_at, report_id, user_report_id
 `
 
 type CreateActivityItemsParams struct {
+	Ids       []string
+	UserIds   []string
 	Kind      string
 	SpaceID   *string
 	ChannelID string
-	ActorID   string
 	MessageID string
-	Ids       []string
-	UserIds   []string
+	ActorID   string
 }
 
 // Activity items. Owned by the chat module.
 // Only internal/chat may use these queries.
-// CreateActivityItems writes one item of a kind for each recipient of
-// a message, in one statement (see chat.writeActivity): every kind is
+// CreateActivityItems writes one unread item of a kind for each recipient
+// of a message, in one statement (see chat.writeActivity): every kind is
 // one item per message, a direct message's and a thread reply's
 // included, and the list groups them when it is read. It runs in the
 // transaction that posts the message.
-//
-// An item whose message the recipient's marker has already passed is
-// born read. A read cannot pass a message before it is committed, so
-// this is about ids alone: they sort by the clock of the process that
-// made them, and a job's process (a delivered reminder, an event's
-// start) may be on another machine, whose clock is behind a message the
-// recipient has just read. MarkChannelRead also takes any id it is
-// given. The rule is the one MarkChannelActivityRead and
-// MarkThreadActivityRead apply, a direct message's included: there (no
-// space) the channel's marker speaks for an item of any kind, about a
-// reply in a thread too.
 func (q *Queries) CreateActivityItems(ctx context.Context, arg CreateActivityItemsParams) ([]ActivityItem, error) {
 	rows, err := q.db.Query(ctx, createActivityItems,
+		arg.Ids,
+		arg.UserIds,
 		arg.Kind,
 		arg.SpaceID,
 		arg.ChannelID,
-		arg.ActorID,
 		arg.MessageID,
-		arg.Ids,
-		arg.UserIds,
+		arg.ActorID,
 	)
 	if err != nil {
 		return nil, err

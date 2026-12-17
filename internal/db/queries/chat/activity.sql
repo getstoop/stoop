@@ -1,39 +1,15 @@
 -- Activity items. Owned by the chat module.
 -- Only internal/chat may use these queries.
 
--- CreateActivityItems writes one item of a kind for each recipient of
--- a message, in one statement (see chat.writeActivity): every kind is
+-- CreateActivityItems writes one unread item of a kind for each recipient
+-- of a message, in one statement (see chat.writeActivity): every kind is
 -- one item per message, a direct message's and a thread reply's
 -- included, and the list groups them when it is read. It runs in the
 -- transaction that posts the message.
---
--- An item whose message the recipient's marker has already passed is
--- born read. A read cannot pass a message before it is committed, so
--- this is about ids alone: they sort by the clock of the process that
--- made them, and a job's process (a delivered reminder, an event's
--- start) may be on another machine, whose clock is behind a message the
--- recipient has just read. MarkChannelRead also takes any id it is
--- given. The rule is the one MarkChannelActivityRead and
--- MarkThreadActivityRead apply, a direct message's included: there (no
--- space) the channel's marker speaks for an item of any kind, about a
--- reply in a thread too.
 -- name: CreateActivityItems :many
-WITH recipient AS (
-    SELECT unnest(sqlc.arg('ids')::uuid[]) AS id, unnest(sqlc.arg('user_ids')::uuid[]) AS user_id
-)
-INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id, read_at)
-SELECT r.id, r.user_id, sqlc.arg('kind')::text,
-    sqlc.narg('space_id')::uuid, sqlc.arg('channel_id')::uuid, m.id, sqlc.arg('actor_id')::uuid,
-    CASE WHEN ((sqlc.narg('space_id')::uuid IS NULL OR (sqlc.arg('kind')::text <> 'thread_reply' AND m.in_channel))
-               AND EXISTS (SELECT 1 FROM channel_reads cr
-                           WHERE cr.user_id = r.user_id AND cr.channel_id = m.channel_id
-                             AND cr.last_read_message_id >= m.id))
-           OR (m.thread_root_id IS NOT NULL
-               AND EXISTS (SELECT 1 FROM thread_reads tr
-                           WHERE tr.user_id = r.user_id AND tr.root_message_id = m.thread_root_id
-                             AND tr.last_read_message_id >= m.id))
-         THEN now() END
-FROM recipient r JOIN messages m ON m.id = sqlc.arg('message_id')::uuid
+INSERT INTO activity_items (id, user_id, kind, space_id, channel_id, message_id, actor_id)
+SELECT unnest(sqlc.arg('ids')::uuid[]), unnest(sqlc.arg('user_ids')::uuid[]), sqlc.arg('kind')::text,
+    sqlc.narg('space_id')::uuid, sqlc.arg('channel_id')::uuid, sqlc.arg('message_id')::uuid, sqlc.arg('actor_id')::uuid
 RETURNING *;
 
 -- MarkActivityRead reads the named items and returns the ones it read.

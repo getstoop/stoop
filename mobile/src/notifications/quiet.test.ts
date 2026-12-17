@@ -11,9 +11,8 @@ describe("staysQuiet", () => {
     expect(staysQuiet(reply, null)).toBe(false);
   });
 
-  it("is quiet for what is muted or already read, wherever the person is", () => {
+  it("is quiet for what is muted, wherever the person is", () => {
     expect(staysQuiet({ ...mention, muted: true }, null)).toBe(true);
-    expect(staysQuiet({ ...mention, read: true }, null)).toBe(true);
   });
 
   it("is quiet while do not disturb holds it, wherever the person is", () => {

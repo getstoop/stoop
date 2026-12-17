@@ -107,7 +107,7 @@ func (s *Service) hear(ctx context.Context, sub *events.Subscription) {
 // itemHeard applies the rules, cheapest first, and queues one delivery
 // per subscription that is left.
 func (s *Service) itemHeard(ctx context.Context, userID string, item *chatv1.ActivityItem) error {
-	if item.ReadAt != nil || item.Muted {
+	if item.Muted {
 		return nil
 	}
 	if on, err := s.enabled(ctx); err != nil || !on {

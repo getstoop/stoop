@@ -1321,12 +1321,7 @@ The stored marker is the bound, not the request's target: the marker
 only moves forward. A read and a message's posting take turns on the
 channel's row (`ShareChannel`, `seq.go`), so a read either finds a
 message's items and reads them, or comes first and leaves its marker
-before the message. "Before" is by id, and ids sort by the clock of the
-process that made them. A `stoop jobs` on another machine whose clock is
-behind can post a reminder or an event's start with an id the reader's
-marker is already past, and `MarkChannelRead` takes whatever id it is
-given; such an item is born read (`CreateActivityItems`), by the rules
-in the table, rather than left unread behind the marker. Only a credential that covers
+before the message. Only a credential that covers
 `activity.read` clears anything: a token that posts or reads as the
 person leaves their feed as it was. So a mention clears when its message
 is read, however far down the feed it sits; `MarkActivityRead` remains
