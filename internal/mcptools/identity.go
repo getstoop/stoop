@@ -64,3 +64,24 @@ func serverRoleName(role authv1.InstanceRole) string {
 	}
 	return "member"
 }
+
+// readsMessages says whether the account reads what it is sent: a
+// person does, in the app, which moves their read markers; a bot never
+// does, so its markers never move and an unread count would only say
+// everything (docs/architecture/messaging.md → Reads and unreads).
+func readsMessages(ctx context.Context, clients Clients) (bool, error) {
+	me, err := clients.Auth.GetMe(ctx, connect.NewRequest(&authv1.GetMeRequest{}))
+	if err != nil {
+		return false, err
+	}
+	return me.Msg.GetUser().GetKind() != accessv1.IdentityKind_IDENTITY_KIND_BOT, nil
+}
+
+// unlessBot is count for an account that reads, and 0, which shows
+// nothing, for one that does not.
+func unlessBot(reads bool, count int32) int32 {
+	if !reads {
+		return 0
+	}
+	return count
+}
