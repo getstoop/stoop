@@ -128,3 +128,34 @@ test("open graph cards for links", async ({ browser }) => {
     site.close();
   }
 });
+
+// A link to a message here gets the message as its card, drawn by the
+// app; the author removes it with the same × as a preview's, and it stays
+// gone after a reload. The preview setting plays no part.
+test("removing the card for a link to a message", async ({ browser }) => {
+  const { tokens } = await seed({ users: ["ada"] });
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+
+  await say(A, "the original");
+  const rowId = (await A.locator(".message").nth(0).getAttribute("id")) ?? "";
+  const here = new URL(A.url());
+  const link = `${here.origin}${here.pathname}?m=${rowId.replace(/^msg-/, "")}`;
+  await say(A, `see ${link}`);
+  const linking = A.locator(".message").nth(1);
+  const card = linking.locator(".linked-message");
+  await expect(card, "the linked message shows as a card").toContainText(
+    "the original",
+  );
+
+  await card.hover();
+  await linking.getByRole("button", { name: "Remove preview" }).click();
+  await acceptDialog(A);
+  await expect(card, "the removed card goes").toHaveCount(0);
+  await reload(A);
+  await expect(
+    A.locator(".message").nth(1),
+    "the message itself stays",
+  ).toContainText("see");
+  await expect(card, "and its card stays removed").toHaveCount(0);
+});
