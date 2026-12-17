@@ -64,7 +64,8 @@
     .md-spoiler.revealed,
     .reaction-chip:not(.mine),
     .thread-summary.open,
-    .reply-quote:hover
+    .reply-quote:hover,
+    .format-button:is(:hover, :focus-visible, [aria-pressed="true"])
   ) {
   background: var(--panel);
 }
