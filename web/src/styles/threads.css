@@ -48,9 +48,25 @@
   color: var(--danger);
 }
 
-/* The root whose thread is in the side panel. */
+/* The root whose thread is in the side panel: a neutral step up, so the
+   accent marks inside it (name, mentions, links, reactions) stand alone. */
 .message.thread-open {
-  background: var(--accent-soft);
+  background: var(--raised);
+}
+
+/* What a plain row draws in the raised grey takes the panel grey inside
+   the open root, so it keeps its box against the row. */
+.message.thread-open
+  :is(
+    .md-code,
+    .md-pre,
+    .md-spoiler:not(:hover),
+    .md-spoiler.revealed,
+    .reaction-chip:not(.mine),
+    .thread-summary.open,
+    .reply-quote:hover
+  ) {
+  background: var(--panel);
 }
 
 .avatar.placeholder-avatar {
