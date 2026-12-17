@@ -12,6 +12,7 @@ func TestE2EThreads(t *testing.T) {
 	server := newHarness(t)
 	casey := server.person("casey")
 	stoop, garden := server.space(casey, "The Stoop")
+	server.noWelcome(casey, stoop)
 	ada := server.person("ada")
 	server.join(ada, server.invite(casey, stoop))
 
@@ -77,6 +78,7 @@ func TestE2EThreadDeletes(t *testing.T) {
 	server := newHarness(t)
 	casey := server.person("casey")
 	stoop, garden := server.space(casey, "The Stoop")
+	server.noWelcome(casey, stoop)
 	ada := server.person("ada")
 	server.join(ada, server.invite(casey, stoop))
 

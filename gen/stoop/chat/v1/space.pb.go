@@ -137,8 +137,12 @@ type Space struct {
 	// broadcast events or in the answer to a change. ReportsChanged says
 	// when to ask again.
 	OpenReportCount int32 `protobuf:"varint,16,opt,name=open_report_count,json=openReportCount,proto3" json:"open_report_count,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Whether someone joining through an invite gets a MemberWelcomed line
+	// in the landing channel (default_channel_id, or the first public text
+	// channel when that is empty). On unless a space admin turned it off.
+	WelcomeNewMembers bool `protobuf:"varint,17,opt,name=welcome_new_members,json=welcomeNewMembers,proto3" json:"welcome_new_members,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Space) Reset() {
@@ -283,6 +287,13 @@ func (x *Space) GetOpenReportCount() int32 {
 	return 0
 }
 
+func (x *Space) GetWelcomeNewMembers() bool {
+	if x != nil {
+		return x.WelcomeNewMembers
+	}
+	return false
+}
+
 // SpaceSummary is one row of the server admin's Spaces list: a space the
 // caller may not be in. It carries nothing membership-only — no role, no
 // unread, no permissions — because there may be no membership.
@@ -420,7 +431,7 @@ var File_stoop_chat_v1_space_proto protoreflect.FileDescriptor
 
 const file_stoop_chat_v1_space_proto_rawDesc = "" +
 	"\n" +
-	"\x19stoop/chat/v1/space.proto\x12\rstoop.chat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\"\xd9\x04\n" +
+	"\x19stoop/chat/v1/space.proto\x12\rstoop.chat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cstoop/access/v1/access.proto\"\x89\x05\n" +
 	"\x05Space\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x19\n" +
@@ -442,7 +453,8 @@ const file_stoop_chat_v1_space_proto_rawDesc = "" +
 	"\rvoice_enabled\x18\x0e \x01(\bR\fvoiceEnabled\x12\x1f\n" +
 	"\valert_count\x18\x0f \x01(\x05R\n" +
 	"alertCount\x12*\n" +
-	"\x11open_report_count\x18\x10 \x01(\x05R\x0fopenReportCount\"\x93\x03\n" +
+	"\x11open_report_count\x18\x10 \x01(\x05R\x0fopenReportCount\x12.\n" +
+	"\x13welcome_new_members\x18\x11 \x01(\bR\x11welcomeNewMembers\"\x93\x03\n" +
 	"\fSpaceSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +

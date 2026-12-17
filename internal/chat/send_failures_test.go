@@ -47,6 +47,7 @@ func mentionSpace(t *testing.T) (*pgxpool.Pool, *chat.Service, context.Context, 
 	if err != nil {
 		t.Fatal(err)
 	}
+	noWelcome(t, svc, casey, created.Msg.Space.Id)
 	joinSpace(t, svc, casey, created.Msg.Space.Id, ada)
 	spaceEvents := bus.Subscribe(events.SpaceTopic(created.Msg.Space.Id))
 	t.Cleanup(spaceEvents.Close)

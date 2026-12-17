@@ -283,7 +283,7 @@ func toProtoSpace(s dbgen.Space, viewer actor, cred authctx.Credential) *chatv1.
 	space := &chatv1.Space{
 		Id: s.ID, Name: s.Name, OwnerId: s.OwnerID, CreatedAt: timestamppb.New(s.CreatedAt),
 		MyRole: toProtoRole(viewer.role), MembersCanInvite: s.MembersCanInvite,
-		VoiceEnabled:  s.VoiceEnabled,
+		VoiceEnabled: s.VoiceEnabled, WelcomeNewMembers: s.WelcomeNewMembers,
 		MyPermissions: accesswire.ToProto(held),
 		Description:   s.Description, Welcome: s.Welcome,
 	}
@@ -350,7 +350,7 @@ func (s *Service) UpdateSpace(ctx context.Context, req *connect.Request[chatv1.U
 	}
 	patch := dbgen.UpdateSpaceSettingsParams{
 		ID: req.Msg.SpaceId, MembersCanInvite: req.Msg.MembersCanInvite,
-		VoiceEnabled: req.Msg.VoiceEnabled,
+		VoiceEnabled: req.Msg.VoiceEnabled, WelcomeNewMembers: req.Msg.WelcomeNewMembers,
 	}
 	if req.Msg.Name != nil {
 		n, ok := cleanSpaceName(*req.Msg.Name)

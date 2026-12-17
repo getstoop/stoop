@@ -97,6 +97,12 @@ func newSystemRows(t *testing.T) *systemRows {
 		t.Fatal(err)
 	}
 	fixture.spaceID = space.Msg.Space.Id
+	// The rows these tests count are their own: nobody is welcomed
+	// (welcome_test.go has the welcome).
+	off := false
+	if _, err := svc.UpdateSpace(fixture.ada, connect.NewRequest(&chatv1.UpdateSpaceRequest{SpaceId: fixture.spaceID, WelcomeNewMembers: &off})); err != nil {
+		t.Fatal(err)
+	}
 	invite, err := svc.CreateInvite(fixture.ada, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: fixture.spaceID}))
 	if err != nil {
 		t.Fatal(err)
@@ -193,8 +199,8 @@ func (f *systemRows) state(ctx context.Context) readerState {
 	return state
 }
 
-// everyKind is one event of each quiet kind, about message. The two that
-// are not quiet, a poll and its closing row, are in polls_internal_test.go.
+// everyKind is one event of each quiet kind, about message. The kinds
+// that are not quiet have tests of their own (polls_internal_test.go).
 func everyKind(memberID, messageID string) []systemEvent {
 	return []systemEvent{
 		membersAdded{UserIDs: []string{memberID}},
@@ -203,6 +209,7 @@ func everyKind(memberID, messageID string) []systemEvent {
 		topicChanged{Topic: "Friday nights"},
 		messagePinned{MessageID: messageID},
 		postPolicyChanged{PostPolicy: postPolicyAdmins},
+		memberWelcomed{},
 	}
 }
 
@@ -346,6 +353,7 @@ func TestEveryKindReadsBack(t *testing.T) {
 		{&chatv1.SystemEvent{Kind: &chatv1.SystemEvent_PostPolicyChanged{PostPolicyChanged: &chatv1.PostPolicyChanged{
 			PostPolicy: chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_ADMINS,
 		}}}, `{"post_policy": "admins"}`},
+		{&chatv1.SystemEvent{Kind: &chatv1.SystemEvent_MemberWelcomed{MemberWelcomed: &chatv1.MemberWelcomed{}}}, `{}`},
 	}
 	events := everyKind(beaID, message.Id)
 	if len(events) != quietKinds() || len(wants) != quietKinds() {
@@ -429,7 +437,7 @@ func TestQuietRowsMarkNothingUnread(t *testing.T) {
 	fixture.record(fixture.bea, fixture.channel, memberLeft{})
 	for name, reader := range readers {
 		if got := fixture.state(reader); got != before[name] {
-			t.Errorf("%s after seven quiet rows = %+v, want %+v as before", name, got, before[name])
+			t.Errorf("%s after the quiet rows = %+v, want %+v as before", name, got, before[name])
 		}
 	}
 

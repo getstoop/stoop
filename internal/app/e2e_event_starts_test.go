@@ -17,6 +17,7 @@ func TestE2EEventStartIsDeliveredByTheJob(t *testing.T) {
 	ada := site.person("ada")
 	bea := site.person("bea")
 	spaceID, general := site.space(casey, "The Stoop")
+	site.noWelcome(casey, spaceID)
 	code := site.invite(casey, spaceID)
 	site.join(ada, code)
 	site.join(bea, code)

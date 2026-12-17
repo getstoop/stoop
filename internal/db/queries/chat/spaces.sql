@@ -62,6 +62,7 @@ UPDATE spaces
 SET name = COALESCE(sqlc.narg('name'), name),
     members_can_invite = COALESCE(sqlc.narg('members_can_invite'), members_can_invite),
     voice_enabled = COALESCE(sqlc.narg('voice_enabled'), voice_enabled),
+    welcome_new_members = COALESCE(sqlc.narg('welcome_new_members'), welcome_new_members),
     description = COALESCE(sqlc.narg('description'), description),
     welcome = COALESCE(sqlc.narg('welcome'), welcome),
     default_channel_id = CASE WHEN sqlc.arg('set_default_channel')::boolean

@@ -79,6 +79,16 @@ func legacyAdminInvite(t *testing.T, pool *pgxpool.Pool, spaceID string, creator
 	return &chatv1.Invite{Id: id, SpaceId: spaceID, Code: code, Role: chatv1.SpaceRole_SPACE_ROLE_ADMIN}
 }
 
+// noWelcome turns the space's welcome line off, for a test that counts
+// the rows in its first channel after people join through an invite.
+func noWelcome(t *testing.T, svc *chat.Service, owner context.Context, spaceID string) {
+	t.Helper()
+	off := false
+	if _, err := svc.UpdateSpace(owner, connect.NewRequest(&chatv1.UpdateSpaceRequest{SpaceId: spaceID, WelcomeNewMembers: &off})); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func code(err error) connect.Code {
 	var cerr *connect.Error
 	if errors.As(err, &cerr) {
