@@ -13,6 +13,7 @@ import { openSidePanel } from "../../stores/sidePanel";
 import { ChannelTable } from "./ChannelTable";
 import { DefaultChannelRow } from "./DefaultChannelRow";
 import { EditChannelModal } from "./EditChannelModal";
+import { WelcomeNewMembersRow } from "./WelcomeNewMembersRow";
 
 export function ChannelsSection({ space }: { space: Space }) {
   const queryClient = useQueryClient();
@@ -154,7 +155,12 @@ export function ChannelsSection({ space }: { space: Space }) {
           channels={text}
           onReorder={(textIds) => saveOrder(textIds, ids(voice))}
         />
-        {mine && <DefaultChannelRow space={space} channels={mine} />}
+        {mine && (
+          <>
+            <DefaultChannelRow space={space} channels={mine} />
+            <WelcomeNewMembersRow space={space} />
+          </>
+        )}
       </section>
       {spaceVoice && (
         <section className="card channel-tables">
