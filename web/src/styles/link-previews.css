@@ -150,9 +150,13 @@
   font-size: var(--text-xs);
 }
 
+/* Two lines, with an ellipsis where the clamp can count them. The height
+   holds a code block to two lines too: the clamp doesn't count lines in
+   a box that scrolls. */
 .linked-message-body {
   font-size: var(--text-ui);
   overflow: hidden;
+  max-height: 2lh;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

@@ -3566,8 +3566,8 @@ it with `ListMessages`, so a reader who can't read the message gets no
 card, and each reader sees it as they would in its channel. The card is
 a preview: the words clamp to two lines, and attachments are left out.
 The app shows none for a private channel or a direct message, even to
-someone in it. The link preview setting does not apply: nothing outside the server
-is contacted.
+someone in it. The link preview setting does not apply: nothing outside
+the server is contacted.
 
 A link pasted bare, with no words of its own, reads in the message as
 who said it and where — "Casey Nolan in #general" behind a speech bubble
