@@ -500,8 +500,12 @@ func (s *Service) ReorderChannels(ctx context.Context, req *connect.Request[chat
 
 // MarkChannelRead moves the caller's read marker to the channel's newest
 // message (or to message_id). Their other connections hear about it on
-// the personal topic so every device clears the unread state.
+// the personal topic so every device clears the unread state. Only the
+// app reads: a token is refused.
 func (s *Service) MarkChannelRead(ctx context.Context, req *connect.Request[chatv1.MarkChannelReadRequest]) (*connect.Response[chatv1.MarkChannelReadResponse], error) {
+	if err := refuseToken(ctx, errReadingNeedsTheApp); err != nil {
+		return nil, err
+	}
 	channel, err := s.accessChannel(ctx, req.Msg.ChannelId)
 	if err != nil {
 		return nil, err
@@ -514,6 +518,7 @@ func (s *Service) MarkChannelRead(ctx context.Context, req *connect.Request[chat
 		return connect.NewResponse(&chatv1.MarkChannelReadResponse{}), nil // nothing to read yet
 	}
 	userID := authctx.UserID(ctx)
+	var marker string
 	if err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel row first, as a send and a thread's deletion take it
 		// (seq.go): both write this marker or its activity too, and in
@@ -521,41 +526,59 @@ func (s *Service) MarkChannelRead(ctx context.Context, req *connect.Request[chat
 		if _, err := qtx.ShareChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("share channel: %w", err)
 		}
-		return markChannelRead(ctx, qtx, userID, channel.ID, target)
+		marker, err = markChannelRead(ctx, qtx, userID, channel.ID, target)
+		return err
 	}); err != nil {
 		return nil, err
 	}
-	s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
-		Payload: &realtimev1.ServerEvent_ChannelRead{
-			ChannelRead: &realtimev1.ChannelRead{
-				SpaceId: spaceOf(channel), ChannelId: channel.ID, LastReadMessageId: target,
-			},
-		},
-	}))
-	return connect.NewResponse(&chatv1.MarkChannelReadResponse{LastReadMessageId: target}), nil
+	s.publishChannelRead(userID, channel, marker)
+	return connect.NewResponse(&chatv1.MarkChannelReadResponse{LastReadMessageId: marker}), nil
 }
+
+// errReadingNeedsTheApp is the refusal of a token asking to read: to move
+// a read marker or mark activity read.
+const errReadingNeedsTheApp = "marking read needs the app, not a token"
 
 // markChannelRead moves a person's channel read marker forward to
 // messageID and marks read their activity about what it has passed, so a
 // mention far down the feed clears as soon as its message is read. It
-// clears against the stored marker, not messageID, which may be behind it.
-// Activity is cleared only for a credential that could read it: a token
-// posting as the person must not empty their feed.
-func markChannelRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, messageID string) error {
-	if err := qtx.UpsertChannelRead(ctx, dbgen.UpsertChannelReadParams{
-		UserID: userID, ChannelID: channelID, LastReadMessageID: messageID,
-	}); err != nil {
-		return fmt.Errorf("mark read: %w", err)
+// clears against the stored marker, not messageID, which may be behind it,
+// and returns that marker. Only a session reads (messaging.md → Reads and
+// unreads): for a token, as when a token posts, nothing moves and it
+// returns "".
+func markChannelRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, messageID string) (string, error) {
+	if !fromSession(ctx) {
+		return "", nil
 	}
-	if !authctx.Covers(ctx, authctx.ActivityRead) {
-		return nil
+	marker, err := qtx.UpsertChannelRead(ctx, dbgen.UpsertChannelReadParams{
+		UserID: userID, ChannelID: channelID, LastReadMessageID: messageID,
+	})
+	if err != nil {
+		return "", fmt.Errorf("mark read: %w", err)
 	}
 	if err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{
 		UserID: userID, ChannelID: channelID,
 	}); err != nil {
-		return fmt.Errorf("mark channel activity read: %w", err)
+		return "", fmt.Errorf("mark channel activity read: %w", err)
 	}
-	return nil
+	return marker, nil
+}
+
+// publishChannelRead tells the person's tabs and devices that their
+// marker in a channel moved, when it did: marker is "" when it did not.
+// A post publishes it before its message, so a device hears the marker
+// first and shows its own post read.
+func (s *Service) publishChannelRead(userID string, channel dbgen.Channel, marker string) {
+	if marker == "" {
+		return
+	}
+	s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
+		Payload: &realtimev1.ServerEvent_ChannelRead{
+			ChannelRead: &realtimev1.ChannelRead{
+				SpaceId: spaceOf(channel), ChannelId: channel.ID, LastReadMessageId: marker,
+			},
+		},
+	}))
 }
 
 // spaceChannelToManage loads a channel the caller may manage. Direct

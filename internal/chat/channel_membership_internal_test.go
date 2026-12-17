@@ -55,7 +55,7 @@ func (f *systemRows) putIn(person context.Context) {
 func (f *systemRows) joiner(name string) context.Context {
 	f.t.Helper()
 	person := authctx.WithIdentity(context.Background(),
-		authctx.Identity{UserID: dbtest.NewUser(f.t, f.pool, name, "member"), Role: authctx.RoleMember})
+		authctx.Identity{UserID: dbtest.NewUser(f.t, f.pool, name, "member"), Role: authctx.RoleMember, Credential: authctx.Credential{Kind: authctx.CredentialSession}})
 	invite, err := f.svc.CreateInvite(f.ada, connect.NewRequest(&chatv1.CreateInviteRequest{SpaceId: f.spaceID}))
 	if err != nil {
 		f.t.Fatal(err)

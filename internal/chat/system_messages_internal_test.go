@@ -89,7 +89,7 @@ func newSystemRows(t *testing.T) *systemRows {
 	svc.UseFiles(tableFiles{pool})
 	person := func(name string) context.Context {
 		return authctx.WithIdentity(context.Background(),
-			authctx.Identity{UserID: dbtest.NewUser(t, pool, name, "member"), Role: authctx.RoleMember})
+			authctx.Identity{UserID: dbtest.NewUser(t, pool, name, "member"), Role: authctx.RoleMember, Credential: authctx.Credential{Kind: authctx.CredentialSession}})
 	}
 	fixture := &systemRows{t: t, pool: pool, svc: svc, ada: person("ada"), bea: person("bea"), cat: person("cat")}
 	space, err := svc.CreateSpace(fixture.ada, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))

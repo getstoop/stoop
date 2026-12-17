@@ -366,6 +366,8 @@ func received(sub *events.Subscription) []string {
 				kinds = append(kinds, "channel_deleted")
 			case *realtimev1.ServerEvent_ChannelsReordered:
 				kinds = append(kinds, "channels_reordered")
+			case *realtimev1.ServerEvent_ChannelRead:
+				kinds = append(kinds, "channel_read")
 			default:
 				kinds = append(kinds, "other")
 			}
@@ -410,7 +412,8 @@ func TestPrivateChannelEventsReachItsPeopleOnly(t *testing.T) {
 	}
 
 	messageID := fixture.send(t, fixture.bea, "the flyer is nearly done", "")
-	expect("send", "message_created")
+	// The sender's own topic hears their marker move first.
+	expect("send", "channel_read", "message_created")
 	if _, err := svc.EditMessage(fixture.bea, connect.NewRequest(&chatv1.EditMessageRequest{MessageId: messageID, Content: "the flyer is done"})); err != nil {
 		t.Fatal(err)
 	}

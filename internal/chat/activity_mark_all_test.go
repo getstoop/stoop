@@ -55,6 +55,15 @@ func (fixture *cardsFixture) itemOf(messageID string) string {
 	return id
 }
 
+// setMarker writes one of ada's markers behind the service's back: insert
+// takes ada, then where, then the message.
+func (fixture *cardsFixture) setMarker(insert, where, messageID string) {
+	fixture.t.Helper()
+	if _, err := fixture.pool.Exec(context.Background(), insert, fixture.adaID, where, messageID); err != nil {
+		fixture.t.Fatal(err)
+	}
+}
+
 // asToken is ada through a personal token with the given grants.
 func (fixture *cardsFixture) asToken(grants ...authctx.Action) context.Context {
 	return authctx.WithIdentity(context.Background(), authctx.Identity{UserID: fixture.adaID, Role: authctx.RoleMember, Kind: authctx.KindPerson,
@@ -173,10 +182,9 @@ func TestMarkActivityReadNeverMovesAConversationBack(t *testing.T) {
 	fixture := newCardsFixture(t)
 	older := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "one"})
 	newer := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "two"})
-	// A token that cannot read activity moves the marker and leaves both items unread.
-	if _, err := fixture.svc.MarkChannelRead(fixture.asToken(authctx.PreferencesManage), connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.dm})); err != nil {
-		t.Fatal(err)
-	}
+	// A marker past an unread item, written directly: nothing the service
+	// does leaves one (moving a marker reads what it passes).
+	fixture.setMarker(`INSERT INTO channel_reads (user_id, channel_id, last_read_message_id) VALUES ($1, $2, $3)`, fixture.dm, newer.Id)
 	fixture.markRead(&chatv1.MarkActivityReadRequest{Ids: []string{fixture.itemOf(newer.Id)}})
 	sub := fixture.bus.Subscribe("user:" + fixture.adaID)
 	defer sub.Close()
@@ -189,21 +197,20 @@ func TestMarkActivityReadNeverMovesAConversationBack(t *testing.T) {
 	}
 }
 
-// Moving a conversation's marker takes what MarkChannelRead takes,
-// preferences.manage: a token that holds only what reading Activity
-// needs reads the items and moves no marker.
-func TestMarkActivityReadMovesConversationsWithTheGrant(t *testing.T) {
+// Only the app reads: a token is refused MarkActivityRead whatever it
+// holds, and so it moves no marker and reads no item.
+func TestMarkActivityReadRefusesTokens(t *testing.T) {
 	fixture := newCardsFixture(t)
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst"})
-	token := fixture.asToken(authctx.ActivityRead, authctx.MessagesRead, authctx.DMsRead)
-	if _, err := fixture.svc.MarkActivityRead(token, connect.NewRequest(&chatv1.MarkActivityReadRequest{All: true})); err != nil {
-		t.Fatal(err)
+	token := fixture.asToken(authctx.ActivityRead, authctx.MessagesRead, authctx.DMsRead, authctx.PreferencesManage)
+	if _, err := fixture.svc.MarkActivityRead(token, connect.NewRequest(&chatv1.MarkActivityReadRequest{All: true})); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Fatalf("a token's Mark all read: %v, want permission denied", err)
 	}
 	if got := fixture.conversation(fixture.dm).UnreadCount; got != 1 {
 		t.Errorf("unread after a token's read = %d, want 1", got)
 	}
-	if alerts := fixture.markRead(&chatv1.MarkActivityReadRequest{}); alerts.ForYouAlert {
-		t.Error("the item is still unread after the token's read")
+	if alerts := fixture.markRead(&chatv1.MarkActivityReadRequest{}); !alerts.ForYouAlert {
+		t.Error("the token read the item")
 	}
 }
 
@@ -252,10 +259,7 @@ func TestMarkActivityReadNeverMovesAThreadBack(t *testing.T) {
 	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "plans?"})
 	older := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "maybe", ThreadRootId: root.Id})
 	newer := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "or not", ThreadRootId: root.Id})
-	// A token that cannot read activity moves the marker and leaves both items unread.
-	if _, err := fixture.svc.MarkThreadRead(fixture.asToken(authctx.PreferencesManage), connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
-		t.Fatal(err)
-	}
+	fixture.setMarker(`INSERT INTO thread_reads (user_id, root_message_id, last_read_message_id) VALUES ($1, $2, $3)`, root.Id, newer.Id)
 	fixture.markRead(&chatv1.MarkActivityReadRequest{Ids: []string{fixture.itemOf(newer.Id)}})
 	sub := fixture.bus.Subscribe("user:" + fixture.adaID)
 	defer sub.Close()

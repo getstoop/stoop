@@ -257,7 +257,12 @@ func activityExcerpt(row activityRow, files map[string]FileRecord) (content *str
 	return row.MessageContent, files[row.MessageFirstFileID].label()
 }
 
+// MarkActivityRead reads activity, all of it, a tab, a section, cards or
+// items by id. Only the app reads: a token is refused.
 func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[chatv1.MarkActivityReadRequest]) (*connect.Response[chatv1.MarkActivityReadResponse], error) {
+	if err := refuseToken(ctx, errReadingNeedsTheApp); err != nil {
+		return nil, err
+	}
 	userID := authctx.UserID(ctx)
 	// What a read by id or by card read, for the answer; a read of
 	// everything, a tab or a section names none.

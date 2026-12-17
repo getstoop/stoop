@@ -347,6 +347,7 @@ func (s *Service) CreatePoll(ctx context.Context, req *connect.Request[chatv1.Cr
 	}
 	var row messageRow
 	var items []dbgen.ActivityItem
+	var marker string
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel row before any other (seq.go).
 		if _, err := qtx.LockChannel(ctx, channel.ID); err != nil {
@@ -357,7 +358,7 @@ func (s *Service) CreatePoll(ctx context.Context, req *connect.Request[chatv1.Cr
 			return err
 		}
 		// The author has read their own poll, and everything above it.
-		if err := markChannelRead(ctx, qtx, userID, channel.ID, row.ID); err != nil {
+		if marker, err = markChannelRead(ctx, qtx, userID, channel.ID, row.ID); err != nil {
 			return err
 		}
 		// With no mention, quote or thread, the conversation step is all
@@ -374,6 +375,7 @@ func (s *Service) CreatePoll(ctx context.Context, req *connect.Request[chatv1.Cr
 	if isDM(channel) {
 		s.reopenDM(ctx, channel)
 	}
+	s.publishChannelRead(userID, channel, marker)
 	message, err := s.loadMessage(ctx, row.ID, spaceOf(channel))
 	if err != nil {
 		slog.Default().Warn("poll: could not reload it", "message_id", row.ID, "err", err)

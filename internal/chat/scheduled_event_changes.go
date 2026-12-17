@@ -67,17 +67,19 @@ func eventRow(ctx context.Context, queries *dbgen.Queries, cardID string) (dbgen
 	return stored, nil
 }
 
-// eventNotice is a change line as saved, and the items that tell people
-// about it.
+// eventNotice is a change line as saved, the items that tell people
+// about it, and where it left the actor's read marker ("" when it did
+// not move it: the actor posted through a token).
 type eventNotice struct {
-	line  messageRow
-	items []dbgen.ActivityItem
+	line   messageRow
+	items  []dbgen.ActivityItem
+	marker string
 }
 
 // postEventChange records a change line by actorID inside a transaction
 // that holds the channel row, with everyone going but the actor as its
 // mentions and an activity item for each, and moves the actor's read
-// marker to it. The goers are read here, under the lock, from the people
+// marker to it (a session's alone). The goers are read here, under the lock, from the people
 // who may read the channel now.
 func postEventChange(ctx context.Context, qtx *dbgen.Queries, channel dbgen.Channel, actorID string, change eventChanged) (eventNotice, error) {
 	line, err := recordEvent(ctx, qtx, channel, actorID, change)
@@ -94,14 +96,15 @@ func postEventChange(ctx context.Context, qtx *dbgen.Queries, channel dbgen.Chan
 		}
 	}
 	// The actor has read their own line, and everything above it.
-	if err := markChannelRead(ctx, qtx, actorID, channel.ID, line.ID); err != nil {
+	marker, err := markChannelRead(ctx, qtx, actorID, channel.ID, line.ID)
+	if err != nil {
 		return eventNotice{}, err
 	}
 	items, err := recordMentions(ctx, qtx, line, channel, goers)
 	if err != nil {
 		return eventNotice{}, err
 	}
-	return eventNotice{line: line, items: items}, nil
+	return eventNotice{line: line, items: items, marker: marker}, nil
 }
 
 // publishEventChange tells the channel about a saved edit or cancel: the
@@ -124,6 +127,7 @@ func (s *Service) publishEventChange(ctx context.Context, channel dbgen.Channel,
 	if notice == nil {
 		return card
 	}
+	s.publishChannelRead(notice.line.AuthorID, channel, notice.marker)
 	line, err := s.loadMessage(ctx, notice.line.ID, spaceOf(channel))
 	if err != nil {
 		slog.Default().Warn("event: could not reload its change line", "message_id", notice.line.ID, "err", err)

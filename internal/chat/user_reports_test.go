@@ -518,7 +518,7 @@ func TestUserReportCounts(t *testing.T) {
 	}
 	// The space's owner is a server admin too.
 	fixture.exec(`UPDATE users SET role = 'admin' WHERE id = $1`, authctx.UserID(fixture.owner))
-	fixture.owner = authctx.WithIdentity(context.Background(), authctx.Identity{UserID: authctx.UserID(fixture.owner), Role: authctx.RoleAdmin})
+	fixture.owner = authctx.WithIdentity(context.Background(), authctx.Identity{UserID: authctx.UserID(fixture.owner), Role: authctx.RoleAdmin, Credential: authctx.Credential{Kind: authctx.CredentialSession}})
 	fixture.svc.UseUserReportPorts(dbAccounts{fixture.pool}, dbAccounts{fixture.pool})
 	beaID := authctx.UserID(fixture.bea)
 

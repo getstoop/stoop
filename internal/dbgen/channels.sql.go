@@ -429,12 +429,13 @@ func (q *Queries) UpdateChannel(ctx context.Context, arg UpdateChannelParams) (C
 	return i, err
 }
 
-const upsertChannelRead = `-- name: UpsertChannelRead :exec
+const upsertChannelRead = `-- name: UpsertChannelRead :one
 INSERT INTO channel_reads (user_id, channel_id, last_read_message_id)
 VALUES ($1, $2, $3)
 ON CONFLICT (user_id, channel_id) DO UPDATE
 SET last_read_message_id = GREATEST(channel_reads.last_read_message_id, EXCLUDED.last_read_message_id),
     updated_at = now()
+RETURNING last_read_message_id
 `
 
 type UpsertChannelReadParams struct {
@@ -444,8 +445,11 @@ type UpsertChannelReadParams struct {
 }
 
 // UpsertChannelRead moves a user's marker forward; it never goes backwards
-// (UUIDv7 IDs are time-ordered, so GREATEST is "newest").
-func (q *Queries) UpsertChannelRead(ctx context.Context, arg UpsertChannelReadParams) error {
-	_, err := q.db.Exec(ctx, upsertChannelRead, arg.UserID, arg.ChannelID, arg.LastReadMessageID)
-	return err
+// (UUIDv7 IDs are time-ordered, so GREATEST is "newest"). It returns
+// where the marker ends up.
+func (q *Queries) UpsertChannelRead(ctx context.Context, arg UpsertChannelReadParams) (string, error) {
+	row := q.db.QueryRow(ctx, upsertChannelRead, arg.UserID, arg.ChannelID, arg.LastReadMessageID)
+	var last_read_message_id string
+	err := row.Scan(&last_read_message_id)
+	return last_read_message_id, err
 }

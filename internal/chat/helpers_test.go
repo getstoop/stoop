@@ -57,11 +57,12 @@ func (d dbDirectory) GetUsers(ctx context.Context, ids []string) ([]chat.UserRec
 	return out, rows.Err()
 }
 
-// newUser adds a person and returns them signed in.
+// newUser adds a person and returns them signed in to the app: a
+// session, the one credential that reads (moves markers).
 func newUser(t *testing.T, pool *pgxpool.Pool, name string, role authctx.Role) context.Context {
 	t.Helper()
 	id := dbtest.NewUser(t, pool, name, string(role))
-	return authctx.WithIdentity(context.Background(), authctx.Identity{UserID: id, Role: role})
+	return authctx.WithIdentity(context.Background(), authctx.Identity{UserID: id, Role: role, Credential: authctx.Credential{Kind: authctx.CredentialSession}})
 }
 
 // legacyAdminInvite plants an invite as the service minted them before

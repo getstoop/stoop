@@ -301,6 +301,25 @@ func requireChannelAction(ctx context.Context, channel dbgen.Channel, inSpace, i
 	return nil
 }
 
+// fromSession reports whether ctx's credential is a sign-in session: the
+// app, where a person reads and decides. A token, a personal one or a
+// bot's, acts for them with nobody looking.
+func fromSession(ctx context.Context) bool {
+	id, _ := authctx.From(ctx)
+	return id.Credential.Kind == authctx.CredentialSession
+}
+
+// refuseToken keeps from every token what only the app does: leaving a
+// space, and reading, which moves a read marker or marks activity read
+// (docs/architecture/identity.md → Personal tokens, messaging.md → Reads
+// and unreads). reason says which, as "… needs the app, not a token".
+func refuseToken(ctx context.Context, reason string) error {
+	if !fromSession(ctx) {
+		return connect.NewError(connect.CodePermissionDenied, errors.New(reason))
+	}
+	return nil
+}
+
 // refuseBot keeps from a bot what the Bot role holds and a bot token may
 // carry but a bot never does: changing a member's role (SetMemberRole),
 // adding someone to a space (AddMember), unbanning (UnbanMember), and

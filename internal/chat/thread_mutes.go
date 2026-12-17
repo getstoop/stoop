@@ -78,7 +78,11 @@ func (s *Service) ListThreadMutes(ctx context.Context, _ *connect.Request[chatv1
 
 // MarkThreadRead moves the caller's read marker in a thread to its newest
 // reply, or to reply_id. A thread with no replies has nothing to read.
+// Only the app reads: a token is refused.
 func (s *Service) MarkThreadRead(ctx context.Context, req *connect.Request[chatv1.MarkThreadReadRequest]) (*connect.Response[chatv1.MarkThreadReadResponse], error) {
+	if err := refuseToken(ctx, errReadingNeedsTheApp); err != nil {
+		return nil, err
+	}
 	root, channel, err := s.readableRoot(ctx, req.Msg.MessageId)
 	if err != nil {
 		return nil, err
@@ -121,16 +125,16 @@ func (s *Service) MarkThreadRead(ctx context.Context, req *connect.Request[chatv
 }
 
 // markThreadRead is markChannelRead for a thread in channelID, and returns
-// where the marker ends up.
+// where the marker ends up, or "" for a token, for which nothing moves.
 func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, rootID, replyID string) (string, error) {
+	if !fromSession(ctx) {
+		return "", nil
+	}
 	marker, err := qtx.MarkThreadRead(ctx, dbgen.MarkThreadReadParams{
 		UserID: userID, RootMessageID: rootID, LastReadMessageID: replyID,
 	})
 	if err != nil {
 		return "", fmt.Errorf("mark thread read: %w", err)
-	}
-	if !authctx.Covers(ctx, authctx.ActivityRead) {
-		return marker, nil
 	}
 	if err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
 		UserID: userID, ChannelID: channelID, RootID: rootID,
@@ -140,7 +144,12 @@ func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, 
 	return marker, nil
 }
 
+// publishThreadRead is publishChannelRead for a thread: nothing when
+// marker is "".
 func (s *Service) publishThreadRead(userID string, channel dbgen.Channel, rootID, marker string) {
+	if marker == "" {
+		return
+	}
 	s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
 		Payload: &realtimev1.ServerEvent_ThreadRead{
 			ThreadRead: &realtimev1.ThreadRead{

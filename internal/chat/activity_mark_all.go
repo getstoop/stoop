@@ -6,7 +6,6 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
-	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
 )
@@ -29,10 +28,8 @@ type conversationReads struct {
 // among those whose items this request read, and each thread's marker
 // there to the newest such reply: never to a message that arrived after,
 // and never back. Only conversations with an unread item Activity lists
-// move; a muted one, or a muted thread, stays as it is. Moving a marker
-// is what MarkChannelRead and MarkThreadRead do, which a credential needs
-// preferences.manage for; without it the items are read and no marker
-// moves.
+// move; a muted one, or a muted thread, stays as it is. MarkActivityRead
+// is the app's alone, as every read is.
 func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab chatv1.ActivityTab, section chatv1.ActivitySection) (conversationReads, error) {
 	read := func(qtx *dbgen.Queries) ([]string, error) {
 		if tab == chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED {
@@ -56,7 +53,7 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 	}
 	readsConversations := tab == chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED ||
 		(tab == chatv1.ActivityTab_ACTIVITY_TAB_FOR_YOU && section != chatv1.ActivitySection_ACTIVITY_SECTION_MENTIONS)
-	if !readsConversations || !authctx.Covers(ctx, authctx.PreferencesManage) {
+	if !readsConversations {
 		_, err := read(s.q)
 		return conversationReads{}, err
 	}

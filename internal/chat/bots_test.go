@@ -262,3 +262,60 @@ func TestTokenCannotLeaveASpace(t *testing.T) {
 		t.Errorf("the session couldn't leave: %v", err)
 	}
 }
+
+// A bot reads nothing: its own posts, a message and a thread reply, move
+// none of its markers and read none of its items, and it hears no
+// ChannelRead or ThreadRead for them.
+func TestBotPostsReadNothing(t *testing.T) {
+	pool := dbtest.New(t)
+	bus := events.NewInProcBus()
+	svc := chat.New(pool, bus, botDirectory{pool})
+	owner := newUser(t, pool, "owner", authctx.RoleMember)
+	sp, err := svc.CreateSpace(owner, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
+	bot := newBot(t, pool, "uptime")
+	if err := svc.AddBotMember(context.Background(), spaceID, bot); err != nil {
+		t.Fatal(err)
+	}
+	asBot := tokenIdentity(bot, spaceID, authctx.MessagesRead, authctx.MessagesPost)
+	root, err := svc.SendMessage(owner, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: channelID, Content: "<@u:" + bot + ":uptime> status?"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := bus.Subscribe(events.UserTopic(bot))
+	defer sub.Close()
+	for _, req := range []*chatv1.SendMessageRequest{
+		{ChannelId: channelID, Content: "all green"},
+		{ChannelId: channelID, Content: "still green", ThreadRootId: root.Msg.Message.Id},
+	} {
+		if _, err := svc.SendMessage(asBot, connect.NewRequest(req)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var markers, unread int
+	if err := pool.QueryRow(context.Background(),
+		`SELECT (SELECT count(*) FROM channel_reads WHERE user_id = $1) + (SELECT count(*) FROM thread_reads WHERE user_id = $1),
+		        (SELECT count(*) FROM activity_items WHERE user_id = $1 AND read_at IS NULL)`, bot).Scan(&markers, &unread); err != nil {
+		t.Fatal(err)
+	}
+	if markers != 0 {
+		t.Errorf("the bot has %d read markers, want none", markers)
+	}
+	if unread != 1 {
+		t.Errorf("the bot's unread items = %d, want the mention", unread)
+	}
+	for {
+		select {
+		case event := <-sub.Events():
+			if event.GetChannelRead() != nil || event.GetThreadRead() != nil {
+				t.Errorf("the bot heard %v", event.Payload)
+			}
+			continue
+		default:
+		}
+		break
+	}
+}

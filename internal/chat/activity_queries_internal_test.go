@@ -57,7 +57,7 @@ func TestEntireChannelMentionQueriesDoNotGrowWithTheSpace(t *testing.T) {
 	t.Cleanup(traced.Close)
 	svc := New(traced, events.NewInProcBus(), noUsers{})
 
-	casey := authctx.WithIdentity(ctx, authctx.Identity{UserID: dbtest.NewUser(t, pool, "casey", "member"), Role: authctx.RoleMember})
+	casey := authctx.WithIdentity(ctx, authctx.Identity{UserID: dbtest.NewUser(t, pool, "casey", "member"), Role: authctx.RoleMember, Credential: authctx.Credential{Kind: authctx.CredentialSession}})
 
 	// sendEntireChannelMention posts @channel in a new space of casey and members-1
 	// others, and counts the queries it made.
