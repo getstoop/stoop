@@ -11,8 +11,28 @@
   vertical-align: -0.3em;
 }
 
-/* Large emoji keep their own size (messages.css), so the image is too. */
+/* Large emoji keep their own size (messages.css), so the image is too,
+   and it sits as they do: the drop that levels it with words would push
+   it below them and grow the row. */
 .emoji-only .custom-emoji {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.1em;
+}
+
+/* An emoji in a message shown large over its :name: on hover
+   (components/EmojiTip.tsx), centred in the tooltip. */
+.tooltip:has(.emoji-tip-figure) {
+  align-items: center;
+}
+
+.emoji-tip-figure {
+  font-size: var(--text-emoji-tip);
+  line-height: 1;
+}
+
+.emoji-tip-figure .custom-emoji {
+  display: block;
   width: 1em;
   height: 1em;
 }

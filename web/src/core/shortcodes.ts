@@ -224,6 +224,21 @@ export function aliasesFor(emoji: string): string[] {
   return ALIASES_BY_EMOJI.get(emoji) ?? [];
 }
 
+// The name an emoji is shown by, as :code: is typed: its first alias,
+// else its snake_cased Unicode name. Looked up without variation
+// selectors or skin tones, so "❤" finds "❤️" and a toned thumb its
+// plain one. Undefined for one the list doesn't have.
+const bare = (emoji: string) =>
+  emoji.replace(/\uFE0F|[\u{1F3FB}-\u{1F3FF}]/gu, "");
+const NAME_BY_EMOJI = new Map<string, string>();
+for (const { code, emoji } of SHORTCODES) {
+  const key = bare(emoji);
+  if (!NAME_BY_EMOJI.has(key)) NAME_BY_EMOJI.set(key, code);
+}
+export function nameForEmoji(emoji: string): string | undefined {
+  return NAME_BY_EMOJI.get(bare(emoji));
+}
+
 const CODE_CHARS = "a-z0-9_+\\-";
 // A ":code:" in Markdown, an underscore in it perhaps escaped: the web
 // editor writes "__" as "\_\_" so it is not read as underline.

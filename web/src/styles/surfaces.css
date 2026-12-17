@@ -233,10 +233,16 @@
   padding: 6px 8px;
   color: var(--text);
   font-size: var(--text-ui);
+  /* Opened inside a message (EmojiTip), it takes none of the text's
+     bold or italics, and a selection dragged over it leaves it out of
+     what is copied. */
+  font-weight: 400;
+  font-style: normal;
   pointer-events: none;
+  user-select: none;
 }
 
-.tooltip .tooltip.unplaced {
+.tooltip.unplaced {
   visibility: hidden;
 }
 

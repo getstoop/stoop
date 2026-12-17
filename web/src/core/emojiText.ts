@@ -31,6 +31,11 @@ function* graphemes(s: string): Generator<string> {
   }
 }
 
+// Text cut into its user-perceived characters, as splitEmoji cuts it.
+export function graphemeList(s: string): string[] {
+  return [...graphemes(s)];
+}
+
 const isEmoji = (g: string) =>
   /\p{Extended_Pictographic}/u.test(g) ||
   /^\p{Regional_Indicator}{2}$/u.test(g) ||

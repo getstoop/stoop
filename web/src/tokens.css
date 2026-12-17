@@ -33,6 +33,8 @@
   --text-hero: 36px;
   /* The initials on the profile page's 128px avatar, and nothing else. */
   --text-jumbo: 48px;
+  /* An emoji shown large in its tooltip (EmojiTip). */
+  --text-emoji-tip: 64px;
   --tracking-caps: 0.06em;
   --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

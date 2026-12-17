@@ -3,6 +3,7 @@ import {
   type FocusEvent,
   type PointerEvent,
   type ReactElement,
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -18,6 +19,30 @@ const GAP = 8;
 
 type Side = "top" | "right" | "bottom" | "left";
 type Point = { top: number; left: number };
+type Area = { top: number; bottom: number; left: number; right: number };
+
+// The window, or the part of it the anchor's nearest scrolling ancestor
+// shows.
+function areaOf(el: Element, inScroller: boolean): Area {
+  const area = {
+    top: 0,
+    bottom: window.innerHeight,
+    left: 0,
+    right: window.innerWidth,
+  };
+  if (!inScroller) return area;
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(p).overflowY)) continue;
+    const r = p.getBoundingClientRect();
+    return {
+      top: Math.max(area.top, r.top),
+      bottom: Math.min(area.bottom, r.bottom),
+      left: Math.max(area.left, r.left),
+      right: Math.min(area.right, r.right),
+    };
+  }
+  return area;
+}
 
 // What Tooltip reads off its child and puts back, chained ahead of
 // whatever the child already had.
@@ -41,13 +66,14 @@ const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(v, Math.max(lo, hi)));
 
 // Fixed coordinates on the asked-for side of the anchor, flipped to the
-// opposite side when this one has no room, then clamped inside the window.
-function place(anchor: DOMRect, tip: DOMRect, want: Side): Point {
+// opposite side when this one has no room in `area`, then clamped inside
+// the window.
+function place(anchor: DOMRect, tip: DOMRect, want: Side, area: Area): Point {
   const room: Record<Side, number> = {
-    top: anchor.top,
-    bottom: window.innerHeight - anchor.bottom,
-    left: anchor.left,
-    right: window.innerWidth - anchor.right,
+    top: anchor.top - area.top,
+    bottom: area.bottom - anchor.bottom,
+    left: anchor.left - area.left,
+    right: area.right - anchor.right,
   };
   const depth =
     (want === "top" || want === "bottom" ? tip.height : tip.width) + GAP;
@@ -88,7 +114,9 @@ function place(anchor: DOMRect, tip: DOMRect, want: Side): Point {
 export function Tooltip({
   text,
   detail,
+  figure,
   side = "top",
+  inScroller = false,
   describes = true,
   reshow = false,
   children,
@@ -101,15 +129,33 @@ export function Tooltip({
   // A second, quieter line under the first — a description under a name.
   // Several are one line each.
   detail?: string | readonly string[];
+  // Something to show above the words, as an emoji's large picture above
+  // its name.
+  figure?: ReactNode;
   // Whether a change of `text` under the mouse or focus opens the tip
   // again with the new words, though the press that caused it closed it:
   // Copy link turning to Copied!. Off, new words wait for the next hover.
   reshow?: boolean;
   side?: Side;
+  // Whether the side flips when the tip would leave the anchor's nearest
+  // scrolling ancestor, not only the window: a reaction's tip goes below
+  // it unless it would cover the composer under the message list.
+  inScroller?: boolean;
   children: ReactElement<AnchorProps>;
 }) {
-  // Where the anchor was when the tooltip opened; null while closed.
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  // Where the anchor was when the tooltip opened, and the area it may
+  // take; null while closed.
+  const [anchor, setAnchor] = useState<{ rect: DOMRect; area: Area } | null>(
+    null,
+  );
+  const opened = useCallback(
+    (el: Element) =>
+      setAnchor({
+        rect: el.getBoundingClientRect(),
+        area: areaOf(el, inScroller),
+      }),
+    [inScroller],
+  );
   const [at, setAt] = useState<Point | null>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
@@ -127,10 +173,7 @@ export function Tooltip({
   const show = (el: Element, delay: number) => {
     target.current = el;
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(
-      () => setAnchor(el.getBoundingClientRect()),
-      delay,
-    );
+    timer.current = window.setTimeout(() => opened(el), delay);
   };
 
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -149,8 +192,8 @@ export function Tooltip({
     }
     if (!reshow || !target.current?.isConnected) return;
     clearTimeout(timer.current);
-    setAnchor(target.current.getBoundingClientRect());
-  }, [text, reshow, hide]);
+    opened(target.current);
+  }, [text, reshow, hide, opened]);
 
   useEffect(() => {
     if (!open) return;
@@ -178,7 +221,14 @@ export function Tooltip({
   // Measured once it has rendered: its size decides the side and the clamp.
   useLayoutEffect(() => {
     if (!anchor || !tipRef.current) return;
-    setAt(place(anchor, tipRef.current.getBoundingClientRect(), side));
+    setAt(
+      place(
+        anchor.rect,
+        tipRef.current.getBoundingClientRect(),
+        side,
+        anchor.area,
+      ),
+    );
   }, [anchor, side]);
 
   if (!text) return children;
@@ -225,6 +275,7 @@ export function Tooltip({
           className={at ? "tooltip popover" : "tooltip popover unplaced"}
           style={at ?? undefined}
         >
+          {figure}
           <span>{text}</span>
           {(typeof detail === "string" ? [detail] : (detail ?? []))
             .filter(Boolean)

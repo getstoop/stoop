@@ -780,6 +780,7 @@ export const tokens = {
   "textDisplay": 28,
   "textHero": 36,
   "textJumbo": 48,
+  "textEmojiTip": 64,
   "leadingTight": 1.2,
   "leadingUi": 1.4,
   "leadingBody": 1.45,
