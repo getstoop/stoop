@@ -92,6 +92,9 @@
   --warn-soft: color-mix(in srgb, var(--warn) 20%, transparent);
   --danger-soft: color-mix(in srgb, var(--danger) 18%, transparent);
   --danger-border: color-mix(in srgb, var(--danger) 45%, var(--border));
+  /* The reader's own, where the soft accent alone is too faint to tell
+     from the rest (a reaction of ours): the same in every theme. */
+  --accent-mine: color-mix(in srgb, var(--accent) 24%, transparent);
   /* The scrim behind an image preview: the theme's, all but opaque. */
   --scrim-deep: rgb(from var(--scrim) r g b / 0.97);
 }

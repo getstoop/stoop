@@ -451,7 +451,7 @@ function makeStyles(theme: Theme) {
       backgroundColor: theme.raised,
     },
     reacted: {
-      backgroundColor: theme.accentSoft,
+      backgroundColor: theme.accentMine,
     },
     down: {
       opacity: 0.85,
