@@ -77,6 +77,10 @@ import (
 //     point at the space, so the send checks that row while it holds the
 //     channel, and the delete holds it while its cascade reaches the
 //     channel.
+//   - A space delete against an invite join that welcomes someone: the
+//     join holds the landing channel and then checks the space and its
+//     invite, which the delete holds while its cascade reaches the
+//     channel.
 //   - A ban whose removal is the one that fails: BanMember commits the
 //     ban first, so the person is banned but still a member; the caller
 //     gets the error, and banning again finishes it.
