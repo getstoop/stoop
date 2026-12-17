@@ -118,10 +118,11 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
   ) => {
     const look = {
       weight: markdown.mentionWeight,
-      color: theme[me ? markdown.mentionMeColor : markdown.mentionColor],
-      fill: theme[me ? markdown.mentionMeBg : markdown.mentionBg],
+      color: theme[markdown.mentionColor],
+      fill: theme[markdown.mentionBg],
       fillId: nextFill++,
       fillPad: markdown.mentionPadX,
+      ...(me ? { fillBorder: theme[markdown.mentionMeBorder], fillBorderWidth: markdown.mentionMeBorderWidth } : {}),
       ...(link ? { link: link.url, linkId: link.id, linkHidden: undefined } : {}),
     };
     push(text, context, look);

@@ -23,6 +23,9 @@ struct RichRun: Record {
   @Field var fill: UIColor?
   @Field var fillId: Int?
   @Field var fillPad: Double = 4
+  // A ring inside the fill's edge, fillBorderWidth points wide.
+  @Field var fillBorder: UIColor?
+  @Field var fillBorderWidth: Double = 1
   // A drawn mark in place of the run's words ("person" or "group"), in
   // the run's colour and at its size: what ends a mention's pill.
   @Field var glyph: String?
@@ -135,14 +138,19 @@ final class FillBox: NSObject {
   let id: Int
   let color: UIColor
   let pad: CGFloat
-  init(id: Int, color: UIColor, pad: CGFloat) {
+  let border: UIColor?
+  let borderWidth: CGFloat
+  init(id: Int, color: UIColor, pad: CGFloat, border: UIColor? = nil, borderWidth: CGFloat = 0) {
     self.id = id
     self.color = color
     self.pad = pad
+    self.border = border
+    self.borderWidth = borderWidth
   }
   override func isEqual(_ object: Any?) -> Bool {
     guard let other = object as? FillBox else { return false }
     return other.id == id && other.color == color && other.pad == pad
+      && other.border == border && other.borderWidth == borderWidth
   }
   override var hash: Int { id }
 }
@@ -190,7 +198,17 @@ class RichLayoutManager: NSLayoutManager {
         guard let box = value as? FillBox else { return }
         box.color.setFill()
         for rect in boxRects(forCharacterRange: range, pad: box.pad, in: container) {
-          UIBezierPath(roundedRect: rect.offsetBy(dx: origin.x, dy: origin.y), cornerRadius: radius).fill()
+          let drawn = rect.offsetBy(dx: origin.x, dy: origin.y)
+          UIBezierPath(roundedRect: drawn, cornerRadius: radius).fill()
+          // The ring sits inside the box, as web's inset shadow does.
+          if let border = box.border, box.borderWidth > 0 {
+            let inset = box.borderWidth / 2
+            let ring = UIBezierPath(
+              roundedRect: drawn.insetBy(dx: inset, dy: inset), cornerRadius: max(0, radius - inset))
+            ring.lineWidth = box.borderWidth
+            border.setStroke()
+            ring.stroke()
+          }
         }
       }
     }
@@ -405,7 +423,9 @@ final class RichLayout {
       if run.underline { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
       if run.strike { attrs[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
       if let fill = run.fill, let id = run.fillId {
-        attrs[.stoopFill] = FillBox(id: id, color: fill, pad: CGFloat(run.fillPad))
+        attrs[.stoopFill] = FillBox(
+          id: id, color: fill, pad: CGFloat(run.fillPad),
+          border: run.fillBorder, borderWidth: CGFloat(run.fillBorderWidth))
       }
       if let id = run.spoiler, let fill = run.spoilerFill {
         attrs[.stoopSpoiler] = FillBox(id: id, color: fill, pad: CGFloat(doc.spoilerPad))

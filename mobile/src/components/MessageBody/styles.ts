@@ -42,10 +42,6 @@ export function makeStyles(theme: Theme) {
       backgroundColor: theme[markdown.mentionBg],
       fontWeight: markdown.mentionWeight,
     },
-    mentionMe: {
-      color: theme[markdown.mentionMeColor],
-      backgroundColor: theme[markdown.mentionMeBg],
-    },
     covered: {
       color: "transparent",
       backgroundColor: theme[markdown.spoilerBg],

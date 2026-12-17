@@ -156,7 +156,7 @@ describe("buildDoc: spoilers", () => {
 });
 
 describe("buildDoc: pills", () => {
-  it("draws a person mention as a pill, the reader's own filled", () => {
+  it("draws a person mention as a pill, the reader's own ringed", () => {
     const { doc } = build(`<@u:${DEE}:dee> and <@u:${ME}:ada>`);
     const dee = runWith(doc, "@dee");
     expect(dee.fill).toBe(theme[markdown.mentionBg]);
@@ -164,8 +164,11 @@ describe("buildDoc: pills", () => {
     expect(dee.weight).toBe(markdown.mentionWeight);
     expect(dee.link).toBeUndefined();
     const me = runWith(doc, "@ada");
-    expect(me.fill).toBe(theme[markdown.mentionMeBg]);
-    expect(me.color).toBe(theme[markdown.mentionMeColor]);
+    expect(me.fill).toBe(theme[markdown.mentionBg]);
+    expect(me.color).toBe(theme[markdown.mentionColor]);
+    expect(me.fillBorder).toBe(theme[markdown.mentionMeBorder]);
+    expect(me.fillBorderWidth).toBe(markdown.mentionMeBorderWidth);
+    expect(dee.fillBorder).toBeUndefined();
     expect(me.fillId).not.toBe(dee.fillId);
   });
 
@@ -195,7 +198,7 @@ describe("buildDoc: pills", () => {
     expect(runWith(build("for @here").doc, "@here").fill).toBeUndefined();
     const carried = runWith(build("for @here", { mentionsHere: true }).doc, "@here");
     expect(carried.text).toBe("@here");
-    expect(carried.fill).toBe(theme[markdown.mentionMeBg]);
+    expect(carried.fillBorder).toBe(theme[markdown.mentionMeBorder]);
   });
 
   it("gives inline code its own box", () => {
@@ -445,10 +448,10 @@ describe("buildDoc: a reminder's text", () => {
     }).doc;
   const text = `<@u:${DEE}:dee> and <@u:${ME}:maya>: *pizza* at https://example.com in <#${RANDOM}:random> @channel`;
 
-  it("draws a token as a message's mention, the reader's own filled", () => {
+  it("draws a token as a message's mention, the reader's own ringed", () => {
     const doc = reminder(text);
     expect(runWith(doc, "@dee").fill).toBe(theme[markdown.mentionBg]);
-    expect(runWith(doc, "@maya").fill).toBe(theme[markdown.mentionMeBg]);
+    expect(runWith(doc, "@maya").fillBorder).toBe(theme[markdown.mentionMeBorder]);
     const channel = runWith(doc, "#random");
     expect(channel.fill).toBe(theme[markdown.mentionBg]);
     expect(channel.link).toBe(`channel:${RANDOM}`);
@@ -465,8 +468,8 @@ describe("buildDoc: a reminder's text", () => {
 
   it("marks @channel only when the row carried it", () => {
     expect(runWith(reminder(text), "@channel").fill).toBeUndefined();
-    expect(runWith(reminder(text, { mentionsEntireChannel: true }), "@channel").fill).toBe(
-      theme[markdown.mentionMeBg],
+    expect(runWith(reminder(text, { mentionsEntireChannel: true }), "@channel").fillBorder).toBe(
+      theme[markdown.mentionMeBorder],
     );
   });
 
