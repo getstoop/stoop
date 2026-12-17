@@ -635,8 +635,8 @@ the parts every feature reaches for: `button.primary`, `.chip`,
 `.icon-button`, `.badge`; text
 inputs, selects and textareas (styled at zero specificity with `:where()`,
 so any feature rule wins without a specificity fight); the words-above-field
-label, `label.toggle-row` and `input.switch` (`<Switch>`, an on/off
-setting); `.card`, `.card-row`, `.modal`, `.dots-menu`,
+label, `label.toggle-row`, `input.switch` (`<Switch>`, an on/off
+setting) and `input.checkbox` (`<Checkbox>`); `.card`, `.card-row`, `.modal`, `.dots-menu`,
 `.tooltip`; and `DateTimeField`'s field and panel.
 
 A feature sheet styles layout and its own parts. It never declares an input

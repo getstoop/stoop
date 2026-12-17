@@ -265,7 +265,9 @@ wraps the whole route tree in `Root`: the app, or this browser. It fires
 `stoop://open` for the same path — `?space=` hint, `?m=` and all — as soon
 as it renders, and says "Opening Stoop… Open in the Stoop app / Continue
 in this browser" (`components/LinkHandoff.tsx`), on the `FrontDoor` frame
-with the server's nameplate beside it.
+with the server's nameplate beside it. Under the app button a "Download
+the app" link opens getstoop.org/download in a new tab, for someone who
+has no app for the link to open.
 
 **That page does nothing with the link.** It never looks a code up, never
 redeems one, and never opens a channel: it sits above `AppShell`, so
@@ -281,8 +283,14 @@ exactly as it would have.
 **The gate reads the URL the browser landed on, once.** A shared link is
 arrived at, not navigated to; following the router's location instead
 would raise the gate every time someone opened a channel from the
-sidebar. The answer lasts as long as the page is loaded, and nothing is
-stored, so a fresh load asks again. The one exception is the reload the
+sidebar. The answer lasts as long as the page is loaded, so a fresh load
+asks again, with two exceptions. Under "Continue in this browser" sits
+"Don't ask me again for 30 days": ticked when the browser is chosen, it
+stores in localStorage (`api/browserChoice.ts`) the moment 30 days from
+now, and until then the gate stands aside on any load — no page, and no
+`stoop://open` fired. It is a choice about this browser on this server,
+since localStorage is per origin; ticked and then choosing the app, it
+stores nothing. The other is the reload the
 refresh notice starts after an upgrade ([web.md](web.md#build-and-embedding)):
 it marks itself in `sessionStorage`, and a load that finds the mark and
 is a reload has the gate stand aside, since the page is coming back to

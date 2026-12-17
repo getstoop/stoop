@@ -173,7 +173,7 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   // hint it carried. Resolved the way the shell resolves it — its `path`
   // against the server it names (deeplink.ts → targetUrl).
   const deep = new URL(
-    (await B.locator(".open-in-app a").getAttribute("href")) ?? "",
+    (await B.locator(".open-in-app a.primary").getAttribute("href")) ?? "",
   );
   const server = deep.searchParams.get("server");
   const target = new URL(deep.searchParams.get("path") ?? "", `${server}/`);

@@ -21,3 +21,32 @@
 .front-door-form a.primary:hover {
   background: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
+
+/* ---- The shared-link gate's ways out (components/LinkHandoff) ----
+   The download link belongs to the app button, so it sits close under
+   it; the browser choice and the box that remembers it sit apart, below
+   a rule. */
+
+.front-door-form .open-in-app-download {
+  margin-top: -8px;
+}
+
+.open-in-app-browser {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.open-in-app-browser .toggle-row {
+  min-height: 44px;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* Centred against the words, as the row is one line. */
+.open-in-app-browser .toggle-row input.checkbox {
+  margin: 0;
+}
