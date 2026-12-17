@@ -171,6 +171,13 @@
   overflow: hidden;
 }
 
+/* A quote or list keeps no room above or below its lines either, so two
+   of them fit the cap. */
+.linked-message-body :is(.md-quote, .md-list) {
+  margin-block: 0;
+  padding-block: 0;
+}
+
 /* A linked message's images: small squares under its words. */
 .linked-message-thumbs {
   display: flex;
