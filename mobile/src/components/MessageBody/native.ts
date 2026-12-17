@@ -109,7 +109,8 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
 
   // A glyph, when the pill has one, is a run of its own after the words,
   // in the same box. Someone else's mention (bare) is the accent words
-  // alone, with no box.
+  // alone, with no box; the reader's own (me) is an empty box ringed in
+  // the accent.
   const pill = (
     text: string,
     context: Context,
@@ -123,7 +124,7 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
       color: theme[markdown.mentionColor],
       ...(bare
         ? {}
-        : { fill: theme[markdown.mentionBg], fillId: nextFill++, fillPad: markdown.mentionPadX }),
+        : { fill: me ? "transparent" : theme[markdown.mentionBg], fillId: nextFill++, fillPad: markdown.mentionPadX }),
       ...(me ? { fillBorder: theme[markdown.mentionMeBorder], fillBorderWidth: markdown.mentionMeBorderWidth } : {}),
       ...(link ? { link: link.url, linkId: link.id, linkHidden: undefined } : {}),
     };

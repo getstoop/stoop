@@ -307,15 +307,17 @@ button.mention:hover {
   text-decoration: underline;
 }
 
-/* Someone else's mention is its accent words alone; a #channel link and
-   our own keep the pill. */
+/* Someone else's mention is its accent words alone; a #channel link keeps
+   the pill. */
 .mention:is(.person, .bot, .group):not(.me) {
   background: none;
   padding: 0;
 }
 
-/* A ring drawn inside the pill, so it takes no room. */
+/* Our own: no fill, a ring drawn inside the pill's edge, so it takes no
+   room. */
 .mention.me {
+  background: none;
   box-shadow: inset 0 0 0 var(--md-mention-me-border-width)
     var(--md-mention-me-border);
 }

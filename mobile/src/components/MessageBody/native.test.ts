@@ -156,7 +156,7 @@ describe("buildDoc: spoilers", () => {
 });
 
 describe("buildDoc: pills", () => {
-  it("draws someone else's mention as accent words, the reader's own as a ringed pill", () => {
+  it("draws someone else's mention as accent words, the reader's own ringed", () => {
     const { doc } = build(`<@u:${DEE}:dee> and <@u:${ME}:ada>`);
     const dee = runWith(doc, "@dee");
     expect(dee.fill).toBeUndefined();
@@ -164,7 +164,7 @@ describe("buildDoc: pills", () => {
     expect(dee.weight).toBe(markdown.mentionWeight);
     expect(dee.link).toBeUndefined();
     const me = runWith(doc, "@ada");
-    expect(me.fill).toBe(theme[markdown.mentionBg]);
+    expect(me.fill).toBe("transparent");
     expect(me.color).toBe(theme[markdown.mentionColor]);
     expect(me.fillBorder).toBe(theme[markdown.mentionMeBorder]);
     expect(me.fillBorderWidth).toBe(markdown.mentionMeBorderWidth);
