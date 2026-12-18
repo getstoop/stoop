@@ -935,6 +935,18 @@ room's row as it would anywhere else. Showing the chat again reads it.
 A full-screen stage covers its chat, wherever the chat is, so it counts
 as hidden too (`useStageFullscreen`): the bar offers Show chat, and
 pressing it leaves full screen.
+So that the row's badge leads somewhere, the stage's chat button wears
+the room's mark while the chat is hidden
+(`components/VoiceStage/ChatMark.tsx`), by the row's rule: the red
+count of unread mentions and replies whenever the server has one (mutes
+applied; a mention in a thread counts there too, and showing the chat
+does not clear it, as opening the room does not), else a dot while the
+room is unread and not muted. The count is drawn in the on-video
+palette. The button is named by what pressing it does, with no pressed
+state, and while the mark shows its name and tooltip say what waits:
+"Show chat, 1 unread mention", "Show chat, n unread mentions" (the
+badge's capped figure) or "Show chat, unread messages"
+(`VoiceStage/chatButton.ts`, which the mark reads too).
 Moving from one room to another, by opening the second and pressing
 Join voice, keeps it that way: `joinVoice` claims the new room
 (connecting) as soon as the old call is cleared, before LiveKit has let

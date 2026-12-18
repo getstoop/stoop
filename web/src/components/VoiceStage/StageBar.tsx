@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VoiceActions } from "../VoiceActions";
 import { ChatIcon, FullscreenIcon } from "../VoiceIcons";
+import { ChatMark } from "./ChatMark";
+import { chatButtonLabel } from "./chatButton";
+import { useChatMark } from "./useChatMark";
 
 // The controls over the stage. In the room: the same set the sidebar
 // carries (VoiceActions, here in its row layout, where carets pick the
@@ -18,6 +21,8 @@ import { ChatIcon, FullscreenIcon } from "../VoiceIcons";
 const IDLE_MS = 2500;
 
 export function StageBar({
+  spaceId,
+  channelId,
   stageRef,
   joined,
   onJoin,
@@ -25,6 +30,8 @@ export function StageBar({
   onToggleChat,
   onFullscreen,
 }: {
+  spaceId: string;
+  channelId: string;
   stageRef: React.RefObject<HTMLElement | null>;
   joined: boolean;
   onJoin: () => void;
@@ -74,17 +81,20 @@ export function StageBar({
     };
   }, [stageRef, wake, joined]);
 
+  // Named by what pressing it does, so it carries no pressed state.
+  const mark = useChatMark(spaceId, channelId);
+  const chatLabel = chatButtonLabel(chatHidden, mark);
   const extras = (
     <>
       <button
         type="button"
         className="icon-button"
         onClick={onToggleChat}
-        aria-pressed={chatHidden}
-        aria-label={chatHidden ? "Show chat" : "Hide chat"}
-        title={chatHidden ? "Show chat" : "Hide chat"}
+        aria-label={chatLabel}
+        title={chatLabel}
       >
         <ChatIcon off={chatHidden} />
+        {chatHidden && <ChatMark mark={mark} />}
       </button>
       <button
         type="button"

@@ -400,7 +400,7 @@ test("a full-screen stage covers its chat, and Show chat leaves it", async ({
     .poll(() => B.evaluate(() => !!document.fullscreenElement))
     .toBe(true);
   await expect(
-    B.locator('.stage-bar [aria-label="Show chat"]'),
+    B.locator('.stage-bar [aria-label^="Show chat"]'),
     "full screen, the chat counts as hidden",
   ).toHaveCount(1);
   await sendMessage(tokens.ada, roomId, "anyone there?");
@@ -409,7 +409,7 @@ test("a full-screen stage covers its chat, and Show chat leaves it", async ({
   await B.waitForTimeout(1_500);
   await expect(row, "the covered chat is not read").toHaveClass(/\bunread\b/);
 
-  await B.locator('.stage-bar [aria-label="Show chat"]').click();
+  await B.locator('.stage-bar [aria-label^="Show chat"]').click();
   await expect
     .poll(() => B.evaluate(() => !!document.fullscreenElement))
     .toBe(false);
