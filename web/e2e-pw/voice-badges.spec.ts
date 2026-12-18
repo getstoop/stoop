@@ -146,9 +146,15 @@ test("moving to another room leaves its chat unread while hidden", async ({
   await expect(B.locator(".voice-stage")).toBeVisible();
   await B.mouse.move(640, 360);
   await focus(B);
+  // The bar names the den once the switch is through, and says connected
+  // for it, not for the lounge it left.
+  await expect(B.locator(".voice-bar-where")).toHaveText(/^den\b/, {
+    timeout: 15_000,
+  });
   await expect(B.locator(".voice-bar strong")).toHaveText("Voice connected", {
     timeout: 15_000,
   });
+  await expect(row("den")).toHaveClass(/\bconnected\b/);
   // Nothing should read it; an assertion that nothing happens waits.
   await B.waitForTimeout(1_500);
   await expect(denBadge, "the den's hidden chat is not read").toHaveText("1");

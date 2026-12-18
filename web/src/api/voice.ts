@@ -411,6 +411,10 @@ export async function joinVoice(spaceId: string, channelId: string) {
         SCREEN_SHARE_MODES.detail.publish.screenShareEncoding,
     },
   });
+  // The bar shows from the claim above, and a mute pressed before this
+  // point found no room to tell: the microphone below opens muted, so
+  // the store says so again as the room becomes the one controls reach.
+  useVoiceStore.getState().setMuted(true);
   room = r;
   audioContext = ctx;
   // Development builds warn if the mic goes out otherwise than
