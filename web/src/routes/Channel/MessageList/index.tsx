@@ -111,6 +111,9 @@ export function MessageList({
   jumpTarget,
   jumpVisit = 0,
   jumpQuiet = false,
+  onJumped,
+  dividerLanded = false,
+  onDividerLanded,
   editingId,
   onEdit,
   onReply,
@@ -141,6 +144,13 @@ export function MessageList({
   jumpVisit?: number;
   // The jump keeps a place rather than following a link: no flash.
   jumpQuiet?: boolean;
+  // The jump has landed (or found nothing), told once per link from the
+  // list that made it, so a list mounted later does not jump again.
+  onJumped?: () => void;
+  // The "New messages" line was already landed on this visit, by an
+  // earlier mount: draw it, but open at the bottom.
+  dividerLanded?: boolean;
+  onDividerLanded?: () => void;
   // The message open in the inline editor, if any.
   editingId: string | null;
   onEdit: (id: string | null) => void;
@@ -566,11 +576,14 @@ export function MessageList({
 
   // Jump to a message and flash it. If the view doesn't hold it, one round
   // trip replaces the range with a page centred on it.
+  // `onLanded` is told as soon as the jump has its answer, before a
+  // thread it names opens over this list.
   const jumpTo = useCallback(
-    async (id: string) => {
+    async (id: string, onLanded?: () => void) => {
       const index = indexOfMessage(itemsRef.current, id);
       if (index >= 0) {
         scrollToItem(index);
+        onLanded?.();
         if (quietJump.current === id) {
           quietJump.current = null;
           return true;
@@ -580,6 +593,7 @@ export function MessageList({
         return true;
       }
       const { found, threadRootId: thread } = await jumpViewTo(view, id);
+      onLanded?.();
       // A reply in a thread: the channel lands on its root, and the thread
       // opens at the reply.
       if (thread) {
@@ -602,13 +616,22 @@ export function MessageList({
   // opens the channel as usual.
   const navigate = useNavigate();
   const [jumped, setJumped] = useState<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: fires once per link followed
   useEffect(() => {
     const visit = `${jumpVisit}:${jumpTarget}`;
     if (!jumpTarget || jumped === visit) return;
     setJumped(visit);
     quietJump.current = jumpQuiet ? jumpTarget : null;
-    void jumpTo(jumpTarget).then(async (ok) => {
+    void jumpTo(jumpTarget, () => {
+      if (mounted.current) onJumped?.();
+    }).then(async (ok) => {
       if (ok) return;
       // Nothing landed, so nothing is left to keep from flashing.
       quietJump.current = null;
@@ -643,7 +666,7 @@ export function MessageList({
   // Land on the "New messages" line when there is one, else the bottom;
   // subsequent arrivals scroll to the bottom as before. A page or a jump
   // that replaces the range is neither an arrival nor a reason to move.
-  const scrolledToDivider = useRef(false);
+  const scrolledToDivider = useRef(dividerLanded);
   const seenNewest = useRef<string | undefined>(undefined);
   const newest = messages[messages.length - 1];
   const newestId = newest?.id;
@@ -672,6 +695,7 @@ export function MessageList({
       (first || atBottomRef.current)
     ) {
       scrolledToDivider.current = true;
+      onDividerLanded?.();
       scrollToItem(newLine);
       return;
     }

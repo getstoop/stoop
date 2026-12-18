@@ -9,6 +9,15 @@ import type { Channel } from "../../gen/stoop/chat/v1/channel_pb";
 // it; a voice room's chat, which sits in the side panel beside the
 // stage, reads the same through useChatLanding, so it lands and divides
 // as the page's timeline would.
+//
+// A link lands once, and the line is landed on once per opening: a list
+// that mounts later (the chat shown again, back from a thread, the
+// channel returned to by a plain click) neither jumps nor scrolls to the
+// line again. Links and openings are numbered for the app's life, so
+// each is its own.
+
+let links = 0;
+let openings = 0;
 
 // MessageList's props for it.
 export interface ListLanding {
@@ -16,20 +25,34 @@ export interface ListLanding {
   jumpTarget?: string;
   jumpVisit?: number;
   jumpQuiet?: boolean;
+  onJumped?: () => void;
+  dividerLanded?: boolean;
+  onDividerLanded?: () => void;
 }
 
 interface Landing {
   channelId: string;
-  list: ListLanding;
-  // Counts the links followed to a message in the channel's own timeline
-  // (?m= without a thread), 0 for none: each one asks for the timeline to
-  // be shown.
+  jump: { id: string; visit: number; quiet: boolean } | null;
+  newAfterId: string | null;
+  opening: number;
+  // The number of the last link followed to a message in the channel's
+  // own timeline (?m= without a thread), 0 for none: each one asks for
+  // the timeline to be shown.
   reveal: number;
 }
 
-const useLandingStore = create<{ landing: Landing | null }>(() => ({
-  landing: null,
-}));
+const useLandingStore = create<{
+  landing: Landing | null;
+  jumped: ReadonlySet<number>;
+  divided: ReadonlySet<number>;
+}>(() => ({ landing: null, jumped: new Set(), divided: new Set() }));
+
+const markJumped = (visit: number) =>
+  useLandingStore.setState((s) => ({ jumped: new Set(s.jumped).add(visit) }));
+const markDivided = (opening: number) =>
+  useLandingStore.setState((s) => ({
+    divided: new Set(s.divided).add(opening),
+  }));
 
 export function useLanding(
   channelId: string,
@@ -69,7 +92,7 @@ export function useLanding(
       channelId,
       id: linked,
       inAddress: true,
-      visit: (arrival?.visit ?? 0) + 1,
+      visit: ++links,
       quiet: !t && !m,
       reveal: !t && !!m,
     });
@@ -83,23 +106,32 @@ export function useLanding(
   const [divider, setDivider] = useState<{
     channelId: string;
     afterId: string;
+    opening: number;
   } | null>(null);
   if (channel && divider?.channelId !== channelId) {
-    setDivider({ channelId, afterId: channel.lastReadMessageId });
+    setDivider({
+      channelId,
+      afterId: channel.lastReadMessageId,
+      opening: ++openings,
+    });
   }
-  const newAfterId = divider?.channelId === channelId ? divider.afterId : null;
-  const jumpTarget = here?.id;
-  const jumpVisit = here?.visit;
-  const jumpQuiet = here?.quiet;
+  const shown = divider?.channelId === channelId ? divider : null;
+  const newAfterId = shown?.afterId ?? null;
+  const opening = shown?.opening ?? 0;
   const reveal = here?.reveal ? here.visit : 0;
 
+  const jumpId = here?.id;
+  const jumpVisit = here?.visit ?? 0;
+  const jumpQuiet = here?.quiet ?? false;
   const landing = useMemo(
     () => ({
       channelId,
-      list: { newAfterId, jumpTarget, jumpVisit, jumpQuiet },
+      jump: jumpId ? { id: jumpId, visit: jumpVisit, quiet: jumpQuiet } : null,
+      newAfterId,
+      opening,
       reveal,
     }),
-    [channelId, newAfterId, jumpTarget, jumpVisit, jumpQuiet, reveal],
+    [channelId, jumpId, jumpVisit, jumpQuiet, newAfterId, opening, reveal],
   );
   // Published for the voice room's chat panel while this page shows the
   // channel.
@@ -113,13 +145,32 @@ export function useLanding(
   return landing;
 }
 
+// A landing as MessageList's props: the jump until it has landed, and the
+// line with whether it was landed on already.
+export function useListLanding(landing: Landing | null): ListLanding {
+  const visit = landing?.jump?.visit ?? 0;
+  const opening = landing?.opening ?? 0;
+  const jumped = useLandingStore((s) => s.jumped.has(visit));
+  const dividerLanded = useLandingStore((s) => s.divided.has(opening));
+  return useMemo(() => {
+    const jump = !jumped ? landing?.jump : null;
+    return {
+      newAfterId: landing?.newAfterId ?? null,
+      jumpTarget: jump?.id,
+      jumpVisit: jump?.visit,
+      jumpQuiet: jump?.quiet,
+      onJumped: () => markJumped(visit),
+      dividerLanded,
+      onDividerLanded: () => markDivided(opening),
+    };
+  }, [landing, jumped, dividerLanded, visit, opening]);
+}
+
 // The landing of the page showing this channel, for its chat in the side
 // panel; nothing to land on and no divider until the page has one.
 export function useChatLanding(channelId: string): ListLanding {
   const landing = useLandingStore((s) =>
     s.landing?.channelId === channelId ? s.landing : null,
   );
-  return landing?.list ?? NO_LANDING;
+  return useListLanding(landing);
 }
-
-const NO_LANDING: ListLanding = { newAfterId: null };

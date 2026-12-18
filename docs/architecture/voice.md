@@ -857,9 +857,10 @@ anyway, so the same call works everywhere and simply protects less.
 The voice store keeps `tracks`, keyed by participant and source (camera or
 screen, our own included for the self-view), filled by `api/voice.ts` from
 LiveKit's subscribe and publish events. `components/VoiceStage/` renders
-it in the voice channel's pane while connected: a spotlight — the newest
-share, or a pinned tile — and a strip of tiles, which are cameras where
-available and avatars with a speaking ring where not.
+it on the voice room's stage once we are connected to that room: a
+spotlight — the newest share, or a pinned tile — and a strip of tiles,
+which are cameras where available and avatars with a speaking ring
+where not.
 
 **A voice room's page always has its stage, joined or not.** Its row in
 the sidebar is a link to the page and joins nothing; the stage's state
@@ -908,7 +909,12 @@ The chat in the panel lands where the page's own timeline would:
 `routes/Channel/useLanding.ts` works out the message a link names
 (`?m=`, `?t=`, `?at=`) and the "New messages" line from the read marker
 as it was when the page opened, the page's timeline takes it, and the
-page publishes it for the panel's (`useChatLanding`). The page holds the
+page publishes it for the panel's (`useChatLanding`). A link lands
+once and the line is landed on once per opening, counted from the list
+that did it while it was still mounted: a list mounted later (the chat
+shown again, back from a thread opened in it, a channel returned to by
+a plain click) neither jumps nor scrolls to the line again, though it
+still draws the line. The page holds the
 room's log (`useOpenView`); the panel shows only beside it. A link to a
 message in the chat (`?m=` — Activity, a shared link, a pin, search, a
 notification) shows the chat even if the reader hid it, for that visit:

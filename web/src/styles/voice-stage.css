@@ -80,6 +80,16 @@
   overflow: auto;
 }
 
+/* Not joined, the bar never fades, so the tiles keep clear of it: the
+   strip ends above the bar, and the tile fitting measures the strip. A
+   strip too short for its tiles (a phone's fixed tile width) scrolls
+   from its first row rather than cutting it off. */
+.voice-stage.not-joined .stage-tiles {
+  /* off-scale: the not-joined bar's height (48px) and its 8px off the floor */
+  margin-bottom: 56px;
+  align-content: safe center;
+}
+
 .stage-tile {
   position: relative;
   width: 160px;

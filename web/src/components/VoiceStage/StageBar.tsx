@@ -68,6 +68,9 @@ export function StageBar({
       bar.removeEventListener("focusin", hold);
       bar.removeEventListener("focusout", release);
       clearTimeout(timer.current);
+      // The bar outlives the call; a button removed with focus in it
+      // need not have said focusout.
+      held.current = false;
     };
   }, [stageRef, wake, joined]);
 

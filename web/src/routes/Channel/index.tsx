@@ -23,7 +23,7 @@ import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { PostingClosed } from "./PostingClosed";
 import { TypingIndicator } from "./TypingIndicator";
-import { useLanding } from "./useLanding";
+import { useLanding, useListLanding } from "./useLanding";
 import { useRestoredQuote } from "./useRestoredQuote";
 import { useVoiceChat } from "./useVoiceChat";
 
@@ -60,7 +60,8 @@ export function ChannelView() {
   // Where the timeline lands: a linked message, and the "New messages"
   // line from the read marker as it was on opening.
   const landing = useLanding(channelId, channel);
-  const jumpTarget = landing.list.jumpTarget;
+  const list = useListLanding(landing);
+  const jumpTarget = list.jumpTarget;
   // The channel's log, held while this page shows it: its newest page, or
   // for a link the page around the message (the list's jump brings it).
   useOpenView({ channelId }, jumpTarget);
@@ -161,7 +162,7 @@ export function ChannelView() {
             dm={isDM}
             group={isGroup}
             notes={isNotes}
-            {...landing.list}
+            {...list}
             editingId={editingId}
             onEdit={setEditingId}
             onReply={setReplyTo}

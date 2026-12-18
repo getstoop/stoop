@@ -264,4 +264,38 @@ test("a mention in a room's chat opens on it from Activity", async ({
     "the reader's hidden choice is kept",
   ).toBe("1");
   expect(voiceCalls, "nothing joined").toEqual([]);
+
+  // A thread opened from the chat and closed again brings the chat back
+  // without landing on the mention a second time: no flash, no jump.
+  await B.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { __flashes: string[] }).__flashes = seen;
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        const element = change.target as HTMLElement;
+        if (element.classList?.contains("flash")) seen.push(element.id);
+      }
+    }).observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+  });
+  const mention = B.locator(`.side-panel #msg-${sent.message.id}`);
+  await mention.hover();
+  await mention
+    .locator('.message-action[aria-label="Reply in thread"]')
+    .click();
+  await expect(B.locator(".side-panel-title")).toHaveText("Thread");
+  await B.locator(".side-panel-close").click();
+  await expect(B.locator(".side-panel-title")).toHaveText("Chat");
+  await expect(B.locator(".side-panel .message").first()).toBeVisible();
+  // Nothing may flash: wait rather than poll.
+  await B.waitForTimeout(1_500);
+  expect(
+    await B.evaluate(
+      () => (window as unknown as { __flashes: string[] }).__flashes,
+    ),
+    "the chat comes back without flashing the mention again",
+  ).toEqual([]);
 });
