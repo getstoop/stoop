@@ -1402,8 +1402,12 @@ space list is answered. An item counts when every one of these holds:
 
 - it is unread, and its kind is `mention` or `reply`: a `thread_reply`
   never counts;
-- it is in a text channel (a voice channel's chat and a direct message
-  count nothing here) that the reader can read (`channel_readers`);
+- it is in a channel of a space, text or voice, that the reader can
+  read (`channel_readers`): a voice room's chat badges exactly like a
+  text channel, except while the room is hidden because voice is off for
+  the instance or the space ([voice.md](voice.md#turning-voice-off)),
+  when it counts nothing, as it lights no dot; a direct message counts
+  nothing here;
 - they have not muted the channel, its space, or, for a reply in a
   thread, the thread.
 

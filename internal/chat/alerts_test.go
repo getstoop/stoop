@@ -429,21 +429,108 @@ func TestAlertCountsSkipThreadReplies(t *testing.T) {
 	fixture.expect(fixture.bea, "a plain reply in her thread", 0, 0)
 }
 
-// A mention in a voice channel's chat is in Activity but counts on no
-// channel row or space pill: the counts are of text channels.
-func TestAlertCountsAreOfTextChannels(t *testing.T) {
-	fixture := newAlertsFixture(t)
-	voice, err := fixture.svc.CreateChannel(fixture.owner, connect.NewRequest(&chatv1.CreateChannelRequest{
-		SpaceId: fixture.spaceID, Name: "lounge", Kind: chatv1.ChannelKind_CHANNEL_KIND_VOICE,
+// newVoiceRoom adds a voice channel to the fixture's space.
+func (f *alertsFixture) newVoiceRoom(name string) string {
+	f.t.Helper()
+	voice, err := f.svc.CreateChannel(f.owner, connect.NewRequest(&chatv1.CreateChannelRequest{
+		SpaceId: f.spaceID, Name: name, Kind: chatv1.ChannelKind_CHANNEL_KIND_VOICE,
 	}))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return voice.Msg.Channel.Id
+}
+
+// A voice room's chat badges exactly like a text channel: a mention or
+// reply there counts on its row and its space pill, and reading the chat
+// clears it.
+func TestAlertCountsIncludeVoiceRooms(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	loungeID := fixture.newVoiceRoom("lounge")
+	beas := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: loungeID, Content: "anyone in?"})
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{ChannelId: loungeID, Content: mentionOf(fixture.bea) + " in the lounge"})
+	reply := fixture.send(fixture.owner, &chatv1.SendMessageRequest{ChannelId: loungeID, Content: "here", ReplyToMessageId: beas.Id})
+	if got := fixture.channelAlerts(fixture.bea, loungeID); got != 2 {
+		t.Errorf("voice channel alert_count = %d, want 2", got)
+	}
+	fixture.expect(fixture.bea, "a mention and a reply in a voice room", 0, 2)
+	fixture.expect(fixture.cass, "cass, a bystander", 0, 0)
+
+	if _, err := fixture.svc.MarkChannelRead(fixture.bea, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: loungeID, MessageId: reply.Id})); err != nil {
+		t.Fatal(err)
+	}
+	if got := fixture.channelAlerts(fixture.bea, loungeID); got != 0 {
+		t.Errorf("voice channel alert_count after reading = %d, want 0", got)
+	}
+	fixture.expect(fixture.bea, "the voice room's chat read", 0, 0)
+}
+
+// A muted voice room counts nothing, like a muted text channel.
+func TestAlertCountsSkipMutedVoiceRooms(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	loungeID := fixture.newVoiceRoom("lounge")
+	if _, err := fixture.svc.SetChannelMuted(fixture.bea, connect.NewRequest(&chatv1.SetChannelMutedRequest{ChannelId: loungeID, Muted: true})); err != nil {
+		t.Fatal(err)
+	}
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{ChannelId: loungeID, Content: mentionOf(fixture.bea) + " in the lounge"})
+	if got := fixture.channelAlerts(fixture.bea, loungeID); got != 0 {
+		t.Errorf("muted voice channel alert_count = %d, want 0", got)
+	}
+	fixture.expect(fixture.bea, "a mention in a muted voice room", 0, 0)
+}
+
+// A voice room hidden because the space turned voice off counts nothing:
+// its row is not listed, so the space's sum, and the app icon's total,
+// leave it out too. Turning voice back on brings the count back.
+func TestAlertCountsSkipHiddenVoiceRooms(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	loungeID := fixture.newVoiceRoom("lounge")
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{ChannelId: loungeID, Content: mentionOf(fixture.bea) + " in the lounge"})
+	fixture.expect(fixture.bea, "a mention in a shown voice room", 0, 1)
+
+	setVoice := func(on bool) {
+		t.Helper()
+		if _, err := fixture.svc.UpdateSpace(fixture.owner, connect.NewRequest(&chatv1.UpdateSpaceRequest{SpaceId: fixture.spaceID, VoiceEnabled: &on})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setVoice(false)
+	fixture.expect(fixture.bea, "voice turned off for the space", 0, 0)
+	waiting, err := fixture.svc.WaitingTotal(context.Background(), authctx.UserID(fixture.bea))
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture.send(fixture.owner, &chatv1.SendMessageRequest{ChannelId: voice.Msg.Channel.Id, Content: mentionOf(fixture.bea) + " in the lounge"})
-	if got := fixture.channelAlerts(fixture.bea, voice.Msg.Channel.Id); got != 0 {
-		t.Errorf("voice channel alert_count = %d, want 0", got)
+	if waiting != 0 {
+		t.Errorf("waiting total with the voice room hidden = %d, want 0", waiting)
 	}
-	fixture.expect(fixture.bea, "a mention in a voice channel", 0, 0)
+
+	setVoice(true)
+	fixture.expect(fixture.bea, "voice on again", 0, 1)
+}
+
+// A voice room hidden because the instance has no voice counts nothing
+// either, on the space or in the app icon's total, and counts again when
+// voice is back.
+func TestAlertCountsSkipVoiceRoomsWithVoiceOffForTheInstance(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	policy := &voicePolicy{on: true}
+	fixture.svc.UseInstancePolicy(policy)
+	loungeID := fixture.newVoiceRoom("lounge")
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{ChannelId: loungeID, Content: mentionOf(fixture.bea) + " in the lounge"})
+	fixture.expect(fixture.bea, "a mention in a shown voice room", 0, 1)
+
+	policy.on = false
+	fixture.expect(fixture.bea, "voice off for the instance", 0, 0)
+	waiting, err := fixture.svc.WaitingTotal(context.Background(), authctx.UserID(fixture.bea))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if waiting != 0 {
+		t.Errorf("waiting total with voice off for the instance = %d, want 0", waiting)
+	}
+
+	policy.on = true
+	fixture.expect(fixture.bea, "voice on again", 0, 1)
 }
 
 // The counts are of unread activity items, so reading them in Activity

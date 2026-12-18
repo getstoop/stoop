@@ -164,9 +164,10 @@ type Channel struct {
 	// not muted.
 	// What the badge shows; see docs/architecture/messaging.md → Alert
 	// counts. Always 0 for a direct message, where every message is
-	// addressed to them and unread_count is the number that matters, and
-	// for a voice channel. Their own, like unread_count; never set on
-	// broadcast events.
+	// addressed to them and unread_count is the number that matters. A
+	// voice channel's chat counts like a text channel's; a voice channel
+	// hidden because voice is off counts nothing. Their own, like
+	// unread_count; never set on broadcast events.
 	AlertCount    int32 `protobuf:"varint,14,opt,name=alert_count,json=alertCount,proto3" json:"alert_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
