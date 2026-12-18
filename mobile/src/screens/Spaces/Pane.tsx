@@ -46,7 +46,8 @@ import VoiceRoom from "./VoiceRoom";
 // now the reader is going to, a moderator's reports), over
 // its text channels with
 // what is waiting in each (each opens the channel) and its voice rooms
-// with who is in them (each opens the room, screens/VoiceRoom). A long
+// with who is in them and what is waiting in their chat (each opens the
+// room, screens/VoiceRoom). A long
 // press on either opens its menu (ChannelMenu): a mute shows once the server has answered and the
 // pane has reloaded, and one refused is said; About this channel opens
 // the channel's topic in a sheet of its own (ChannelAbout) once the
