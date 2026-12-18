@@ -34,6 +34,7 @@ import {
 } from "react-native";
 import { authorName } from "../../api/authors";
 import type { DraftAddress } from "../../api/drafts";
+import { recentEmoji } from "../../api/emoji";
 import { errorText } from "../../api/errors";
 import type { LocalFile, UploadOptions } from "../../api/files";
 import { useCallHasAudio } from "../../call/CallProvider";
@@ -48,6 +49,7 @@ import {
   PlusIcon,
   QuoteReplyIcon,
   SendIcon,
+  SmileyIcon,
 } from "../../components/Icons";
 import type { LinkDraft } from "../../../modules/stoop-rich-text";
 import { useCustomEmoji } from "../../customEmoji/CustomEmojiProvider";
@@ -61,6 +63,7 @@ import AttachSheet from "./AttachSheet";
 import { cameraBlocked, captureOff } from "./cameraClip";
 import { KEYBOARD_ASKS, keyboardWasPutAway } from "./cardKeyboard";
 import { useComposerAbove } from "./composerAbove";
+import ComposerEmojiPicker from "./ComposerEmojiPicker";
 import ComposerFrame from "./ComposerFrame";
 import FormatRow from "./FormatRow";
 import LinkDialog from "./LinkDialog";
@@ -78,8 +81,8 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // Where a message is written: one control in two states. At rest it is a
 // pill floating over the list, Attach and "Message #channel"; tapped, it
 // becomes a card above the keyboard, the text on top and under it
-// Attach, Aa (which opens the formatting row), @, the microphone, the
-// camera and Send. Losing focus
+// Attach, Aa (which opens the formatting row), @, the emoji button, the
+// microphone, the camera and Send. Losing focus
 // returns it to the pill, the draft kept. The surface grows from the
 // one's height to the other's, Attach where it was (ComposerFrame). The
 // text is the native rich text field (RichField), which shows a draft
@@ -172,7 +175,11 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // emoji in as a pill the field draws as its image, or a standard one as
 // itself. A :name: typed in full goes as its emoji on send and save, a
 // standard one's as the emoji and a custom one's as its token (core
-// replaceShortcodes, as web's composer and editor send them).
+// replaceShortcodes, as web's composer and editor send them). The emoji
+// button after @ opens the picker reactions use, as a sheet over the
+// card with the keyboard put away (ComposerEmojiPicker); a pick goes in
+// at the caret by web's rules (emojiInsert), and the keyboard comes back
+// either way, the card open throughout. Adding custom emoji stays on web.
 //
 // Where the screen opens command forms (`onCommand`), a draft of "/" and
 // letters lists the commands offered here over the card instead
@@ -366,9 +373,9 @@ export default forwardRef<
     words: { text: editingShown.current !== null ? setAside.current : draft, quotedMessageId: replyTo?.id },
     onRestoreQuote,
   });
-  // The link dialog is up: the field losing the keyboard to it doesn't
-  // close the card.
-  const linking = useRef(false);
+  // The link dialog or the emoji picker is up: the field losing the
+  // keyboard to it doesn't close the card.
+  const holding = useRef(false);
   // Send pressed again before React commits the sending state must not
   // send twice, so the guard is a ref as well.
   const sendingRef = useRef(false);
@@ -466,7 +473,7 @@ export default forwardRef<
     openedAt.current = Date.now();
     const asks = KEYBOARD_ASKS.map((after) =>
       setTimeout(() => {
-        if (shownAt.current === 0 && !linking.current) input.current?.focus();
+        if (shownAt.current === 0 && !holding.current) input.current?.focus();
       }, after),
     );
     return () => asks.forEach(clearTimeout);
@@ -486,7 +493,7 @@ export default forwardRef<
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const sub = Keyboard.addListener("keyboardDidHide", () => {
-      if (linking.current) return;
+      if (holding.current) return;
       const now = Date.now();
       if (keyboardWasPutAway(now - openedAt.current, shownAt.current ? now - shownAt.current : null)) {
         input.current?.blur();
@@ -766,7 +773,7 @@ export default forwardRef<
   const openLink = async () => {
     const opened = await input.current?.linkDraft();
     if (!opened) return;
-    linking.current = true;
+    hold();
     setLink(opened);
   };
   // The field has the keyboard back a moment after the dialog goes, and
@@ -775,16 +782,47 @@ export default forwardRef<
   // field's focus event can land after the dialog's state has cleared.
   const closeLink = () => {
     setLink(null);
-    // On Android the dialog's field going (with the next commit) hides the
-    // keyboard; the field takes it back once that has happened.
+    fieldBack();
+  };
+  // The field takes the keyboard back from the dialog or the picker. On
+  // Android a modal's field going (with the next commit) hides the
+  // keyboard; the field takes it back once that has happened.
+  const holdEnds = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fieldBack = () => {
     if (Platform.OS === "android") {
       setTimeout(() => input.current?.focus(), 100);
     } else {
       input.current?.focus();
     }
-    setTimeout(() => {
-      linking.current = false;
+    if (holdEnds.current) clearTimeout(holdEnds.current);
+    holdEnds.current = setTimeout(() => {
+      holding.current = false;
     }, 1000);
+  };
+  const hold = () => {
+    if (holdEnds.current) clearTimeout(holdEnds.current);
+    holding.current = true;
+  };
+
+  // The emoji button puts the keyboard away and opens the emoji picker
+  // over the card (ComposerEmojiPicker), once this phone's recent emoji
+  // on this server are read, so it is drawn final; the card stays open
+  // meanwhile. A pick goes in at the caret (RichField insertEmoji), and
+  // either way the field has the keyboard back once the picker has gone.
+  const [emojiRecent, setEmojiRecent] = useState<string[] | null>(null);
+  const emojiAsked = useRef(false);
+  const openEmoji = () => {
+    if (emojiAsked.current) return;
+    emojiAsked.current = true;
+    hold();
+    input.current?.blur();
+    void recentEmoji(server.id).then(setEmojiRecent);
+  };
+  const closeEmoji = (emoji: string | null) => {
+    emojiAsked.current = false;
+    setEmojiRecent(null);
+    if (emoji) input.current?.insertEmoji(emoji);
+    fieldBack();
   };
 
   // The height the surface stands at, for the other state's to start
@@ -998,7 +1036,7 @@ export default forwardRef<
             }
           }}
           onBlur={() => {
-            if (!linking.current) setWriting(false);
+            if (!holding.current) setWriting(false);
           }}
           preparePaste={(text) => withTypedMentions(text, mentionNames)}
           onKey={(key) => {
@@ -1042,6 +1080,9 @@ export default forwardRef<
           <Round label="Mention someone" onPress={mentions.typeAt}>
             <Text style={styles.at}>@</Text>
           </Round>
+          <Round label="Emoji" onPress={openEmoji}>
+            <SmileyIcon color={theme.text} size={22} />
+          </Round>
           <Round
             label="Record a voice clip"
             hint={micReason ?? undefined}
@@ -1078,6 +1119,9 @@ export default forwardRef<
         </View>
       </ComposerFrame>
       {sheet}
+      {emojiRecent && (
+        <ComposerEmojiPicker recent={emojiRecent} origin={origin} token={token} onClose={closeEmoji} />
+      )}
     </>
   );
 });

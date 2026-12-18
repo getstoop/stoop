@@ -13,6 +13,7 @@ import {
 } from "../../../modules/stoop-rich-text";
 import { markdown, type Theme, useTheme } from "../../theme";
 import { fieldBlurred, fieldFocused, registerField } from "./fieldFocus";
+import { caretAtLineEnd, emojiInsert } from "./emojiInsert";
 import { emojiInLines } from "./fieldEmoji";
 import { useFieldEmoji } from "./useFieldEmoji";
 
@@ -47,6 +48,10 @@ export type RichFieldHandle = {
   // The `count` characters before the caret replaced by a pill, then
   // `after`.
   insertMention: (count: number, mention: MentionRef, after: string) => void;
+  // An emoji from the picker (a standard one, or a custom one's token)
+  // put in at the caret by web's rules (emojiInsert), whether or not the
+  // field has the keyboard.
+  insertEmoji: (emoji: string) => void;
   // The words `typed` at `location` made a pill, if still there.
   markMention: (location: number, typed: string, mention: MentionRef) => void;
   // The link dialog's starting values (null where links can't go), and
@@ -160,6 +165,16 @@ export default forwardRef<
   // The field in React Native's focus registry, so a tap on the timeline
   // or Keyboard.dismiss puts it away as it would a TextInput.
   const focusKey = useRef({}).current;
+  // The lines, the caret and its formats as last reported, for a pick
+  // from the emoji picker (made while the field has let the keyboard go).
+  // A draft loaded starts them again, the caret not yet reported.
+  const latest = useRef<{ revision: number; lines: EditorLine[]; caret: number | null; formats: Format[] } | null>(
+    null,
+  );
+  if (latest.current?.revision !== document.revision) {
+    latest.current = { revision: document.revision, lines: document.lines, caret: null, formats: [] };
+  }
+  const held = latest.current;
   useEffect(() => registerField(focusKey, () => native.current?.blur()), [focusKey]);
 
   useImperativeHandle(
@@ -170,6 +185,12 @@ export default forwardRef<
       replaceBeforeCaret: (count, text) => void native.current?.replaceBeforeCaret(count, text),
       format: (format) => void native.current?.format(format),
       insertMention: (count, mention, after) => void native.current?.insertMention(count, mention, after),
+      insertEmoji: (emoji) => {
+        const { lines, caret, formats } = held;
+        const insert = emojiInsert(emoji, formats, caret === null || caretAtLineEnd(lines, caret));
+        if ("mention" in insert) void native.current?.insertMention(0, insert.mention, insert.after);
+        else void native.current?.replaceBeforeCaret(0, insert.text);
+      },
       markMention: (location, typed, mention) => void native.current?.markMention(location, typed, mention),
       linkDraft: async () => (await native.current?.linkDraft()) ?? null,
       setLink: (text, href) => void native.current?.setLink(text, href),
@@ -179,12 +200,15 @@ export default forwardRef<
         return lines ? toMd(withoutTrailingEmpty(lines)) : value;
       },
     }),
-    [value],
+    [value, held],
   );
 
   if (!richEditor) return null;
-  const caret = (event: EditorSelection) =>
+  const caret = (event: EditorSelection) => {
+    held.caret = event.selection.start;
+    held.formats = event.formats as Format[];
     onCaret(event.selection.start === event.selection.end ? event.before : null, event.formats as Format[]);
+  };
 
   return (
     <richEditor.View
@@ -200,6 +224,7 @@ export default forwardRef<
       reader={reader}
       onEditorChange={({ nativeEvent }) => {
         if (nativeEvent.revision !== document.revision) return;
+        held.lines = nativeEvent.lines;
         onChange(toMd(nativeEvent.lines));
         setHeldEmoji(emojiInLines(nativeEvent.lines));
         caret(nativeEvent);
