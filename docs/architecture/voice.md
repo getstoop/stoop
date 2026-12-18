@@ -1244,8 +1244,8 @@ off — and while the answer is no:
   channels that are listed.
 - `CreateChannel` refuses a voice channel, saying which of the two turned
   it off.
-- They don't count toward a space's `has_unread`, a search, or the
-  one channel a space must keep.
+- They don't count toward a space's `has_unread` or `alert_count`, a
+  search, or the one channel a space must keep.
 - `VoiceChannelSpace` resolves none of them, so the gateway takes no
   voice state for them and `JoinVoiceChannel` refuses them as not voice
   channels.
