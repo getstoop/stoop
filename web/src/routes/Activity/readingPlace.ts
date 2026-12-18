@@ -7,8 +7,15 @@
 // timeline (MessageList's NEAR_BOTTOM).
 const NEAR_BOTTOM = 120;
 
+// A voice room's chat sits in the side panel on a wide screen; a thread
+// there has rows of its own (thread-msg-), so only a channel's timeline
+// counts.
 export function readingPlace(root: ParentNode = document): string | undefined {
-  const list = root.querySelector<HTMLElement>(".channel-view .message-list");
+  const list =
+    root.querySelector<HTMLElement>(".channel-view .message-list") ??
+    root.querySelector<HTMLElement>(
+      '.side-panel .message-list:has([id^="msg-"])',
+    );
   if (!list) return undefined;
   if (list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM) {
     return undefined;

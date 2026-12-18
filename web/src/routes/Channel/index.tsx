@@ -12,6 +12,7 @@ import { MenuButton } from "../../components/MenuButton";
 import { PinnedMessages } from "../../components/PinnedMessages";
 import { SearchLauncher } from "../../components/SearchLauncher";
 import { VoiceStage } from "../../components/VoiceStage";
+import { useStageFullscreen } from "../../components/VoiceStage/useStageFullscreen";
 import { dmIsGroup, dmIsNotes, dmTitle } from "../../core/dms";
 import { canPost, canStartThreads } from "../../core/permissions";
 import { ChannelKind } from "../../gen/stoop/chat/v1/channel_pb";
@@ -104,10 +105,23 @@ export function ChannelView() {
     landing.reveal,
   );
   const hideChat = stage && (inPanel || chatHidden);
+  // Whether a space's channel is a voice room is known only from its
+  // record; until then no timeline is drawn, so a voice room's chat never
+  // takes the pane, even for a moment. The page holds the log meanwhile.
+  const known = isDM || !!channel;
+  // A full-screen stage covers its chat, wherever the chat is; showing
+  // the chat leaves full screen.
+  const stageFull = useStageFullscreen();
+  const chatShown = !chatHidden && !stageFull;
+  const onToggleChat = () => {
+    if (!stageFull) return toggleChat();
+    document.exitFullscreen();
+    if (chatHidden) toggleChat();
+  };
   // The channel is read only while its timeline is on screen: here, or
-  // in the side panel beside the stage. A stage whose chat is hidden or
-  // replaced (a thread in the panel) leaves it unread.
-  useMarkChannelRead(spaceId, channelId, !stage || !chatHidden);
+  // in the side panel beside the stage. A stage whose chat is hidden,
+  // replaced (a thread in the panel) or covered leaves it unread.
+  useMarkChannelRead(spaceId, channelId, known && (!stage || chatShown));
   // The message being replied to, if any; cleared on send or Esc.
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -147,11 +161,11 @@ export function ChannelView() {
           spaceId={spaceId}
           channelId={channelId}
           fill={hideChat}
-          chatHidden={chatHidden}
-          onToggleChat={toggleChat}
+          chatHidden={!chatShown}
+          onToggleChat={onToggleChat}
         />
       )}
-      {!hideChat && (
+      {known && !hideChat && (
         <>
           <MessageList
             key={channelId}

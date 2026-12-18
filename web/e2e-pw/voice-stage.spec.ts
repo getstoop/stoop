@@ -1,8 +1,10 @@
 import type { Browser, Page } from "@playwright/test";
 import {
   expect,
+  focus,
   hasVoice,
   joinVoiceRoom,
+  pastGate,
   reload,
   seed,
   sendMessage,
@@ -21,6 +23,7 @@ import {
 declare global {
   interface Window {
     __captures: number;
+    __flashed: string[];
   }
 }
 
@@ -42,6 +45,22 @@ async function watchedPage(browser: Browser, hideChat = false) {
       return getUserMedia.call(this, constraints);
     };
     if (hidden) localStorage.setItem("stoop.voiceChatHidden", "1");
+    // Every row that flashes, from the first paint on, and where: the
+    // chat in the side panel or the page's own timeline.
+    window.__flashed = [];
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        const element = change.target as HTMLElement;
+        if (element.classList?.contains("flash"))
+          window.__flashed.push(
+            `${element.closest(".side-panel") ? "panel" : "page"}:${element.id}`,
+          );
+      }
+    }).observe(document, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class"],
+    });
   }, hideChat);
   const page = await context.newPage();
   const voiceCalls: string[] = [];
@@ -297,5 +316,155 @@ test("a mention in a room's chat opens on it from Activity", async ({
       () => (window as unknown as { __flashes: string[] }).__flashes,
     ),
     "the chat comes back without flashing the mention again",
+  ).toEqual([]);
+});
+
+// The room, its mention buried under chatter, for the specs below.
+async function roomWithMention(browser: Browser, chatter = 40) {
+  const { suffix, tokens, ids, space } = await seed({ channels: ["general"] });
+  const { page: A } = await watchedPage(browser);
+  await signIn(A, tokens.ada);
+  const roomId = await makeRoom(A, "lounge");
+  const sent = (await sendMessage(
+    tokens.ada,
+    roomId,
+    `<@u:${ids.bea}:bea${suffix}> the snacks are in the lounge`,
+  )) as { message: { id: string } };
+  for (let n = 1; n <= chatter; n++) {
+    await sendMessage(tokens.ada, roomId, `chatter ${n}`);
+  }
+  return { tokens, roomId, spaceId: space.id, mentionId: sent.message.id };
+}
+
+test("a link to a room's message lands in its chat on a cold load", async ({
+  browser,
+  request,
+}) => {
+  test.skip(
+    !(await hasVoice(request)),
+    "no LiveKit on this instance (make dev-services)",
+  );
+  test.setTimeout(120_000);
+  const { tokens, roomId, spaceId, mentionId } = await roomWithMention(browser);
+
+  // The channel list answers late, after the message the link names: the
+  // page must not start a timeline before it knows the room is a voice
+  // room, or the jump lands in a list that then goes away.
+  const { page: B } = await watchedPage(browser);
+  await B.route("**/stoop.chat.v1.ChatService/ListChannels", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
+  await signIn(B, tokens.bea, `/s/${spaceId}/c/${roomId}?m=${mentionId}`);
+  await pastGate(B);
+  await expect(B.locator(".voice-stage.not-joined")).toBeVisible();
+  await expect(B.locator(".side-panel-title")).toHaveText("Chat");
+  await expect(
+    B.locator(".channel-view .message-list"),
+    "the chat never took the pane",
+  ).toHaveCount(0);
+  await expect(B.locator(`.side-panel #msg-${mentionId}`)).toBeInViewport();
+  await expect
+    .poll(() => B.evaluate(() => window.__flashed), {
+      message: "the linked message lights up in the chat",
+    })
+    .toContain(`panel:msg-${mentionId}`);
+  expect(
+    await B.evaluate(() => window.__flashed),
+    "and never in a timeline of the page's own",
+  ).not.toContain(`page:msg-${mentionId}`);
+});
+
+test("a full-screen stage covers its chat, and Show chat leaves it", async ({
+  browser,
+  request,
+}) => {
+  test.skip(
+    !(await hasVoice(request)),
+    "no LiveKit on this instance (make dev-services)",
+  );
+  test.setTimeout(120_000);
+  const { tokens, roomId } = await roomWithMention(browser);
+  const { page: B } = await watchedPage(browser);
+  await signIn(B, tokens.bea);
+  const row = voiceRoom(B).locator(".channel-link.voice");
+  await row.click();
+  await expect(B.locator(".side-panel-title")).toHaveText("Chat");
+  await focus(B);
+  await expect(row, "the chat on screen reads the room").not.toHaveClass(
+    /\bunread\b/,
+  );
+
+  await B.locator('.stage-bar [aria-label="Full screen"]').click();
+  await expect
+    .poll(() => B.evaluate(() => !!document.fullscreenElement))
+    .toBe(true);
+  await expect(
+    B.locator('.stage-bar [aria-label="Show chat"]'),
+    "full screen, the chat counts as hidden",
+  ).toHaveCount(1);
+  await sendMessage(tokens.ada, roomId, "anyone there?");
+  await expect(row).toHaveClass(/\bunread\b/);
+  // Nothing may read it: wait rather than poll.
+  await B.waitForTimeout(1_500);
+  await expect(row, "the covered chat is not read").toHaveClass(/\bunread\b/);
+
+  await B.locator('.stage-bar [aria-label="Show chat"]').click();
+  await expect
+    .poll(() => B.evaluate(() => !!document.fullscreenElement))
+    .toBe(false);
+  await expect(B.locator(".side-panel-title")).toHaveText("Chat");
+  await focus(B);
+  await expect(row, "showing the chat reads it").not.toHaveClass(/\bunread\b/);
+});
+
+test("opening Activity keeps the place in a room's chat", async ({
+  browser,
+  request,
+}) => {
+  test.skip(
+    !(await hasVoice(request)),
+    "no LiveKit on this instance (make dev-services)",
+  );
+  test.setTimeout(120_000);
+  const { tokens, roomId } = await roomWithMention(browser, 120);
+  const { page: B } = await watchedPage(browser);
+  await signIn(B, tokens.bea);
+  await voiceRoom(B).locator(".channel-link.voice").click();
+  const list = B.locator(".side-panel .message-list");
+  await expect(list.locator(".message").first()).toBeVisible();
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight / 3;
+  });
+  const atMiddle = () =>
+    list.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const y = box.top + box.height / 2;
+      const row = [...el.querySelectorAll<HTMLElement>('[id^="msg-"]')].find(
+        (r) => {
+          const rect = r.getBoundingClientRect();
+          return rect.top <= y && rect.bottom > y;
+        },
+      );
+      return row?.id ?? "";
+    });
+  await expect.poll(atMiddle).not.toBe("");
+  const middle = await atMiddle();
+  await B.evaluate(() => {
+    window.__flashed.length = 0;
+  });
+
+  await B.locator(".space-pill.activity").click();
+  await expect(B).toHaveURL(new RegExp(`/activity/s/[^/]+/c/${roomId}`));
+  await expect(
+    B.locator(`.side-panel #${middle}`),
+    "the chat comes back at the place",
+  ).toBeInViewport();
+  expect(
+    await B.evaluate(() => window.__flashed),
+    "a place kept, not a link: nothing flashed",
   ).toEqual([]);
 });

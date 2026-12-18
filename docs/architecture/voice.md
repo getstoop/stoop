@@ -915,7 +915,13 @@ that did it while it was still mounted: a list mounted later (the chat
 shown again, back from a thread opened in it, a channel returned to by
 a plain click) neither jumps nor scrolls to the line again, though it
 still draws the line. The page holds the
-room's log (`useOpenView`); the panel shows only beside it. A link to a
+room's log (`useOpenView`); the panel shows only beside it. Until the
+channel's record has arrived the page does not know a room is a voice
+room, so it draws no timeline at all for a space's channel until then:
+a cold load of a room's link never starts its jump in a list that then
+gives way to the stage. Opening Activity from a room keeps the place in
+its chat as in any channel's timeline (`?at=`, `Activity/readingPlace.ts`
+reads the panel's list when the page has none). A link to a
 message in the chat (`?m=` — Activity, a shared link, a pin, search, a
 notification) shows the chat even if the reader hid it, for that visit:
 their stored choice is left as it was.
@@ -926,6 +932,9 @@ the panel, and while the stage has it hidden or a thread has replaced
 it the marker stays put and the channel is not the one being read
 (`connection.activeChannelId`), so what arrives meanwhile counts on the
 room's row as it would anywhere else. Showing the chat again reads it.
+A full-screen stage covers its chat, wherever the chat is, so it counts
+as hidden too (`useStageFullscreen`): the bar offers Show chat, and
+pressing it leaves full screen.
 Moving from one room to another, by opening the second and pressing
 Join voice, keeps it that way: `joinVoice` claims the new room
 (connecting) as soon as the old call is cleared, before LiveKit has let
