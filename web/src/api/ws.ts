@@ -17,7 +17,7 @@ import {
   type ServerEvent,
   ServerEventSchema,
 } from "../gen/stoop/realtime/v1/realtime_pb";
-import { useConnectionStore } from "../stores/connection";
+import { typingKey, useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
 import { startActiveReport } from "./activeReport";
 import {
@@ -330,7 +330,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       if (payload.value.userId !== useConnectionStore.getState().userId) {
         useConnectionStore
           .getState()
-          .setTyping(payload.value.channelId, payload.value.userId);
+          .setTyping(
+            typingKey(payload.value.channelId, payload.value.threadRootId),
+            payload.value.userId,
+          );
       }
       break;
     case "messageCreated": {

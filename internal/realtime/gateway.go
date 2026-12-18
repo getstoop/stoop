@@ -424,7 +424,8 @@ func presenceChanged(userID string, online, dnd, mobile bool) *realtimev1.Server
 
 // typingMemory is what one connection remembers between typing hints.
 type typingMemory struct {
-	// last is when a hint was last relayed for a channel.
+	// last is when a hint was last relayed for a channel, or for a thread
+	// in it (keyed channel/root), so the two never hold each other back.
 	last map[string]time.Time
 	// public holds channels known to go to their space. A channel is
 	// private from the day it is made or never, so asking once is enough.
@@ -446,18 +447,24 @@ func newTypingMemory() *typingMemory {
 	return &typingMemory{last: map[string]time.Time{}, public: map[string]bool{}}
 }
 
-// relayTyping rebroadcasts a typing hint — to the space for a public
+// relayTyping rebroadcasts a typing hint — in a channel or a thread of
+// it, which has the channel's audience — to the space for a public
 // channel, if the connection is actually subscribed to it, or to the
 // other people in a direct message or private channel, if the sender is
-// one — unless it relayed for this channel a moment ago. Which of the two
-// a channel is comes from chat, never from the space id the client sent.
+// one — unless it relayed for this channel (or thread) a moment ago.
+// Which of the two a channel is comes from chat, never from the space id
+// the client sent.
 func (g *Gateway) relayTyping(ctx context.Context, userID string, sub *events.Subscription, hint *realtimev1.Typing, memory *typingMemory) {
 	if hint.ChannelId == "" {
 		return
 	}
 	last := memory.last
+	key := hint.ChannelId
+	if hint.ThreadRootId != "" {
+		key += "/" + hint.ThreadRootId
+	}
 	now := time.Now()
-	if now.Sub(last[hint.ChannelId]) < typingInterval {
+	if now.Sub(last[key]) < typingInterval {
 		return
 	}
 
@@ -491,10 +498,10 @@ func (g *Gateway) relayTyping(ctx context.Context, userID string, sub *events.Su
 			return
 		}
 	}
-	last[hint.ChannelId] = now
+	last[key] = now
 	ev := events.Stamp(&realtimev1.ServerEvent{
 		Payload: &realtimev1.ServerEvent_UserTyping{
-			UserTyping: &realtimev1.UserTyping{SpaceId: hint.SpaceId, ChannelId: hint.ChannelId, UserId: userID},
+			UserTyping: &realtimev1.UserTyping{SpaceId: hint.SpaceId, ChannelId: hint.ChannelId, ThreadRootId: hint.ThreadRootId, UserId: userID},
 		},
 	})
 	for _, topic := range topics {

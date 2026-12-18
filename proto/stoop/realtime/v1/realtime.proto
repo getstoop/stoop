@@ -70,8 +70,9 @@ message ServerEvent {
 message ClientEvent {
   oneof payload {
     Pong pong = 3;
-    // The client is typing in a channel. Send at most every couple of
-    // seconds while keys are pressed; the gateway rate-limits anyway.
+    // The client is typing in a channel or one of its threads. Send at
+    // most every couple of seconds while keys are pressed; the gateway
+    // rate-limits anyway.
     Typing typing = 10;
     // The client joined, left, or changed its mute state in a voice
     // channel. Send after the LiveKit connection is established and again
@@ -138,10 +139,12 @@ message VoiceStateChanged {
 
 // Typing in a direct message carries an empty space_id. The gateway
 // relays a hint in a direct message or a private channel to the other
-// people in it, and any other to the space.
+// people in it, and any other to the space. thread_root_id is set when
+// the typing is in a thread's composer, empty in the channel's own.
 message Typing {
   string space_id = 1;
   string channel_id = 2;
+  string thread_root_id = 3;
 }
 
 // CredentialRevoked is published to the holder's topic when a credential is
@@ -192,6 +195,8 @@ message UserTyping {
   string space_id = 1;
   string channel_id = 2;
   string user_id = 3;
+  // As Typing's: set for typing in a thread, empty in the channel.
+  string thread_root_id = 4;
 }
 
 message Ping {}
