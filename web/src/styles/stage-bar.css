@@ -194,12 +194,18 @@
 
 /* The room's unread mark on the chat button while the chat is hidden
    (ChatMark): the rail's count and dot, kept inside the pill, which
-   clips, and ringed and filled in the on-video palette. */
+   clips, and ringed and filled in the on-video palette. The count's
+   figure is the pill's own dark, which reads on the light red. */
 .stage-bar .pill-badge,
 .stage-bar .pill-dot.corner {
   top: 4px;
   right: 0;
   border-color: var(--on-video-fill);
+}
+
+.stage-bar .pill-badge {
+  background: var(--on-video-danger);
+  color: var(--on-video-fill);
 }
 
 .stage-bar .pill-dot.corner {

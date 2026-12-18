@@ -938,8 +938,11 @@ pressing it leaves full screen.
 So that the row's badge leads somewhere, the stage's chat button wears
 the room's mark while the chat is hidden
 (`components/VoiceStage/ChatMark.tsx`), by the row's rule: the red
-count of unread mentions and replies, else a dot while the room is
-unread, and nothing while it is muted.
+count of unread mentions and replies whenever the server has one (mutes
+applied; a mention in a thread counts there too, and showing the chat
+does not clear it, as opening the room does not), else a dot while the
+room is unread and not muted. The count is drawn in the on-video
+palette.
 Moving from one room to another, by opening the second and pressing
 Join voice, keeps it that way: `joinVoice` claims the new room
 (connecting) as soon as the old call is cleared, before LiveKit has let

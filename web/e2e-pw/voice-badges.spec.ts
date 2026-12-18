@@ -26,6 +26,7 @@ async function rpc(proc: string, body: unknown, token: string) {
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`${proc}: ${res.status} ${await res.text()}`);
+  return res.json();
 }
 
 // A voice room's chat badges like a text channel (STOOP-712): a mention
@@ -213,4 +214,29 @@ test("moving to another room leaves its chat unread while hidden", async ({
   await expect(B.locator(".side-panel")).toBeVisible();
   await focus(B);
   await expect(denBadge, "showing the chat reads it").toHaveCount(0);
+
+  // A mention in a thread reply that stays in its thread counts on the
+  // row without making the room unread; the button counts it as the row
+  // does.
+  const root = (await sendMessage(tokens.ada, roomIds.den, "thread root")) as {
+    message: { id: string };
+  };
+  await expect(row("den"), "the root, on screen, is read").not.toHaveClass(
+    /\bunread\b/,
+  );
+  await B.getByRole("button", { name: "Hide chat" }).click();
+  await rpc(
+    "chat.v1.ChatService/SendMessage",
+    {
+      channelId: roomIds.den,
+      content: `${mentionBea} in the thread`,
+      threadRootId: root.message.id,
+    },
+    tokens.ada,
+  );
+  await expect(denBadge, "the row counts the thread's mention").toHaveText("1");
+  await expect(row("den")).not.toHaveClass(/\bunread\b/);
+  await expect(chatMark(B, ".pill-badge"), "and so does the button").toHaveText(
+    "1",
+  );
 });
