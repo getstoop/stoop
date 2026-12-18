@@ -197,7 +197,10 @@ or a reply quote opens the channel *around* that message in one round trip
 its thread the server centres the channel on the root and names the
 thread, and the timeline opens it in the side panel at that reply.
 `?t=<root>` (with `?m=` for one reply) is a thread's own link: the side
-panel opens it and then takes both out of the address.
+panel opens it and then takes both out of the address. A link is landed
+on once: returning to the channel later (a plain click, the browser's
+Back, coming back from Activity) opens it at its newest page
+(`routes/Channel/useLanding.ts`).
 
 **A person's profile page has two addresses, so the sidebar the reader
 came from stays put.** The user card's View profile, and its face and

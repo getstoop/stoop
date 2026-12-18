@@ -617,6 +617,10 @@ export function MessageList({
   const navigate = useNavigate();
   const [jumped, setJumped] = useState<string | null>(null);
   const mounted = useRef(true);
+  // This mount started a jump: its first page is the jump's to land,
+  // whether or not the landing has been recorded (and the prop dropped)
+  // by the time the rows commit.
+  const jumping = useRef(false);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -628,6 +632,7 @@ export function MessageList({
     const visit = `${jumpVisit}:${jumpTarget}`;
     if (!jumpTarget || jumped === visit) return;
     setJumped(visit);
+    jumping.current = true;
     quietJump.current = jumpQuiet ? jumpTarget : null;
     void jumpTo(jumpTarget, () => {
       if (mounted.current) onJumped?.();
@@ -685,7 +690,8 @@ export function MessageList({
     seenNewest.current = newestId;
     if (change !== "first" && change !== "arrival") return;
     const first = change === "first";
-    if (first && jumpTarget) return; // a deep link is landing instead
+    // A deep link is landing instead.
+    if (first && (jumpTarget || jumping.current)) return;
     // Land on the "New messages" line when opening (or reading live); a
     // divider appearing while someone is deep in history must not move them.
     const newLine = indexOfNewLine(items);
