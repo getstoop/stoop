@@ -856,43 +856,81 @@ anyway, so the same call works everywhere and simply protects less.
 
 The voice store keeps `tracks`, keyed by participant and source (camera or
 screen, our own included for the self-view), filled by `api/voice.ts` from
-LiveKit's subscribe and publish events. `components/VoiceStage.tsx` renders
+LiveKit's subscribe and publish events. `components/VoiceStage/` renders
 it in the voice channel's pane while connected: a spotlight — the newest
 share, or a pinned tile — and a strip of tiles, which are cameras where
 available and avatars with a speaking ring where not.
 
+**A voice room's page always has its stage, joined or not.** Its row in
+the sidebar is a link to the page and joins nothing; the stage's state
+follows our connection to that room:
+
+- **Not joined:** who is in the room, as avatar tiles drawn from Stoop's
+  own roster (the voice store's `participants`, from the gateway), with
+  the marks it carries — muted, as on any tile, and deafened, camera and
+  sharing, with the sidebar list's icons and titles — sized by the same
+  tile fitting as the connected stage. Never video, a screen or a
+  speaking ring: those come from the call, and people must always know
+  who is in a room, so nobody watches one without being in it. Nothing
+  here creates a LiveKit room, asks for a token or opens a device. An
+  empty room says "Nobody's here yet". The stage bar carries Join voice,
+  the chat button and full screen, and stays put rather than fading:
+  there is no video to clear, and it holds the only way to the chat.
+- **Connecting**, and **failed** with why and Try again, as before.
+- **Connected:** the spotlight and tiles above, with the full bar
+  (`VoiceActions`, chat, full screen), fading while nothing moves.
+
+Hanging up, a failed join dismissed with Disconnect, and a drop from
+the server's side (the room closed, LiveKit gone) all clear the
+connection, which puts the page back on the
+not-joined stage. A reload ends the call the same way. Being removed
+from the space or a private room, voice turned off for the space, and
+the channel deleted take the room's row away, and the page goes to the
+space as for any channel that is gone. Joining is `joinVoice`, from
+Join voice, Try again, or an event's Join.
+
 On a wide screen the stage fills the pane and the room's chat moves to the
 side panel, as its own kind (`voiceChat`, `routes/Channel/VoiceChatPanel.tsx`).
 `routes/Channel/useVoiceChat.ts` is a listener over the side panel store,
-not a rule inside it: arriving on the stage opens the chat unless the
-reader hid it (`stoop.voiceChatHidden`, per browser, set by the stage
+not a rule inside it: arriving on the room's page opens the chat unless
+the reader hid it (`stoop.voiceChatHidden`, per browser, set by the stage
 bar's chat button); a thread opened from the chat replaces it, and when
 whatever replaced it closes, the chat comes back while we are still on
-that stage; leaving the stage or the page closes it. A chat panel
-restored from `sessionStorage` after a reload has no stage to belong to
-and closes itself. On a phone, where the panel is a screen of its own,
-the chat stays under the stage with the drag handle between them
-(`stoop.stageHeight`), and hiding it gives the stage the pane. A voice
-channel we are not connected to has its chat as the pane, like any
-channel.
+that page; leaving the page closes it. A chat panel restored from
+`sessionStorage` after a reload stays when the page is its room's and
+closes itself on any other. On a phone, where the panel is a screen of
+its own, the chat stays under the stage with the drag handle between
+them (`stoop.stageHeight`), and hiding it gives the stage the pane; a
+thread opened from it takes the screen, as anywhere. The chat is never
+the page's pane.
+
+The chat in the panel lands where the page's own timeline would:
+`routes/Channel/useLanding.ts` works out the message a link names
+(`?m=`, `?t=`, `?at=`) and the "New messages" line from the read marker
+as it was when the page opened, the page's timeline takes it, and the
+page publishes it for the panel's (`useChatLanding`). The page holds the
+room's log (`useOpenView`); the panel shows only beside it. A link to a
+message in the chat (`?m=` — Activity, a shared link, a pin, search, a
+notification) shows the chat even if the reader hid it, for that visit:
+their stored choice is left as it was.
 
 The chat is read only while it is on screen: the page passes
-`useMarkChannelRead` whether the timeline shows, here or in the panel,
-and while the stage has it hidden or a thread has replaced it the
-marker stays put and the channel is not the one being read
+`useMarkChannelRead` whether the timeline shows, under the stage or in
+the panel, and while the stage has it hidden or a thread has replaced
+it the marker stays put and the channel is not the one being read
 (`connection.activeChannelId`), so what arrives meanwhile counts on the
 room's row as it would anywhere else. Showing the chat again reads it.
-Moving from one room to another keeps it that way: `joinVoice` claims
-the new room (connecting) as soon as the old call is cleared, before
-LiveKit has let go of it, so the new room's page has its stage from
-the first render, as on a fresh join, and its chat is never the pane
-for a moment.
+Moving from one room to another, by opening the second and pressing
+Join voice, keeps it that way: `joinVoice` claims the new room
+(connecting) as soon as the old call is cleared, before LiveKit has let
+go of it, so the new room's stage goes straight from not joined to
+connecting.
 The room's row in the sidebar (`components/VoiceChannel.tsx`) badges as
 a text channel's does: bold while unread, the red count of unread
 mentions and replies ([messaging.md](messaging.md#alert-counts)), the
 muted bell when the reader muted the room themselves, and dimmed when
-they did or the space is muted, as a text row is. The button is named by
-that content, as a text row is; "Join …" or "Open …" is its tooltip.
+they did or the space is muted, as a text row is. The link is named by
+that content, as a text row is; "Open …" is its tooltip.
 
 The Room runs with `adaptiveStream` and `dynacast`. Cameras capture at
 1080p with 360p and 180p simulcast layers; a screen share is tuned by
@@ -944,7 +982,8 @@ it entirely.
 
 Mute shows on the tile beside the name rather than in the sidebar, which
 keeps it next to the face. Deafen stays a sidebar flag, having no tile of
-its own.
+its own, except before joining, when the tile carries the sidebar's
+marks too.
 
 ### Speaking rings
 

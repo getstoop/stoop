@@ -6,9 +6,9 @@
   height: 42%;
   min-height: 220px;
   /* A saved or dragged height never outgrows the pane: 220px of the pane
-     stay below the stage (MIN_CHAT in VoiceStage.tsx, the same limit the
-     drag uses), so the chat and the drag handle stay reachable. In a
-     pane too short for both, min-height wins. */
+     stay below the stage (MIN_CHAT in VoiceStage/useStageResize.ts, the
+     same limit the drag uses), so the chat and the drag handle stay
+     reachable. In a pane too short for both, min-height wins. */
   max-height: calc(100% - 220px);
   display: flex;
   flex-direction: column;
@@ -22,9 +22,11 @@
   border: none;
 }
 
-/* No video yet: the stage carries the join's status instead. */
+/* No tiles: the stage carries the join's status, or says the room is
+   empty, instead. */
 .voice-stage.connecting,
-.voice-stage.error {
+.voice-stage.error,
+.voice-stage.empty {
   align-items: center;
   justify-content: center;
 }
@@ -208,196 +210,19 @@
 
 /* Muted reads on the tile rather than the sidebar (VoiceChannel): it
    belongs next to the face you are looking at. */
-.tile-muted {
+.tile-muted,
+.tile-flag {
   flex: 0 0 auto;
   display: inline-flex;
+}
+
+.tile-muted {
   color: var(--on-video-danger);
 }
 
-/* The controls over the video (StageBar): a pill on the floor of the
-   stage, centred, fading out while nothing moves. Faded it is
-   click-through — the video underneath keeps taking clicks — but a Tab
-   into it still brings it back. */
-.stage-bar {
-  position: absolute;
-  /* Centred by auto margins, not a transform: a transform would make the
-     pill the containing block of the volume panel, which is fixed to
-     the viewport (VoiceVolume.tsx), and overflow would then clip it. */
-  left: 0;
-  right: 0;
-  width: max-content;
-  margin: 0 auto;
-  bottom: 8px;
-  display: flex;
-  border-radius: var(--radius-pill);
-  /* The pill and everything in it use the fixed on-video palette
-     (tokens.css): the theme's scrim, text and raised are tuned for its
-     own grounds, and over video a light theme's came out as dark glyphs
-     on a grey wash with a pale flash on hover. */
-  background: var(--on-video-fill);
-  color: var(--on-video-text);
-  /* The buttons are the bar, so the pill's own curve is what rounds the
-     ones on each end. */
-  overflow: hidden;
-  z-index: 2;
-  transition: opacity var(--dur) var(--ease);
-}
-
-.stage-bar.idle {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.stage-bar .voice-actions.row,
-.stage-bar .voice-pair,
-.stage-bar .caret-menu,
-.stage-bar .voice-volume-anchor {
-  gap: 0;
-  align-items: stretch;
-}
-
-.stage-bar .icon-button {
-  position: relative;
-  padding: 12px 8px;
-  border-radius: 0;
-  color: var(--on-video-text);
-}
-
-/* The hover wash is a capsule drawn inside the button (::before), 6px
-   in from the bar's top and bottom and 2px from its neighbours, so the
-   button keeps the bar's full height to click while the wash reads as
-   a shape rather than a slab. The glyph is lifted over it. */
-.stage-bar .icon-button::before {
-  content: "";
-  position: absolute;
-  inset: 6px 2px;
-  border-radius: var(--radius-pill);
-}
-
-.stage-bar .icon-button > svg {
-  position: relative;
-}
-
-/* Sets the hang-up apart from the rest (VoiceActions). */
-.stage-bar .voice-divider {
-  flex: none;
-  align-self: center;
-  width: 1px;
-  height: 20px;
-  background: var(--on-video-divider);
-}
-
-.stage-bar .icon-button:hover,
-.stage-bar .icon-button.open {
-  background: none;
-  color: var(--on-video-text);
-}
-
-.stage-bar .icon-button:hover:not(:disabled)::before,
-.stage-bar .icon-button.open::before {
-  background: var(--on-video-hover);
-}
-
-/* The states the kit and voice.css colour with the theme's status
-   tokens, in the on-video ones: muted and deafened, a live camera or
-   share, and the hang-up's hover. */
-.stage-bar .icon-button.on {
-  color: var(--on-video-danger);
-}
-
-.stage-bar .icon-button.video.live {
+/* Before joining, the sidebar's marks too: deafened, camera, screen. */
+.tile-flag.live {
   color: var(--on-video-ok);
-}
-
-.stage-bar .icon-button.danger:hover {
-  color: var(--on-video-danger);
-}
-
-/* The focus ring is the theme's accent, which a light theme draws dark;
-   on the pill it is drawn in the on-video text instead, and inset, since
-   the pill's overflow clip would otherwise cut it off top and bottom. */
-.stage-bar .icon-button:focus-visible {
-  outline-color: var(--on-video-text);
-  outline-offset: calc(-1 * var(--focus-offset));
-}
-
-/* The caret beside a button (DeviceMenu) is a narrow strip the bar's
-   full height, so its hover wash meets its button's. The pair's button
-   gives up its right padding, so the chevron sits beside the glyph it
-   belongs to, and the caret's right padding makes the gap to the next
-   glyph a single button's: a pair is one slightly wider item. Scoped to
-   the pair to outweigh device-menu.css, which comes later. */
-.stage-bar .voice-pair > .icon-button {
-  padding-right: 0;
-}
-
-.stage-bar .voice-pair > .caret-menu > .icon-button {
-  /* off-scale: 3px by the glyph, 9px to the next; a 24px target. */
-  padding: 0 9px 0 3px;
-}
-
-/* A button and its caret are one capsule: hovering or focusing either
-   half washes the whole pair faintly (the pair's ::before, under both
-   halves), and the half under the pointer adds its own wash, which is
-   that half of the capsule: square where the halves meet, so the two
-   join with no gap or overlap. A hover over the open menu, which sits
-   inside the pair, does not count. */
-.stage-bar .voice-pair {
-  position: relative;
-}
-
-.stage-bar .voice-pair::before {
-  content: "";
-  position: absolute;
-  inset: 6px 2px;
-  border-radius: var(--radius-pill);
-}
-
-.stage-bar
-  .voice-pair:has(
-    > .icon-button:hover:not(:disabled),
-    > .icon-button:focus-visible,
-    > .caret-menu > .icon-button:hover,
-    > .caret-menu > .icon-button:focus-visible,
-    > .caret-menu > .icon-button.open
-  )::before {
-  background: var(--on-video-hover-faint);
-}
-
-.stage-bar .voice-pair > .icon-button::before {
-  right: 0;
-  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-}
-
-.stage-bar .voice-pair > .caret-menu > .icon-button::before {
-  left: 0;
-  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-}
-
-/* The end buttons take the pill's curve on their outer corners, so the
-   inset ring follows it instead of being clipped square by the pill.
-   Their wash sits 6px in from the pill's end as well as its top and
-   bottom, so its curve runs concentric with the pill's. Only
-   the row's direct children, and the camera's button in its pair: the
-   volume button is the sole child of its anchor and would match a bare
-   :first-child. */
-.stage-bar .voice-actions > .icon-button:first-child,
-.stage-bar .voice-actions > .voice-pair:first-child > .icon-button {
-  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
-}
-
-.stage-bar .voice-actions > .icon-button:last-child {
-  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
-}
-
-.stage-bar .voice-actions > .icon-button:first-child::before,
-.stage-bar .voice-actions > .voice-pair:first-child::before,
-.stage-bar .voice-actions > .voice-pair:first-child > .icon-button::before {
-  left: 6px;
-}
-
-.stage-bar .voice-actions > .icon-button:last-child::before {
-  right: 6px;
 }
 
 /* Chat hidden: the stage is the pane. */

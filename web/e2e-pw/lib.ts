@@ -374,6 +374,29 @@ export async function spaceButtons(page: Page) {
 export const channelLink = (page: Page, name: string) =>
   page.locator(".channel-link", { hasText: name });
 
+// A voice room's row in the sidebar: the only one, or the one by this
+// name.
+export const voiceRoom = (page: Page, name?: string) =>
+  name === undefined
+    ? page.locator(".voice-channel")
+    : page.locator(".voice-channel").filter({
+        has: page.locator(".channel-name", {
+          hasText: new RegExp(`^${name}$`),
+        }),
+      });
+
+// Joins a voice room the way a person does: its row opens the room's
+// page, whose stage has Join voice. Returns once the join has started;
+// the caller waits for whatever it needs (connected, or a failure).
+export async function joinVoiceRoom(page: Page, name?: string) {
+  const row = voiceRoom(page, name);
+  const id = await row.getAttribute("data-channel-id");
+  await row.locator(".channel-link.voice").click();
+  await page
+    .locator(`.voice-stage[data-channel-id="${id}"] .stage-bar .stage-join`)
+    .click();
+}
+
 // The message box: a rich-text editor, not a textarea.
 export const COMPOSER = ".composer .rich-editor-content";
 

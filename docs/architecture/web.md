@@ -1468,8 +1468,11 @@ not build its own.
 Adding a kind is a registry entry and its component. The muted channels
 list (`components/MutedChannels`) is the simplest. A voice room's chat
 (`routes/Channel/VoiceChatPanel.tsx`) is the one a page opens and closes
-for itself: on a wide screen, while we are on the room's stage
-(`useVoiceChat`, [voice.md](voice.md#the-clients-track-registry)). The first was a
+for itself: on a wide screen, while the room's page is open, joined or
+not (`useVoiceChat`, [voice.md](voice.md#the-clients-track-registry)).
+It lands on a linked message and draws the "New messages" line as the
+page's own timeline would, from what the page worked out
+(`useLanding`). The first was a
 thread (`routes/Channel/ThreadView.tsx`): its root from the channel's
 log when the page beside it holds it, otherwise fetched as a one-message
 copy (`useThreadRoot`) and handed to the log with `holdRow`, so edits and

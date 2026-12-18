@@ -1,8 +1,17 @@
 import type { Browser, Page } from "@playwright/test";
-import { expect, focus, hasVoice, reload, seed, signIn, test } from "./lib";
+import {
+  expect,
+  focus,
+  hasVoice,
+  joinVoiceRoom,
+  reload,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
-// Voice channels end to end: create one, join by clicking it (which opens
-// its view, muted), see each other in the sidebar (snapshot and live),
+// Voice channels end to end: create one, open it from its row and join
+// from its stage (muted), see each other in the sidebar (snapshot and live),
 // the muted marker on the stage tile and the deafened sidebar flag,
 // speaking rings from Chrome's fake microphone, the stage's packing,
 // animation and bar, disconnect, and the gateway dropping a participant
@@ -232,16 +241,16 @@ test("voice channels, the stage, and who is in them", async ({
   await signIn(B, tokens.bea);
   await B.locator(".composer .rich-editor-content").waitFor({ timeout: 8_000 });
 
-  // A joins by clicking the channel: that opens its view, and the stage
-  // says "Connecting…" until the media path is up. Watched from before
-  // the click, since it can be gone in a moment.
+  // A opens the room and joins from its stage, which says "Connecting…"
+  // until the media path is up. Watched from before the click, since it
+  // can be gone in a moment.
   const sawConnecting = A.locator(".voice-stage.connecting")
     .waitFor({ state: "attached", timeout: 15_000 })
     .then(
       () => true,
       () => false,
     );
-  await A.locator(".voice-channel .channel-link.voice").click();
+  await joinVoiceRoom(A);
   expect(await sawConnecting, "the stage shows Connecting… while joining").toBe(
     true,
   );
@@ -257,7 +266,7 @@ test("voice channels, the stage, and who is in them", async ({
   const opened = new URL(A.url()).pathname;
   expect(
     opened.endsWith(`/c/${voiceId}`),
-    `clicking the row opened its view (${opened})`,
+    `the row opened the room's page (${opened})`,
   ).toBe(true);
   await expect
     .poll(() => names(A), {
@@ -293,7 +302,7 @@ test("voice channels, the stage, and who is in them", async ({
     .toEqual([ada]);
 
   // B joins too; both see two; B's bar is up.
-  await B.locator(".voice-channel .channel-link.voice").click();
+  await joinVoiceRoom(B);
   await expect(bar(B), "B connects to voice").toHaveText("Voice connected", {
     timeout: 15_000,
   });
@@ -303,10 +312,6 @@ test("voice channels, the stage, and who is in them", async ({
       timeout: 8_000,
     })
     .toEqual([ada, bea].sort());
-  await expect(
-    B.locator(".channel-header .join-voice"),
-    "header chip shows Connected",
-  ).toHaveText("Connected");
 
   // Both arrived muted (the mic is published muted at join); unmuting is
   // what starts carrying audio.
@@ -374,7 +379,7 @@ test("voice channels, the stage, and who is in them", async ({
 
   // Video (STOOP-74): the stage fills the voice channel's pane and its chat
   // is in the side panel — both sides are already on that view, since
-  // joining opened it; a camera makes a tile on the other side and a
+  // they joined from it; a camera makes a tile on the other side and a
   // sidebar flag; a screen share takes the spotlight; turning them off
   // clears both.
   await expect(A.locator(".voice-stage"), "the stage shows").toHaveCount(1);
@@ -970,9 +975,13 @@ test("voice channels, the stage, and who is in them", async ({
     .toEqual([ada]);
   await expect(B.locator(".voice-bar"), "B's voice bar is gone").toHaveCount(0);
   await expect(
-    B.locator(".side-panel"),
-    "leaving the stage closes its chat panel",
-  ).toHaveCount(0);
+    B.locator(".voice-stage.not-joined .stage-join"),
+    "B's page goes back to the room's stage, not joined",
+  ).toBeVisible();
+  await expect(
+    B.locator(".side-panel-title"),
+    "…with its chat still beside it",
+  ).toHaveText("Chat");
   expect(await flips(A), "reduced motion drops the tile animation").toBe(0);
   await A.emulateMedia({ reducedMotion: "no-preference" });
 

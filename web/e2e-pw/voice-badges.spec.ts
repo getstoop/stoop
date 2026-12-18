@@ -3,6 +3,7 @@ import {
   expect,
   focus,
   hasVoice,
+  joinVoiceRoom,
   seed,
   sendMessage,
   signIn,
@@ -13,7 +14,7 @@ import {
 // there bolds the room's row and counts on it and on the space pill, live;
 // on the room's stage with its chat hidden the chat is not being read, so
 // what arrives still counts; showing the chat reads it and clears both.
-// Joining needs a running LiveKit, so the spec skips itself without one.
+// Voice rooms need a running LiveKit, so the spec skips itself without one.
 test("a voice room's chat badges and reads like a channel", async ({
   browser,
   request,
@@ -57,10 +58,11 @@ test("a voice room's chat badges and reads like a channel", async ({
   );
   await expect(spaceBadge(B), "and so does the space pill").toHaveText("1");
 
-  // On the stage with the chat hidden: the room's page is open and has
-  // attention, but its timeline is not on screen.
+  // On the stage with the chat hidden: the room's page is open (its row
+  // opens it, not joined) and has attention, but its timeline is not on
+  // screen.
   await row(B).click();
-  await expect(B.locator(".voice-stage")).toBeVisible();
+  await expect(B.locator(".voice-stage.not-joined")).toBeVisible();
   await expect(B.locator(".side-panel"), "the chat stays hidden").toHaveCount(
     0,
   );
@@ -87,10 +89,10 @@ test("a voice room's chat badges and reads like a channel", async ({
   await expect(row(B)).not.toHaveClass(/\bunread\b/);
 });
 
-// Moving from one room to another with the chat hidden: the new room's
-// page has its stage from the first render, so its chat is never the
-// pane for a moment and a mention waiting there stays until the chat is
-// shown.
+// Moving from one room to another with the chat hidden: in the lounge,
+// open the den and press Join voice. The den's page has its stage from
+// the first render, so its chat is never the pane for a moment, and a
+// mention waiting there stays until the chat is shown.
 test("moving to another room leaves its chat unread while hidden", async ({
   browser,
   request,
@@ -133,7 +135,7 @@ test("moving to another room leaves its chat unread while hidden", async ({
   const denBadge = row("den").locator(".channel-badge");
 
   // In the lounge, its chat hidden, with a mention waiting in the den.
-  await row("lounge").click();
+  await joinVoiceRoom(B, "lounge");
   await expect(B.locator(".voice-bar strong")).toHaveText("Voice connected", {
     timeout: 15_000,
   });
@@ -142,7 +144,7 @@ test("moving to another room leaves its chat unread while hidden", async ({
 
   // Straight from the lounge to the den.
   await focus(B);
-  await row("den").click();
+  await joinVoiceRoom(B, "den");
   await expect(B.locator(".voice-stage")).toBeVisible();
   await B.mouse.move(640, 360);
   await focus(B);

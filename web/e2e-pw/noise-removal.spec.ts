@@ -1,5 +1,13 @@
 import type { Browser, Page } from "@playwright/test";
-import { expect, hasVoice, reload, seed, signIn, test } from "./lib";
+import {
+  expect,
+  hasVoice,
+  joinVoiceRoom,
+  reload,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
 // "Remove background noise" in the microphone menu, end to end in
 // Chromium with its fake microphone: the section is offered, turning it
@@ -173,7 +181,7 @@ const stored = (page: Page, key: string) =>
   page.evaluate((name) => localStorage.getItem(name), key);
 
 async function join(page: Page) {
-  await page.locator(".voice-channel .channel-link.voice").click();
+  await joinVoiceRoom(page);
   await expect(page.locator(".voice-bar strong")).toHaveText(
     "Voice connected",
     { timeout: 15_000 },

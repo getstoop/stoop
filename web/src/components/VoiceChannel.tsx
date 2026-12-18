@@ -1,10 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { isMuted } from "../api/mutes";
 import { useMembers } from "../api/queries";
 import { isAlerting } from "../api/unreads";
-import { joinVoice } from "../api/voice";
 import { badgeCount } from "../core/unreads";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import { useSpeaking } from "../hooks/useSpeaking";
@@ -15,8 +14,8 @@ import { MutedMark } from "./MutedMark";
 import { Tooltip } from "./Tooltip";
 import { CameraIcon, HeadphonesIcon, ScreenIcon } from "./VoiceIcons";
 
-// A voice channel in the sidebar: clicking joins it — muted, camera off —
-// and opens its view, where the stage takes the pane. Its chat badges
+// A voice channel in the sidebar: a link to its page, where the stage
+// shows who is in it and Join voice joins it. Its chat badges
 // as a text channel's row does: bold while unread, the count of unread
 // mentions and replies, and the bell when the reader muted it (a muted
 // voice room stays listed, dimmed). Everyone currently in it is listed
@@ -28,38 +27,29 @@ export function VoiceChannel({
   spaceId: string;
   channel: Channel;
 }) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const status = useVoiceStore((s) =>
     s.connection?.channelId === channel.id ? s.connection.status : "",
   );
-
-  const label =
-    status === "connected" ? `Open ${channel.name}` : `Join ${channel.name}`;
+  const label = `Open ${channel.name}`;
+  const className = `channel-link voice ${status} ${isAlerting(queryClient, spaceId, channel) ? "unread" : ""} ${isMuted(queryClient, spaceId, channel.id) ? "muted" : ""}`;
 
   return (
     <div className="voice-channel" data-channel-id={channel.id}>
       {/* With a topic the label moves into the tooltip, which can carry
           it underneath; without one the native title is enough. Either
-          is a description: the button is named by its content, the name,
+          is a description: the link is named by its content, the name,
           the muted mark and the count, as a text row is. */}
       <Tooltip
         text={channel.topic ? label : undefined}
         detail={channel.topic}
         side="right"
       >
-        <button
-          type="button"
-          className={`channel-link voice ${status} ${isAlerting(queryClient, spaceId, channel) ? "unread" : ""} ${isMuted(queryClient, spaceId, channel.id) ? "muted" : ""}`}
-          // Join and go: the join is a no-op once we're already in it, so
-          // clicking a channel we're in just opens it again.
-          onClick={() => {
-            joinVoice(spaceId, channel.id);
-            navigate({
-              to: "/s/$spaceId/c/$channelId",
-              params: { spaceId, channelId: channel.id },
-            });
-          }}
+        <Link
+          to="/s/$spaceId/c/$channelId"
+          params={{ spaceId, channelId: channel.id }}
+          className={className}
+          activeProps={{ className: "active" }}
           title={channel.topic ? undefined : label}
         >
           <ChannelGlyph channel={channel} />
@@ -72,7 +62,7 @@ export function VoiceChannel({
               {badgeCount(channel.alertCount)}
             </span>
           )}
-        </button>
+        </Link>
       </Tooltip>
       <VoiceParticipants spaceId={spaceId} channelId={channel.id} />
     </div>

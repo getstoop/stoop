@@ -1,15 +1,9 @@
-import {
-  useNavigate,
-  useParams,
-  useRouterState,
-  useSearch,
-} from "@tanstack/react-router";
+import { useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useChannelItems, useOpenView } from "../../api/channelLog";
 import { channelNameText, isAnnouncement } from "../../api/channels";
 import { useChannelRecord, useDirectMessages } from "../../api/dms";
 import { useMe, useSpaces } from "../../api/queries";
-import { joinVoice } from "../../api/voice";
 import { ChannelGlyph } from "../../components/ChannelGlyph";
 import { ChannelName } from "../../components/ChannelName";
 import { PeopleButton } from "../../components/ChannelPeople";
@@ -23,13 +17,13 @@ import { canPost, canStartThreads } from "../../core/permissions";
 import { ChannelKind } from "../../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useMarkChannelRead } from "../../hooks/useMarkChannelRead";
-import { useVoiceStore } from "../../stores/voice";
 import { tabFromSearch, tabSearch } from "../Activity/cards";
 import { DMTitle } from "../DirectMessages/DMTitle";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { PostingClosed } from "./PostingClosed";
 import { TypingIndicator } from "./TypingIndicator";
+import { useLanding } from "./useLanding";
 import { useRestoredQuote } from "./useRestoredQuote";
 import { useVoiceChat } from "./useVoiceChat";
 
@@ -63,46 +57,10 @@ export function ChannelView() {
   // Named by a title, not one person's handle: a group, and the reader's
   // own notes ("Message Ada (you)", not "Message @Ada (you)").
   const isGroup = !!dm && (dmIsGroup(dm) || isNotes);
-  // ?m=<messageId>: open the view around that message rather than the
-  // newest page (activity, shared links).
-  // A thread link opens the channel at its root, which ?t= names (the
-  // server centres a bare ?m= reply's window there too); the side panel
-  // opens the thread itself.
-  const { m, t, at } = useSearch({ strict: false }) as {
-    m?: string;
-    t?: string;
-    at?: string;
-  };
-  // Held for the channel it arrived in: the side panel takes a thread
-  // link's ?t= and ?m= out of the address before the first page may have
-  // landed, and the channel must still land on the root. `visit` counts
-  // the links followed, so the same message linked twice lands twice.
-  // `quiet` for ?at=, a place kept rather than a link followed: no flash.
-  const [arrival, setArrival] = useState<{
-    channelId: string;
-    id: string;
-    inAddress: boolean;
-    visit: number;
-    quiet: boolean;
-  } | null>(null);
-  const linked = t ?? m ?? at;
-  if (
-    linked &&
-    (!arrival?.inAddress ||
-      arrival.id !== linked ||
-      arrival.channelId !== channelId)
-  ) {
-    setArrival({
-      channelId,
-      id: linked,
-      inAddress: true,
-      visit: (arrival?.visit ?? 0) + 1,
-      quiet: !t && !m,
-    });
-  } else if (!linked && arrival?.inAddress) {
-    setArrival({ ...arrival, inAddress: false });
-  }
-  const jumpTarget = arrival?.channelId === channelId ? arrival.id : undefined;
+  // Where the timeline lands: a linked message, and the "New messages"
+  // line from the read marker as it was on opening.
+  const landing = useLanding(channelId, channel);
+  const jumpTarget = landing.list.jumpTarget;
   // The channel's log, held while this page shows it: its newest page, or
   // for a link the page around the message (the list's jump brings it).
   useOpenView({ channelId }, jumpTarget);
@@ -132,22 +90,9 @@ export function ChannelView() {
       navigate({ to: "/dm", replace: true });
     }
   }, [gone, navigate, spaceId, inActivity]);
-  // Where "new" starts: the read marker as it was when this channel was
-  // opened. Snapshotted so the divider doesn't chase the marker as the
-  // hook below advances it.
-  const [divider, setDivider] = useState<{
-    channelId: string;
-    afterId: string;
-  } | null>(null);
-  if (channel && divider?.channelId !== channelId) {
-    setDivider({ channelId, afterId: channel.lastReadMessageId });
-  }
-  // In this voice channel: its stage shows from the moment
-  // the join starts and stays for as long as we're in it, whatever the
-  // status — connecting, connected, or failed. The stage itself says
-  // which (VoiceStage).
-  const onStage = useVoiceStore((s) => s.connection?.channelId === channelId);
-  const stage = channel?.kind === ChannelKind.VOICE && onStage;
+  // A voice room always shows its stage, joined or not; the connection
+  // decides what it shows (VoiceStage).
+  const stage = channel?.kind === ChannelKind.VOICE;
   // On a wide screen the stage has the pane and the chat moves to the
   // side panel; on a phone it stays under the stage unless hidden. A
   // text channel always has its timeline.
@@ -155,6 +100,7 @@ export function ChannelView() {
     stage,
     spaceId,
     channelId,
+    landing.reveal,
   );
   const hideChat = stage && (inPanel || chatHidden);
   // The channel is read only while its timeline is on screen: here, or
@@ -191,9 +137,6 @@ export function ChannelView() {
           </>
         )}
         {channel && <ChannelTopic channel={channel} space={space} />}
-        {channel?.kind === ChannelKind.VOICE && (
-          <JoinVoiceChip spaceId={spaceId} channelId={channel.id} />
-        )}
         {channel?.private && <PeopleButton channel={channel} />}
         {!isDM && <PinnedMessages spaceId={spaceId} channelId={channelId} />}
         {!isDM && <SearchLauncher spaceId={spaceId} channelId={channelId} />}
@@ -218,12 +161,7 @@ export function ChannelView() {
             dm={isDM}
             group={isGroup}
             notes={isNotes}
-            newAfterId={
-              divider?.channelId === channelId ? divider.afterId : null
-            }
-            jumpTarget={jumpTarget}
-            jumpVisit={arrival?.visit}
-            jumpQuiet={arrival?.quiet}
+            {...landing.list}
             editingId={editingId}
             onEdit={setEditingId}
             onReply={setReplyTo}
@@ -253,35 +191,5 @@ export function ChannelView() {
         </>
       )}
     </main>
-  );
-}
-
-// In a voice channel's text timeline: one click to join (or a note that
-// you're already in it).
-function JoinVoiceChip({
-  spaceId,
-  channelId,
-}: {
-  spaceId: string;
-  channelId: string;
-}) {
-  const status = useVoiceStore((s) =>
-    s.connection?.channelId === channelId ? s.connection.status : null,
-  );
-  return (
-    <button
-      type="button"
-      className="chip join-voice"
-      // A failed join leaves us "in" the channel with nothing connected:
-      // the chip goes back to offering the join.
-      disabled={status === "connected" || status === "connecting"}
-      onClick={() => joinVoice(spaceId, channelId)}
-    >
-      {status === "connected"
-        ? "Connected"
-        : status === "connecting"
-          ? "Connecting…"
-          : "Join voice"}
-    </button>
   );
 }

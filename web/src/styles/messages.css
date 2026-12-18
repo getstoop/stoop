@@ -287,12 +287,7 @@
   font-size: inherit;
 }
 
-/* A voice channel's header: the hash is the voice glyph, and a Join
-   button sits beside the name. */
+/* A voice channel's header: the hash is the voice glyph. */
 .channel-header .channel-hash {
   display: inline-flex;
-}
-
-.channel-header .join-voice {
-  margin-left: 12px;
 }

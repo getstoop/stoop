@@ -6,6 +6,7 @@ import {
   channelLink,
   expect,
   hasVoice,
+  joinVoiceRoom,
   rowByText,
   seed,
   signIn,
@@ -1122,7 +1123,7 @@ test("clips: joining a voice room ends a screen recording and keeps it", async (
   await screenButton(page).click();
   const pill = page.getByRole("region", { name: "Screen recording" });
   await expect(pill.getByRole("timer")).toBeVisible();
-  await page.locator(".voice-channel .channel-name").click();
+  await joinVoiceRoom(page);
   const dialog = page.getByRole("dialog", { name: "Screen recording" });
   await expect(dialog, "the recording is kept, for review").toBeVisible();
   await expect(pill).toHaveCount(0);

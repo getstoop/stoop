@@ -347,9 +347,8 @@ export async function joinVoice(spaceId: string, channelId: string) {
   if (here && store.connection?.status !== "error") return;
   // Moving channels: leaving the old call is not leaving voice. The
   // leave clears the old call at once and then waits for LiveKit to let
-  // go of it; the new room is claimed in between, so the page it opens
-  // has its stage from its first render, as on a fresh join, and never
-  // shows the new room's chat as the pane for a moment.
+  // go of it; the new room is claimed in between, so its stage goes
+  // straight from not joined to connecting, as on a fresh join.
   let left: Promise<void> | undefined;
   if (room) {
     store.setSwitching(true);
