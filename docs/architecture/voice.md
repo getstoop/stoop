@@ -876,6 +876,24 @@ the chat stays under the stage with the drag handle between them
 channel we are not connected to has its chat as the pane, like any
 channel.
 
+The chat is read only while it is on screen: the page passes
+`useMarkChannelRead` whether the timeline shows, here or in the panel,
+and while the stage has it hidden or a thread has replaced it the
+marker stays put and the channel is not the one being read
+(`connection.activeChannelId`), so what arrives meanwhile counts on the
+room's row as it would anywhere else. Showing the chat again reads it.
+Moving from one room to another keeps it that way: `joinVoice` claims
+the new room (connecting) as soon as the old call is cleared, before
+LiveKit has let go of it, so the new room's page has its stage from
+the first render, as on a fresh join, and its chat is never the pane
+for a moment.
+The room's row in the sidebar (`components/VoiceChannel.tsx`) badges as
+a text channel's does: bold while unread, the red count of unread
+mentions and replies ([messaging.md](messaging.md#alert-counts)), the
+muted bell when the reader muted the room themselves, and dimmed when
+they did or the space is muted, as a text row is. The button is named by
+that content, as a text row is; "Join …" or "Open …" is its tooltip.
+
 The Room runs with `adaptiveStream` and `dynacast`. Cameras capture at
 1080p with 360p and 180p simulcast layers; a screen share is tuned by
 its mode ([Screen share modes](#screen-share-modes)). A tile therefore

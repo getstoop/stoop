@@ -345,21 +345,32 @@ export async function joinVoice(spaceId: string, channelId: string) {
   // a retry.
   const here = store.connection?.channelId === channelId;
   if (here && store.connection?.status !== "error") return;
+  // Moving channels: leaving the old call is not leaving voice. The
+  // leave clears the old call at once and then waits for LiveKit to let
+  // go of it; the new room is claimed in between, so the page it opens
+  // has its stage from its first render, as on a fresh join, and never
+  // shows the new room's chat as the pane for a moment.
+  let left: Promise<void> | undefined;
   if (room) {
-    // Moving channels: leaving the old call is not leaving voice.
     store.setSwitching(true);
-    try {
-      await leaveVoice();
-    } catch (err) {
-      store.setSwitching(false);
-      throw err;
-    }
+    left = leaveVoice();
   }
 
   // Every join starts quiet: muted, camera off, nothing shared.
   store.setMuted(true);
   store.clearTracks();
   store.setConnection({ spaceId, channelId, status: "connecting" });
+  if (left) {
+    try {
+      await left;
+    } catch (err) {
+      if (useVoiceStore.getState().connection?.channelId === channelId)
+        useVoiceStore.getState().setConnection(null);
+      throw err;
+    }
+    // Hung up, or on to another room, while the old call let go.
+    if (useVoiceStore.getState().connection?.channelId !== channelId) return;
+  }
   const lk = await livekit();
   const { Room, RoomEvent } = lk;
   if (useVoiceStore.getState().connection?.channelId !== channelId) return;
@@ -400,6 +411,10 @@ export async function joinVoice(spaceId: string, channelId: string) {
         SCREEN_SHARE_MODES.detail.publish.screenShareEncoding,
     },
   });
+  // The bar shows from the claim above, and a mute pressed before this
+  // point found no room to tell: the microphone below opens muted, so
+  // the store says so again as the room becomes the one controls reach.
+  useVoiceStore.getState().setMuted(true);
   room = r;
   audioContext = ctx;
   // Development builds warn if the mic goes out otherwise than

@@ -1497,7 +1497,7 @@ mute does (`sidebarTextChannels` in `mutes.ts`). A thread from a muted
 channel shows its own mute button as muted and disabled, with a tooltip
 saying the channel is why. Muting or unmuting a text channel is
 announced to screen readers, since the row's move is only visible. Voice channels and conversations stay
-listed, dimmed.
+listed, dimmed, a voice room's row with the muted bell.
 
 Two neighbouring mechanisms are not mutes. **Do not disturb** is a
 choice on the account that holds every banner, on every device, on top of mutes
