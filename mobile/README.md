@@ -1848,7 +1848,8 @@ moment's quiet, on any event of that server's socket that could change
 a badge
 (`api/alerts` `touchesAlerts`: a message anywhere, a marker moving,
 Activity read here or elsewhere (ActivityRead), a mute, a deletion, a
-space or a conversation coming or going), and when
+space or a conversation coming or going, a space's settings changing,
+as its voice switch drops or restores its voice rooms' mentions), and when
 the Messages tab closes a conversation, or a conversation's own menu
 closes it or blocks its person, which no event says. A load
 that fails keeps the last badges, and a session that has ended holds
