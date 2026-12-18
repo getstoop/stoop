@@ -260,6 +260,8 @@ export function VoiceStage({
         </div>
       )}
       <StageBar
+        spaceId={spaceId}
+        channelId={channelId}
         stageRef={ref}
         joined={joined}
         onJoin={() => joinVoice(spaceId, channelId)}

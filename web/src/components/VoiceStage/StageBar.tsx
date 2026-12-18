@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VoiceActions } from "../VoiceActions";
 import { ChatIcon, FullscreenIcon } from "../VoiceIcons";
+import { ChatMark } from "./ChatMark";
 
 // The controls over the stage. In the room: the same set the sidebar
 // carries (VoiceActions, here in its row layout, where carets pick the
@@ -18,6 +19,8 @@ import { ChatIcon, FullscreenIcon } from "../VoiceIcons";
 const IDLE_MS = 2500;
 
 export function StageBar({
+  spaceId,
+  channelId,
   stageRef,
   joined,
   onJoin,
@@ -25,6 +28,8 @@ export function StageBar({
   onToggleChat,
   onFullscreen,
 }: {
+  spaceId: string;
+  channelId: string;
   stageRef: React.RefObject<HTMLElement | null>;
   joined: boolean;
   onJoin: () => void;
@@ -85,6 +90,7 @@ export function StageBar({
         title={chatHidden ? "Show chat" : "Hide chat"}
       >
         <ChatIcon off={chatHidden} />
+        {chatHidden && <ChatMark spaceId={spaceId} channelId={channelId} />}
       </button>
       <button
         type="button"

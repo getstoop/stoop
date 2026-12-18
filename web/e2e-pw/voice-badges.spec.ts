@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { BASE } from "../e2e/seed.mjs";
 import {
   expect,
   focus,
@@ -10,11 +11,29 @@ import {
   test,
 } from "./lib";
 
+// The room's unread mark on the stage's chat button.
+const chatMark = (p: Page, mark: string) =>
+  p.locator(`.stage-bar button[aria-label="Show chat"] ${mark}`);
+
+// A call as the token's account, for what seed() does not do.
+async function rpc(proc: string, body: unknown, token: string) {
+  const res = await fetch(`${BASE}/stoop.${proc}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${proc}: ${res.status} ${await res.text()}`);
+}
+
 // A voice room's chat badges like a text channel (STOOP-712): a mention
 // there bolds the room's row and counts on it and on the space pill, live;
 // on the room's stage with its chat hidden the chat is not being read, so
-// what arrives still counts; showing the chat reads it and clears both.
-// Voice rooms need a running LiveKit, so the spec skips itself without one.
+// what arrives still counts, and the stage's chat button wears the room's
+// mark (the count, else a dot, nothing while muted); showing the chat
+// reads it and clears them all. Voice rooms need a running LiveKit, so the spec skips itself without one.
 test("a voice room's chat badges and reads like a channel", async ({
   browser,
   request,
@@ -79,6 +98,10 @@ test("a voice room's chat badges and reads like a channel", async ({
   await expect(rowBadge(B), "the hidden chat is not read").toHaveText("2");
   await expect(spaceBadge(B)).toHaveText("2");
   await expect(row(B)).toHaveClass(/\bunread\b/);
+  await expect(
+    chatMark(B, ".pill-badge"),
+    "the chat button counts what the hidden chat holds",
+  ).toHaveText("2");
 
   // Showing the chat puts its timeline on screen, which reads it.
   await B.getByRole("button", { name: "Show chat" }).click();
@@ -87,6 +110,29 @@ test("a voice room's chat badges and reads like a channel", async ({
   await expect(rowBadge(B), "reading the chat clears the row").toHaveCount(0);
   await expect(spaceBadge(B), "and the space pill").toHaveCount(0);
   await expect(row(B)).not.toHaveClass(/\bunread\b/);
+  await expect(
+    B.locator(".stage-bar .pill-badge, .stage-bar .pill-dot"),
+  ).toHaveCount(0);
+
+  // Hidden again, a plain message is a dot on the button, not a count.
+  await B.getByRole("button", { name: "Hide chat" }).click();
+  await expect(B.locator(".side-panel")).toHaveCount(0);
+  await sendMessage(tokens.ada, loungeId, "just chatting");
+  await expect(row(B)).toHaveClass(/\bunread\b/);
+  await expect(chatMark(B, ".pill-dot"), "unread: a dot").toHaveCount(1);
+  await expect(chatMark(B, ".pill-badge")).toHaveCount(0);
+
+  // Muted, the room marks nothing, on its row or the button.
+  await rpc(
+    "chat.v1.ChatService/SetChannelMuted",
+    { channelId: loungeId, muted: true },
+    tokens.bea,
+  );
+  await expect(row(B)).not.toHaveClass(/\bunread\b/);
+  await expect(
+    B.locator(".stage-bar .pill-badge, .stage-bar .pill-dot"),
+    "muted: no mark",
+  ).toHaveCount(0);
 });
 
 // Moving from one room to another with the chat hidden: in the lounge,
@@ -161,6 +207,7 @@ test("moving to another room leaves its chat unread while hidden", async ({
   await B.waitForTimeout(1_500);
   await expect(denBadge, "the den's hidden chat is not read").toHaveText("1");
   await expect(B.locator(".space-rail-list .pill-badge")).toHaveText("1");
+  await expect(chatMark(B, ".pill-badge")).toHaveText("1");
 
   await B.getByRole("button", { name: "Show chat" }).click();
   await expect(B.locator(".side-panel")).toBeVisible();
