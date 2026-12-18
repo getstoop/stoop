@@ -508,6 +508,31 @@ func TestAlertCountsSkipHiddenVoiceRooms(t *testing.T) {
 	fixture.expect(fixture.bea, "voice on again", 0, 1)
 }
 
+// A voice room hidden because the instance has no voice counts nothing
+// either, on the space or in the app icon's total, and counts again when
+// voice is back.
+func TestAlertCountsSkipVoiceRoomsWithVoiceOffForTheInstance(t *testing.T) {
+	fixture := newAlertsFixture(t)
+	policy := &voicePolicy{on: true}
+	fixture.svc.UseInstancePolicy(policy)
+	loungeID := fixture.newVoiceRoom("lounge")
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{ChannelId: loungeID, Content: mentionOf(fixture.bea) + " in the lounge"})
+	fixture.expect(fixture.bea, "a mention in a shown voice room", 0, 1)
+
+	policy.on = false
+	fixture.expect(fixture.bea, "voice off for the instance", 0, 0)
+	waiting, err := fixture.svc.WaitingTotal(context.Background(), authctx.UserID(fixture.bea))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if waiting != 0 {
+		t.Errorf("waiting total with voice off for the instance = %d, want 0", waiting)
+	}
+
+	policy.on = true
+	fixture.expect(fixture.bea, "voice on again", 0, 1)
+}
+
 // The counts are of unread activity items, so reading them in Activity
 // clears them as opening the place would: by tab, by section, by card,
 // by id, or everything. A section or tab reads only its own: the Direct

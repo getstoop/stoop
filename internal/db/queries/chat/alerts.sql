@@ -11,10 +11,11 @@
 -- thread_reply item never counts, nor does anything in a direct message
 -- (no space): every message in a conversation is addressed to them, and
 -- unread_count is the number that matters there. Nothing counts in a
--- channel, space or thread they muted. The items themselves keep the other rules: none is
--- written for an author the person blocked, and blocking deletes the
--- ones already written (DeleteActivityForBlocked); deleting a message
--- deletes its items. One space with space_id, every space without.
+-- channel, space or thread they muted. The items themselves keep the
+-- other rules: none is written for an author the person blocked, and
+-- blocking deletes the ones already written (DeleteActivityForBlocked);
+-- deleting a message deletes its items. One space with space_id, every
+-- space without.
 -- docs/architecture/messaging.md → Alert counts.
 --
 -- The work is bounded by the person's unread items
