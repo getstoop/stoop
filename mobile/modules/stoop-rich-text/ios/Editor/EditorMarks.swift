@@ -163,7 +163,8 @@ struct Marks: OptionSet, Hashable {
 // it: faces, lines, a colour, and the box behind it.
 struct CharLook: Equatable {
   enum Color { case text, muted, accent }
-  enum Fill { case code, mention }
+  // A pill's fill, or its ring alone (Mentions.fill).
+  enum Fill { case code, mention, ring }
 
   var bold = false
   var italic = false

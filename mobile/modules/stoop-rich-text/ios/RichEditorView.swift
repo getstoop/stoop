@@ -115,6 +115,17 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     changed()
   }
 
+  // Who reads the field (EditorStyler.reader): the mentions that reach
+  // them drawn again.
+  func setReader(_ reader: EditorReaderRecord) {
+    guard styler.reader.userId != reader.userId || styler.reader.channelAndHere != reader.channelAndHere else { return }
+    styler.reader = reader
+    storage.beginEditing()
+    restyleAll()
+    storage.endEditing()
+    reportHeight()
+  }
+
   func setEmojiFailed(_ failed: Bool) {
     guard styler.listFailed != failed else { return }
     styler.listFailed = failed

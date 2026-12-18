@@ -176,6 +176,26 @@ final class MentionsTests: XCTestCase {
     Mentions.make(words, in: range(0, 4), ada)
     XCTAssertEqual(Document.lines(words), [paragraph(EditorRun(mention: ada))])
   }
+
+  func testDrawnAsAMessageDrawsThem() {
+    XCTAssertEqual(Mentions.fill(ada, reader: "u1"), .ring, "the reader's own is ringed")
+    XCTAssertNil(Mentions.fill(ada, reader: "u2"), "anyone else's is the words alone")
+    XCTAssertNil(Mentions.fill(ada, reader: ""), "nobody is ringed before the reader is known")
+    XCTAssertNil(Mentions.fill(EditorMention(kind: "group", id: "u1", handle: "crew"), reader: "u1"))
+    XCTAssertEqual(Mentions.fill(garden, reader: "u1"), .mention, "a #channel link keeps its fill")
+    var look = CharLook()
+    Mentions.look(MentionBox(party), reader: "u1", into: &look)
+    XCTAssertEqual(look, CharLook(), "a custom emoji takes no pill's look")
+  }
+
+  func testChannelAndHereAsTyped() {
+    let typed = text([
+      paragraph(
+        EditorRun(text: "@channel @Here me@here @herex @here_ (@channel) "), EditorRun(text: "@here", marks: ["code"]),
+        EditorRun(text: " "), EditorRun(mention: ada), EditorRun(text: " @here\u{E9}")),
+    ])
+    XCTAssertEqual(Mentions.everyone(typed, in: range(0, typed.length)), [range(0, 8), range(9, 5), range(38, 8), range(59, 5)])
+  }
 }
 
 final class EmojiPillTests: XCTestCase {

@@ -3,15 +3,17 @@ import { type MentionNames, NO_CHANNELS, NO_GROUPS, NO_MEMBERS } from "@stoop/co
 import { canMentionEntireChannel } from "@stoop/core/permissions";
 import { useMemo } from "react";
 
-// Who and what the channel's composer may name, and whether @channel and
-// @here are the reader's to use there.
-export type ComposerMentions = MentionNames & { channelAndHere: boolean };
+// Who and what the channel's composer may name, whether @channel and
+// @here are the reader's to use there, and who the reader is ("" before
+// the header loads), whose own mentions the field rings.
+export type ComposerMentions = MentionNames & { channelAndHere: boolean; myUserId: string };
 
 const NO_NAMES: ComposerMentions = {
   members: NO_MEMBERS,
   groups: NO_GROUPS,
   channels: NO_CHANNELS,
   channelAndHere: false,
+  myUserId: "",
 };
 
 // From the header the channel and thread screens share; nobody before it
@@ -21,7 +23,11 @@ export function useMentionNames(header: ChannelHeader | null): ComposerMentions 
   return useMemo(
     () =>
       header
-        ? { ...headerMentionNames(header), channelAndHere: !!header.space && canMentionEntireChannel(header.space) }
+        ? {
+            ...headerMentionNames(header),
+            channelAndHere: !!header.space && canMentionEntireChannel(header.space),
+            myUserId: header.myUserId,
+          }
         : NO_NAMES,
     [header],
   );

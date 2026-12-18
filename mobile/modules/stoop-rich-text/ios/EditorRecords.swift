@@ -35,6 +35,13 @@ struct EditorLineRecord: Record {
   var line: EditorLine { EditorLine(block: block, depth: depth, group: group, lang: lang, runs: runs.map(\.run)) }
 }
 
+// Who reads the field (RichField.tsx): their user ID, "" while unknown,
+// and whether @channel and @here are theirs to use where it is.
+struct EditorReaderRecord: Record {
+  @Field var userId: String = ""
+  @Field var channelAndHere: Bool = false
+}
+
 // The text JS puts in the field from outside (a draft, an edit, a
 // refused send): loaded when its revision changes.
 struct EditorDocumentRecord: Record {

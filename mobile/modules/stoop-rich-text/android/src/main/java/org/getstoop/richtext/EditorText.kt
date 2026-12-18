@@ -174,7 +174,7 @@ internal class EditorText(context: Context, private val owner: RichEditorView) :
     if (text != null && layout != null) {
       canvas.save()
       canvas.translate(totalPaddingLeft.toFloat(), totalPaddingTop.toFloat())
-      decorations.draw(canvas, text, layout, owner.look, (width - totalPaddingLeft - totalPaddingRight).toFloat(), paint.fontMetrics)
+      decorations.draw(canvas, text, layout, owner.look, owner.reader.userId, (width - totalPaddingLeft - totalPaddingRight).toFloat(), paint.fontMetrics)
       canvas.restore()
     }
     super.onDraw(canvas)

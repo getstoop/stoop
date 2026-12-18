@@ -390,6 +390,8 @@ export default forwardRef<
   const server = useCurrentServer();
   const { list: customEmoji } = useCustomEmoji(server.id);
   const emojiTokens = useMemo(() => customEmojiTokens(customEmoji), [customEmoji]);
+  const { myUserId, channelAndHere } = mentionNames;
+  const reader = useMemo(() => ({ userId: myUserId, channelAndHere }), [myUserId, channelAndHere]);
   const emoji = useEmojiQuery({
     before,
     open: writing && !mentions.active && !formats.some((format) => EMOJI_OFF.includes(format)),
@@ -1004,6 +1006,7 @@ export default forwardRef<
           }}
           placeholder={placeholder}
           label={placeholder}
+          reader={reader}
           minHeight={44}
           maxHeight={11 + 8 + 23 * MAX_LINES}
         />
