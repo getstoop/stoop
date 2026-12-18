@@ -40,7 +40,9 @@ export function VoiceChannel({
   return (
     <div className="voice-channel" data-channel-id={channel.id}>
       {/* With a topic the label moves into the tooltip, which can carry
-          it underneath; without one the native title is enough. */}
+          it underneath; without one the native title is enough. Either
+          is a description: the button is named by its content, the name,
+          the muted mark and the count, as a text row is. */}
       <Tooltip
         text={channel.topic ? label : undefined}
         detail={channel.topic}
@@ -59,7 +61,6 @@ export function VoiceChannel({
             });
           }}
           title={channel.topic ? undefined : label}
-          aria-label={label}
         >
           <ChannelGlyph channel={channel} />
           <span className="channel-name">{channel.name}</span>

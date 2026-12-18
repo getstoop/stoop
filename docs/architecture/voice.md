@@ -884,8 +884,10 @@ marker stays put and the channel is not the one being read
 room's row as it would anywhere else. Showing the chat again reads it.
 The room's row in the sidebar (`components/VoiceChannel.tsx`) badges as
 a text channel's does: bold while unread, the red count of unread
-mentions and replies ([messaging.md](messaging.md#alert-counts)), and
-the muted bell, dimmed while muted.
+mentions and replies ([messaging.md](messaging.md#alert-counts)), the
+muted bell when the reader muted the room themselves, and dimmed when
+they did or the space is muted, as a text row is. The button is named by
+that content, as a text row is; "Join …" or "Open …" is its tooltip.
 
 The Room runs with `adaptiveStream` and `dynacast`. Cameras capture at
 1080p with 360p and 180p simulcast layers; a screen share is tuned by
