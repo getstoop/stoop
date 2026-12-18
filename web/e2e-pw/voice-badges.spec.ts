@@ -103,7 +103,7 @@ test("a voice room's chat badges and reads like a channel", async ({
   await expect(spaceBadge(B)).toHaveText("2");
   await expect(row(B)).toHaveClass(/\bunread\b/);
   await expect(
-    chatMark(B, ".pill-badge"),
+    chatMark(B, ".chat-mark.count"),
     "the chat button counts what the hidden chat holds",
   ).toHaveText("2");
   await expect(chatButton(B), "and its name says so").toHaveAttribute(
@@ -118,17 +118,15 @@ test("a voice room's chat badges and reads like a channel", async ({
   await expect(rowBadge(B), "reading the chat clears the row").toHaveCount(0);
   await expect(spaceBadge(B), "and the space pill").toHaveCount(0);
   await expect(row(B)).not.toHaveClass(/\bunread\b/);
-  await expect(
-    B.locator(".stage-bar .pill-badge, .stage-bar .pill-dot"),
-  ).toHaveCount(0);
+  await expect(B.locator(".stage-bar .chat-mark")).toHaveCount(0);
 
   // Hidden again, a plain message is a dot on the button, not a count.
   await B.getByRole("button", { name: "Hide chat" }).click();
   await expect(B.locator(".side-panel")).toHaveCount(0);
   await sendMessage(tokens.ada, loungeId, "just chatting");
   await expect(row(B)).toHaveClass(/\bunread\b/);
-  await expect(chatMark(B, ".pill-dot"), "unread: a dot").toHaveCount(1);
-  await expect(chatMark(B, ".pill-badge")).toHaveCount(0);
+  await expect(chatMark(B, ".chat-mark.dot"), "unread: a dot").toHaveCount(1);
+  await expect(chatMark(B, ".chat-mark.count")).toHaveCount(0);
   await expect(chatButton(B)).toHaveAttribute(
     "aria-label",
     "Show chat, unread messages",
@@ -142,7 +140,7 @@ test("a voice room's chat badges and reads like a channel", async ({
   );
   await expect(row(B)).not.toHaveClass(/\bunread\b/);
   await expect(
-    B.locator(".stage-bar .pill-badge, .stage-bar .pill-dot"),
+    B.locator(".stage-bar .chat-mark"),
     "muted: no mark",
   ).toHaveCount(0);
   await expect(chatButton(B)).toHaveAttribute("aria-label", "Show chat");
@@ -220,7 +218,7 @@ test("moving to another room leaves its chat unread while hidden", async ({
   await B.waitForTimeout(1_500);
   await expect(denBadge, "the den's hidden chat is not read").toHaveText("1");
   await expect(B.locator(".space-rail-list .pill-badge")).toHaveText("1");
-  await expect(chatMark(B, ".pill-badge")).toHaveText("1");
+  await expect(chatMark(B, ".chat-mark.count")).toHaveText("1");
   await expect(chatButton(B)).toHaveAttribute(
     "aria-label",
     "Show chat, 1 unread mention",
@@ -252,7 +250,8 @@ test("moving to another room leaves its chat unread while hidden", async ({
   );
   await expect(denBadge, "the row counts the thread's mention").toHaveText("1");
   await expect(row("den")).not.toHaveClass(/\bunread\b/);
-  await expect(chatMark(B, ".pill-badge"), "and so does the button").toHaveText(
-    "1",
-  );
+  await expect(
+    chatMark(B, ".chat-mark.count"),
+    "and so does the button",
+  ).toHaveText("1");
 });

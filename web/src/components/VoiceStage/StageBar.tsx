@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VoiceActions } from "../VoiceActions";
 import { ChatIcon, FullscreenIcon } from "../VoiceIcons";
-import { ChatMark, useChatMark } from "./ChatMark";
+import { ChatMark } from "./ChatMark";
 import { chatButtonLabel } from "./chatButton";
+import { useChatMark } from "./useChatMark";
 
 // The controls over the stage. In the room: the same set the sidebar
 // carries (VoiceActions, here in its row layout, where carets pick the
