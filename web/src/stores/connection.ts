@@ -13,6 +13,11 @@ export type ConnectionStatus =
 // How long a typing hint stays visible without a refresh.
 export const TYPING_TTL_MS = 5000;
 
+// Where typing hints are kept: a channel's own composer, or one thread's.
+export function typingKey(channelId: string, threadRootId = ""): string {
+  return threadRootId ? `${channelId}/${threadRootId}` : channelId;
+}
+
 interface ConnectionState {
   status: ConnectionStatus;
   userId: string | null;
@@ -29,7 +34,7 @@ interface ConnectionState {
   // userId → every connection they hold is a mobile app's, for everyone
   // online (the same sources as dnd).
   mobile: Record<string, boolean>;
-  // channelId → userId → expiry (ms since epoch) for "is typing…" hints.
+  // typingKey → userId → expiry (ms since epoch) for "is typing…" hints.
   typing: Record<string, Record<string, number>>;
   // The server has a newer web build than this page (api/webBuild.ts):
   // set by Ready, and only a refresh clears it.
@@ -45,7 +50,7 @@ interface ConnectionState {
     dnd: boolean,
     mobile: boolean,
   ) => void;
-  setTyping: (channelId: string, userId: string) => void;
+  setTyping: (key: string, userId: string) => void;
   setPageOutdated: () => void;
   expireTyping: () => void;
 }
@@ -85,12 +90,12 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
       }
       return { online: next, dnd, mobile };
     }),
-  setTyping: (channelId, userId) =>
+  setTyping: (key, userId) =>
     set((s) => ({
       typing: {
         ...s.typing,
-        [channelId]: {
-          ...(s.typing[channelId] ?? {}),
+        [key]: {
+          ...(s.typing[key] ?? {}),
           [userId]: Date.now() + TYPING_TTL_MS,
         },
       },

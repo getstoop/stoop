@@ -781,8 +781,9 @@ type ClientEvent_Pong struct {
 }
 
 type ClientEvent_Typing struct {
-	// The client is typing in a channel. Send at most every couple of
-	// seconds while keys are pressed; the gateway rate-limits anyway.
+	// The client is typing in a channel or one of its threads. Send at
+	// most every couple of seconds while keys are pressed; the gateway
+	// rate-limits anyway.
 	Typing *Typing `protobuf:"bytes,10,opt,name=typing,proto3,oneof"`
 }
 
@@ -1141,11 +1142,13 @@ func (x *VoiceStateChanged) GetJoined() bool {
 
 // Typing in a direct message carries an empty space_id. The gateway
 // relays a hint in a direct message or a private channel to the other
-// people in it, and any other to the space.
+// people in it, and any other to the space. thread_root_id is set when
+// the typing is in a thread's composer, empty in the channel's own.
 type Typing struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
 	ChannelId     string                 `protobuf:"bytes,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	ThreadRootId  string                 `protobuf:"bytes,3,opt,name=thread_root_id,json=threadRootId,proto3" json:"thread_root_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1190,6 +1193,13 @@ func (x *Typing) GetSpaceId() string {
 func (x *Typing) GetChannelId() string {
 	if x != nil {
 		return x.ChannelId
+	}
+	return ""
+}
+
+func (x *Typing) GetThreadRootId() string {
+	if x != nil {
+		return x.ThreadRootId
 	}
 	return ""
 }
@@ -1404,10 +1414,12 @@ func (x *PresenceChanged) GetMobile() bool {
 // direct message's participants); clients show it for a few seconds and
 // drop it unless refreshed.
 type UserTyping struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	ChannelId     string                 `protobuf:"bytes,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
-	UserId        string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId   string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	ChannelId string                 `protobuf:"bytes,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
+	UserId    string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// As Typing's: set for typing in a thread, empty in the channel.
+	ThreadRootId  string `protobuf:"bytes,4,opt,name=thread_root_id,json=threadRootId,proto3" json:"thread_root_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1459,6 +1471,13 @@ func (x *UserTyping) GetChannelId() string {
 func (x *UserTyping) GetUserId() string {
 	if x != nil {
 		return x.UserId
+	}
+	return ""
+}
+
+func (x *UserTyping) GetThreadRootId() string {
+	if x != nil {
+		return x.ThreadRootId
 	}
 	return ""
 }
@@ -3175,11 +3194,12 @@ const file_stoop_realtime_v1_realtime_proto_rawDesc = "" +
 	"\x0escreen_sharing\x18\a \x01(\bR\rscreenSharing\"r\n" +
 	"\x11VoiceStateChanged\x12E\n" +
 	"\vparticipant\x18\x01 \x01(\v2#.stoop.realtime.v1.VoiceParticipantR\vparticipant\x12\x16\n" +
-	"\x06joined\x18\x02 \x01(\bR\x06joined\"B\n" +
+	"\x06joined\x18\x02 \x01(\bR\x06joined\"h\n" +
 	"\x06Typing\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
 	"\n" +
-	"channel_id\x18\x02 \x01(\tR\tchannelId\"8\n" +
+	"channel_id\x18\x02 \x01(\tR\tchannelId\x12$\n" +
+	"\x0ethread_root_id\x18\x03 \x01(\tR\fthreadRootId\"8\n" +
 	"\x11CredentialRevoked\x12#\n" +
 	"\rcredential_id\x18\x01 \x01(\tR\fcredentialId\"\x84\x02\n" +
 	"\x05Ready\x12\x17\n" +
@@ -3192,13 +3212,14 @@ const file_stoop_realtime_v1_realtime_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
 	"\x06online\x18\x02 \x01(\bR\x06online\x12\x10\n" +
 	"\x03dnd\x18\x04 \x01(\bR\x03dnd\x12\x16\n" +
-	"\x06mobile\x18\x05 \x01(\bR\x06mobileJ\x04\b\x03\x10\x04R\x06status\"_\n" +
+	"\x06mobile\x18\x05 \x01(\bR\x06mobileJ\x04\b\x03\x10\x04R\x06status\"\x85\x01\n" +
 	"\n" +
 	"UserTyping\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x02 \x01(\tR\tchannelId\x12\x17\n" +
-	"\auser_id\x18\x03 \x01(\tR\x06userId\"\x06\n" +
+	"\auser_id\x18\x03 \x01(\tR\x06userId\x12$\n" +
+	"\x0ethread_root_id\x18\x04 \x01(\tR\fthreadRootId\"\x06\n" +
 	"\x04Ping\"\x06\n" +
 	"\x04Pong\"i\n" +
 	"\x14ChannelMemberChanged\x12\x19\n" +

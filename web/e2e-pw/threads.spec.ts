@@ -78,6 +78,25 @@ test("threads", async ({ browser }) => {
     panelRows(A).filter({ hasText: "four folding" }),
     "the summary opens the thread",
   ).toHaveCount(1);
+
+  // Typing in the thread shows under the thread's composer, not the
+  // channel's. It is driven per keystroke, so the box is typed into.
+  const typingIn = (p: Page, where: string) =>
+    p.locator(`${where} .typing-indicator`);
+  await panel(B)
+    .locator(".composer .rich-editor-content")
+    .pressSequentially("and a table");
+  await expect(
+    typingIn(A, ".side-panel"),
+    "A sees B typing in the thread",
+  ).toContainText("is typing…");
+  // One look, not a retried one: the point is that it never shows there.
+  expect(
+    await typingIn(A, ".channel-view").innerText(),
+    "and not in the channel",
+  ).toBe("");
+  await panel(B).locator(".composer .rich-editor-content").fill("");
+
   await sayIn(A, ".side-panel", "great, I'll bring the cooler");
   await expect(
     panelRows(B).filter({ hasText: "the cooler" }),

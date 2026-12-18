@@ -729,6 +729,44 @@ func TestRefusedTypingDoesNotStartTheInterval(t *testing.T) {
 	_ = ada.conn.Close(websocket.StatusNormalClosure, "")
 }
 
+// Typing in a thread goes out with its root and keeps an interval of its
+// own, so typing in the channel a moment before does not hold it back.
+func TestThreadTypingHasItsOwnInterval(t *testing.T) {
+	_, _, srv := newTestGateway(t, fakeMembers{
+		"casey": {"s1"}, "ada": {"s1"},
+	}, fakeVoiceChannels{})
+
+	ada := dial(t, srv, "ada")
+	ada.waitFor(presenceOf("ada"))
+	casey := dial(t, srv, "casey")
+	ada.waitFor(presenceOf("casey"))
+
+	typing := func(rootID string) *realtimev1.ClientEvent {
+		return &realtimev1.ClientEvent{Payload: &realtimev1.ClientEvent_Typing{Typing: &realtimev1.Typing{SpaceId: "s1", ChannelId: "c1", ThreadRootId: rootID}}}
+	}
+	seen := func() *realtimev1.UserTyping {
+		event := ada.waitFor(func(event *realtimev1.ServerEvent) bool { return event.GetUserTyping() != nil })
+		if event == nil {
+			return nil
+		}
+		return event.GetUserTyping()
+	}
+	casey.send(typing(""))
+	if hint := seen(); hint == nil || hint.ThreadRootId != "" {
+		t.Fatalf("channel typing = %v, want it with no thread", hint)
+	}
+	casey.send(typing("m1"))
+	if hint := seen(); hint == nil || hint.ThreadRootId != "m1" || hint.ChannelId != "c1" {
+		t.Fatalf("thread typing = %v, want channel c1 and thread m1", hint)
+	}
+	casey.send(typing("m1"))
+	if ev := ada.next(300 * time.Millisecond); ev != nil {
+		t.Fatalf("a second thread typing frame inside the interval was relayed: %v", ev)
+	}
+	_ = casey.conn.Close(websocket.StatusNormalClosure, "")
+	_ = ada.conn.Close(websocket.StatusNormalClosure, "")
+}
+
 // gatedChannels holds every voice channel lookup until release is closed,
 // and says when one has started.
 type gatedChannels struct {

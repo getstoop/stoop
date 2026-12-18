@@ -387,7 +387,13 @@ sent. A connection remembers the channels it found to be public, so a
 public channel costs one lookup per connection: a channel is private from
 the day it is made or never.
 
-Rate-limited per connection per channel to one relay every two seconds,
+Typing in a thread carries its root in `thread_root_id`; the gateway
+passes it through unchecked, since a thread has its channel's audience,
+and clients show it under that thread's composer only, never the
+channel's.
+
+Rate-limited per connection per channel, and per thread in it, to one
+relay every two seconds,
 counted from the last relay the sender was allowed. Every client frame,
 voice reports included, also passes a per-connection limit of five a
 second in bursts of twenty; frames over it are dropped.

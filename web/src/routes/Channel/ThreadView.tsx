@@ -43,6 +43,7 @@ import { confirm, notice } from "../../stores/dialogs";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { ThreadChannelLink } from "./ThreadChannelLink";
+import { TypingIndicator } from "./TypingIndicator";
 import { useRestoredQuote } from "./useRestoredQuote";
 
 // A thread in the side panel: its root, its replies, and a box to reply.
@@ -245,21 +246,28 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
       }
       footer={
         !closedNote ? (
-          <Composer
-            channelId={channelId}
-            channelName={channelName}
-            channelLabel={channelLabel}
-            dm={isDM}
-            group={!!dm && (dmIsGroup(dm) || dmIsNotes(dm))}
-            notes={!!dm && dmIsNotes(dm)}
-            spaceId={spaceId}
-            replyTo={replyTo}
-            onCancelReply={() => setReplyTo(null)}
-            onReply={setReplyTo}
-            onEditLast={editLast}
-            onRestoreQuote={restoreQuote}
-            threadRootId={rootId}
-          />
+          <>
+            <Composer
+              channelId={channelId}
+              channelName={channelName}
+              channelLabel={channelLabel}
+              dm={isDM}
+              group={!!dm && (dmIsGroup(dm) || dmIsNotes(dm))}
+              notes={!!dm && dmIsNotes(dm)}
+              spaceId={spaceId}
+              replyTo={replyTo}
+              onCancelReply={() => setReplyTo(null)}
+              onReply={setReplyTo}
+              onEditLast={editLast}
+              onRestoreQuote={restoreQuote}
+              threadRootId={rootId}
+            />
+            <TypingIndicator
+              channelId={channelId}
+              spaceId={spaceId}
+              threadRootId={rootId}
+            />
+          </>
         ) : (
           <p className="side-panel-note muted">{closedNote}</p>
         )

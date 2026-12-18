@@ -564,14 +564,15 @@ export function Composer({
   // Typing hint: at most one ping every few seconds while there's text.
   const lastTypingRef = useRef(0);
   const pingTyping = (value: string) => {
-    // Typing hints are per channel: one from a thread would read as typing
-    // in the channel.
-    if (threadRootId || !value.trim()) return;
+    if (!value.trim()) return;
     const now = Date.now();
     if (now - lastTypingRef.current < 2500) return;
     lastTypingRef.current = now;
     sendClientEvent({
-      payload: { case: "typing", value: { spaceId, channelId } },
+      payload: {
+        case: "typing",
+        value: { spaceId, channelId, threadRootId: threadRootId ?? "" },
+      },
     });
   };
 
