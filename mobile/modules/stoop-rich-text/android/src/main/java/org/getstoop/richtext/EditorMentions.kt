@@ -130,17 +130,21 @@ internal object Mentions {
 
   // Typed words, never pills (they name nobody, core/mentions.ts), drawn
   // ringed where they are the reader's to use, as web's composer draws
-  // them: each one in [start, end) that is plain words, not a pill and not
-  // code. As core's EVERYONE_WORD, with its \b spelled out so a letter
+  // them: each one in [start, end) that is plain words, not a pill, not
+  // code and not in a bare address (which the message reads as a link,
+  // mentioning nobody). As core's EVERYONE_WORD, with its \b spelled out so a letter
   // past ASCII ends the word as it does there.
   private val everyoneWord = Regex("(?<![a-z0-9_@])@(?:channel|here)(?![a-z0-9_])", RegexOption.IGNORE_CASE)
 
-  fun everyone(text: Spanned, start: Int, end: Int): List<IntRange> =
-    everyoneWord.findAll(text.subSequence(start, end)).map { (start + it.range.first)..(start + it.range.last) }.filter { found ->
+  fun everyone(text: Spanned, start: Int, end: Int): List<IntRange> {
+    val addresses = Links.bareAddresses(text, start, end)
+    return everyoneWord.findAll(text.subSequence(start, end)).map { (start + it.range.first)..(start + it.range.last) }.filter { found ->
+      addresses.none { it.first <= found.last && found.first <= it.last } &&
       Document.boundaries(text, found.first, found.last + 1).zipWithNext().none { (pieceStart, pieceEnd) ->
         pieceStart < pieceEnd && (at(text, pieceStart, pieceEnd) != null || Marks.at(text, pieceStart, pieceEnd) and Marks.CODE != 0)
       }
     }.toList()
+  }
 
   // MARK: Look
 

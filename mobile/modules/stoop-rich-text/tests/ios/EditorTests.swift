@@ -195,6 +195,8 @@ final class MentionsTests: XCTestCase {
         EditorRun(text: " "), EditorRun(mention: ada), EditorRun(text: " @here\u{E9}")),
     ])
     XCTAssertEqual(Mentions.everyone(typed, in: range(0, typed.length)), [range(0, 8), range(9, 5), range(38, 8), range(59, 5)])
+    let address = plain("see https://x.example/@here and @here")
+    XCTAssertEqual(Mentions.everyone(address, in: range(0, address.length)), [range(32, 5)], "not in a bare address")
   }
 }
 

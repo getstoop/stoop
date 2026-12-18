@@ -241,6 +241,8 @@ class MentionsTests {
       ),
     )
     assertEquals(listOf(0..7, 9..13, 38..45, 59..63), Mentions.everyone(typed, 0, typed.length))
+    val address = plain("see https://x.example/@here and @here")
+    assertEquals("not in a bare address", listOf(32..36), Mentions.everyone(address, 0, address.length))
   }
 }
 
