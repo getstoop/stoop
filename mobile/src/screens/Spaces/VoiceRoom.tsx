@@ -16,7 +16,8 @@ const MAX_FACES = 3;
 // more"). The room this account is in a call in (`here`) is tinted and
 // says "You're here" where Live was. people is undefined while the realtime socket isn't connected,
 // and the room shows just its name. Its chat is marked at the end of the
-// first line as a text channel is (ChannelRow): the name bold while
+// first line as a text channel is (ChannelRow): the name quiet once
+// read and bold in the full text colour while
 // something is unread, then a mention count or an unread dot (RowMark,
 // rowMarkRules), and a muted room dimmed with the muted icon instead.
 // Pressing it opens the room (screens/VoiceRoom)
@@ -111,9 +112,11 @@ function makeStyles(theme: Theme) {
       backgroundColor: theme.okSoft,
     },
     hereName: {
+      color: theme.text,
       fontWeight: "600",
     },
     bold: {
+      color: theme.text,
       fontWeight: "700",
     },
     muted: {
@@ -130,7 +133,7 @@ function makeStyles(theme: Theme) {
     },
     name: {
       flex: 1,
-      color: theme.text,
+      color: theme.textMuted,
       fontSize: tokens.textBody,
     },
     live: {
