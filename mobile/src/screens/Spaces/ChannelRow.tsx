@@ -1,18 +1,14 @@
-import { badgeCount } from "@stoop/core/unreads";
 import { type Channel, ChannelPostPolicy } from "@stoop/gen/stoop/chat/v1/channel_pb";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { mentionLabel } from "../../api/spaces";
-import { MutedIcon } from "../../components/Icons";
+import { Pressable, StyleSheet, Text } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ChannelMark from "./ChannelMark";
 import { type ChannelAction, channelRowActions } from "./channelMenuRules";
+import RowMark from "./RowMark";
+import { rowBold, rowMark, rowMarkLabel } from "./rowMarkRules";
 
 // One text channel: its mark (ChannelMark), its name, bold while it has
-// unread messages, and a mention count (the channel's
-// `alertCount`, docs/architecture/messaging.md → Alert counts) or an
-// unread dot. A muted channel is dimmed and shows neither, and nothing
-// is waiting anywhere in a muted space; the server already counts a
-// muted channel as 0, so the check here only keeps the row honest.
+// unread messages, and at its end a mention count or an unread dot
+// (RowMark, rowMarkRules). A muted channel is dimmed and shows neither.
 // Pressing it opens the channel and a long press its menu (ChannelMenu),
 // whose items a screen reader is given as the row's own actions. Drawn
 // as that menu's card, it takes neither.
@@ -31,16 +27,13 @@ export default function ChannelRow({
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
-  const mentions = channel.alertCount;
-  const quiet = spaceMuted || channel.muted;
-  const unread = !quiet && channel.unreadCount > 0;
-  const badge = !quiet && mentions > 0;
+  const mark = rowMark(channel, spaceMuted);
   const announcement = channel.postPolicy === ChannelPostPolicy.ADMINS;
 
   const label = [
     channel.name,
     channel.private ? "private" : announcement ? "announcements" : null,
-    channel.muted ? "muted" : badge ? mentionLabel(mentions) : unread ? "unread" : null,
+    rowMarkLabel(mark, channel),
   ]
     .filter(Boolean)
     .join(", ");
@@ -56,18 +49,10 @@ export default function ChannelRow({
       style={({ pressed }) => [styles.row, channel.muted && styles.muted, pressed && styles.pressed]}
     >
       <ChannelMark channel={channel} />
-      <Text style={[styles.name, (unread || badge) && styles.bold]} numberOfLines={1}>
+      <Text style={[styles.name, rowBold(mark) && styles.bold]} numberOfLines={1}>
         {channel.name}
       </Text>
-      {channel.muted ? (
-        <MutedIcon color={theme.textMuted} />
-      ) : badge ? (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{badgeCount(mentions)}</Text>
-        </View>
-      ) : unread ? (
-        <View style={styles.dot} />
-      ) : null}
+      <RowMark mark={mark} mentions={channel.alertCount} />
     </Pressable>
   );
 }
@@ -96,27 +81,6 @@ function makeStyles(theme: Theme) {
     bold: {
       color: theme.text,
       fontWeight: "700",
-    },
-    badge: {
-      minWidth: 22,
-      height: 22,
-      paddingHorizontal: 7,
-      borderRadius: tokens.radiusPill,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.accent,
-    },
-    badgeText: {
-      color: theme.onAccent,
-      fontSize: tokens.textSm,
-      fontWeight: "700",
-    },
-    dot: {
-      width: 8,
-      height: 8,
-      marginRight: 7,
-      borderRadius: 4,
-      backgroundColor: theme.text,
     },
   });
 }

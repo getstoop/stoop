@@ -7,10 +7,10 @@ import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { chatClient } from "./clients";
 
 // A space's channels, the Spaces tab's pane: the space, its text and
-// voice channels in the space's order, each text channel carrying what
-// is waiting in it (`unreadCount`, `alertCount`) and every channel the
-// caller's own `muted`, and its members, for the count under the name
-// and the faces in voice rooms. A snapshot, fetched again on pull and on
+// voice channels in the space's order, each carrying what is waiting in
+// its chat (`unreadCount`, `alertCount`) and the caller's own `muted`,
+// and its members, for the count under the name and the faces in voice
+// rooms. A snapshot, fetched again on pull and on
 // coming back to the app; who is in voice arrives over the realtime
 // socket instead.
 
@@ -74,10 +74,11 @@ export function voiceNames(names: string[]): string {
 }
 
 // What a screen reader is told of a voice room: its name and "voice",
-// then who is in it (inIt, "" for an empty room). "muted", for a room
-// the reader has muted, comes after the kind and before who is in it.
-export function voiceRoomLabel(channel: Pick<Channel, "name" | "muted">, inIt: string): string {
-  return [channel.name, "voice", channel.muted ? "muted" : null, inIt].filter(Boolean).join(", ");
+// then what its row marks of the chat (mark: "muted", a mention count or
+// "unread", as a text channel's row says it; null for none), then who is
+// in it (inIt, "" for an empty room).
+export function voiceRoomLabel(channel: Pick<Channel, "name">, mark: string | null, inIt: string): string {
+  return [channel.name, "voice", mark, inIt].filter(Boolean).join(", ");
 }
 
 // Whether an event could change what a space's channels show: its
