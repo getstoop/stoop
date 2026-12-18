@@ -2,6 +2,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { ActivityItemSchema } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { ChannelSchema } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import { MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
+import { SpaceSchema } from "@stoop/gen/stoop/chat/v1/space_pb";
 import {
   ActivityItemCreatedSchema,
   ActivityReadSchema,
@@ -17,6 +18,7 @@ import {
   SpaceDeletedSchema,
   SpaceJoinedSchema,
   SpaceMutedSchema,
+  SpaceUpdatedSchema,
   ThreadMutedSchema,
   ThreadReadSchema,
 } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
@@ -28,7 +30,7 @@ const event = (payload: MessageInitShape<typeof ServerEventSchema>["payload"]) =
 
 // The events that can move a server's total: a message anywhere, a
 // marker passing one, a mute, a deletion, a space or a conversation
-// coming or going.
+// coming or going, a space's settings changing.
 describe("touchesAlerts", () => {
   it.each([
     ["a message created", { case: "messageCreated", value: create(MessageSchema, { spaceId: "s1" }) }],
@@ -42,6 +44,10 @@ describe("touchesAlerts", () => {
     ["a thread muted", { case: "threadMuted", value: create(ThreadMutedSchema, { spaceId: "s1" }) }],
     ["a space muted", { case: "spaceMuted", value: create(SpaceMutedSchema, { spaceId: "s1" }) }],
     ["a channel deleted", { case: "channelDeleted", value: create(ChannelDeletedSchema, { spaceId: "s1" }) }],
+    [
+      "a space's settings changing (its voice switch)",
+      { case: "spaceUpdated", value: create(SpaceUpdatedSchema, { space: create(SpaceSchema, { id: "s1" }) }) },
+    ],
     ["a space deleted", { case: "spaceDeleted", value: create(SpaceDeletedSchema, { spaceId: "s1" }) }],
     ["a space joined", { case: "spaceJoined", value: create(SpaceJoinedSchema, {}) }],
     ["someone leaving a space", { case: "memberRemoved", value: create(MemberRemovedSchema, { spaceId: "s1" }) }],

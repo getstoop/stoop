@@ -31,7 +31,9 @@ export async function loadAlertLists(origin: string, token: string): Promise<Ale
 // one in a conversation adds to its unread messages; an edit adds or takes away a
 // mention, or leaves a placeholder), a marker moving, a mute, a deletion,
 // a space or a conversation coming or going, a private channel's readers
-// changing (what the reader can read is what is counted). Someone
+// changing (what the reader can read is what is counted), a space's
+// settings changing (turning its voice off or on drops or restores its
+// voice rooms' mentions). Someone
 // leaving a space is rare enough to ask on without knowing whether it
 // was the reader. Ready follows a reconnect, when anything may have been
 // missed. Activity read anywhere (ActivityRead) lowers the counts, which
@@ -53,6 +55,7 @@ export function touchesAlerts(event: ServerEvent): boolean {
     case "spaceMuted":
     case "threadMuted":
     case "channelDeleted":
+    case "spaceUpdated":
     case "spaceDeleted":
     case "spaceJoined":
     case "memberRemoved":

@@ -88,18 +88,16 @@ describe("voiceRoomLabel", () => {
   const inIt = "Priya and Theo in it";
 
   it("says the name and that it is voice for an empty room", () => {
-    expect(voiceRoomLabel({ name: "Lounge", muted: false }, "")).toBe("Lounge, voice");
+    expect(voiceRoomLabel({ name: "Lounge" }, null, "")).toBe("Lounge, voice");
   });
 
   it("says who is in a live room last", () => {
-    expect(voiceRoomLabel({ name: "Lounge", muted: false }, inIt)).toBe(`Lounge, voice, ${inIt}`);
+    expect(voiceRoomLabel({ name: "Lounge" }, null, inIt)).toBe(`Lounge, voice, ${inIt}`);
   });
 
-  it("says a muted room is muted", () => {
-    expect(voiceRoomLabel({ name: "Lounge", muted: true }, "")).toBe("Lounge, voice, muted");
-  });
-
-  it("says muted before who is in a live room", () => {
-    expect(voiceRoomLabel({ name: "Lounge", muted: true }, inIt)).toBe(`Lounge, voice, muted, ${inIt}`);
+  it("says the row's mark after the kind and before who is in the room", () => {
+    expect(voiceRoomLabel({ name: "Lounge" }, "muted", "")).toBe("Lounge, voice, muted");
+    expect(voiceRoomLabel({ name: "Lounge" }, "unread", inIt)).toBe(`Lounge, voice, unread, ${inIt}`);
+    expect(voiceRoomLabel({ name: "Lounge" }, "2 mentions", inIt)).toBe(`Lounge, voice, 2 mentions, ${inIt}`);
   });
 });

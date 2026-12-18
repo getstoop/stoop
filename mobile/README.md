@@ -22,8 +22,9 @@ pasted or handed over by the web's open-in-app page, which also hands
 over links to a space, a channel, a conversation, a message or a thread. A signed-in server opens
 on four tabs: Spaces, one screen with the server's spaces down a rail
 at the left, each with its mention badge, unread mark or mute, and the
-selected space's channels beside it (text channels with what is waiting
-in each, voice rooms with who is in them, each opening its room: a tile
+selected space's channels beside it (text channels and voice rooms,
+each with what is waiting in its chat; voice rooms also with who is in
+them, each opening its room: a tile
 for everyone in it, live, over a Join that does nothing yet; a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
 About this channel, which opens the topic in a sheet); Activity, one
@@ -232,7 +233,12 @@ import a screen; the screens themselves live in `src/screens`, so
   only so the tabs can anchor on its folder: a rail of the server's
   spaces down the left (`Rail.tsx`,
   `RailItem.tsx`; what each button shows and says is `railRules.ts`),
-  and the selected space's channels in the pane beside it (`Pane.tsx`),
+  and the selected space's channels in the pane beside it (`Pane.tsx`;
+  a text channel's row is `ChannelRow.tsx`, a voice room's
+  `VoiceRoom.tsx`, and both end in the same mark for what waits in
+  their chat, a mention count, the unread dot or the muted icon, with
+  the name bold while something is unread: `RowMark.tsx`, rules in
+  `rowMarkRules.ts`),
   under the space's name, how many are in it and what it is, and a
   button that searches it (`PaneHeader.tsx`), and under those a row of
   equal buttons, as web's in the space's sidebar header
@@ -1842,7 +1848,8 @@ moment's quiet, on any event of that server's socket that could change
 a badge
 (`api/alerts` `touchesAlerts`: a message anywhere, a marker moving,
 Activity read here or elsewhere (ActivityRead), a mute, a deletion, a
-space or a conversation coming or going), and when
+space or a conversation coming or going, a space's settings changing,
+as its voice switch drops or restores its voice rooms' mentions), and when
 the Messages tab closes a conversation, or a conversation's own menu
 closes it or blocks its person, which no event says. A load
 that fails keeps the last badges, and a session that has ended holds
@@ -2895,8 +2902,8 @@ change to them needs a native rebuild, not only Metro.
   rules in `switchRules.ts`). Call wears a green wave while this phone
   is in this room's call, on both sides. Chat wears a dot while the
   room's chat has messages past the reader's marker and Call is the
-  side shown: the room's `unreadCount`, as a text channel's row reads
-  it on the Spaces tab (none for a muted room or in a muted space),
+  side shown: the room's `unreadCount`, as the room's row reads it on
+  the Spaces tab (none for a muted room or in a muted space),
   loaded again when a message lands or goes there or the marker moves
   (`touchesChat`). On Chat, while in the call, the call's Mute is a
   round button beside the switch, and while this phone's camera is on
