@@ -13,7 +13,10 @@ import {
 
 // The room's unread mark on the stage's chat button.
 const chatMark = (p: Page, mark: string) =>
-  p.locator(`.stage-bar button[aria-label="Show chat"] ${mark}`);
+  p.locator(`.stage-bar button[aria-label^="Show chat"] ${mark}`);
+// The chat button, by the start of its name.
+const chatButton = (p: Page) =>
+  p.locator('.stage-bar button[aria-label^="Show chat"]');
 
 // A call as the token's account, for what seed() does not do.
 async function rpc(proc: string, body: unknown, token: string) {
@@ -103,6 +106,10 @@ test("a voice room's chat badges and reads like a channel", async ({
     chatMark(B, ".pill-badge"),
     "the chat button counts what the hidden chat holds",
   ).toHaveText("2");
+  await expect(chatButton(B), "and its name says so").toHaveAttribute(
+    "aria-label",
+    "Show chat, 2 unread mentions",
+  );
 
   // Showing the chat puts its timeline on screen, which reads it.
   await B.getByRole("button", { name: "Show chat" }).click();
@@ -122,6 +129,10 @@ test("a voice room's chat badges and reads like a channel", async ({
   await expect(row(B)).toHaveClass(/\bunread\b/);
   await expect(chatMark(B, ".pill-dot"), "unread: a dot").toHaveCount(1);
   await expect(chatMark(B, ".pill-badge")).toHaveCount(0);
+  await expect(chatButton(B)).toHaveAttribute(
+    "aria-label",
+    "Show chat, unread messages",
+  );
 
   // Muted, the room marks nothing, on its row or the button.
   await rpc(
@@ -134,6 +145,7 @@ test("a voice room's chat badges and reads like a channel", async ({
     B.locator(".stage-bar .pill-badge, .stage-bar .pill-dot"),
     "muted: no mark",
   ).toHaveCount(0);
+  await expect(chatButton(B)).toHaveAttribute("aria-label", "Show chat");
 });
 
 // Moving from one room to another with the chat hidden: in the lounge,
@@ -209,6 +221,10 @@ test("moving to another room leaves its chat unread while hidden", async ({
   await expect(denBadge, "the den's hidden chat is not read").toHaveText("1");
   await expect(B.locator(".space-rail-list .pill-badge")).toHaveText("1");
   await expect(chatMark(B, ".pill-badge")).toHaveText("1");
+  await expect(chatButton(B)).toHaveAttribute(
+    "aria-label",
+    "Show chat, 1 unread mention",
+  );
 
   await B.getByRole("button", { name: "Show chat" }).click();
   await expect(B.locator(".side-panel")).toBeVisible();
