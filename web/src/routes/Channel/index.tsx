@@ -142,7 +142,6 @@ export function ChannelView() {
   if (channel && divider?.channelId !== channelId) {
     setDivider({ channelId, afterId: channel.lastReadMessageId });
   }
-  useMarkChannelRead(spaceId, channelId);
   // In this voice channel: its stage shows from the moment
   // the join starts and stays for as long as we're in it, whatever the
   // status — connecting, connected, or failed. The stage itself says
@@ -158,6 +157,10 @@ export function ChannelView() {
     channelId,
   );
   const hideChat = stage && (inPanel || chatHidden);
+  // The channel is read only while its timeline is on screen: here, or
+  // in the side panel beside the stage. A stage whose chat is hidden or
+  // replaced (a thread in the panel) leaves it unread.
+  useMarkChannelRead(spaceId, channelId, !stage || !chatHidden);
   // The message being replied to, if any; cleared on send or Esc.
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);

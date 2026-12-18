@@ -277,7 +277,10 @@ The stores, and what each is for:
 `connection.activeChannelId` deserves a note: it is what lets a realtime
 handler tell "a message arrived in the channel I am reading" from "a
 message arrived somewhere else", which is the difference between marking
-something read and raising a badge.
+something read and raising a badge. `useMarkChannelRead` sets it, and
+only while the channel's timeline is on screen: a voice room's stage
+with its chat hidden or replaced shows the channel's page without it
+([voice.md](voice.md#the-clients-track-registry)).
 
 ### The channel log store
 
@@ -446,9 +449,9 @@ are testable and reusable:
   through a token included. A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
-  on screen, so a message judged "being read" in the moment between a
-  navigation and its render is never read by a channel nobody is looking
-  at.
+  whose timeline is on screen, so a message judged "being read" in the
+  moment between a navigation and its render is never read by a channel
+  nobody is looking at.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client

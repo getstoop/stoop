@@ -1,19 +1,26 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useMemo } from "react";
+import { isMuted } from "../api/mutes";
 import { useMembers } from "../api/queries";
+import { isAlerting } from "../api/unreads";
 import { joinVoice } from "../api/voice";
+import { badgeCount } from "../core/unreads";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import { useSpeaking } from "../hooks/useSpeaking";
 import { participantsIn, useVoiceStore } from "../stores/voice";
 import { Avatar } from "./Avatar";
 import { ChannelGlyph } from "./ChannelGlyph";
+import { MutedMark } from "./MutedMark";
 import { Tooltip } from "./Tooltip";
 import { CameraIcon, HeadphonesIcon, ScreenIcon } from "./VoiceIcons";
 
 // A voice channel in the sidebar: clicking joins it — muted, camera off —
-// and opens its view, where the stage takes the pane. Everyone
-// currently in it is listed underneath with a deafened flag and a ring
-// while they speak.
+// and opens its view, where the stage takes the pane. Its chat badges
+// as a text channel's row does: bold while unread, the count of unread
+// mentions and replies, and the bell when the reader muted it (a muted
+// voice room stays listed, dimmed). Everyone currently in it is listed
+// underneath with a deafened flag and a ring while they speak.
 export function VoiceChannel({
   spaceId,
   channel,
@@ -22,6 +29,7 @@ export function VoiceChannel({
   channel: Channel;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const status = useVoiceStore((s) =>
     s.connection?.channelId === channel.id ? s.connection.status : "",
   );
@@ -40,7 +48,7 @@ export function VoiceChannel({
       >
         <button
           type="button"
-          className={`channel-link voice ${status}`}
+          className={`channel-link voice ${status} ${isAlerting(queryClient, spaceId, channel) ? "unread" : ""} ${isMuted(queryClient, spaceId, channel.id) ? "muted" : ""}`}
           // Join and go: the join is a no-op once we're already in it, so
           // clicking a channel we're in just opens it again.
           onClick={() => {
@@ -55,6 +63,14 @@ export function VoiceChannel({
         >
           <ChannelGlyph channel={channel} />
           <span className="channel-name">{channel.name}</span>
+          {channel.muted && <MutedMark />}
+          {/* The server's count of your unread mentions and replies,
+              mutes applied (core/alerts.ts), as on a text row. */}
+          {channel.alertCount > 0 && (
+            <span className="channel-badge" title="Unread mentions">
+              {badgeCount(channel.alertCount)}
+            </span>
+          )}
         </button>
       </Tooltip>
       <VoiceParticipants spaceId={spaceId} channelId={channel.id} />
