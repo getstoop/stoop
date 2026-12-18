@@ -86,3 +86,76 @@ test("a voice room's chat badges and reads like a channel", async ({
   await expect(spaceBadge(B), "and the space pill").toHaveCount(0);
   await expect(row(B)).not.toHaveClass(/\bunread\b/);
 });
+
+// Moving from one room to another with the chat hidden: the new room's
+// page has its stage from the first render, so its chat is never the
+// pane for a moment and a mention waiting there stays until the chat is
+// shown.
+test("moving to another room leaves its chat unread while hidden", async ({
+  browser,
+  request,
+}) => {
+  test.skip(
+    !(await hasVoice(request)),
+    "no LiveKit on this instance (make dev-services)",
+  );
+  test.setTimeout(120_000);
+  const { suffix, tokens, ids } = await seed({ channels: ["general"] });
+  const mentionBea = `<@u:${ids.bea}:bea${suffix}>`;
+
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  const roomIds: Record<string, string> = {};
+  for (const name of ["lounge", "den"]) {
+    await A.locator(".channel-add.voice").click();
+    await A.getByLabel("Voice channel name").fill(name);
+    await A.getByRole("button", { name: "Create", exact: true }).click();
+    const id = await A.locator(".voice-channel", {
+      hasText: name,
+    }).getAttribute("data-channel-id");
+    if (!id) throw new Error(`the voice room ${name} has no id`);
+    roomIds[name] = id;
+  }
+
+  const contextB = await browser.newContext({
+    permissions: ["camera", "microphone"],
+  });
+  await contextB.addInitScript(() =>
+    localStorage.setItem("stoop.voiceChatHidden", "1"),
+  );
+  const B = await contextB.newPage();
+  await signIn(B, tokens.bea);
+  await B.locator(".composer .rich-editor-content").waitFor();
+  const row = (name: string) =>
+    B.locator(".voice-channel", { hasText: name }).locator(
+      ".channel-link.voice",
+    );
+  const denBadge = row("den").locator(".channel-badge");
+
+  // In the lounge, its chat hidden, with a mention waiting in the den.
+  await row("lounge").click();
+  await expect(B.locator(".voice-bar strong")).toHaveText("Voice connected", {
+    timeout: 15_000,
+  });
+  await sendMessage(tokens.ada, roomIds.den, `${mentionBea} in the den`);
+  await expect(denBadge, "the den counts the mention").toHaveText("1");
+
+  // Straight from the lounge to the den.
+  await focus(B);
+  await row("den").click();
+  await expect(B.locator(".voice-stage")).toBeVisible();
+  await B.mouse.move(640, 360);
+  await focus(B);
+  await expect(B.locator(".voice-bar strong")).toHaveText("Voice connected", {
+    timeout: 15_000,
+  });
+  // Nothing should read it; an assertion that nothing happens waits.
+  await B.waitForTimeout(1_500);
+  await expect(denBadge, "the den's hidden chat is not read").toHaveText("1");
+  await expect(B.locator(".space-rail-list .pill-badge")).toHaveText("1");
+
+  await B.getByRole("button", { name: "Show chat" }).click();
+  await expect(B.locator(".side-panel")).toBeVisible();
+  await focus(B);
+  await expect(denBadge, "showing the chat reads it").toHaveCount(0);
+});
