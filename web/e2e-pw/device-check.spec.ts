@@ -1,5 +1,5 @@
 import type { Browser, Locator, Page } from "@playwright/test";
-import { expect, hasVoice, seed, signIn, test } from "./lib";
+import { expect, hasVoice, joinVoiceRoom, seed, signIn, test } from "./lib";
 
 // "Check camera and microphone", end to end in Chromium with its fake
 // camera and microphone: the link ends both device menus and opens the
@@ -225,7 +225,7 @@ const expectTileMuted = (
     .toBe(want);
 
 async function join(page: Page) {
-  await page.locator(".voice-channel .channel-link.voice").click();
+  await joinVoiceRoom(page);
   await expect(page.locator(".voice-bar strong")).toHaveText(
     "Voice connected",
     { timeout: 15_000 },

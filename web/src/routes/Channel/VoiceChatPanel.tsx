@@ -1,5 +1,6 @@
+import { useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useChannelItems, useOpenView } from "../../api/channelLog";
+import { useChannelItems } from "../../api/channelLog";
 import { channelNameText, isAnnouncement } from "../../api/channels";
 import { useChannelRecord } from "../../api/dms";
 import { useMe, useSpaces } from "../../api/queries";
@@ -8,29 +9,35 @@ import { SidePanelFrame } from "../../components/SidePanel/SidePanelFrame";
 import { canPost, canStartThreads } from "../../core/permissions";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useSidePanelStore } from "../../stores/sidePanel";
-import { useVoiceStore } from "../../stores/voice";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { PostingClosed } from "./PostingClosed";
 import { TypingIndicator } from "./TypingIndicator";
+import { useChatLanding } from "./useLanding";
 import { useRestoredQuote } from "./useRestoredQuote";
+import { isChatOf } from "./useVoiceChat";
 
-// A voice room's chat in the side panel while we are on its stage
+// A voice room's chat in the side panel beside its stage, joined or not
 // (useVoiceChat opens and closes it). Params: spaceId, channelId.
 export function VoiceChatPanel({ params }: { params: Record<string, string> }) {
   const { spaceId = "", channelId = "" } = params;
-  // Restored from a reload, there is no stage for it to belong to.
-  const onStage = useVoiceStore((s) => s.connection?.channelId === channelId);
-  const close = useSidePanelStore((s) => s.close);
+  // It belongs to the room's page: restored from a reload onto another
+  // page, it closes.
+  const page = useParams({ strict: false }) as { channelId?: string };
+  const here = page.channelId === channelId;
   useEffect(() => {
-    if (!onStage) close();
-  }, [onStage, close]);
-  if (!onStage) return null;
+    if (here) return;
+    const store = useSidePanelStore.getState();
+    if (isChatOf(store.open, channelId)) store.close();
+  }, [here, channelId]);
+  if (!here) return null;
   return <Chat spaceId={spaceId} channelId={channelId} />;
 }
 
+// The page holds the room's log (useOpenView) and works out where it
+// lands; this timeline takes the same landing as the page's own would.
 function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
-  useOpenView({ channelId });
+  const landing = useChatLanding(channelId);
   const messages = useChannelItems(channelId);
   const { channel } = useChannelRecord(spaceId, channelId);
   const { data: spaces } = useSpaces();
@@ -79,7 +86,7 @@ function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
         channelId={channelId}
         channelName={title}
         channelLabel={label}
-        newAfterId={null}
+        {...landing}
         editingId={editingId}
         onEdit={setEditingId}
         onReply={setReplyTo}

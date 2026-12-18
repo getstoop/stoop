@@ -197,7 +197,10 @@ or a reply quote opens the channel *around* that message in one round trip
 its thread the server centres the channel on the root and names the
 thread, and the timeline opens it in the side panel at that reply.
 `?t=<root>` (with `?m=` for one reply) is a thread's own link: the side
-panel opens it and then takes both out of the address.
+panel opens it and then takes both out of the address. A link is landed
+on once: returning to the channel later (a plain click, the browser's
+Back, coming back from Activity) opens it at its newest page
+(`routes/Channel/useLanding.ts`).
 
 **A person's profile page has two addresses, so the sidebar the reader
 came from stays put.** The user card's View profile, and its face and
@@ -1468,8 +1471,11 @@ not build its own.
 Adding a kind is a registry entry and its component. The muted channels
 list (`components/MutedChannels`) is the simplest. A voice room's chat
 (`routes/Channel/VoiceChatPanel.tsx`) is the one a page opens and closes
-for itself: on a wide screen, while we are on the room's stage
-(`useVoiceChat`, [voice.md](voice.md#the-clients-track-registry)). The first was a
+for itself: on a wide screen, while the room's page is open, joined or
+not (`useVoiceChat`, [voice.md](voice.md#the-clients-track-registry)).
+It lands on a linked message and draws the "New messages" line as the
+page's own timeline would, from what the page worked out
+(`useLanding`). The first was a
 thread (`routes/Channel/ThreadView.tsx`): its root from the channel's
 log when the page beside it holds it, otherwise fetched as a one-message
 copy (`useThreadRoot`) and handed to the log with `holdRow`, so edits and

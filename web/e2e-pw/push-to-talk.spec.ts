@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { expect, focus, hasVoice, seed, signIn, test } from "./lib";
+import {
+  expect,
+  focus,
+  hasVoice,
+  joinVoiceRoom,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
 // Push to talk end to end: turned on in account settings and kept across
 // a reload; while muted, holding Ctrl+` unmutes (as the other person in
@@ -60,7 +68,7 @@ test("push to talk", async ({ browser, request }) => {
   await A.locator(".channel-add.voice").click();
   await A.getByLabel("Voice channel name").fill("lounge");
   await A.getByRole("button", { name: "Create", exact: true }).click();
-  await A.locator(".voice-channel .channel-link.voice").click();
+  await joinVoiceRoom(A);
   await expect(bar(A), "A connects to voice").toHaveText("Voice connected", {
     timeout: 15_000,
   });
@@ -68,7 +76,7 @@ test("push to talk", async ({ browser, request }) => {
   const ctxB = await browser.newContext({ permissions: ["microphone"] });
   const B = await ctxB.newPage();
   await signIn(B, tokens.bea);
-  await B.locator(".voice-channel .channel-link.voice").click();
+  await joinVoiceRoom(B);
   await expect(bar(B), "B connects to voice").toHaveText("Voice connected", {
     timeout: 15_000,
   });

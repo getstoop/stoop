@@ -1,4 +1,12 @@
-import { expect, hasVoice, seed, sendMessage, signIn, test } from "./lib";
+import {
+  expect,
+  hasVoice,
+  joinVoiceRoom,
+  seed,
+  sendMessage,
+  signIn,
+  test,
+} from "./lib";
 
 declare global {
   interface Window {
@@ -44,7 +52,7 @@ test("a banner click keeps the voice call", async ({ browser, request }) => {
   await A.locator(".channel-add.voice").click();
   await A.getByLabel("Voice channel name").fill("lounge");
   await A.getByRole("button", { name: "Create", exact: true }).click();
-  await A.locator(".voice-channel .channel-link.voice").click();
+  await joinVoiceRoom(A);
   const bar = A.locator(".voice-bar strong");
   await expect(bar, "A connects to voice").toHaveText("Voice connected", {
     timeout: 15_000,

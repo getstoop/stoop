@@ -1,136 +1,39 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useMembers } from "../api/queries";
-import { joinVoice } from "../api/voice";
-import { useShortcut } from "../hooks/useShortcut";
-import { useSpeaking } from "../hooks/useSpeaking";
-import { useTileFlip } from "../hooks/useTileFlip";
+import { useLayoutEffect, useRef, useState } from "react";
+import { useMembers } from "../../api/queries";
+import { joinVoice } from "../../api/voice";
+import { useShortcut } from "../../hooks/useShortcut";
+import { useSpeaking } from "../../hooks/useSpeaking";
+import { useTileFlip } from "../../hooks/useTileFlip";
 import {
   participantsIn,
   trackKey,
   useVoiceStore,
   type VideoTrackRef,
-} from "../stores/voice";
-import { Avatar } from "./Avatar";
+  type VoiceStatus,
+} from "../../stores/voice";
+import { Avatar } from "../Avatar";
+import { fitTiles } from "./fitTiles";
 import { StageBar } from "./StageBar";
-import { MicIcon } from "./VoiceIcons";
+import { TileName } from "./TileName";
+import { useStageResize } from "./useStageResize";
+import { VideoTile } from "./VideoTile";
 
-// A voice channel's stage while we're in it, filling the pane (the chat
-// is in the side panel) or, on a phone, above the chat: a spotlight
-// (the newest screen share, or whatever tile was clicked) and a strip of
-// tiles — cameras, or avatars with the speaking ring. Video comes from
-// the voice store's track registry; each tile attaches its track to a
-// <video> and the SFU sends only the layer that size needs. Before there
-// is any video the stage carries the join's status: "Connecting…", or
-// why it failed and a way to try again.
-const HEIGHT_KEY = "stoop.stageHeight";
-const MIN_STAGE = 160;
-// The twin of the max-height in voice-stage.css, which caps a saved
-// height when the pane is smaller than it was.
-const MIN_CHAT = 220;
-const TILE_GAP = 8;
-
-function loadStageHeight(): number | null {
-  try {
-    const v = Number(localStorage.getItem(HEIGHT_KEY));
-    return v >= MIN_STAGE ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-// Drag handle between the stage and the chat under it on a phone; the
-// height is kept per browser. Double-click goes back to the default (42% of the pane).
-function useStageResize(ref: React.RefObject<HTMLElement | null>) {
-  const [height, setHeight] = useState<number | null>(loadStageHeight);
-  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const el = ref.current;
-    if (!el) return;
-    e.preventDefault();
-    const startY = e.clientY;
-    const startH = el.getBoundingClientRect().height;
-    const paneH = el.parentElement?.getBoundingClientRect().height ?? Infinity;
-    const handle = e.currentTarget;
-    handle.setPointerCapture(e.pointerId);
-    const move = (ev: PointerEvent) => {
-      const next = Math.min(
-        Math.max(MIN_STAGE, startH + (ev.clientY - startY)),
-        paneH - MIN_CHAT,
-      );
-      setHeight(next);
-    };
-    const up = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", up);
-      handle.removeEventListener("pointercancel", up);
-      setHeight((h) => {
-        try {
-          if (h) localStorage.setItem(HEIGHT_KEY, String(Math.round(h)));
-        } catch {
-          // fine
-        }
-        return h;
-      });
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", up);
-    handle.addEventListener("pointercancel", up);
-  };
-  const reset = () => {
-    setHeight(null);
-    try {
-      localStorage.removeItem(HEIGHT_KEY);
-    } catch {
-      // fine
-    }
-  };
-  // Keyboard: arrows nudge by 24px, Home resets.
-  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    const el = ref.current;
-    if (!el) return;
-    const step = e.key === "ArrowDown" ? 24 : e.key === "ArrowUp" ? -24 : 0;
-    if (e.key === "Home") {
-      e.preventDefault();
-      reset();
-      return;
-    }
-    if (!step) return;
-    e.preventDefault();
-    const paneH = el.parentElement?.getBoundingClientRect().height ?? Infinity;
-    const next = Math.min(
-      Math.max(MIN_STAGE, el.getBoundingClientRect().height + step),
-      paneH - MIN_CHAT,
-    );
-    setHeight(next);
-    try {
-      localStorage.setItem(HEIGHT_KEY, String(Math.round(next)));
-    } catch {
-      // fine
-    }
-  };
-  return { height, onPointerDown, onKeyDown, reset };
-}
-
-// Tiles-only mode: the biggest 16:9 tile that fits this many of them.
-// Each candidate row count is sized by whichever axis runs out first;
-// sizing by width alone and then asking whether the height happened to
-// fit — what this did before — never traded a little width for an extra
-// row, so a short, wide stage sat two-thirds empty.
+// A voice room's stage, on its page whether we are in the room or not,
+// filling the pane (the chat is in the side panel) or, on a phone, above
+// the chat. What it shows follows our connection to the room:
 //
-// Only a width comes out of here: the strip is flex-wrap, so the row
-// break is the browser's to make, and it fits as many as physically
-// can. Choosing the row count here would take forcing the wrap too.
-function fitTiles(width: number, height: number, n: number): number {
-  let best = 0;
-  for (let cols = 1; cols <= n; cols++) {
-    const rows = Math.ceil(n / cols);
-    const w = Math.min(
-      (width - TILE_GAP * (cols + 1)) / cols,
-      ((height - TILE_GAP * (rows + 1)) / rows) * (16 / 9),
-    );
-    if (w > best) best = w;
-  }
-  return Math.max(120, Math.floor(best));
-}
+// - not joined: who is in it, as avatar tiles from Stoop's own roster
+//   (the voice store's participants, from the realtime socket) with the
+//   marks it carries, and a Join voice button. Never video, a screen or
+//   a speaking ring: nothing here touches LiveKit until Join is pressed,
+//   and nobody watches a room without being in it.
+// - connecting: "Connecting…".
+// - failed: why, and a way to try again.
+// - connected: a spotlight (the newest screen share, or whatever tile
+//   was clicked) and a strip of tiles — cameras, or avatars with the
+//   speaking ring. Video comes from the voice store's track registry;
+//   each tile attaches its track to a <video> and the SFU sends only the
+//   layer that size needs.
 
 export function VoiceStage({
   spaceId,
@@ -155,8 +58,12 @@ export function VoiceStage({
   const joinError = useVoiceStore((s) =>
     s.connection?.channelId === channelId ? s.connection.error : undefined,
   );
+  const joined = status !== null;
   const live = status === "connected";
-  const tracks = useVoiceStore((s) => s.tracks);
+  // Video and speaking come from the call, so only once we are in this
+  // room's; before that the registry is empty, or another room's.
+  const allTracks = useVoiceStore((s) => s.tracks);
+  const tracks = live ? allTracks : NO_TRACKS;
   const speaking = useSpeaking();
   const { data: members } = useMembers(spaceId);
   const [pinned, setPinned] = useState<string | null>(null);
@@ -170,9 +77,6 @@ export function VoiceStage({
     const m = members?.find((x) => x.userId === id);
     return m?.displayName || m?.username || "…";
   };
-  // Muted shows on the tile, not the sidebar: the face you are looking
-  // at is where you wonder why someone has gone quiet. Deafened implies
-  // muted, so a deafened participant carries the marker too.
   const mutedIds = new Set(
     participants.filter((p) => p.muted).map((p) => p.userId),
   );
@@ -187,7 +91,7 @@ export function VoiceStage({
   const tiles: { key: string; node: React.ReactNode }[] = [];
   for (const p of participants) {
     const cam = tracks[trackKey(p.userId, "camera")];
-    const isSpeaking = speaking.has(p.userId);
+    const isSpeaking = live && speaking.has(p.userId);
     if (cam && cam.key !== spotlightKey) {
       tiles.push({
         key: cam.key,
@@ -211,7 +115,11 @@ export function VoiceStage({
               fileId={members?.find((m) => m.userId === p.userId)?.avatarFileId}
               size="large"
             />
-            <TileName name={nameOf(p.userId)} muted={mutedIds.has(p.userId)} />
+            <TileName
+              name={nameOf(p.userId)}
+              muted={mutedIds.has(p.userId)}
+              marks={live ? undefined : p}
+            />
           </div>
         ),
       });
@@ -239,9 +147,12 @@ export function VoiceStage({
   // size instead of rendering at the old width and being corrected.
   const tileCount = tiles.length;
   const tilesOnly = !spotlight;
+  // Not joined, the roster is the stage, and an empty room says so.
+  const empty = !joined && tileCount === 0;
+  const strip = live || (!joined && !empty);
   useLayoutEffect(() => {
     const el = tilesRef.current;
-    if (!el || !live || !tilesOnly) {
+    if (!el || !strip || !tilesOnly) {
       setBox(null);
       return;
     }
@@ -263,7 +174,7 @@ export function VoiceStage({
     setBox({ w: first.width, h: first.height });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [live, tilesOnly]);
+  }, [strip, tilesOnly]);
 
   const tileWidth =
     tilesOnly && box && tileCount ? fitTiles(box.w, box.h, tileCount) : null;
@@ -284,7 +195,7 @@ export function VoiceStage({
   return (
     <section
       ref={ref}
-      className={`voice-stage ${fill ? "no-chat" : ""} ${live ? (spotlight ? "" : "tiles-only") : (status ?? "")}`}
+      className={`voice-stage ${fill ? "no-chat" : ""} ${stageState(status, !!spotlight, empty)}`}
       data-channel-id={channelId}
       // Filling the pane, the dragged height steps aside and comes back
       // when the chat under it does.
@@ -309,7 +220,7 @@ export function VoiceStage({
           </button>
         </div>
       )}
-      {live && spotlight && (
+      {spotlight && (
         <div className="stage-spotlight">
           <VideoTile
             t={spotlight}
@@ -330,7 +241,8 @@ export function VoiceStage({
           />
         </div>
       )}
-      {live && (
+      {empty && <p className="stage-status">Nobody's here yet</p>}
+      {strip && (
         <div
           ref={tilesRef}
           className="stage-tiles"
@@ -349,6 +261,8 @@ export function VoiceStage({
       )}
       <StageBar
         stageRef={ref}
+        joined={joined}
+        onJoin={() => joinVoice(spaceId, channelId)}
         chatHidden={chatHidden}
         onToggleChat={onToggleChat}
         onFullscreen={fullscreen}
@@ -369,55 +283,15 @@ export function VoiceStage({
   );
 }
 
-// The name plate on a tile: the muted marker never truncates, the name
-// does.
-function TileName({ name, muted }: { name: string; muted: boolean }) {
-  return (
-    <span className="tile-name">
-      {muted && (
-        <span className="tile-muted" title="Muted">
-          <MicIcon off />
-        </span>
-      )}
-      <span className="tile-label">{name}</span>
-    </span>
-  );
-}
+const NO_TRACKS: Record<string, VideoTrackRef> = {};
 
-function VideoTile({
-  t,
-  name,
-  muted,
-  speaking,
-  onClick,
-  large = false,
-}: {
-  t: VideoTrackRef;
-  name: string;
-  muted: boolean;
-  speaking: boolean;
-  onClick: () => void;
-  large?: boolean;
-}) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    t.track.attach(el);
-    return () => {
-      t.track.detach(el);
-    };
-  }, [t.track]);
-  const mirror = t.local && t.source === "camera";
-  return (
-    <button
-      type="button"
-      className={`stage-tile video ${large ? "large" : ""} ${speaking ? "speaking" : ""} ${mirror ? "mirror" : ""}`}
-      onClick={onClick}
-      title={large ? "Unpin" : "Pin to the spotlight"}
-    >
-      <video ref={ref} autoPlay playsInline muted />
-      <TileName name={name} muted={muted} />
-    </button>
-  );
+// The stage's state as a class: what the layout and specs key on.
+function stageState(
+  status: VoiceStatus | null,
+  spotlight: boolean,
+  empty: boolean,
+): string {
+  if (status === "connected") return spotlight ? "" : "tiles-only";
+  if (status) return status;
+  return empty ? "not-joined empty" : "not-joined tiles-only";
 }

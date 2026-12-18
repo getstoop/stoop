@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { acceptDialog, expect, hasVoice, seed, signIn, test } from "./lib";
+import {
+  acceptDialog,
+  expect,
+  hasVoice,
+  joinVoiceRoom,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
 // A private voice channel through the app (STOOP-493): made with the
 // Private switch, its call and who is in it seen only by its people, and
@@ -54,7 +62,7 @@ test("a private voice channel and its call", async ({ browser, request }) => {
     "a lock in the sidebar",
   ).toBeVisible();
   await expect(A.locator(".people-row")).toHaveCount(1);
-  expect(A.url(), "a voice channel's page opens by joining it").toBe(page);
+  expect(A.url(), "creating it leaves the page where it was").toBe(page);
 
   // ---- Added: it appears for that person, and for nobody else.
   await addBea();
@@ -63,10 +71,10 @@ test("a private voice channel and its call", async ({ browser, request }) => {
 
   // ---- The call: its people see who is in it; someone outside sees
   // nothing, on a page opened after it started too.
-  await den(A).locator(".channel-link.voice").click();
+  await joinVoiceRoom(A, "den");
   await connected(A);
   await expect(inDen(B), "bea sees ada in the call").toHaveCount(1);
-  await den(B).locator(".channel-link.voice").click();
+  await joinVoiceRoom(B, "den");
   await connected(B);
   await expect(inDen(A)).toHaveCount(2);
   const late = await open(tokens.cal);

@@ -30,10 +30,10 @@ export function MenuButton() {
   );
 }
 
-// Following a link inside the drawer (a channel, settings, the profile)
-// closes it; attach with onClickCapture to a drawer panel. Buttons do not
-// close it — picking a space in the rail should leave its channel list
-// showing, and joining voice keeps the participants in view.
+// Following a link inside the drawer (a channel or voice room, settings,
+// the profile) closes it; attach with onClickCapture to a drawer panel.
+// Buttons do not close it — picking a space in the rail should leave its
+// channel list showing.
 export function closeDrawerOnLink(e: MouseEvent<HTMLElement>) {
   if ((e.target as HTMLElement).closest("a")) {
     useLayoutStore.getState().closeDrawer();

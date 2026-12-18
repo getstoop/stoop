@@ -57,6 +57,7 @@
 @import "./history.css";
 @import "./direct-messages.css";
 @import "./voice-stage.css";
+@import "./stage-bar.css";
 @import "./device-menu.css";
 @import "./presence.css";
 @import "./channel-menu.css";
