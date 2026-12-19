@@ -1,7 +1,16 @@
+import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import { Permission } from "../gen/stoop/access/v1/access_pb";
-import { botMayValue, botState, botStateNotice, sinceLine } from "./botAccess";
+import { MessageAuthorSchema } from "../gen/stoop/chat/v1/message_pb";
+import { BotSchema } from "../gen/stoop/integrations/v1/bot_pb";
+import {
+  botMayValue,
+  botState,
+  botStateNotice,
+  botsGoing,
+  sinceLine,
+} from "./botAccess";
 
 describe("botState", () => {
   it("is deactivated once deactivated, stopped while its creator is, else active", () => {
@@ -50,5 +59,20 @@ describe("sinceLine", () => {
     expect(sinceLine(false, "December 14, 2026")).toBe(
       "Member since December 14, 2026",
     );
+  });
+});
+
+describe("botsGoing", () => {
+  it("is the bots this account made that still run", () => {
+    const by = (id: string) => create(MessageAuthorSchema, { id });
+    const mine = create(BotSchema, { id: "b1", creator: by("me") });
+    const stopped = create(BotSchema, {
+      id: "b2",
+      creator: by("me"),
+      deactivatedAt: timestampFromDate(new Date()),
+    });
+    const theirs = create(BotSchema, { id: "b3", creator: by("ada") });
+    const orphan = create(BotSchema, { id: "b4" });
+    expect(botsGoing([mine, stopped, theirs, orphan], "me")).toEqual([mine]);
   });
 });

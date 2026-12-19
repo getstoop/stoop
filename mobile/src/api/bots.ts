@@ -10,9 +10,3 @@ export async function loadBots(origin: string, token: string): Promise<Bot[]> {
   const { bots } = await integrationsClient(origin, token).listBots({}, { timeoutMs: TIMEOUT_MS });
   return bots;
 }
-
-// The bots this account made that still run, which deactivate with it,
-// as web's DeleteAccountForm picks them.
-export function botsGoing(bots: Bot[], meId: string): Bot[] {
-  return bots.filter((bot) => bot.creator?.id === meId && !bot.deactivatedAt);
-}

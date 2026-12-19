@@ -1496,8 +1496,8 @@ cases are web's alone.
   own header it says what stays and what goes, in web's words, then
   "This can’t be undone, not even by an admin." in bold and the danger
   colour; a server admin also sees the bots of theirs that still run,
-  which deactivate with the account (`ListBots`, `api/bots.ts`
-  `botsGoing`), and the button waits until that list is in or has
+  which deactivate with the account (`ListBots`, `api/bots.ts`;
+  `core/botAccess` `botsGoing`), and the button waits until that list is in or has
   failed. "Delete my account…" asks again in a system alert ("Delete
   your account on NAME?", Keep my account or Delete, `confirmDelete.ts`)
   and calls `DeleteAccount` (`api/deleteAccount.ts`); while it is out the

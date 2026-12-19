@@ -1,8 +1,9 @@
+import { botsGoing } from "@stoop/core/botAccess";
 import { InstanceRole } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import type { Bot } from "@stoop/gen/stoop/integrations/v1/bot_pb";
 import { useEffect, useRef, useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
-import { botsGoing, loadBots } from "../../api/bots";
+import { loadBots } from "../../api/bots";
 import { deleteAccount } from "../../api/deleteAccount";
 import { loadSignedInMe } from "../../api/me";
 import { useSignInAgain } from "../../hooks/useSignInAgain";

@@ -40,3 +40,9 @@ export function botStateNotice(state: BotState, name: string): string {
 export function sinceLine(bot: boolean, date: string, by?: string): string {
   return `${bot ? "Added" : "Member since"} ${date}${by ? ` by ${by}` : ""}`;
 }
+
+// The bots an account made that still run, which deactivate when the
+// account is deleted, listed before the delete.
+export function botsGoing(bots: Bot[], meId: string): Bot[] {
+  return bots.filter((b) => b.creator?.id === meId && !b.deactivatedAt);
+}
