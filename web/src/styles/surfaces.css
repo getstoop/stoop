@@ -225,6 +225,13 @@
   gap: 16px;
 }
 
+.dots-menu-label {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .dots-menu-hint {
   flex-shrink: 0;
   font-size: var(--text-xs);

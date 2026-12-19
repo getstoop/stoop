@@ -172,8 +172,21 @@ export function DotsMenu({
                 else setDoneLabel(item.label);
               }}
             >
-              {doneLabel === item.label ? item.done : item.label}
-              {item.hint && <span className="dots-menu-hint">{item.hint}</span>}
+              {item.hint ? (
+                <>
+                  {/* Its own box, so a clipped label keeps its dots. */}
+                  <span className="dots-menu-label">
+                    {doneLabel === item.label ? item.done : item.label}
+                  </span>
+                  {/* Read as "Make admin, Confirm first". */}
+                  <span className="visually-hidden">, </span>
+                  <span className="dots-menu-hint">{item.hint}</span>
+                </>
+              ) : doneLabel === item.label ? (
+                item.done
+              ) : (
+                item.label
+              )}
             </button>
           ))}
         </div>
