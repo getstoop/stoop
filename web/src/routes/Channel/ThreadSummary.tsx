@@ -7,8 +7,8 @@ import { fullDateTime, shortDateTime } from "../../core/dates";
 import type { ThreadSummary as Summary } from "../../gen/stoop/chat/v1/message_pb";
 
 // The line under a root that has replies: who replied lately, how many,
-// when the last one came, and how many are new to you (Activity's red
-// "@ · N new" when they are at you) or that you muted it. Opens the
+// when the last one came, and how many are new to you (Activity's chip,
+// red with its "@ ·" when they are at you) or that you muted it. Opens the
 // thread. The faces leave out anyone the reader blocked; the count is
 // the server's, unchanged.
 export function ThreadSummary({
@@ -49,13 +49,19 @@ export function ThreadSummary({
       <span className="thread-count">
         {count} {count === 1 ? "reply" : "replies"}
       </span>
-      {atYou ? (
-        <span className="new-chip alert thread-new">
-          @<span className="new-chip-dot">·</span>
+      {unread > 0 && (
+        <span
+          className={
+            atYou ? "new-chip alert thread-new" : "new-chip thread-new"
+          }
+        >
+          {atYou && (
+            <>
+              @<span className="new-chip-dot">·</span>
+            </>
+          )}
           {unread} new
         </span>
-      ) : (
-        unread > 0 && <span className="badge thread-new">{unread} new</span>
       )}
       {thread.muted && (
         <span className="thread-muted-icon" title="Muted" aria-hidden="true">

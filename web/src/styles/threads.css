@@ -36,10 +36,6 @@
   font-weight: 600;
 }
 
-.thread-summary .badge {
-  margin-left: 0;
-}
-
 /* A muted thread's bell, red like a muted space's (channel-sidebar.css),
    on its summary line and in its panel's header. */
 .thread-muted-icon,
