@@ -594,23 +594,30 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   }
 
   // A pill, then `after`, in place of `range`, formatted as typing there
-  // would be.
+  // would be (a pill is never linked).
   private func putPill(_ range: NSRange, _ mention: EditorMention, _ after: String) {
-    edit { Mentions.put(storage, in: range, mention, after: after, attributes: typingAttributes(at: range.location)) }
+    let attrs = pickAttributes(range, href: nil)
+    edit { Mentions.put(storage, in: range, mention, after: after, attributes: attrs) }
   }
 
-  // Text in place of `range`, formatted as typing there would be.
+  // Text in place of `range`, formatted as typing there would be, a
+  // link's words staying in the link.
   private func putText(_ range: NSRange, _ text: String) {
+    let attrs = pickAttributes(range, href: Links.typing(storage, at: range.location))
     edit {
-      storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: typingAttributes(at: range.location)))
+      storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: attrs))
       return range.location + (text as NSString).length
     }
   }
 
-  private func typingAttributes(at location: Int) -> [NSAttributedString.Key: Any] {
-    styler.typing(
-      block: Blocks.at(storage, line: Document.line(string, at: location)), marks: Marks.typing(storage, at: location),
-      href: nil)
+  // What typing at `range` would carry: at a caret, the marks toggled
+  // there (Bold pressed with nothing selected) if any.
+  private func pickAttributes(_ range: NSRange, href: String?) -> [NSAttributedString.Key: Any] {
+    let at = range.location
+    let toggled = range.length == 0 && caretMarks?.at == at ? caretMarks?.marks : nil
+    return styler.typing(
+      block: Blocks.at(storage, line: Document.line(string, at: at)), marks: toggled ?? Marks.typing(storage, at: at),
+      href: href)
   }
 
   // A handle typed in full that JS found has one owner: its words, at

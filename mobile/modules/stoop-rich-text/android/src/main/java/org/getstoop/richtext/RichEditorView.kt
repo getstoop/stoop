@@ -473,6 +473,11 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   // What typing at the caret carries, as the toolbar shows it.
+  // What typing at [from, to) would carry: at a caret, the marks toggled
+  // there (Bold pressed with nothing selected) if any.
+  private fun pickMarks(text: Editable, from: Int, to: Int): Int =
+    if (from == to) caretMarksNow(text, from) else Marks.typing(text, from)
+
   private fun caretMarksNow(text: Editable, caret: Int): Int =
     caretMarks?.takeIf { it.second == caret }?.first ?: Marks.typing(text, caret)
 
@@ -613,7 +618,7 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   // A pill, then `after`, in place of [from, to), formatted as typing
   // there would be.
   private fun putPill(from: Int, to: Int, mention: EditorMention, after: String) {
-    edit { Mentions.put(it, from, to, mention, after) }
+    edit { Mentions.put(it, from, to, mention, after, pickMarks(it, from, to)) }
   }
 
   // A handle typed in full that JS found has one owner: its words, at
@@ -714,10 +719,12 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     putText(from, caret, text)
   }
 
-  // [from, to) replaced by text, in the marks typing there would carry.
+  // [from, to) replaced by text, in the marks typing there would carry
+  // (a link's words stay in the link: its span holds what goes in
+  // inside it).
   private fun putText(from: Int, to: Int, text: String) {
     edit {
-      val marks = Marks.typing(it, from)
+      val marks = pickMarks(it, from, to)
       it.replace(from, to, text)
       Marks.set(it, from, from + text.length) { marks }
       from + text.length

@@ -82,10 +82,16 @@ internal object Mentions {
   }
 
   // A pick: [start, end) replaced by the pill, then `after` (its space),
-  // all in the marks typing there would carry; the caret's place after
-  // them.
-  fun put(text: Editable, start: Int, end: Int, mention: EditorMention, after: String): Int {
-    val marks = Marks.typing(text, start)
+  // all in `marks` (by default what typing there would carry); the
+  // caret's place after them.
+  fun put(
+    text: Editable,
+    start: Int,
+    end: Int,
+    mention: EditorMention,
+    after: String,
+    marks: Int = Marks.typing(text, start),
+  ): Int {
     val words = MentionSpan(mention).words
     text.replace(start, end, words + after)
     val stop = start + words.length + after.length
