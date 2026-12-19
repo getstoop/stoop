@@ -218,6 +218,18 @@
   text-overflow: ellipsis;
 }
 
+/* An item with a hint: the label, then the hint at the far end. */
+.dots-menu button.with-hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.dots-menu-hint {
+  flex-shrink: 0;
+  font-size: var(--text-xs);
+}
+
 /* The tooltip (components/Tooltip.tsx): a small panel fixed to the
    viewport beside the control it describes, which the component measures
    at the moment it opens. It never takes the pointer, so the control

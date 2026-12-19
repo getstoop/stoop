@@ -19,3 +19,20 @@ export const Default: StoryObj<typeof DotsMenu> = {
     ],
   },
 };
+
+// An item that waits for something first says so at its end.
+export const WithHint: StoryObj<typeof DotsMenu> = {
+  args: {
+    label: "Options for casey",
+    items: [
+      {
+        label: "Make admin",
+        onSelect: () => {},
+        disabled: true,
+        hint: "Confirm first",
+      },
+      { label: "Change username", onSelect: () => {} },
+      { label: "Deactivate", onSelect: () => {}, danger: true },
+    ],
+  },
+};
