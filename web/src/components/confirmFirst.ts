@@ -1,4 +1,4 @@
-import type { MenuItem } from "../../components/DotsMenu";
+import type { MenuItem } from "./DotsMenu";
 
 // What a ⋮ menu item that starts a change needing a recent sign-in
 // carries while this session's is too old (useRecentSignIn false):

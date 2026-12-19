@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { useMemo, useRef } from "react";
 import { hostOf, sendsText } from "../../api/integrations";
+import { useRecentSignIn } from "../../api/recentSignIn";
+import { confirmFirst } from "../../components/confirmFirst";
 import {
   DataTable,
   StateCell,
@@ -14,7 +16,9 @@ import type { Member } from "../../gen/stoop/chat/v1/member_pb";
 import type { OutgoingWebhook } from "../../gen/stoop/integrations/v1/webhook_pb";
 
 // Where this space's events go, and who set each up. An instance admin
-// gets the controls and, under each row, its delivery log.
+// gets the controls and, under each row, its delivery log. Changing a
+// webhook or its secret needs a recent sign-in: while the section's
+// banner asks for one, those controls wait for it.
 export function OutgoingTable({
   hooks,
   members,
@@ -32,6 +36,7 @@ export function OutgoingTable({
   onSecret: (secret: Secret) => void;
 }) {
   const actions = useOutgoingActions(onSecret);
+  const recent = useRecentSignIn();
   const view = { members, channelLabel, actions, onEdit };
   const latest = useRef(view);
   latest.current = view;
@@ -103,6 +108,7 @@ export function OutgoingTable({
         meta: { width: 190, actions: true },
         cell: ({ row: { original: h } }) => {
           const { actions: a, onEdit: edit } = latest.current;
+          const waits = confirmFirst(recent);
           return (
             <>
               <button type="button" className="chip" onClick={() => a.test(h)}>
@@ -111,6 +117,7 @@ export function OutgoingTable({
               <button
                 type="button"
                 className="chip"
+                disabled={waits.disabled}
                 onClick={() => a.toggle(h)}
               >
                 {h.enabled ? "Turn off" : "Turn on"}
@@ -118,8 +125,12 @@ export function OutgoingTable({
               <DotsMenu
                 label={`Actions for ${h.name}`}
                 items={[
-                  { label: "Edit", onSelect: () => edit(h) },
-                  { label: "Rotate secret", onSelect: () => a.rotate(h) },
+                  { label: "Edit", onSelect: () => edit(h), ...waits },
+                  {
+                    label: "Rotate secret",
+                    onSelect: () => a.rotate(h),
+                    ...waits,
+                  },
                   {
                     label: "Delete",
                     danger: true,
@@ -133,7 +144,7 @@ export function OutgoingTable({
       });
     }
     return cols;
-  }, [manage]);
+  }, [manage, recent]);
 
   return (
     <DataTable
