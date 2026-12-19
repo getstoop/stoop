@@ -83,7 +83,8 @@ code path that forgets the guard fails rather than orphaning the server.
 it follows the same rule: the row stays. Their messages keep their
 author, shown with the name and a mark that the account is deleted
 (`MessageAuthor.deleted`, `PublicProfile.deleted`); the username stays
-held so nobody can be impersonated by registering it; the display name
+held so nobody can be impersonated by registering it, until an admin
+releases it (below); the display name
 becomes the username and the avatar, bio, pronouns, do-not-disturb state,
 reported time zone, last activity and password go, as do every session, token and provider link. The
 account is deactivated for good: an admin cannot bring it back. The bots
@@ -105,14 +106,30 @@ does, the spaces already left stay left and hear `member_removed` as
 from a leave (voice drops them too). Unless the account had already
 been marked deleted, it stays usable, and deleting it again finishes
 the rest.
-Conversations are left as they are.
+The person's own notes are deleted last in the departure, with the
+messages in them; the files those carried are collected by the sweep
+([files.md](files.md#the-sweep)), as a deleted channel's are. Other
+conversations are left as they are, and a one-to-one conversation with
+the deleted account becomes read-only for the person left in it
+([messaging.md](messaging.md#direct-messages)). Reports are kept: the
+ones the person filed stay on their cases, and a case about them stays
+in the admins' queue, its subject marked deleted
+([messaging.md](messaging.md#person-reports)).
 The hand-over runs first because it is not undone: a failure after it
 leaves an account that still works and can be deleted again.
 
 The call needs a recent sign-in (Confirm it's you, below); it comes only
 from a session, never a token; the owner and the last active admin are refused,
-under the same lock as a demotion; and the operator can turn it off with the
-`self_deletion` setting, on by default.
+under the same lock as a demotion. No setting turns it off: everyone
+else may always delete their own account.
+
+**Releasing the name.** An admin frees a deleted account's username by
+renaming the account (`RenameUser`, which goes down the ranks as for any
+account). The display name of a deleted account is its username, so a
+rename that sets the username sets the display name to it as well,
+whatever display name was sent: the old name is then gone from the
+account's messages and free to register, which is how someone who
+deleted their account comes back under their old name.
 
 ### Profiles
 

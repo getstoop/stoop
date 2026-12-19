@@ -421,8 +421,7 @@ small table.
 key, so one person reports a message once, with `reason` (1 to 5,
 `chat.v1.ReportReason`, by constraint), `note` and `created_at`. Both
 keys cascade. An account's deletion is a soft delete, so the cascade on
-`reporter_id` never fires for one: deleting an account deletes its
-filings itself.
+`reporter_id` never fires for one: a deleted account's filings stay.
 
 **`user_reports`** — one case per reported person at a time (00086;
 [messaging.md](messaging.md#person-reports)): `subject_id`, the person,
@@ -431,17 +430,16 @@ constraint); `closed_by`, which goes `NULL` with its row; `closed_at`
 and `created_at`. Nothing is copied. Three indexes: a unique partial
 index on `subject_id WHERE status = 1` is the rule that a person has one
 open case, and what a second report loses to; `subject_id` for a
-person's earlier cases, which the queue counts, and for account
-deletion's delete of the cases about a person; and `(status, id DESC)`
+person's earlier cases, which the queue counts; and `(status, id DESC)`
 for the server's queue. An account's deletion is a
-soft delete, so the cascade on `subject_id` never fires for one:
-deleting an account deletes the cases about it itself. `closed_at` has
+soft delete, so the cascade on `subject_id` never fires for one: the
+cases about a deleted account stay. `closed_at` has
 no index, for the same reason as `message_reports`'.
 
 **`user_report_filings`** — `(report_id, reporter_id)`, the primary key,
 so one person reports a person once per case, with `reason` (1 to 5,
-`chat.v1.ReportReason`), `note` and `created_at`. Both keys cascade;
-account deletion deletes a person's filings itself, as for messages.
+`chat.v1.ReportReason`), `note` and `created_at`. Both keys cascade; a
+deleted account's filings stay, as for messages.
 
 **`message_attachments`** — `(message_id, file_id)` with `file_id UNIQUE`.
 That `UNIQUE` is what makes "this upload is already attached elsewhere" a
