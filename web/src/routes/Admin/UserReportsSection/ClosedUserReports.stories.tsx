@@ -10,7 +10,8 @@ import { ClosedUserReports } from "./ClosedUserReports";
 
 // The closed cases in Server admin → Reports: one deactivated whose
 // account is still off (a row's chevron opens the reactivation), one
-// deactivated and reactivated since, and one dismissed.
+// deactivated and reactivated since, one deactivated whose owner deleted
+// the account afterwards, and one dismissed.
 
 const daysAgo = (days: number) =>
   timestampFromDate(new Date(Date.now() - days * 86_400_000));
@@ -46,6 +47,14 @@ const reports = [
     closedBy: person("Ada"),
     closedAt: daysAgo(14),
     filings: filings("Priya"),
+  }),
+  create(UserReportSchema, {
+    id: "r4",
+    subject: { ...person("Lena"), deactivated: true, deleted: true },
+    status: UserReportStatus.DEACTIVATED,
+    closedBy: person("Ada"),
+    closedAt: daysAgo(20),
+    filings: filings("Tomas"),
   }),
   create(UserReportSchema, {
     id: "r3",

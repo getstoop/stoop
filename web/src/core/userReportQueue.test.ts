@@ -89,7 +89,7 @@ describe("earlierReportLines", () => {
 describe("reactivationOffer", () => {
   it("offers reactivation while the account is still deactivated", () => {
     expect(
-      reactivationOffer(UserReportStatus.DEACTIVATED, true, "Dev"),
+      reactivationOffer(UserReportStatus.DEACTIVATED, true, false, "Dev"),
     ).toEqual({
       text: "Dev can't log in. Reactivating lets them back in; the report stays closed.",
       canReactivate: true,
@@ -98,13 +98,19 @@ describe("reactivationOffer", () => {
 
   it("says so once the account is back", () => {
     expect(
-      reactivationOffer(UserReportStatus.DEACTIVATED, false, "Dev"),
+      reactivationOffer(UserReportStatus.DEACTIVATED, false, false, "Dev"),
     ).toEqual({ text: "Reactivated since.", canReactivate: false });
+  });
+
+  it("offers nothing once the account was deleted", () => {
+    expect(
+      reactivationOffer(UserReportStatus.DEACTIVATED, true, true, "Dev"),
+    ).toEqual({ text: "This account was deleted.", canReactivate: false });
   });
 
   it("says nothing for a dismissed case", () => {
     expect(
-      reactivationOffer(UserReportStatus.DISMISSED, false, "Dev"),
+      reactivationOffer(UserReportStatus.DISMISSED, false, false, "Dev"),
     ).toBeNull();
   });
 });

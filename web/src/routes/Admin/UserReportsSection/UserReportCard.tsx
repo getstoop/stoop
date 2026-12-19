@@ -7,9 +7,9 @@ import type { UserReport } from "../../../gen/stoop/chat/v1/report_pb";
 
 // One open case about a person: who they are, who reported them and
 // why, what the same person was reported for in the last 90 days, and
-// what an admin can do. The owner's account can't be deactivated and a
-// deactivated one needs no second go (its badge says why), so each is
-// left only Dismiss.
+// what an admin can do. The owner's account can't be deactivated, a
+// deactivated one needs no second go (its badge says why) and a deleted
+// one is gone with no profile left to view, so each is left only Dismiss.
 export function UserReportCard({
   report,
   busy,
@@ -44,7 +44,11 @@ export function UserReportCard({
             ) : (
               subject?.admin && <span className="badge">admin</span>
             )}
-            {subject?.deactivated && <span className="badge">deactivated</span>}
+            {subject?.deleted ? (
+              <span className="badge">deleted</span>
+            ) : (
+              subject?.deactivated && <span className="badge">deactivated</span>
+            )}
           </strong>
           <span className="muted small">
             @{subject?.username}
@@ -57,7 +61,7 @@ export function UserReportCard({
             )}
           </span>
         </div>
-        {subject && (
+        {subject && !subject.deleted && (
           <ProfileLink
             spaceId=""
             userId={subject.id}
@@ -84,7 +88,9 @@ export function UserReportCard({
       )}
       <div className="report-card-actions">
         <span className="report-card-way muted small">
-          {subject?.owner && "The owner's account can't be deactivated."}
+          {subject?.deleted
+            ? "This account was deleted."
+            : subject?.owner && "The owner's account can't be deactivated."}
         </span>
         <button
           type="button"
@@ -94,7 +100,7 @@ export function UserReportCard({
         >
           Dismiss
         </button>
-        {!subject?.owner && !subject?.deactivated && (
+        {!subject?.owner && !subject?.deactivated && !subject?.deleted && (
           <button
             type="button"
             className="chip danger"

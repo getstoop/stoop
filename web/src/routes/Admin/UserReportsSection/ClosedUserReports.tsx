@@ -2,6 +2,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useMemo } from "react";
 import { Avatar } from "../../../components/Avatar";
 import { DataTable, type TableColumn } from "../../../components/DataTable";
+import { DeletedMark } from "../../../components/DeletedMark";
 import { ReportFilings } from "../../../components/ReportFilings";
 import { dateAndTime, shortDateTime } from "../../../core/dates";
 import { reactivationOffer } from "../../../core/userReportQueue";
@@ -44,7 +45,10 @@ export function ClosedUserReports({
               size="small"
             />
             <span>
-              <strong>{personName(report.subject)}</strong>
+              <strong>
+                {personName(report.subject)}
+                <DeletedMark deleted={report.subject?.deleted} />
+              </strong>
               <span className="dt-subline muted small">
                 @{report.subject?.username}
               </span>
@@ -71,7 +75,12 @@ export function ClosedUserReports({
         sortFn: "text",
         meta: { width: "20%" },
         cell: ({ row: { original: report } }) =>
-          personName(report.closedBy) || (
+          personName(report.closedBy) ? (
+            <>
+              {personName(report.closedBy)}
+              <DeletedMark deleted={report.closedBy?.deleted} />
+            </>
+          ) : (
             <span className="muted">Deleted account</span>
           ),
       },
@@ -110,6 +119,7 @@ export function ClosedUserReports({
           const offer = reactivationOffer(
             report.status,
             !!report.subject?.deactivated,
+            !!report.subject?.deleted,
             personName(report.subject),
           );
           return (
