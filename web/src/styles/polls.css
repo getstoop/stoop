@@ -173,6 +173,10 @@
   cursor: progress;
 }
 
+.poll-pick.read-only {
+  cursor: default;
+}
+
 .poll-mark {
   flex: none;
   width: 18px;

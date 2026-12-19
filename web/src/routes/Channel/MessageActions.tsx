@@ -13,6 +13,7 @@ export function MessageActions({
   message,
   link,
   mine,
+  readOnly = false,
   canDelete,
   canPin,
   onReply,
@@ -27,6 +28,8 @@ export function MessageActions({
   // The message's permalink, ready to copy.
   link: string;
   mine: boolean;
+  // The conversation takes no writes: no reacting, replying or editing.
+  readOnly?: boolean;
   canDelete: boolean;
   // Whoever manages the channel; never in a direct message.
   canPin: boolean;
@@ -51,15 +54,17 @@ export function MessageActions({
 
   return (
     <span className="message-actions" data-message={message.id}>
-      <button
-        type="button"
-        className="message-action"
-        onClick={(e) => onReact(e.currentTarget.getBoundingClientRect())}
-        title="Add reaction"
-        aria-label="Add reaction"
-      >
-        <ReactIcon />
-      </button>
+      {!readOnly && (
+        <button
+          type="button"
+          className="message-action"
+          onClick={(e) => onReact(e.currentTarget.getBoundingClientRect())}
+          title="Add reaction"
+          aria-label="Add reaction"
+        >
+          <ReactIcon />
+        </button>
+      )}
       <button
         type="button"
         className="message-action"
@@ -93,15 +98,17 @@ export function MessageActions({
           <ThreadIcon />
         </button>
       )}
-      <button
-        type="button"
-        className="message-action"
-        onClick={onReply}
-        title="Reply"
-        aria-label="Reply"
-      >
-        <ReplyIcon />
-      </button>
+      {!readOnly && (
+        <button
+          type="button"
+          className="message-action"
+          onClick={onReply}
+          title="Reply"
+          aria-label="Reply"
+        >
+          <ReplyIcon />
+        </button>
+      )}
       {onReport && (
         <button
           type="button"
@@ -113,7 +120,7 @@ export function MessageActions({
           <FlagIcon />
         </button>
       )}
-      {mine && (
+      {mine && !readOnly && (
         <button
           type="button"
           className="message-action"

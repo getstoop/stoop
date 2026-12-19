@@ -780,6 +780,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       queryClient.invalidateQueries({
         queryKey: ["user-profile", payload.value.userId],
       });
+      // A conversation's participants carry the deleted mark too, and a
+      // one-to-one with a deleted account turns read-only (ChannelView).
+      // Someone who shares no space with them hears of it on the next load.
+      queryClient.invalidateQueries({ queryKey: ["dms"] });
       // If it was us, the spaces list shrinks: SpaceLayout bounces home, and
       // a channel of it open inside Activity goes back to /activity
       // (ChannelView).

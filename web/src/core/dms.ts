@@ -72,6 +72,18 @@ export function dmMembers(dm: DirectMessage): Member[] {
   );
 }
 
+// The other person in a 1:1 DM when they deleted their account: the
+// conversation stays readable but takes no more messages. Undefined for a
+// group, my own notes, or someone still here.
+export function dmDeletedOther(
+  dm: DirectMessage | undefined,
+  meId: string | undefined,
+): MessageAuthor | undefined {
+  if (!dm || dmIsGroup(dm) || dmIsNotes(dm)) return undefined;
+  const other = dmOther(dm, meId);
+  return other?.deleted ? other : undefined;
+}
+
 export function personName(p: MessageAuthor | undefined): string {
   return p?.displayName || p?.username || "";
 }

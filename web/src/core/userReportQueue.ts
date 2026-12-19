@@ -58,13 +58,17 @@ export function earlierReportLines(counts: EarlierCounts): string[] {
 
 // The line in a closed case's opened row, and whether the account can
 // still be reactivated from there: only a deactivation through the
-// report, with the account still deactivated.
+// report, with the account still deactivated and not deleted since (a
+// deleted account never comes back).
 export function reactivationOffer(
   status: UserReportStatus,
   stillDeactivated: boolean,
+  deleted: boolean,
   name: string,
 ): { text: string; canReactivate: boolean } | null {
   if (status !== UserReportStatus.DEACTIVATED) return null;
+  if (deleted)
+    return { text: "This account was deleted.", canReactivate: false };
   return stillDeactivated
     ? {
         text: `${name} can't log in. Reactivating lets them back in; the report stays closed.`,

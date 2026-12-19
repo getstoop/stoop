@@ -17,6 +17,7 @@ export function PollOption({
   badge,
   pending,
   busy,
+  readOnly = false,
   myUserId,
   members,
   onVote,
@@ -30,6 +31,8 @@ export function PollOption({
   pending: boolean;
   // Some option was: no other press is taken meanwhile.
   busy: boolean;
+  // The conversation takes no writes: shown as a control, never sent.
+  readOnly?: boolean;
   myUserId: string | undefined;
   members: MentionMembers;
   onVote: (optionId: number) => void;
@@ -100,10 +103,10 @@ export function PollOption({
   const pick = {
     type: "button" as const,
     "aria-label": `${result.label}${passed ? ", passed" : ""}, ${count}${result.mine ? ", your vote" : ""}`,
-    "aria-disabled": busy || undefined,
-    className: "poll-option-top poll-pick",
+    "aria-disabled": busy || readOnly || undefined,
+    className: `poll-option-top poll-pick${readOnly ? " read-only" : ""}`,
     onClick: () => {
-      if (!busy) onVote(result.id);
+      if (!busy && !readOnly) onVote(result.id);
     },
   };
   const inside = (

@@ -21,13 +21,16 @@ const TIP_NAMES = 10;
 // only when below would run out of the message list. Clicking toggles the
 // viewer's own reaction (optimistically). A custom emoji's chip shows its
 // image and reads as :name:; one the server no longer has is left out
-// (core/customEmoji shownReactions).
+// (core/customEmoji shownReactions). In a conversation that takes no
+// writes (readOnly) the chips only show who reacted.
 export function ReactionBar({
   message,
   spaceId,
+  readOnly = false,
 }: {
   message: Message;
   spaceId: string;
+  readOnly?: boolean;
 }) {
   const { data: me } = useMe();
   const members = usePeople(spaceId, message.channelId);
@@ -82,8 +85,11 @@ export function ReactionBar({
               className={`reaction-chip${mine ? " mine" : ""}`}
               aria-label={`${label} ${reaction.userIds.length}, ${listNames(names)}`}
               aria-pressed={mine}
+              aria-disabled={readOnly || undefined}
               onClick={() =>
-                me && toggleReaction(message, reaction.emoji, me.id)
+                !readOnly &&
+                me &&
+                toggleReaction(message, reaction.emoji, me.id)
               }
             >
               <span className="reaction-emoji" aria-hidden="true">

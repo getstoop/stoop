@@ -119,6 +119,7 @@ export function MessageList({
   onReply,
   threadRoot,
   threadsAllowed = false,
+  readOnly = false,
 }: {
   spaceId: string;
   channelId: string;
@@ -160,6 +161,9 @@ export function MessageList({
   threadRoot?: Message;
   // Messages here may start a thread (never in an announcement channel).
   threadsAllowed?: boolean;
+  // Nothing here can be written to: a one-to-one conversation with someone
+  // who deleted their account. No reacting, replying, editing or voting.
+  readOnly?: boolean;
 }) {
   const threadRootId = threadRoot?.id;
   const view = useMemo(
@@ -755,6 +759,7 @@ export function MessageList({
       myUserId={me?.id}
       threadOpen={!threadRootId && openThread === message.id}
       canStartThread={threadsAllowed && !message.threadRootId}
+      readOnly={readOnly}
       withDay={!!threadRootId}
       rowIdPrefix={rowIdPrefix}
       onJumpTo={jumpTo}
@@ -945,7 +950,8 @@ export function MessageList({
                       )}
                       myUserId={me?.id}
                       members={membersById}
-                      canClose={may.close}
+                      canClose={may.close && !readOnly}
+                      readOnly={readOnly}
                       canDelete={may.delete}
                       canPin={may.pin}
                       rowIdPrefix={rowIdPrefix}

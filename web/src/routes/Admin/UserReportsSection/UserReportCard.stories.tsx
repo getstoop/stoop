@@ -20,8 +20,9 @@ import { UserReportCard } from "./UserReportCard";
 
 // An open case as a server admin sees it in Server admin → Reports: a
 // member reported twice with history, an admin, the owner (no Deactivate,
-// a line saying why), an account already deactivated, and one whose
-// reporter deleted their account. The actions do nothing here.
+// a line saying why), an account already deactivated, one its owner
+// deleted, and one whose reporter deleted their account. The actions do
+// nothing here.
 
 const hoursAgo = (hours: number) =>
   timestampFromDate(new Date(Date.now() - hours * 3_600_000));
@@ -144,6 +145,16 @@ export const Owner: Story = {
 export const AlreadyDeactivated: Story = {
   args: {
     report: report({ subject: subject({ deactivated: true }) }),
+  },
+};
+
+// The person deleted their own account; the case stays for an admin to
+// close.
+export const AccountDeleted: Story = {
+  args: {
+    report: report({
+      subject: subject({ deactivated: true, deleted: true }),
+    }),
   },
 };
 
