@@ -190,6 +190,7 @@ export function ChannelView() {
             onEdit={setEditingId}
             onReply={setReplyTo}
             threadsAllowed={!deletedOther && canStartThreads(space, channel)}
+            readOnly={!!deletedOther}
           />
           {deletedOther ? (
             <AccountDeletedClosed name={personName(deletedOther)} />

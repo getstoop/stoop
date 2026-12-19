@@ -296,6 +296,7 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
           onEdit={setEditingId}
           onReply={setReplyTo}
           threadRoot={rootMessage}
+          readOnly={!!deletedOther}
         />
       )}
     </SidePanelFrame>

@@ -1,4 +1,4 @@
-import { acceptDialog, expect, reload, say, seed, signIn, test } from "./lib";
+import { acceptDialog, expect, say, seed, signIn, test } from "./lib";
 
 // Deleting your own account (STOOP-222): what the page says, and what
 // everyone else sees afterwards. The rules themselves are
@@ -52,9 +52,9 @@ test("deleting your own account", async ({ browser }) => {
     "and they are no longer a member",
   ).toHaveCount(0);
 
-  // Their one-to-one conversation stays readable but takes no more
-  // messages, and says why.
-  await reload(C);
+  // Their one-to-one conversation, open all along, stays readable but
+  // takes no more messages, and says why. They shared a space, so it
+  // turns without a reload.
   await expect(
     C.locator(".posting-closed"),
     "the composer gives way to a closed bar",
@@ -62,9 +62,21 @@ test("deleting your own account", async ({ browser }) => {
     `${bName} deleted their account. You can still read this conversation.`,
   );
   await expect(C.locator(".composer")).toHaveCount(0);
+  const mine = C.locator(".message", {
+    has: C.locator(".message-content", { hasText: "still there?" }),
+  });
+  await expect(mine).toBeVisible();
+  // Nothing on a message offers a write: no reacting, replying or editing.
+  await mine.hover();
+  const actions = mine.locator(".message-actions");
   await expect(
-    C.locator(".message-content", { hasText: "still there?" }),
+    actions.getByRole("button", { name: "Copy link" }),
   ).toBeVisible();
+  for (const name of ["Add reaction", "Reply", "Edit"]) {
+    await expect(
+      actions.getByRole("button", { name, exact: true }),
+    ).toHaveCount(0);
+  }
 
   // A server admin can free the username: the one thing the row offers.
   // Deleted accounts are hidden until a filter finds them.

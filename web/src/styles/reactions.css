@@ -28,7 +28,11 @@
   color: var(--text);
 }
 
-.reaction-chip:hover {
+.reaction-chip[aria-disabled="true"] {
+  cursor: default;
+}
+
+.reaction-chip:not([aria-disabled="true"]):hover {
   border-color: var(--accent);
   color: var(--text);
 }
