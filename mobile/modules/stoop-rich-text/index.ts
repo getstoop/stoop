@@ -191,6 +191,9 @@ export type RichEditorMethods = {
   // The `count` characters before the caret replaced by a pill, then
   // `after`.
   insertMention(count: number, mention: MentionRef, after: string): Promise<void>;
+  // A pick from the emoji picker in place of what is selected (or at the
+  // caret): `text` as if typed, or with a mention its pill, then `after`.
+  replaceSelection(text: string, mention: MentionRef | null, after: string): Promise<void>;
   // The words `typed` at `location` made a pill, if they are still there.
   markMention(location: number, typed: string, mention: MentionRef): Promise<void>;
   // What the link dialog opens with, null where links can't go; and its

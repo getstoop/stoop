@@ -214,6 +214,14 @@ class MentionsTests {
   }
 
   @Test
+  fun putTakesTheSelectionsPlace() {
+    val built = text(listOf(paragraph(words("hi there now"))))
+    val caret = Mentions.put(built, 3, 8, party, "")
+    assertEquals(listOf(paragraph(words("hi "), mention(party), words(" now"))), Document.lines(built))
+    assertEquals("the caret after the pill", 3 + 12, caret)
+  }
+
+  @Test
   fun makeUnlinks() {
     val linked = text(listOf(paragraph(words("@ada", href = "https://x.org"))))
     Mentions.make(linked, 0, 4, ada)

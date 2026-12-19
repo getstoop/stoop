@@ -813,9 +813,11 @@ import a screen; the screens themselves live in `src/screens`, so
   (`emojiInsert.ts`, web's `RichEditor/emoji.ts`): a standard emoji
   as itself, a custom one as its pill, or as its `:name:` in code, a
   code block or a link's words; a space after it only at the end of a
-  line, and never in a code block. Over a selection it goes in before
-  it. The field has the keyboard back once the sheet has gone, picked
-  or not (a tap on the scrim, a swipe down, Android's back). It is
+  line (over a selection, where the selection ends), and never in a
+  code block. Over a selection it takes the selection's place, any pill
+  it cuts into whole (`replaceSelection`, both platforms). The field
+  has the keyboard back once the sheet has gone, picked or not (a tap
+  on the scrim, a swipe down, Android's back). It is
   there in the channel's, a thread's and an edit's card. There is no
   Add emoji: adding custom emoji is web's.
 - A draft of `/` and letters lists the commands offered over the card,

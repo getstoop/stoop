@@ -582,15 +582,16 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     val text = text ?: return
     val caret = selectionStart
     val from = max(Document.lineStart(text, caret), caret - max(0, count))
-    val span = MentionSpan(mention.mention)
-    edit {
-      val marks = Marks.typing(it, from)
-      it.replace(from, caret, span.words + after)
-      val end = from + span.words.length + after.length
-      Marks.set(it, from, end) { marks }
-      Mentions.make(it, from, from + span.words.length, mention.mention)
-      end
-    }
+    edit { Mentions.put(it, from, caret, mention.mention, after) }
+  }
+
+  // A pick from the emoji picker: what is selected (any pill it cuts
+  // into taken whole), or nothing at the caret, replaced by text as if
+  // typed there, or by a pill, then `after`.
+  fun replaceSelection(text: String, mention: EditorMentionRecord?, after: String) {
+    val editable = this.text ?: return
+    val (from, to) = Mentions.whole(editable, selectionStart, selectionEnd)
+    if (mention != null) edit { Mentions.put(it, from, to, mention.mention, after) } else putText(from, to, text)
   }
 
   // A handle typed in full that JS found has one owner: its words, at
@@ -688,9 +689,14 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     val editable = this.text ?: return
     val caret = selectionStart
     val from = max(Document.lineStart(editable, caret), caret - max(0, count))
+    putText(from, caret, text)
+  }
+
+  // [from, to) replaced by text, in the marks typing there would carry.
+  private fun putText(from: Int, to: Int, text: String) {
     edit {
       val marks = Marks.typing(it, from)
-      it.replace(from, caret, text)
+      it.replace(from, to, text)
       Marks.set(it, from, from + text.length) { marks }
       from + text.length
     }

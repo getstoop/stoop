@@ -135,6 +135,18 @@ enum Mentions {
     (text.string as NSString).substring(with: range).replacingOccurrences(of: emojiEdge, with: ":")
   }
 
+  // A pick: the characters in `range` replaced by the pill, then `after`
+  // (its space), all in `attributes`; the caret's place after them.
+  static func put(
+    _ text: NSMutableAttributedString, in range: NSRange, _ mention: EditorMention, after: String,
+    attributes: [NSAttributedString.Key: Any]
+  ) -> Int {
+    let shown = MentionBox(mention).shown as NSString
+    text.replaceCharacters(in: range, with: NSAttributedString(string: (shown as String) + after, attributes: attributes))
+    make(text, in: NSRange(location: range.location, length: shown.length), mention)
+    return range.location + shown.length + (after as NSString).length
+  }
+
   // The words at `range` made the pill: unlinked, one box.
   static func make(_ text: NSMutableAttributedString, in range: NSRange, _ mention: EditorMention) {
     Links.remove(text, in: range)

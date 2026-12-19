@@ -561,13 +561,29 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     let caret = selection.location
     let line = Document.line(string, at: caret)
     let from = max(line.location, caret - max(0, count))
-    let range = NSRange(location: from, length: caret - from)
-    let box = MentionBox(mention.mention)
+    putPill(NSRange(location: from, length: caret - from), mention.mention, after)
+  }
+
+  // A pick from the emoji picker: what is selected (any pill it cuts
+  // into taken whole), or nothing at the caret, replaced by text as if
+  // typed there, or by a pill, then `after`.
+  func replaceSelection(_ text: String, _ mention: EditorMentionRecord?, _ after: String) {
+    let range = Mentions.whole(storage, selection)
+    if let mention = mention {
+      putPill(range, mention.mention, after)
+    } else {
+      replace(range, with: text)
+    }
+  }
+
+  // A pill, then `after`, in place of `range`, formatted as typing there
+  // would be.
+  private func putPill(_ range: NSRange, _ mention: EditorMention, _ after: String) {
     edit {
-      let attrs = styler.typing(block: Blocks.at(storage, line: line), marks: Marks.typing(storage, at: from), href: nil)
-      storage.replaceCharacters(in: range, with: NSAttributedString(string: box.shown + after, attributes: attrs))
-      Mentions.make(storage, in: NSRange(location: from, length: (box.shown as NSString).length), mention.mention)
-      return from + (box.shown as NSString).length + (after as NSString).length
+      let attrs = styler.typing(
+        block: Blocks.at(storage, line: Document.line(string, at: range.location)),
+        marks: Marks.typing(storage, at: range.location), href: nil)
+      return Mentions.put(storage, in: range, mention, after: after, attributes: attrs)
     }
   }
 

@@ -49,8 +49,8 @@ export type RichFieldHandle = {
   // `after`.
   insertMention: (count: number, mention: MentionRef, after: string) => void;
   // An emoji from the picker (a standard one, or a custom one's token)
-  // put in at the caret by web's rules (emojiInsert), whether or not the
-  // field has the keyboard.
+  // put in at the caret, or in place of the selection, by web's rules
+  // (emojiInsert), whether or not the field has the keyboard.
   insertEmoji: (emoji: string) => void;
   // The words `typed` at `location` made a pill, if still there.
   markMention: (location: number, typed: string, mention: MentionRef) => void;
@@ -165,14 +165,15 @@ export default forwardRef<
   // The field in React Native's focus registry, so a tap on the timeline
   // or Keyboard.dismiss puts it away as it would a TextInput.
   const focusKey = useRef({}).current;
-  // The lines, the caret and its formats as last reported, for a pick
-  // from the emoji picker (made while the field has let the keyboard go).
-  // A draft loaded starts them again, the caret not yet reported.
-  const latest = useRef<{ revision: number; lines: EditorLine[]; caret: number | null; formats: Format[] } | null>(
+  // The lines, the selection's end (the caret, when nothing is
+  // selected) and the formats as last reported, for a pick from the emoji
+  // picker (made while the field has let the keyboard go). A draft loaded
+  // starts them again, the selection not yet reported.
+  const latest = useRef<{ revision: number; lines: EditorLine[]; end: number | null; formats: Format[] } | null>(
     null,
   );
   if (latest.current?.revision !== document.revision) {
-    latest.current = { revision: document.revision, lines: document.lines, caret: null, formats: [] };
+    latest.current = { revision: document.revision, lines: document.lines, end: null, formats: [] };
   }
   const held = latest.current;
   useEffect(() => registerField(focusKey, () => native.current?.blur()), [focusKey]);
@@ -186,10 +187,12 @@ export default forwardRef<
       format: (format) => void native.current?.format(format),
       insertMention: (count, mention, after) => void native.current?.insertMention(count, mention, after),
       insertEmoji: (emoji) => {
-        const { lines, caret, formats } = held;
-        const insert = emojiInsert(emoji, formats, caret === null || caretAtLineEnd(lines, caret));
-        if ("mention" in insert) void native.current?.insertMention(0, insert.mention, insert.after);
-        else void native.current?.replaceBeforeCaret(0, insert.text);
+        const { lines, end, formats } = held;
+        // A space follows at a line's end, which over a selection is
+        // where the selection ends, as web reads it.
+        const insert = emojiInsert(emoji, formats, end === null || caretAtLineEnd(lines, end));
+        if ("mention" in insert) void native.current?.replaceSelection("", insert.mention, insert.after);
+        else void native.current?.replaceSelection(insert.text, null, "");
       },
       markMention: (location, typed, mention) => void native.current?.markMention(location, typed, mention),
       linkDraft: async () => (await native.current?.linkDraft()) ?? null,
@@ -205,7 +208,7 @@ export default forwardRef<
 
   if (!richEditor) return null;
   const caret = (event: EditorSelection) => {
-    held.caret = event.selection.start;
+    held.end = event.selection.end;
     held.formats = event.formats as Format[];
     onCaret(event.selection.start === event.selection.end ? event.before : null, event.formats as Format[]);
   };

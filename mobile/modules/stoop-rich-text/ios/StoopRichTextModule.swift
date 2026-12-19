@@ -91,6 +91,9 @@ public class StoopRichTextModule: Module {
       AsyncFunction("insertMention") { (view: RichEditorView, count: Int, mention: EditorMentionRecord, after: String) in
         view.insertMention(count, mention, after)
       }.runOnQueue(.main)
+      AsyncFunction("replaceSelection") { (view: RichEditorView, text: String, mention: EditorMentionRecord?, after: String) in
+        view.replaceSelection(text, mention, after)
+      }.runOnQueue(.main)
       AsyncFunction("markMention") { (view: RichEditorView, location: Int, typed: String, mention: EditorMentionRecord) in
         view.markMention(location, typed, mention)
       }.runOnQueue(.main)

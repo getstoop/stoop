@@ -1,5 +1,6 @@
 package org.getstoop.richtext
 
+import android.text.Editable
 import android.text.Spannable
 import android.text.Spanned
 
@@ -78,6 +79,19 @@ internal object Mentions {
       val to = text.getSpanEnd(span)
       if (to <= from || text.subSequence(from, to).toString() != span.words) text.removeSpan(span)
     }
+  }
+
+  // A pick: [start, end) replaced by the pill, then `after` (its space),
+  // all in the marks typing there would carry; the caret's place after
+  // them.
+  fun put(text: Editable, start: Int, end: Int, mention: EditorMention, after: String): Int {
+    val marks = Marks.typing(text, start)
+    val words = MentionSpan(mention).words
+    text.replace(start, end, words + after)
+    val stop = start + words.length + after.length
+    Marks.set(text, start, stop) { marks }
+    make(text, start, start + words.length, mention)
+    return stop
   }
 
   // The words at [start, end) made the pill: unlinked, one span.

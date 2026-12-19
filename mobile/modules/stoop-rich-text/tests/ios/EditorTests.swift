@@ -171,6 +171,14 @@ final class MentionsTests: XCTestCase {
     XCTAssertEqual(Document.lines(built), [paragraph(EditorRun(text: "hi @aa "), EditorRun(mention: ada))])
   }
 
+  func testPutTakesTheSelectionsPlace() {
+    let words = text([paragraph(EditorRun(text: "hi there now"))])
+    let attrs = words.attributes(at: 0, effectiveRange: nil)
+    let caret = Mentions.put(words, in: range(3, 5), party, after: "", attributes: attrs)
+    XCTAssertEqual(Document.lines(words), [paragraph(EditorRun(text: "hi "), EditorRun(mention: party), EditorRun(text: " now"))])
+    XCTAssertEqual(caret, 3 + 12, "the caret after the pill")
+  }
+
   func testMakeUnlinks() {
     let words = text([paragraph(EditorRun(text: "@ada", href: "https://x.org"))])
     Mentions.make(words, in: range(0, 4), ada)
