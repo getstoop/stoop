@@ -154,6 +154,16 @@ func (s *Service) AddChannelMembers(ctx context.Context, req *connect.Request[ch
 				errors.New("only members of the space can be added"))
 		}
 	}
+	users, err := s.usersByID(ctx, req.Msg.UserIds)
+	if err != nil {
+		return nil, fmt.Errorf("look up people: %w", err)
+	}
+	for _, user := range users {
+		if user.Deactivated {
+			return nil, apierr.Field(connect.CodeFailedPrecondition, "user_ids",
+				errors.New("a deactivated account can't be added to a channel"))
+		}
+	}
 	if _, err := s.addMembers(ctx, channel, req.Msg.UserIds, authctx.UserID(ctx)); err != nil {
 		return nil, err
 	}
