@@ -208,7 +208,6 @@ type ListAllSpaceMemberIDsRow struct {
 	UserID  string
 }
 
-// ListSpaceMembers is the owner, the admins, the members, then the bots.
 // ListAllSpaceMemberIDs is every membership on the server, for the
 // server admin's member counts.
 func (q *Queries) ListAllSpaceMemberIDs(ctx context.Context) ([]ListAllSpaceMemberIDsRow, error) {
@@ -361,6 +360,7 @@ WHERE space_id = $1
 ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'member' THEN 2 ELSE 3 END, joined_at
 `
 
+// ListSpaceMembers is the owner, the admins, the members, then the bots.
 func (q *Queries) ListSpaceMembers(ctx context.Context, spaceID string) ([]SpaceMember, error) {
 	rows, err := q.db.Query(ctx, listSpaceMembers, spaceID)
 	if err != nil {
