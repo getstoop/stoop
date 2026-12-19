@@ -20,3 +20,11 @@
   border: none;
   min-width: 0;
 }
+
+/* The settings and their Save, apart from the test send below them: they
+   wait for a recent sign-in (ConfirmBanner) and it doesn't. */
+.email-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
