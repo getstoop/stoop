@@ -3501,7 +3501,9 @@ conversation and all its messages; it does not bring the alerts back.
 the other person deletes their account, `writableChannel` refuses
 everything it gates for the person left (send, a reply in a thread
 included, edit, react, a poll, a reminder) with `FailedPrecondition`: nobody is left to read it. What was
-said stays readable, and each person still deletes their own messages. A group is unaffected, since the others still read it. A
+said stays readable, and each person still deletes their own messages.
+No new conversation is opened with a deleted account either:
+`OpenDirectMessage` answers as for an unknown id (`dmTargets`). A group is unaffected, since the others still read it. A
 deleted person's own notes are deleted with the account
 ([identity.md](identity.md#deleting-your-account)).
 

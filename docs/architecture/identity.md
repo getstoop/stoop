@@ -107,7 +107,9 @@ from a leave (voice drops them too). Unless the account had already
 been marked deleted, it stays usable, and deleting it again finishes
 the rest.
 The person's own notes are deleted last in the departure, with the
-messages in them; the files those carried are collected by the sweep
+messages in them, and like the spaces left they are not brought back:
+when the account's own write then fails (a lost race for the last
+admin, a database error), the account stays usable without its notes; the files those carried are collected by the sweep
 ([files.md](files.md#the-sweep)), as a deleted channel's are. Other
 conversations are left as they are, and a one-to-one conversation with
 the deleted account becomes read-only for the person left in it

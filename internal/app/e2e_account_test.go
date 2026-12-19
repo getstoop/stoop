@@ -118,6 +118,9 @@ func TestE2EDeleteAccount(t *testing.T) {
 	h.rpc(bea, chatService+"SendMessage", map[string]any{"channelId": pair, "content": "in a thread?", "threadRootId": fromAda}).expect(t, "failed_precondition", "read-only")
 	h.rpc(bea, chatService+"ToggleReaction", map[string]any{"messageId": fromAda, "emoji": "👍"}).expect(t, "failed_precondition", "read-only")
 	h.send(bea, group, "still here").expect(t, "ok")
+	// Nobody opens a conversation with a deleted account, an admin
+	// included, who could otherwise reach anyone.
+	h.rpc(casey, chatService+"OpenDirectMessage", map[string]any{"userIds": []string{adaID}}).expect(t, "not_found", "user not found")
 
 	// Handed on: the shared space to its admin, the other to the longest-
 	// serving instance admin, who is joined to it. ada is in neither.
