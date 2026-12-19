@@ -11,6 +11,7 @@ export default function SettingRow({
   value = "",
   count = 0,
   divided,
+  danger,
   testID,
   onPress,
 }: {
@@ -20,6 +21,8 @@ export default function SettingRow({
   count?: number;
   // A line above it, for any row but a group's first.
   divided?: boolean;
+  // The label in the danger colour, for a row that ends something.
+  danger?: boolean;
   testID?: string;
   onPress?: () => void;
 }) {
@@ -29,7 +32,7 @@ export default function SettingRow({
   const read = shown ? `${label}, ${shown}` : label;
   const content = (
     <>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, danger && styles.danger]}>{label}</Text>
       {value !== "" && <Text style={styles.value}>{value}</Text>}
       {count > 0 && (
         <View style={styles.badge}>
@@ -80,6 +83,9 @@ function makeStyles(theme: Theme) {
       flex: 1,
       color: theme.text,
       fontSize: tokens.textBody,
+    },
+    danger: {
+      color: theme.danger,
     },
     value: {
       color: theme.textMuted,

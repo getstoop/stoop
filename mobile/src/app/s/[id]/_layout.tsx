@@ -106,6 +106,7 @@ function ServerStack({ server }: { server: SavedServer }) {
           {/* Add a space is one too, over the Spaces tab, with its own Cancel. */}
           <Stack.Screen name="add-space" options={{ headerShown: false, presentation: "modal" }} />
           <Stack.Screen name="edit-profile" options={{ title: "Edit profile" }} />
+          <Stack.Screen name="delete-account" options={{ title: "Delete account" }} />
         </Stack>
       </ActivityProvider>
     </CurrentServer>
