@@ -1601,9 +1601,12 @@ cases are web's alone.
   rest stay. A group with a deleted or deactivated account in it is
   unchanged, though a deactivated person is not offered as a mention
   there (`api/conversationMembers.ts`). Deactivating or reactivating
-  someone sends `memberUpdated` (with no space to their conversation
-  partners), on which the open conversation loads its header again, so
-  it turns read-only and back live in place.
+  someone sends `memberUpdated` to each of their spaces (space ID set)
+  and to their own devices (space ID empty); a conversation partner who
+  shares no space with them gets it with an empty space ID too. An open
+  conversation loads its header again on any `memberUpdated` naming one
+  of its people, whatever the space ID (`conversationPeople.ts`), so it
+  turns read-only and back live in place, threads included.
 - A root with replies has a line under it, as the server summarises the
   thread (`message.thread`; nothing is counted on the phone): the two
   who replied last, "N replies" in the accent, an "N new" badge while
