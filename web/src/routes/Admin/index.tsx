@@ -6,6 +6,7 @@ import {
   useMyPermissions,
 } from "../../api/queries";
 import { useOpenUserReports } from "../../api/userReports";
+import { ConfirmBanner } from "../../components/ConfirmBanner";
 import { MenuButton } from "../../components/MenuButton";
 import { SettingsFrame } from "../../components/SettingsFrame";
 import { badgeCount } from "../../core/unreads";
@@ -152,6 +153,11 @@ export function AdminPage() {
         // this back to loading and round again (useLoadedInstanceStatus).
         (status || statusFailed ? (
           <>
+            <ConfirmBanner
+              title="Confirm it's you to change roles or reset passwords."
+              body="You'll be asked to log in again first. Everything else here works as usual."
+              next="/admin?tab=accounts"
+            />
             <PersonalTokensSetting />
             <RequireEmailSetting />
             <UsersSection meId={me.id} />
@@ -164,12 +170,26 @@ export function AdminPage() {
       {active === "hosting" && <ReachabilitySection />}
       {active === "login" && (
         <>
+          <ConfirmBanner
+            title="Confirm it's you to change login settings."
+            body="You'll be asked to log in again before changing these settings."
+            next="/admin?tab=login"
+          />
           <PasswordSignInSection />
           <SessionLifetimeSetting />
           <LoginProvidersSection />
         </>
       )}
-      {active === "email" && <EmailSection />}
+      {active === "email" && (
+        <>
+          <ConfirmBanner
+            title="Confirm it's you to change email settings."
+            body="You'll be asked to log in again before changing these settings."
+            next="/admin?tab=email"
+          />
+          <EmailSection />
+        </>
+      )}
       {active === "integrations" &&
         (bot ? <BotPage botId={bot} /> : <IntegrationsSection />)}
       {active === "previews" && <LinkPreviewSetting />}

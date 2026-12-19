@@ -15,6 +15,9 @@ export type MenuItem = {
   title?: string;
   // Shown, greyed, and inert: an item that says why it can't be picked.
   disabled?: boolean;
+  // A short word at the end of the row, for why it can't be picked yet
+  // ("Confirm first").
+  hint?: string;
 };
 
 const MIN_WIDTH = 180;
@@ -149,7 +152,13 @@ export function DotsMenu({
               key={item.label}
               type="button"
               role="menuitem"
-              className={item.danger ? "option danger" : "option"}
+              className={[
+                "option",
+                item.danger && "danger",
+                item.hint && "with-hint",
+              ]
+                .filter(Boolean)
+                .join(" ")}
               title={item.title}
               aria-disabled={item.disabled || undefined}
               onClick={async () => {
@@ -163,7 +172,21 @@ export function DotsMenu({
                 else setDoneLabel(item.label);
               }}
             >
-              {doneLabel === item.label ? item.done : item.label}
+              {item.hint ? (
+                <>
+                  {/* Its own box, so a clipped label keeps its dots. */}
+                  <span className="dots-menu-label">
+                    {doneLabel === item.label ? item.done : item.label}
+                  </span>
+                  {/* Read as "Make admin, Confirm first". */}
+                  <span className="visually-hidden">, </span>
+                  <span className="dots-menu-hint">{item.hint}</span>
+                </>
+              ) : doneLabel === item.label ? (
+                item.done
+              ) : (
+                item.label
+              )}
             </button>
           ))}
         </div>

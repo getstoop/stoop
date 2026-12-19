@@ -25,6 +25,7 @@ import {
   refreshInstanceStatus as refreshStatus,
 } from "./instanceStatus";
 import { serverOrigin } from "./origin";
+import { clockOffset } from "./serverClock";
 
 // Server-state hooks. Query keys are the vocabulary the WS client uses to
 // apply realtime events, so keep them in sync with src/api/ws.ts.
@@ -356,11 +357,34 @@ export function usePersonalTokens() {
 }
 
 // Where the signed-in person is signed in (Profile → Security).
+// The sessions, with the server's clock against this browser's as it was
+// when they were read (serverClock.ts): the two hooks below share the one
+// call and cache entry.
+const sessionsQuery = {
+  queryKey: ["sessions"],
+  queryFn: async () => {
+    let offset = 0;
+    const { sessions } = await authClient.listSessions(
+      {},
+      {
+        onHeader: (headers) =>
+          (offset = clockOffset(headers.get("date"), Date.now())),
+      },
+    );
+    return { sessions, offset };
+  },
+};
+
 export function useSessions() {
-  return useQuery({
-    queryKey: ["sessions"],
-    queryFn: async () => (await authClient.listSessions({})).sessions,
-  });
+  return useQuery({ ...sessionsQuery, select: (data) => data.sessions });
+}
+
+// How far the server's clock is ahead of this browser's; 0 until the
+// sessions have loaded.
+export function useServerClockOffset(): number {
+  return (
+    useQuery({ ...sessionsQuery, select: (data) => data.offset }).data ?? 0
+  );
 }
 
 // A space's webhooks (any member), or every webhook on the server when

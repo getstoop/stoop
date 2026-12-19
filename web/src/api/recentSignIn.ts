@@ -1,7 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useEffect, useState } from "react";
 import type { Session } from "../gen/stoop/auth/v1/auth_pb";
-import { useSessions } from "./queries";
+import { useServerClockOffset, useSessions } from "./queries";
 
 // How long a sign-in counts as recent: the server's recentSignIn
 // (internal/auth/reauth.go). The changes that could keep an account after
@@ -35,18 +35,20 @@ export function useWaitingToConfirm(): boolean {
 // the window closes.
 export function useRecentSignIn(): boolean | undefined {
   const { data: sessions } = useSessions();
+  // The window is in the server's time; this browser's clock may be off.
+  const offset = useServerClockOffset();
   const until = recentSignInEnds(sessions?.find((s) => s.current));
   // Read from the clock on every render, so the first render after the
   // sessions land already says so. A timer marks the window closed when
   // it ends, which holds even if it fires a little early.
   const [closedFor, setClosedFor] = useState<number | null>(null);
   useEffect(() => {
-    const left = until - Date.now();
+    const left = until - (Date.now() + offset);
     if (left <= 0) return;
     const timer = setTimeout(() => setClosedFor(until), left);
     return () => clearTimeout(timer);
-  }, [until]);
-  return recentSignIn(!!sessions, until, closedFor, Date.now());
+  }, [until, offset]);
+  return recentSignIn(!!sessions, until, closedFor, Date.now() + offset);
 }
 
 // The hook's answer: undefined while the sessions load; otherwise whether

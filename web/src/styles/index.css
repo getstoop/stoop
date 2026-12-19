@@ -15,6 +15,7 @@
 @import "./controls.css";
 @import "./fields.css";
 @import "./surfaces.css";
+@import "./confirm-banner.css";
 @import "./date-time-field.css";
 @import "./text-tabs.css";
 @import "./login.css";

@@ -54,3 +54,100 @@ test("confirming it's you before account changes", async ({ browser }) => {
   ).toBeVisible();
   await expect(other).not.toHaveURL(/\/login/);
 });
+
+// Server admin's tabs say so before anything is started, rather than
+// refusing a form once it's filled in: what needs a recent sign-in is
+// greyed under the banner, the rest of the tab carries on, and confirming
+// comes back to the same tab.
+test("server admin asks to confirm it's you up front", async ({ browser }) => {
+  const { suffix, tokens, password } = await seed();
+  await ageSessions();
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, tokens.ada, "/admin?tab=integrations");
+
+  const banner = admin.locator(".confirm-banner");
+  await expect(banner, "an old sign-in is asked to confirm").toContainText(
+    "Confirm it's you to add bots, tokens or webhooks.",
+  );
+  await expect(
+    admin.getByRole("button", { name: "New bot" }),
+    "a new bot waits for it",
+  ).toBeDisabled();
+  await expect(
+    admin.locator("#webhooks-outgoing"),
+    "the switches don't",
+  ).toBeEnabled();
+
+  await admin.locator('.settings-tab[data-tab="login"]').click();
+  await expect(banner).toContainText(
+    "Confirm it's you to change login settings.",
+  );
+  await expect(
+    admin.locator(".providers-form"),
+    "login providers wait, dimmed",
+  ).toHaveCSS("opacity", "0.5");
+  await expect(
+    admin.locator("[data-add-provider]"),
+    "and adding one waits for it",
+  ).toBeDisabled();
+  await expect(
+    admin.locator("select#password-sign-in"),
+    "password sign-in doesn't wait",
+  ).toBeEnabled();
+
+  await admin.locator('.settings-tab[data-tab="email"]').click();
+  await expect(banner).toContainText(
+    "Confirm it's you to change email settings.",
+  );
+  const mail = admin.locator(".email-settings");
+  await expect(mail, "the mail settings wait, dimmed").toHaveCSS(
+    "opacity",
+    "0.5",
+  );
+  await expect(
+    mail.getByRole("button", { name: "Save" }),
+    "Save with them",
+  ).toBeDisabled();
+
+  await admin.locator('.settings-tab[data-tab="accounts"]').click();
+  await expect(banner).toContainText(
+    "Confirm it's you to change roles or reset passwords.",
+  );
+  const bea = `bea${suffix}`;
+  await admin
+    .locator(".dt-row", { hasText: `@${bea}` })
+    .locator(`button[aria-label="Actions for @${bea}"]`)
+    .click();
+  const menu = admin.locator(".dots-menu");
+  const makeAdmin = menu.getByRole("menuitem", { name: /Make admin/ });
+  await expect(makeAdmin, "a role change waits for it").toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(makeAdmin, "and says so").toContainText("Confirm first");
+  await expect(
+    menu.getByRole("menuitem", { name: /Reset password/ }),
+  ).toHaveAttribute("aria-disabled", "true");
+  await expect(
+    menu.getByRole("menuitem", { name: "Change username" }),
+    "the rest of the menu doesn't",
+  ).not.toHaveAttribute("aria-disabled", "true");
+  await admin.keyboard.press("Escape");
+
+  await banner.getByRole("button", { name: "Confirm it's you" }).click();
+  await expect(admin).toHaveURL(/\/confirm\?next=/);
+  await admin.locator('input[autocomplete="current-password"]').fill(password);
+  await admin.getByRole("button", { name: "Confirm" }).click();
+  await expect(admin, "back on the same tab").toHaveURL(
+    /\/admin\?tab=accounts$/,
+  );
+  await expect(banner, "with a recent sign-in").toHaveCount(0);
+  await admin
+    .locator(".dt-row", { hasText: `@${bea}` })
+    .locator(`button[aria-label="Actions for @${bea}"]`)
+    .click();
+  await expect(
+    menu.getByRole("menuitem", { name: "Make admin" }),
+    "and the role change is open",
+  ).not.toHaveAttribute("aria-disabled", "true");
+});

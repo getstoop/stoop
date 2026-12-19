@@ -432,6 +432,12 @@ interceptor refuses an old session before the handler runs. Every such
 refusal, from either place, carries a `Stoop-Confirm: required` header;
 the web app's client catches it on any call and offers "Confirm it's
 you", coming back to the same page (`web/src/api/askToConfirm.ts`).
+That is the fallback, for a window that closes part-way through a form.
+The web app asks first: a settings tab with any of these on it, in
+Profile → Security and in Server admin (Login, Email, Accounts,
+Integrations and a bot's page), opens on a banner while the session is
+too old (`web/src/components/ConfirmBanner.tsx`) and greys only the
+controls that would start one, so nothing is typed before the refusal.
 Resetting your own password from Server admin was already refused: that
 is the profile's job.
 

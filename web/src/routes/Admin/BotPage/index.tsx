@@ -4,6 +4,7 @@ import { integrationsClient } from "../../../api/clients";
 import { errorText } from "../../../api/errors";
 import { botState } from "../../../api/integrations";
 import { useAllSpaces, useBots, useWebhooks } from "../../../api/queries";
+import { ConfirmBanner } from "../../../components/ConfirmBanner";
 import { EditBotModal } from "../../../components/Integrations/EditBotModal";
 import { NewBotTokenModal } from "../../../components/Integrations/NewBotTokenModal";
 import {
@@ -85,6 +86,14 @@ export function BotPage({ botId }: { botId: string }) {
         onAddToSpace={() => setAdding(true)}
         onDeactivate={deactivate}
       />
+      {/* A deactivated bot offers nothing to confirm for. */}
+      {live && (
+        <ConfirmBanner
+          title="Confirm it's you to add bots, tokens or webhooks."
+          body="You'll be asked to log in again first. Everything else here works as usual."
+          next={`/admin?tab=integrations&bot=${bot.id}`}
+        />
+      )}
       {bot.spaceIds.length === 0 && (
         <p className="muted">
           {name} isn't in any space yet. Add it to one to give it a token.

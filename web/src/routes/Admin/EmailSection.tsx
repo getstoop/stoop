@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { useWaitingToConfirm } from "../../api/recentSignIn";
 import { SmtpFields } from "../../components/EmailForm/SmtpFields";
 import { TestEmailRow } from "../../components/EmailForm/TestEmailRow";
 import { useEmailDraft } from "../../components/EmailForm/useEmailDraft";
@@ -6,8 +7,11 @@ import { SettingRow } from "../../components/SettingRow";
 import { Switch } from "../../components/Switch";
 
 // The SMTP server Stoop sends mail through. The fields are shared with
-// the setup wizard's Email step.
+// the setup wizard's Email step. Saving them needs a recent sign-in, so
+// while the tab's banner asks for one they wait (ConfirmBanner); a test
+// send doesn't, and stays open.
 export function EmailSection() {
+  const waiting = useWaitingToConfirm();
   const draft = useEmailDraft();
   const { data, isLoading, loadError, fields, set, form, dirty, busy, save } =
     draft;
@@ -42,39 +46,41 @@ export function EmailSection() {
           noValidate
         >
           <fieldset className="email-fieldset" disabled={busy}>
-            {savedHost === "" && (
-              <p className="hint">
-                Nothing in Stoop sends email until a host is saved here.
-              </p>
-            )}
-            <SettingRow
-              id="email-enabled"
-              title="Send email"
-              description="Off keeps the settings and sends nothing."
-            >
-              <Switch
+            <div className="email-settings needs-confirm" inert={waiting}>
+              {savedHost === "" && (
+                <p className="hint">
+                  Nothing in Stoop sends email until a host is saved here.
+                </p>
+              )}
+              <SettingRow
                 id="email-enabled"
-                checked={fields.enabled}
-                onChange={(e) => set("enabled", e.target.checked)}
-              />
-            </SettingRow>
-
-            <SmtpFields draft={draft} />
-
-            {form.formError && (
-              <p className="error" role="alert">
-                {form.formError}
-              </p>
-            )}
-            <div className="setting-actions">
-              <button
-                type="submit"
-                className="primary"
-                disabled={busy || !dirty}
+                title="Send email"
+                description="Off keeps the settings and sends nothing."
               >
-                Save
-              </button>
-              {saved && !dirty && <span className="hint">Saved.</span>}
+                <Switch
+                  id="email-enabled"
+                  checked={fields.enabled}
+                  onChange={(event) => set("enabled", event.target.checked)}
+                />
+              </SettingRow>
+
+              <SmtpFields draft={draft} />
+
+              {form.formError && (
+                <p className="error" role="alert">
+                  {form.formError}
+                </p>
+              )}
+              <div className="setting-actions">
+                <button
+                  type="submit"
+                  className="primary"
+                  disabled={busy || !dirty || waiting}
+                >
+                  Save
+                </button>
+                {saved && !dirty && <span className="hint">Saved.</span>}
+              </div>
             </div>
 
             <TestEmailRow draft={draft} />
