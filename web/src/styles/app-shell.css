@@ -1,6 +1,12 @@
 /* ---- App shell: the space rail and its pills. ---- */
 
 .app-shell {
+  /* The containing block for everything absolutely positioned inside
+     that has no positioned ancestor of its own (a visually hidden
+     label in a scrolled settings table, say). Without it that box is
+     placed against the window and escapes the clip below, and the
+     document scrolls the whole app up past it. */
+  position: relative;
   display: flex;
   height: 100%;
   /* Nothing sliding in (the side panel) may widen the page: a moment's
