@@ -1,7 +1,8 @@
 import { InstanceRole } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import type { Bot } from "@stoop/gen/stoop/integrations/v1/bot_pb";
-import { useEffect, useRef, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text } from "react-native";
+import { Stack, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, BackHandler, ScrollView, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { botsGoing, loadBots } from "../../api/bots";
 import { deleteAccount } from "../../api/deleteAccount";
@@ -21,7 +22,8 @@ import { confirmDelete } from "./confirmDelete";
 // (or has failed), so a fast press can't skip it. A sign-in too old for
 // the server asks to sign in again, as the email step does; any other
 // refusal (the owner, the last admin) is said in the server's words.
-// Once deleted, the server comes off this phone as a sign-out takes it
+// While the delete is out the screen can't be left. Once deleted, the
+// server comes off this phone as a sign-out takes it
 // (useLeaveServer), drafts and all, and the route's guard leaves for the
 // next server or the start.
 
@@ -65,7 +67,8 @@ export default function DeleteAccount({ server }: { server: SavedServer }) {
     setBusy(true);
     setLine(null);
     const outcome = await deleteAccount(server);
-    if (!alive.current) return;
+    // A deleted account's server comes off this phone even if the screen
+    // has gone meanwhile: its session, push keys and drafts are dead.
     if (outcome.state === "done") {
       try {
         await leave(server);
@@ -76,9 +79,21 @@ export default function DeleteAccount({ server }: { server: SavedServer }) {
       }
       return;
     }
+    if (!alive.current) return;
     setBusy(false);
     setLine(outcome.state === "failed" ? { kind: "error", text: outcome.message } : { kind: outcome.state });
   };
+
+  // No leaving while the delete is out: no back button, no swipe, and
+  // Android's back does nothing, so the answer lands on this screen.
+  const latestBusy = useRef(busy);
+  latestBusy.current = busy;
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => latestBusy.current);
+      return () => sub.remove();
+    }, []),
+  );
 
   const signInFirst = line?.kind === "confirm" || line?.kind === "ended";
 
@@ -88,6 +103,7 @@ export default function DeleteAccount({ server }: { server: SavedServer }) {
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 16 }]}
       testID="delete-account-screen"
     >
+      <Stack.Screen options={{ gestureEnabled: !busy, headerBackVisible: !busy }} />
       <Text style={styles.about}>
         Your messages stay where they were, under your username with a “(deleted)” mark. Your profile, avatar, bio and
         pronouns go, every device is logged out, and your tokens stop working. Spaces you own pass to their
