@@ -4033,7 +4033,8 @@ which reads the Connect code, with its words kept once in
   beside it (`core/channelHeader.ts`) and the channel screen's state over
   both (`core/channelScreen.ts`), and the terms of use with their
   version and who is asked to accept them (`core/terms.ts`), and the
-publisher's contact page (`core/contact.ts`). Its tests
+publisher's contact page (`core/contact.ts`), and when a sign-in stops
+  counting as recent (`core/recentSignIn.ts`). Its tests
   run with web's (`make test`).
 
 Both mappings are in `tsconfig.json`; Metro reads them too, and
