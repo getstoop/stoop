@@ -147,6 +147,21 @@ class LinksTests {
   }
 
   @Test
+  fun pickingKeepsALinkSelectedFromItsEdge() {
+    assertEquals("from its first character", "https://x.org", Links.picking(built, 4, 7))
+    assertEquals("all of it", "https://x.org", Links.picking(built, 4, 12))
+    assertNull("a caret at its edge types outside", Links.picking(built, 4, 4))
+    assertEquals("https://x.org", Links.picking(built, 6, 6))
+    assertNull("running into it", Links.picking(built, 2, 6))
+    // What goes in at the link's start, which its span leaves out, joins
+    // it as one link.
+    val picked = text(listOf(paragraph(words("see "), words("the docs", href = "https://x.org"))))
+    picked.replace(4, 7, "\uD83D\uDE00")
+    Links.extend(picked, 4, 6, "https://x.org")
+    assertEquals(listOf(paragraph(words("see "), words("\uD83D\uDE00 docs", href = "https://x.org"))), Document.lines(picked))
+  }
+
+  @Test
   fun draftAndSet() {
     assertEquals(Links.Draft(4..11, "the docs", "https://x.org", true), Links.draft(built, 6, 6))
     assertEquals(Links.Draft(13..15, "now", "", false), Links.draft(built, 13, 16))
@@ -211,6 +226,14 @@ class MentionsTests {
     built.delete(5, 6)
     Mentions.dropBroken(built, 0, built.length)
     assertEquals(listOf(paragraph(words("hi @aa "), mention(ada))), Document.lines(built))
+  }
+
+  @Test
+  fun putTakesTheSelectionsPlace() {
+    val built = text(listOf(paragraph(words("hi there now"))))
+    val caret = Mentions.put(built, 3, 8, party, "")
+    assertEquals(listOf(paragraph(words("hi "), mention(party), words(" now"))), Document.lines(built))
+    assertEquals("the caret after the pill", 3 + 12, caret)
   }
 
   @Test
@@ -311,6 +334,18 @@ class BlocksTests {
     val stray = Blocks.holderFix(built)!!
     built.delete(stray, stray + 1)
     assertEquals(listOf(EditorLine("bullet", 0, runs = listOf(words("a"))), EditorLine("bullet", 1, runs = listOf(words("s")))), Document.lines(built))
+  }
+
+  // A pick into an empty one-line list (RichEditorView.edit settles
+  // before the holder comes out).
+  @Test
+  fun wordsPutInAfterALoneHolderKeepItsBlock() {
+    val built = text(listOf(EditorLine("bullet")))
+    built.insert(1, "\uD83D\uDE00")
+    Document.settle(built, 0, built.length)
+    val stray = Blocks.holderFix(built)!!
+    built.delete(stray, stray + 1)
+    assertEquals(listOf(EditorLine("bullet", runs = listOf(words("\uD83D\uDE00")))), Document.lines(built))
   }
 
   @Test

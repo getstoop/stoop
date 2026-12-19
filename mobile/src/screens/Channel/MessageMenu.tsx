@@ -336,6 +336,7 @@ export default function MessageMenu({
           <EmojiPicker
             ref={picker}
             shown={shown}
+            label="Add reaction"
             recent={picking}
             origin={origin}
             token={token}

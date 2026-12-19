@@ -29,11 +29,13 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
 import { authorName } from "../../api/authors";
 import type { DraftAddress } from "../../api/drafts";
+import { recentEmoji } from "../../api/emoji";
 import { errorText } from "../../api/errors";
 import type { LocalFile, UploadOptions } from "../../api/files";
 import { useCallHasAudio } from "../../call/CallProvider";
@@ -48,6 +50,7 @@ import {
   PlusIcon,
   QuoteReplyIcon,
   SendIcon,
+  SmileyIcon,
 } from "../../components/Icons";
 import type { LinkDraft } from "../../../modules/stoop-rich-text";
 import { useCustomEmoji } from "../../customEmoji/CustomEmojiProvider";
@@ -61,6 +64,7 @@ import AttachSheet from "./AttachSheet";
 import { cameraBlocked, captureOff } from "./cameraClip";
 import { KEYBOARD_ASKS, keyboardWasPutAway } from "./cardKeyboard";
 import { useComposerAbove } from "./composerAbove";
+import ComposerEmojiPicker from "./ComposerEmojiPicker";
 import ComposerFrame from "./ComposerFrame";
 import FormatRow from "./FormatRow";
 import LinkDialog from "./LinkDialog";
@@ -78,8 +82,8 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // Where a message is written: one control in two states. At rest it is a
 // pill floating over the list, Attach and "Message #channel"; tapped, it
 // becomes a card above the keyboard, the text on top and under it
-// Attach, Aa (which opens the formatting row), @, the microphone, the
-// camera and Send. Losing focus
+// Attach, Aa (which opens the formatting row), @, the emoji button, the
+// microphone, the camera and Send. Losing focus
 // returns it to the pill, the draft kept. The surface grows from the
 // one's height to the other's, Attach where it was (ComposerFrame). The
 // text is the native rich text field (RichField), which shows a draft
@@ -172,7 +176,11 @@ import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 // emoji in as a pill the field draws as its image, or a standard one as
 // itself. A :name: typed in full goes as its emoji on send and save, a
 // standard one's as the emoji and a custom one's as its token (core
-// replaceShortcodes, as web's composer and editor send them).
+// replaceShortcodes, as web's composer and editor send them). The emoji
+// button after @ opens the picker reactions use, as a sheet over the
+// card with the keyboard put away (ComposerEmojiPicker); a pick goes in
+// at the caret by web's rules (emojiInsert), and the keyboard comes back
+// either way, the card open throughout. Adding custom emoji stays on web.
 //
 // Where the screen opens command forms (`onCommand`), a draft of "/" and
 // letters lists the commands offered here over the card instead
@@ -217,6 +225,12 @@ export const PILL = 48;
 export const GAP = 8;
 
 const MAX_LINES = 6;
+
+// Under this window width the card's row of seven 40pt buttons and their
+// gaps (308) doesn't fit inside the card (the window less 32), as on an
+// iPhone SE with Display Zoom (320) or an Android phone at its largest
+// display size: the row is drawn at 36 with gaps of 2 (266) instead.
+const NARROW_WINDOW = 340;
 
 // Where the emoji list stays shut: an emoji there would be its words.
 const EMOJI_OFF: Format[] = ["code", "codeblock", "link"];
@@ -302,6 +316,7 @@ export default forwardRef<
 ) {
   const theme = useTheme();
   const styles = makeStyles(theme);
+  const narrow = useWindowDimensions().width < NARROW_WINDOW;
   // The draft kept on the device for this conversation is the field's
   // first state.
   const [restored] = useState(() => restoredDraft(draftAddress));
@@ -309,9 +324,12 @@ export default forwardRef<
   // Counts the drafts put in the field from outside, so it loads each
   // (RichField loadKey), even one whose Markdown is what it already holds.
   const [loads, setLoads] = useState(0);
+  // The same count as it stands, for a callback made renders ago.
+  const loadsNow = useRef(0);
   const putDraft = (text: string | ((typedSince: string) => string)) => {
     setDraft(text);
     setLoads((count) => count + 1);
+    loadsNow.current++;
   };
   const [writing, setWriting] = useState(false);
   const [formatting, setFormatting] = useState(false);
@@ -366,9 +384,9 @@ export default forwardRef<
     words: { text: editingShown.current !== null ? setAside.current : draft, quotedMessageId: replyTo?.id },
     onRestoreQuote,
   });
-  // The link dialog is up: the field losing the keyboard to it doesn't
-  // close the card.
-  const linking = useRef(false);
+  // The link dialog or the emoji picker is up: the field losing the
+  // keyboard to it doesn't close the card.
+  const holding = useRef(false);
   // Send pressed again before React commits the sending state must not
   // send twice, so the guard is a ref as well.
   const sendingRef = useRef(false);
@@ -466,7 +484,7 @@ export default forwardRef<
     openedAt.current = Date.now();
     const asks = KEYBOARD_ASKS.map((after) =>
       setTimeout(() => {
-        if (shownAt.current === 0 && !linking.current) input.current?.focus();
+        if (shownAt.current === 0 && !holding.current) input.current?.focus();
       }, after),
     );
     return () => asks.forEach(clearTimeout);
@@ -486,7 +504,7 @@ export default forwardRef<
   useEffect(() => {
     if (Platform.OS !== "android") return;
     const sub = Keyboard.addListener("keyboardDidHide", () => {
-      if (linking.current) return;
+      if (holding.current) return;
       const now = Date.now();
       if (keyboardWasPutAway(now - openedAt.current, shownAt.current ? now - shownAt.current : null)) {
         input.current?.blur();
@@ -766,7 +784,7 @@ export default forwardRef<
   const openLink = async () => {
     const opened = await input.current?.linkDraft();
     if (!opened) return;
-    linking.current = true;
+    hold();
     setLink(opened);
   };
   // The field has the keyboard back a moment after the dialog goes, and
@@ -775,16 +793,56 @@ export default forwardRef<
   // field's focus event can land after the dialog's state has cleared.
   const closeLink = () => {
     setLink(null);
-    // On Android the dialog's field going (with the next commit) hides the
-    // keyboard; the field takes it back once that has happened.
+    fieldBack();
+  };
+  // The field takes the keyboard back from the dialog or the picker. On
+  // Android a modal's field going (with the next commit) hides the
+  // keyboard; the field takes it back once that has happened.
+  const holdEnds = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fieldBack = () => {
     if (Platform.OS === "android") {
       setTimeout(() => input.current?.focus(), 100);
     } else {
       input.current?.focus();
     }
-    setTimeout(() => {
-      linking.current = false;
+    if (holdEnds.current) clearTimeout(holdEnds.current);
+    holdEnds.current = setTimeout(() => {
+      holding.current = false;
     }, 1000);
+  };
+  const hold = () => {
+    if (holdEnds.current) clearTimeout(holdEnds.current);
+    holding.current = true;
+  };
+
+  // The emoji button puts the keyboard away and opens the emoji picker
+  // over the card (ComposerEmojiPicker), once this phone's recent emoji
+  // on this server are read, so it is drawn final; the card stays open
+  // meanwhile. A pick goes in at the caret (RichField insertEmoji), and
+  // either way the field has the keyboard back once the picker has gone.
+  // A pick lands only in the words the picker opened over: not once the
+  // field has been loaded with others meanwhile (an edit ended because its
+  // message went, a refused send's words put back).
+  const [emojiRecent, setEmojiRecent] = useState<string[] | null>(null);
+  const emojiAsked = useRef(false);
+  const emojiOver = useRef({ session: 0, loads: 0 });
+  const openEmoji = () => {
+    if (emojiAsked.current) return;
+    emojiAsked.current = true;
+    emojiOver.current = { session: session.current, loads: loadsNow.current };
+    hold();
+    // Before the blur, which on Android collapses a selection.
+    input.current?.holdSelection();
+    input.current?.blur();
+    void recentEmoji(server.id).then(setEmojiRecent);
+  };
+  const closeEmoji = (emoji: string | null) => {
+    emojiAsked.current = false;
+    setEmojiRecent(null);
+    const same = emojiOver.current.session === session.current && emojiOver.current.loads === loadsNow.current;
+    if (emoji && same) input.current?.insertEmoji(emoji);
+    else input.current?.releaseSelection();
+    fieldBack();
   };
 
   // The height the surface stands at, for the other state's to start
@@ -998,7 +1056,7 @@ export default forwardRef<
             }
           }}
           onBlur={() => {
-            if (!linking.current) setWriting(false);
+            if (!holding.current) setWriting(false);
           }}
           preparePaste={(text) => withTypedMentions(text, mentionNames)}
           onKey={(key) => {
@@ -1027,11 +1085,12 @@ export default forwardRef<
             onIndent={(step) => input.current?.format(step > 0 ? "indent" : "outdent")}
           />
         )}
-        <View style={styles.buttons}>
-          <Round label="Attach files" disabled={!!editing} onPress={openAttach} style={raised}>
+        <View style={[styles.buttons, narrow && styles.buttonsNarrow]}>
+          <Round compact={narrow} label="Attach files" disabled={!!editing} onPress={openAttach} style={raised}>
             <PlusIcon color={theme.text} size={22} />
           </Round>
           <Round
+            compact={narrow}
             label="Formatting"
             pressed={formatting}
             onPress={() => setFormatting((open) => !open)}
@@ -1039,10 +1098,14 @@ export default forwardRef<
           >
             <Text style={styles.aa}>Aa</Text>
           </Round>
-          <Round label="Mention someone" onPress={mentions.typeAt}>
+          <Round compact={narrow} label="Mention someone" onPress={mentions.typeAt}>
             <Text style={styles.at}>@</Text>
           </Round>
+          <Round compact={narrow} label="Emoji" onPress={openEmoji}>
+            <SmileyIcon color={theme.text} size={22} />
+          </Round>
           <Round
+            compact={narrow}
             label="Record a voice clip"
             hint={micReason ?? undefined}
             dimmed={!!micReason}
@@ -1052,6 +1115,7 @@ export default forwardRef<
             <MicIcon color={theme.text} size={22} />
           </Round>
           <Round
+            compact={narrow}
             label="Record a camera clip"
             hint={cameraReason ?? undefined}
             dimmed={!!cameraReason}
@@ -1062,11 +1126,12 @@ export default forwardRef<
           </Round>
           <View style={styles.spacer} />
           {editing ? (
-            <Round label="Save" disabled={sending || over > 0} onPress={submit} style={styles.send}>
+            <Round compact={narrow} label="Save" disabled={sending || over > 0} onPress={submit} style={styles.send}>
               {sending ? <ActivityIndicator color={theme.onAccent} /> : <CheckIcon color={theme.onAccent} size={20} />}
             </Round>
           ) : (
             <Round
+            compact={narrow}
               label={waiting ? "Send, waiting for uploads" : "Send"}
               disabled={(blank && !attachments.ready) || sending || waiting || over > 0 || recorder.phase !== "idle"}
               onPress={submit}
@@ -1078,6 +1143,9 @@ export default forwardRef<
         </View>
       </ComposerFrame>
       {sheet}
+      {emojiRecent && (
+        <ComposerEmojiPicker recent={emojiRecent} origin={origin} token={token} onClose={closeEmoji} />
+      )}
     </>
   );
 });
@@ -1121,6 +1189,7 @@ function Round({
   disabled,
   dimmed,
   pressed,
+  compact,
   style,
 }: {
   label: string;
@@ -1130,6 +1199,9 @@ function Round({
   disabled?: boolean;
   dimmed?: boolean;
   pressed?: boolean;
+  // Drawn at 36, for the card's row on a narrow window, its touch area
+  // 40 high and into half of each 2pt gap.
+  compact?: boolean;
   style?: ViewStyle | false;
 }) {
   return (
@@ -1139,9 +1211,11 @@ function Round({
       accessibilityHint={hint}
       accessibilityState={{ disabled, selected: pressed }}
       disabled={disabled}
+      hitSlop={compact ? COMPACT_SLOP : undefined}
       onPress={onPress}
       style={({ pressed: down }) => [
         roundStyles.round,
+        compact && roundStyles.compact,
         style,
         (disabled || dimmed) && roundStyles.disabled,
         down && roundStyles.down,
@@ -1152,6 +1226,8 @@ function Round({
   );
 }
 
+const COMPACT_SLOP = { top: 2, bottom: 2, left: 1, right: 1 };
+
 const roundStyles = StyleSheet.create({
   round: {
     width: 40,
@@ -1159,6 +1235,10 @@ const roundStyles = StyleSheet.create({
     borderRadius: tokens.radiusPill,
     alignItems: "center",
     justifyContent: "center",
+  },
+  compact: {
+    width: 36,
+    height: 36,
   },
   disabled: {
     opacity: 0.5,
@@ -1268,6 +1348,9 @@ function makeStyles(theme: Theme) {
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
+    },
+    buttonsNarrow: {
+      gap: 2,
     },
     spacer: {
       flex: 1,

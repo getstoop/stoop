@@ -62,6 +62,8 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   // it, and what the link dialog opened with.
   private var lastRule: TypedRule? = null
   private var pasteRange: IntRange? = null
+  // The selection as the emoji picker opened over it, for its pick.
+  private var heldSelection: Pair<Int, Int>? = null
   private var linkDraft: Links.Draft? = null
   // Every code block the field makes or takes in gets the next number, so
   // two never share a group by accident.
@@ -251,6 +253,9 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     val wanted = body(text)
     var caret = wanted ?: start
     var length = if (wanted == null) end - start else 0
+    // Lines settled first, as after typing, so words put in beside a
+    // holder take its block before the holder comes out.
+    Document.settle(text, 0, text.length)
     // A holder left standing beside words comes out.
     while (true) {
       val stray = Blocks.holderFix(text) ?: break
@@ -380,8 +385,11 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   // A keyboard's suggestion or correction over a pill's words, or inside
-  // them, would rewrite the pill: it is let go (EditorText's filter).
+  // them, would rewrite the pill: it is let go (EditorText's filter). The
+  // editor's own edits (a pick in place of a selected pill) are not the
+  // keyboard's.
   internal fun rewritesPill(start: Int, end: Int): Boolean {
+    if (applying) return false
     val text = text ?: return false
     val inside = Mentions.pill(text, start)
     return (inside != null && start > inside.first) || Mentions.isWholePill(text, start, end)
@@ -469,6 +477,11 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     snapping = false
     return true
   }
+
+  // What typing at [from, to) would carry: at a caret, the marks toggled
+  // there (Bold pressed with nothing selected) if any.
+  private fun pickMarks(text: Editable, from: Int, to: Int): Int =
+    if (from == to) caretMarksNow(text, from) else Marks.typing(text, from)
 
   // What typing at the caret carries, as the toolbar shows it.
   private fun caretMarksNow(text: Editable, caret: Int): Int =
@@ -582,15 +595,45 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     val text = text ?: return
     val caret = selectionStart
     val from = max(Document.lineStart(text, caret), caret - max(0, count))
-    val span = MentionSpan(mention.mention)
-    edit {
-      val marks = Marks.typing(it, from)
-      it.replace(from, caret, span.words + after)
-      val end = from + span.words.length + after.length
-      Marks.set(it, from, end) { marks }
-      Mentions.make(it, from, from + span.words.length, mention.mention)
-      end
-    }
+    putPill(from, caret, mention.mention, after)
+  }
+
+  // A pick from the emoji picker: what is selected (any pill it cuts
+  // into taken whole), or nothing at the caret, replaced by text as if
+  // typed there, or by a pill, then `after`.
+  // The selection held (holdSelection) if it still fits, else the
+  // selection now.
+  fun replaceSelection(text: String, mention: EditorMentionRecord?, after: String) {
+    val editable = this.text ?: return
+    val held = heldSelection?.takeIf { it.second <= editable.length } ?: (selectionStart to selectionEnd)
+    heldSelection = null
+    val (from, to) = Mentions.whole(editable, held.first, held.second)
+    if (mention != null) putPill(from, to, mention.mention, after) else putText(from, to, text)
+  }
+
+  // The selection kept for replaceSelection, taken before the field lets
+  // the keyboard go to the emoji picker (losing focus collapses a
+  // selection here; iOS keeps it, and holds it the same way), and handed
+  // to JS for where the pick's space is decided.
+  fun holdSelection(): Map<String, Int> {
+    val held = selectionStart to selectionEnd
+    heldSelection = held
+    return mapOf("start" to held.first, "end" to held.second)
+  }
+
+  // The picker closed with no pick: the held selection selected again,
+  // as it was before the blur collapsed it, and let go.
+  fun releaseSelection() {
+    val text = text ?: return
+    val held = heldSelection ?: return
+    heldSelection = null
+    if (held.second <= text.length) input.setSelection(held.first, held.second)
+  }
+
+  // A pill, then `after`, in place of [from, to), formatted as typing
+  // there would be.
+  private fun putPill(from: Int, to: Int, mention: EditorMention, after: String) {
+    edit { Mentions.put(it, from, to, mention, after, pickMarks(it, from, to)) }
   }
 
   // A handle typed in full that JS found has one owner: its words, at
@@ -649,6 +692,7 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   fun load(lines: List<EditorLine>) {
+    heldSelection = null
     linkDraft = null
     pasteRange = null
     lastRule = null
@@ -688,10 +732,22 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     val editable = this.text ?: return
     val caret = selectionStart
     val from = max(Document.lineStart(editable, caret), caret - max(0, count))
+    putText(from, caret, text)
+  }
+
+  // [from, to) replaced by text, in the marks typing there would carry
+  // (a link's words stay in the link: its span holds what goes in
+  // inside it).
+  private fun putText(from: Int, to: Int, text: String) {
     edit {
-      val marks = Marks.typing(it, from)
-      it.replace(from, caret, text)
+      val marks = pickMarks(it, from, to)
+      val href = Links.picking(it, from, to)
+      it.replace(from, to, text)
       Marks.set(it, from, from + text.length) { marks }
+      // A link the replace stretched over the new text comes off it; the
+      // picked one, if any, takes it in.
+      Links.remove(it, from until from + text.length)
+      if (href != null) Links.extend(it, from, from + text.length, href)
       from + text.length
     }
   }

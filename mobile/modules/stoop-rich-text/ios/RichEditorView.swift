@@ -38,6 +38,8 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   private var lastRule: TypedRule?
   private var typedAt: Int?
   private var pasteRange: NSRange?
+  // The selection as the emoji picker opened over it, for its pick.
+  private var heldSelection: NSRange?
   private var openLink: (draft: Links.Draft, length: Int)?
   // Every code block the field makes or takes in gets the next number, so
   // two never share a group by accident.
@@ -561,14 +563,69 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     let caret = selection.location
     let line = Document.line(string, at: caret)
     let from = max(line.location, caret - max(0, count))
-    let range = NSRange(location: from, length: caret - from)
-    let box = MentionBox(mention.mention)
-    edit {
-      let attrs = styler.typing(block: Blocks.at(storage, line: line), marks: Marks.typing(storage, at: from), href: nil)
-      storage.replaceCharacters(in: range, with: NSAttributedString(string: box.shown + after, attributes: attrs))
-      Mentions.make(storage, in: NSRange(location: from, length: (box.shown as NSString).length), mention.mention)
-      return from + (box.shown as NSString).length + (after as NSString).length
+    putPill(NSRange(location: from, length: caret - from), mention.mention, after)
+  }
+
+  // A pick from the emoji picker: what is selected (any pill it cuts
+  // into taken whole), or nothing at the caret, replaced by text as if
+  // typed there, or by a pill, then `after`.
+  // The selection held (holdSelection) if it still fits, else the
+  // selection now. Not through the keyboard's path, which lets nothing
+  // replace a whole pill.
+  func replaceSelection(_ text: String, _ mention: EditorMentionRecord?, _ after: String) {
+    let held = heldSelection.flatMap { NSMaxRange($0) <= storage.length ? $0 : nil } ?? selection
+    heldSelection = nil
+    let range = Mentions.whole(storage, held)
+    if let mention = mention {
+      putPill(range, mention.mention, after)
+    } else {
+      putText(range, text)
     }
+  }
+
+  // The selection kept for replaceSelection, taken before the field lets
+  // the keyboard go to the emoji picker (Android collapses a selection
+  // on losing focus; iOS keeps it, and holds it the same way), and
+  // handed to JS for where the pick's space is decided.
+  func holdSelection() -> [String: Int] {
+    let held = selection
+    heldSelection = held
+    return ["start": held.location, "end": NSMaxRange(held)]
+  }
+
+  // The picker closed with no pick: the held selection selected again
+  // (iOS kept it, but the same is done as on Android), and let go.
+  func releaseSelection() {
+    guard let held = heldSelection else { return }
+    heldSelection = nil
+    if NSMaxRange(held) <= storage.length { textView.selectedRange = held }
+  }
+
+  // A pill, then `after`, in place of `range`, formatted as typing there
+  // would be (a pill is never linked).
+  private func putPill(_ range: NSRange, _ mention: EditorMention, _ after: String) {
+    let attrs = pickAttributes(range, href: nil)
+    edit { Mentions.put(storage, in: range, mention, after: after, attributes: attrs) }
+  }
+
+  // Text in place of `range`, formatted as typing there would be, a
+  // link's words staying in the link.
+  private func putText(_ range: NSRange, _ text: String) {
+    let attrs = pickAttributes(range, href: Links.picking(storage, in: range))
+    edit {
+      storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: attrs))
+      return range.location + (text as NSString).length
+    }
+  }
+
+  // What typing at `range` would carry: at a caret, the marks toggled
+  // there (Bold pressed with nothing selected) if any.
+  private func pickAttributes(_ range: NSRange, href: String?) -> [NSAttributedString.Key: Any] {
+    let at = range.location
+    let toggled = range.length == 0 && caretMarks?.at == at ? caretMarks?.marks : nil
+    return styler.typing(
+      block: Blocks.at(storage, line: Document.line(string, at: at)), marks: toggled ?? Marks.typing(storage, at: at),
+      href: href)
   }
 
   // A handle typed in full that JS found has one owner: its words, at
@@ -624,6 +681,7 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   }
 
   func load(_ lines: [EditorLine]) {
+    heldSelection = nil
     openLink = nil
     pasteRange = nil
     lastRule = nil

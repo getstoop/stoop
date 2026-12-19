@@ -191,6 +191,17 @@ export type RichEditorMethods = {
   // The `count` characters before the caret replaced by a pill, then
   // `after`.
   insertMention(count: number, mention: MentionRef, after: string): Promise<void>;
+  // A pick from the emoji picker in place of what is selected (or at the
+  // caret): `text` as if typed, or with a mention its pill, then `after`.
+  // In place of the selection held by holdSelection, when one is.
+  replaceSelection(text: string, mention: MentionRef | null, after: string): Promise<void>;
+  // The selection kept for the next replaceSelection, before the field
+  // lets the keyboard go to the emoji picker (Android collapses it on
+  // losing focus), and returned.
+  holdSelection(): Promise<{ start: number; end: number }>;
+  // The picker closed with no pick: the held selection selected again,
+  // and let go.
+  releaseSelection(): Promise<void>;
   // The words `typed` at `location` made a pill, if they are still there.
   markMention(location: number, typed: string, mention: MentionRef): Promise<void>;
   // What the link dialog opens with, null where links can't go; and its

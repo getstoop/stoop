@@ -32,8 +32,10 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import EmojiPickerImage from "./EmojiPickerImage";
 import { EmojiPlayQueue } from "./emojiPlay";
 
-// The reaction picker, in the message menu's place when More reactions
-// is pressed: web's EmojiPicker as a sheet. A search field over every
+// The emoji picker, web's EmojiPicker as a sheet: the reaction picker,
+// in the message menu's place when More reactions is pressed, and the
+// composer's, opened by its emoji button (ComposerEmojiPicker), each
+// named for what a pick does (`label`). A search field over every
 // emoji's name and keywords and the server's custom emoji, ranked as on
 // web (core/customEmoji pickerResults: the name typed in full, then the
 // server's own, then the standard ones); with nothing typed, what this
@@ -47,12 +49,14 @@ import { EmojiPlayQueue } from "./emojiPlay";
 // (WINDOW), so only those images load, and 500 of them scroll as ten.
 // Once the rows in view have stayed the same for SETTLE and their stills
 // have answered, the animated ones there play (./emojiPlay), unless
-// Reduce Motion is on. A pick toggles that reaction,
-// is remembered as recent (api/emoji) and closes the sheet; a second
+// Reduce Motion is on. A pick is handed over (onPick: the menu toggles
+// that reaction, the composer puts it in at the caret), is remembered
+// as recent (api/emoji) and closes the sheet; a second
 // tap while it is closing does nothing. The sheet sits on the keyboard
 // while the field has it, and above the home indicator otherwise. The
-// modal, the scrim and the card above are the menu's; `ref.dismiss`
-// closes this sheet from its scrim and back, and with it the modal.
+// modal and the scrim (and the menu's card above) are its host's;
+// `ref.dismiss` closes this sheet from its scrim and back, and with it
+// the modal.
 
 export type EmojiPickerHandle = { dismiss: () => void };
 
@@ -82,6 +86,8 @@ export default forwardRef<
   EmojiPickerHandle,
   {
     shown: SharedValue<number>;
+    // Its accessible name: what a pick does.
+    label: string;
     recent: string[];
     origin: string;
     token: string;
@@ -89,7 +95,7 @@ export default forwardRef<
     onPick: (emoji: string) => void;
     onClose: () => void;
   }
->(function EmojiPicker({ shown, recent, origin, token, reacted, onPick, onClose }, ref) {
+>(function EmojiPicker({ shown, label, recent, origin, token, reacted, onPick, onClose }, ref) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   const insets = useSafeAreaInsets();
@@ -155,7 +161,7 @@ export default forwardRef<
   return (
     <Animated.View
       style={[styles.sheet, { height, marginBottom: keyboard, paddingBottom: bottom }, slide]}
-      accessibilityLabel="Add reaction"
+      accessibilityLabel={label}
       onLayout={onLayout}
     >
       <GestureDetector gesture={gesture}>
