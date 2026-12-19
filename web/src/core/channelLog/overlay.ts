@@ -6,7 +6,7 @@ import type { ChannelLog } from "./types";
 // here from its own read and mute events, on the held copy at the held
 // seq. A threadChanged event keeps it through withViewerHalf (rows.ts).
 export type ThreadOverlay = Partial<
-  Pick<ThreadSummary, "participating" | "muted" | "unreadCount">
+  Pick<ThreadSummary, "participating" | "muted" | "unreadCount" | "atYou">
 >;
 
 // Nothing when the root isn't held, has no summary, or already reads so.
@@ -21,7 +21,8 @@ export function withThreadOverlay(
   if (
     thread.participating === held.thread.participating &&
     thread.muted === held.thread.muted &&
-    thread.unreadCount === held.thread.unreadCount
+    thread.unreadCount === held.thread.unreadCount &&
+    thread.atYou === held.thread.atYou
   )
     return log;
   const rows = new Map(log.rows);

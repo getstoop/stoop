@@ -1,6 +1,6 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { QueryClient } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Message,
   MessageAuthorSchema,
@@ -8,7 +8,7 @@ import {
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
 import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
-import { openChannel } from "./channelLog";
+import { forget, openChannel } from "./channelLog";
 import {
   CHANNEL,
   id,
@@ -20,7 +20,10 @@ import {
   applyThreadChanged,
   applyThreadMuted,
   applyThreadRead,
+  askAtYou,
   noteMentionInThread,
+  recheckAfterChannelRead,
+  recheckAtYou,
 } from "./threads";
 
 const { listMessages, listChanges } = vi.hoisted(() => ({
@@ -191,5 +194,189 @@ describe("mute and read", () => {
     expect(read()?.unreadCount).toBe(0);
     applyThreadMuted(queryClient, CHANNEL, ROOT, true);
     expect(read()?.muted).toBe(true);
+  });
+});
+
+describe("at you, from the server", () => {
+  const inThread = { participating: true, unreadCount: 1 };
+  // The server's own copy of the root's at-you, which the client cannot
+  // see change (an item written or read).
+  const onServer = (atYou: boolean) => {
+    server.rows = server.rows.map((row) =>
+      row.id === ROOT && row.thread
+        ? { ...row, thread: { ...row.thread, atYou } }
+        : row,
+    );
+  };
+  const asked = (rootId = ROOT) =>
+    listMessages.mock.calls.filter(([req]) => req.aroundId === rootId).length;
+  // The asks gathered and sent, and their answers in.
+  const settle = () => vi.advanceTimersByTimeAsync(300);
+  const release = async () => {
+    for (const answer of server.held.splice(0)) answer();
+    await settle();
+  };
+  // Set up with the clock faked from here on: the page is in first.
+  const ready = async (over: Partial<Message>) => {
+    const held = await setup(over);
+    vi.useFakeTimers();
+    return held;
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("asks when a mention or reply item is written, before the count moves too", async () => {
+    const { read, change } = await ready({ thread: summary(inThread) });
+    onServer(true);
+    askAtYou(CHANNEL, ROOT);
+    expect(read()?.atYou, "never set by the client").toBe(false);
+    await settle();
+    expect(read()).toMatchObject({ unreadCount: 1, atYou: true });
+    change({ replyCount: 2 });
+    expect(read()).toMatchObject({ unreadCount: 2, atYou: true });
+    expect(asked()).toBe(1);
+  });
+
+  it("asks nothing for a plain reply or a root not held", async () => {
+    const { change } = await ready({ thread: summary(inThread) });
+    change({ replyCount: 2 });
+    askAtYou(CHANNEL, "not-held");
+    await settle();
+    expect(asked()).toBe(0);
+    expect(asked("not-held")).toBe(0);
+  });
+
+  it("asks when a reply goes while the line is red, and turns it off", async () => {
+    const { read, change } = await ready({
+      thread: summary({ ...inThread, replyCount: 2, atYou: true }),
+    });
+    onServer(false);
+    change({ replyCount: 1 });
+    await settle();
+    expect(read()).toMatchObject({ unreadCount: 1, atYou: false });
+  });
+
+  it("asks on unmuting", async () => {
+    const { queryClient, read } = await ready({
+      thread: summary({ participating: true, muted: true }),
+    });
+    onServer(true);
+    applyThreadMuted(queryClient, CHANNEL, ROOT, false);
+    await settle();
+    expect(read()?.atYou).toBe(true);
+  });
+
+  it("rechecks red lines once for a burst of reads, and only red ones", async () => {
+    const { read } = await ready({
+      thread: summary({ ...inThread, atYou: true }),
+    });
+    onServer(false);
+    recheckAtYou();
+    recheckAtYou(CHANNEL);
+    recheckAtYou();
+    await settle();
+    expect(read()?.atYou).toBe(false);
+    expect(asked()).toBe(1);
+    recheckAtYou();
+    await settle();
+    expect(asked(), "nothing red left to ask about").toBe(1);
+  });
+
+  it("asks about a space channel's read only for a root with a reply also sent there", async () => {
+    await ready({ thread: summary({ ...inThread, atYou: true }) });
+    recheckAfterChannelRead(CHANNEL, "porch");
+    await settle();
+    expect(asked()).toBe(0);
+    recheckAfterChannelRead(CHANNEL, "");
+    await settle();
+    expect(asked(), "a conversation's read asks").toBe(1);
+  });
+
+  it("keeps one request out per root and asks once more after it", async () => {
+    await ready({ thread: summary({ ...inThread, atYou: true }) });
+    server.holding = true;
+    recheckAtYou();
+    await settle();
+    expect(server.held.length).toBe(1);
+    recheckAtYou();
+    recheckAtYou();
+    await settle();
+    expect(asked(), "none stacked while one is out").toBe(1);
+    await release();
+    expect(asked()).toBe(2);
+    await release();
+    expect(asked()).toBe(2);
+  });
+
+  it("never lets an answer asked before a thread read light the line again", async () => {
+    const { read } = await ready({ thread: summary(inThread) });
+    onServer(true);
+    server.holding = true;
+    askAtYou(CHANNEL, ROOT);
+    await settle();
+    applyThreadRead(CHANNEL, ROOT);
+    await release();
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
+  });
+
+  it("asks again after a stale off when an item is written meanwhile", async () => {
+    const { read } = await ready({
+      thread: summary({ ...inThread, atYou: true }),
+    });
+    onServer(false);
+    server.holding = true;
+    recheckAtYou();
+    await settle();
+    onServer(true);
+    askAtYou(CHANNEL, ROOT);
+    await release();
+    await release();
+    expect(read()?.atYou).toBe(true);
+  });
+
+  it("asks again after a stale on when a read lands meanwhile", async () => {
+    const { read } = await ready({ thread: summary(inThread) });
+    onServer(true);
+    server.holding = true;
+    askAtYou(CHANNEL, ROOT);
+    await settle();
+    onServer(false);
+    recheckAtYou();
+    await release();
+    await release();
+    expect(read()?.atYou).toBe(false);
+  });
+
+  it("asks again after a stale on when a reply goes meanwhile", async () => {
+    const { read, change } = await ready({
+      thread: summary({ ...inThread, replyCount: 2 }),
+    });
+    onServer(true);
+    server.holding = true;
+    askAtYou(CHANNEL, ROOT);
+    await settle();
+    onServer(false);
+    change({ replyCount: 1 });
+    await release();
+    await release();
+    expect(read()?.atYou).toBe(false);
+    expect(asked()).toBe(2);
+  });
+
+  it("drops an answer for a log forgotten and opened again meanwhile", async () => {
+    const { read } = await ready({ thread: summary(inThread) });
+    onServer(true);
+    server.holding = true;
+    askAtYou(CHANNEL, ROOT);
+    await settle();
+    const late = server.held.splice(0);
+    server.holding = false;
+    onServer(false);
+    forget(CHANNEL);
+    await openChannel(CHANNEL);
+    for (const answer of late) answer();
+    await settle();
+    expect(read()?.atYou).toBe(false);
   });
 });

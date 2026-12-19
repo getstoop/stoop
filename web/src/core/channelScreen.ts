@@ -32,7 +32,12 @@ import {
   withPatch,
   withThreadOverlay,
 } from "./channelLog";
-import { mutedOverlay, namesMe, viewerHalfAfter } from "./threadUnread";
+import {
+  mutedOverlay,
+  namesMe,
+  readOverlay,
+  viewerHalfAfter,
+} from "./threadUnread";
 
 // A channel screen's state over its log: the log itself (channelLog owns
 // every rule about the rows), the header beside it (channelHeader), and
@@ -336,9 +341,11 @@ export function screenReducer(
       // Read on another device, or by this one's MarkThreadRead.
       if (payload.case === "threadRead") {
         if (payload.value.channelId !== state.log.channelId) return state;
-        const log = withThreadOverlay(state.log, payload.value.rootMessageId, {
-          unreadCount: 0,
-        });
+        const log = withThreadOverlay(
+          state.log,
+          payload.value.rootMessageId,
+          readOverlay,
+        );
         return log === state.log ? state : { ...state, log };
       }
       // Muted or unmuted on another device, or by this one's
@@ -496,9 +503,7 @@ export function screenReducer(
       };
     }
     case "threadRead": {
-      const log = withThreadOverlay(state.log, action.rootId, {
-        unreadCount: 0,
-      });
+      const log = withThreadOverlay(state.log, action.rootId, readOverlay);
       return log === state.log ? state : { ...state, log };
     }
     case "threadMuted":

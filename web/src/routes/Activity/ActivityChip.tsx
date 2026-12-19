@@ -15,11 +15,11 @@ export function ActivityChip({
   if (!chip) return null;
   return (
     <span
-      className={`activity-new ${chip.alert ? "alert" : ""} ${stacked ? "stacked" : ""}`}
+      className={`new-chip activity-new ${chip.alert ? "alert" : ""} ${stacked ? "stacked" : ""}`}
     >
       {chip.at && (
         <>
-          @<span className="activity-new-dot">·</span>
+          @<span className="new-chip-dot">·</span>
         </>
       )}
       {chip.label}

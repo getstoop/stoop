@@ -2045,7 +2045,11 @@ type ThreadSummary struct {
 	Muted bool `protobuf:"varint,5,opt,name=muted,proto3" json:"muted,omitempty"`
 	// Replies by others after the caller's read marker. 0 unless
 	// participating and not muted.
-	UnreadCount   int32 `protobuf:"varint,6,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
+	UnreadCount int32 `protobuf:"varint,6,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
+	// Those unread replies hold an unread mention of the caller or reply to
+	// one of their messages, as an Activity thread card's at_you says.
+	// False unless unread_count is set.
+	AtYou         bool `protobuf:"varint,7,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2120,6 +2124,13 @@ func (x *ThreadSummary) GetUnreadCount() int32 {
 		return x.UnreadCount
 	}
 	return 0
+}
+
+func (x *ThreadSummary) GetAtYou() bool {
+	if x != nil {
+		return x.AtYou
+	}
+	return false
 }
 
 // LinkPreview is the unfurled metadata of a URL in a message.
@@ -2369,7 +2380,7 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\rplace_changed\x18\x04 \x01(\bR\fplaceChanged\x127\n" +
 	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x123\n" +
 	"\aends_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12/\n" +
-	"\x05place\x18\a \x01(\v2\x19.stoop.chat.v1.EventPlaceR\x05place\"\x94\x02\n" +
+	"\x05place\x18\a \x01(\v2\x19.stoop.chat.v1.EventPlaceR\x05place\"\xab\x02\n" +
 	"\rThreadSummary\x12\x1f\n" +
 	"\vreply_count\x18\x01 \x01(\x05R\n" +
 	"replyCount\x12>\n" +
@@ -2377,7 +2388,8 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\x0erecent_authors\x18\x03 \x03(\v2\x1c.stoop.chat.v1.MessageAuthorR\rrecentAuthors\x12$\n" +
 	"\rparticipating\x18\x04 \x01(\bR\rparticipating\x12\x14\n" +
 	"\x05muted\x18\x05 \x01(\bR\x05muted\x12!\n" +
-	"\funread_count\x18\x06 \x01(\x05R\vunreadCount\"\xdc\x01\n" +
+	"\funread_count\x18\x06 \x01(\x05R\vunreadCount\x12\x15\n" +
+	"\x06at_you\x18\a \x01(\bR\x05atYou\"\xdc\x01\n" +
 	"\vLinkPreview\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +

@@ -14,6 +14,20 @@ export const Badge: StoryObj = {
   ),
 };
 
+// What is new: plain, red for the reader, and red with the @ when it is
+// at them (an Activity card's chip, a thread's line).
+export const NewChip: StoryObj = {
+  render: () => (
+    <div className="kit-row">
+      <span className="new-chip">4 new</span>
+      <span className="new-chip alert">4 new</span>
+      <span className="new-chip alert">
+        @<span className="new-chip-dot">·</span>4 new
+      </span>
+    </div>
+  ),
+};
+
 // The heading over a group, and the three places that wear it.
 export const Eyebrow: StoryObj = {
   render: () => (

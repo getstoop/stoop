@@ -405,8 +405,8 @@ and `useViewStatus` for `loading` and `landOn`. The composer `holdRow`s
 the send's answer, or `jumpToLatest` when the view stops short of the
 newest row. `api/reactions.ts` and `api/pins.ts` `patchRow` before the
 server answers. `api/threads.ts` keeps the reader's half of a root's
-thread summary (`participating`, `muted`, `unreadCount`, which are not
-row facts and carry no seq) through `patchThread`, computing it from the
+thread summary (`participating`, `muted`, `unreadCount`, `atYou`, which
+are not row facts and carry no seq) through `patchThread`, computing it from the
 held root before the `thread_changed` event is applied and only when the
 log applied it, so a copy the catch-up already brought is never counted
 twice. A row's author is drawn through `core/author.ts`, which overlays
@@ -1487,11 +1487,28 @@ and closing it drops the thread's view and the rows only that view kept
 the last holder leaves.
 
 The summary under a root carries the reader's own half (`participating`,
-`muted`, `unreadCount`), which `ThreadChanged` never does, since every
-viewer gets the same event. `api/threads.ts` keeps it through
+`muted`, `unreadCount`, `atYou`), which `ThreadChanged` never does,
+since every viewer gets the same event. `api/threads.ts` keeps it through
 `patchThread`: a new summary keeps the held half and adds others'
 replies to the count of a thread the reader is in and hasn't muted, and
-a first reply works that out from the held root. `MessageUpdated` and
+a first reply works that out from the held root. `atYou` is only ever
+the server's: the client keeps it while the thread counts and clears it
+when the reader reads or mutes the thread, and asks the server again
+(`ListMessages` around the root) whenever it may have changed. That is:
+an `ActivityItemCreated` of kind mention or reply in a thread (the
+server wrote the reader an item there), a reply gone while the line is
+red (`asksAtYou`, `core/threadUnread.ts`), an `ActivityRead` or a
+conversation's `ChannelRead` for each red line, a space channel's
+`ChannelRead` for red lines with a reply also sent there, an unmute,
+and a block, for each red line. A read also asks about any root with a
+request already out, whose answer may turn it red. The answer sets
+`atYou` either way and never the count. Per root one request is out at
+a time, a trigger meanwhile asks once more when it lands, triggers
+within 250 ms go together, and a thread read or mute while a request is
+out, or the log being forgotten, wins over its answer (`recheckAtYou`,
+`api/threads.ts`). Plain replies cost no request. The line draws the
+kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
+each fetch and clears it on a read or mute, but never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the

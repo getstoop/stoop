@@ -50,7 +50,9 @@ RETURNING last_read_message_id;
 -- in its thread (started it, replied, or were @mentioned by name in it;
 -- @channel and @here don't count), whether they muted it, and how many
 -- replies by others came after their read marker. A deleted reply is a
--- tombstone and counts for nothing here.
+-- tombstone and counts for nothing here. at_you is an Activity thread
+-- card's (ListActivityCards): an unread mention or reply item of theirs
+-- in the thread.
 -- name: ThreadViewerStates :many
 SELECT r.id AS root_id,
     (r.author_id = sqlc.arg(user_id)::uuid
@@ -66,7 +68,10 @@ SELECT r.id AS root_id,
      WHERE m.thread_root_id = r.id AND m.author_id <> sqlc.arg(user_id)::uuid AND m.deleted_at IS NULL
        AND m.id > COALESCE((SELECT tr.last_read_message_id FROM thread_reads tr
                             WHERE tr.user_id = sqlc.arg(user_id)::uuid AND tr.root_message_id = r.id),
-                           '00000000-0000-0000-0000-000000000000'::uuid))::int AS unread_count
+                           '00000000-0000-0000-0000-000000000000'::uuid))::int AS unread_count,
+    EXISTS (SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
+            WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
+              AND a.kind IN ('mention', 'reply') AND m.thread_root_id = r.id)::bool AS at_you
 FROM messages r
 WHERE r.id = ANY(sqlc.arg(root_ids)::uuid[]);
 

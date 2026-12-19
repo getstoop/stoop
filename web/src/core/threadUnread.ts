@@ -5,7 +5,10 @@ import type { ThreadOverlay } from "./channelLog";
 // fills it per request; between requests each client moves it on from the
 // shared half a ThreadChanged carries (docs/architecture/messaging.md →
 // Threads): a reply by someone else adds to the count of a thread the
-// reader is in and hasn't muted, and reading it clears it.
+// reader is in and hasn't muted, and reading it clears it. atYou is only
+// ever the server's: here it is kept while the thread counts and cleared
+// by a read or a mute, and the server is asked again when it may have
+// changed (api/threads.ts recheckAtYou).
 
 // Whether a reply names the reader, which counts them in to its thread
 // when its ThreadChanged lands (@channel and @here don't).
@@ -39,6 +42,7 @@ export function viewerHalfAfter(
         root.mentionUserIds.includes(me)),
     muted: false,
     unreadCount: 0,
+    atYou: false,
   };
   const added = next.replyCount - previous.replyCount;
   const byMe = next.recentAuthors[0]?.id === me;
@@ -52,12 +56,30 @@ export function viewerHalfAfter(
       next.replyCount,
       previous.unreadCount + (counts && added > 0 && !byMe ? added : 0),
     ),
+    atYou: counts && previous.atYou,
   };
 }
+
+// Whether a new shared summary (next) for the held root means asking the
+// server whether the line is at the reader (half is the reader's half
+// after it): a reply gone while it is, which may have been the one at
+// them. A reply that is at them says so itself, as the server's
+// ActivityItemCreated.
+export function asksAtYou(
+  root: Message,
+  next: ThreadSummary,
+  half: Required<ThreadOverlay>,
+): boolean {
+  return half.atYou && next.replyCount < (root.thread?.replyCount ?? 0);
+}
+
+// The reader's half once they read the thread, here or on another
+// device.
+export const readOverlay: ThreadOverlay = { unreadCount: 0, atYou: false };
 
 // The reader's half once they mute or unmute the thread, here or on
 // another device: a muted thread counts nothing, and unmuting counts
 // only the replies that come after.
 export function mutedOverlay(muted: boolean): ThreadOverlay {
-  return muted ? { muted, unreadCount: 0 } : { muted };
+  return muted ? { muted, unreadCount: 0, atYou: false } : { muted };
 }

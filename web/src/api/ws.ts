@@ -61,8 +61,11 @@ import {
   applyThreadChanged,
   applyThreadMuted,
   applyThreadRead,
+  askAtYou,
   noteMentionInThread,
   openThreadRootId,
+  recheckAfterChannelRead,
+  recheckAtYou,
 } from "./threads";
 import { startTimeZoneReport } from "./timeZoneReport";
 import {
@@ -450,6 +453,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       if (payload.value.spaceId === "") {
         refetchIfPreviewBehind(queryClient, payload.value.channelId);
       }
+      // The marker reads items about replies it passed, so a line may be
+      // at the reader no longer.
+      recheckAfterChannelRead(read.channelId, read.spaceId);
       recomputeSpaceUnread(queryClient, payload.value.spaceId);
       refetchActivityAfterRead(queryClient, payload.value.channelId);
       // The alerts the marker passed are gone, but not one in a thread
@@ -516,6 +522,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // Read here or on another device: the dots now, the cards after,
       // and the alert counts, which are of unread items too.
       setActivityFlags(queryClient, payload.value);
+      recheckAtYou();
       refetchActivity(queryClient);
       refetchEveryAlertIfAny(queryClient);
       break;
@@ -654,6 +661,14 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       const item = payload.value.item;
       if (item) {
         refetchActivity(queryClient);
+        // A mention of us or reply to us in a thread: its line may be red.
+        if (
+          item.threadRootId &&
+          (item.kind === ActivityKind.MENTION ||
+            item.kind === ActivityKind.REPLY)
+        ) {
+          askAtYou(item.channelId, item.threadRootId);
+        }
         // No banner while reading that DM or thread, while we're on Do not
         // disturb, or from somewhere we muted — the server stamped that on
         // the item, so it holds even for a space this tab has never opened.

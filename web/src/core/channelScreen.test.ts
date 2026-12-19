@@ -1287,6 +1287,39 @@ describe("a thread over the channel", () => {
     expect(named.namedIn).toEqual({});
   });
 
+  it("keeps the server's at-you through a reply and clears it on a read", () => {
+    const red = run([
+      opened(0, {
+        rows: rows(0, 10).map((row) =>
+          row.id === root
+            ? {
+                ...row,
+                thread: create(ThreadSummarySchema, {
+                  replyCount: 2,
+                  participating: true,
+                  unreadCount: 1,
+                  atYou: true,
+                }),
+              }
+            : row,
+        ),
+      }),
+    ]);
+    const more = screenReducer(red, {
+      type: "event",
+      event: changed(3, "them", 11),
+    });
+    expect(more.log.rows.get(root)?.thread).toMatchObject({
+      unreadCount: 2,
+      atYou: true,
+    });
+    const read = screenReducer(more, { type: "threadRead", rootId: root });
+    expect(read.log.rows.get(root)?.thread).toMatchObject({
+      unreadCount: 0,
+      atYou: false,
+    });
+  });
+
   it("counts nothing while muted, here or on another device, and stays muted through a reply of the reader's", () => {
     const muted = screenReducer(ready, {
       type: "threadMuted",

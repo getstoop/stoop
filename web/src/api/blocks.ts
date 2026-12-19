@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { type BlockedIds, blockedIds } from "../core/blocks";
 import { chatClient } from "./clients";
 import { errorText } from "./errors";
+import { recheckAtYou } from "./threads";
 
 const blockedQuery = {
   queryKey: ["blocked"],
@@ -54,6 +55,8 @@ export async function setBlocked(
   await queryClient.invalidateQueries({ queryKey: ["activity"] });
   await queryClient.invalidateQueries({ queryKey: ["spaces"] });
   await queryClient.invalidateQueries({ queryKey: ["channels"] });
+  // The mention or reply that made a thread's line red may have been theirs.
+  if (blocked) recheckAtYou();
 }
 
 // A block that rides on another action (the report forms' "Also block"):

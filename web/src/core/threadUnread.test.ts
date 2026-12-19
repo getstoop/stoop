@@ -5,7 +5,13 @@ import {
   MessageSchema,
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
-import { mutedOverlay, namesMe, viewerHalfAfter } from "./threadUnread";
+import {
+  asksAtYou,
+  mutedOverlay,
+  namesMe,
+  readOverlay,
+  viewerHalfAfter,
+} from "./threadUnread";
 
 const root = (init: MessageInitShape<typeof MessageSchema> = {}) => {
   const made = create(MessageSchema, init);
@@ -16,7 +22,12 @@ const root = (init: MessageInitShape<typeof MessageSchema> = {}) => {
 const summary = (
   replyCount: number,
   lastBy: string,
-  half: { participating?: boolean; muted?: boolean; unreadCount?: number } = {},
+  half: {
+    participating?: boolean;
+    muted?: boolean;
+    unreadCount?: number;
+    atYou?: boolean;
+  } = {},
 ) =>
   create(ThreadSummarySchema, {
     replyCount,
@@ -33,7 +44,12 @@ describe("viewerHalfAfter", () => {
         "me",
         false,
       ),
-    ).toEqual({ participating: true, muted: false, unreadCount: 1 });
+    ).toEqual({
+      participating: true,
+      muted: false,
+      unreadCount: 1,
+      atYou: false,
+    });
   });
 
   it("counts a first reply where I was named, not where @channel was", () => {
@@ -75,6 +91,7 @@ describe("viewerHalfAfter", () => {
       participating: true,
       muted: false,
       unreadCount: 1,
+      atYou: false,
     });
   });
 
@@ -86,6 +103,7 @@ describe("viewerHalfAfter", () => {
       participating: true,
       muted: true,
       unreadCount: 0,
+      atYou: false,
     });
     const after = root({
       thread: summary(3, "dee", { participating: true, unreadCount: 3 }),
@@ -112,7 +130,57 @@ describe("namesMe", () => {
 
 describe("mutedOverlay", () => {
   it("clears the count on muting and leaves it on unmuting", () => {
-    expect(mutedOverlay(true)).toEqual({ muted: true, unreadCount: 0 });
+    expect(mutedOverlay(true)).toEqual({
+      muted: true,
+      unreadCount: 0,
+      atYou: false,
+    });
     expect(mutedOverlay(false)).toEqual({ muted: false });
+  });
+});
+
+describe("at you", () => {
+  const counted = (atYou: boolean) =>
+    root({
+      thread: summary(2, "dee", { participating: true, unreadCount: 1, atYou }),
+    });
+
+  it("is kept from the server's answer, never set by a reply", () => {
+    expect(
+      viewerHalfAfter(counted(false), summary(3, "dee"), "me", true).atYou,
+    ).toBe(false);
+    expect(
+      viewerHalfAfter(counted(true), summary(3, "dee"), "me", false).atYou,
+    ).toBe(true);
+    const muted = root({
+      thread: summary(2, "dee", {
+        participating: true,
+        muted: true,
+        atYou: true,
+      }),
+    });
+    expect(viewerHalfAfter(muted, summary(3, "dee"), "me", false).atYou).toBe(
+      false,
+    );
+    expect(readOverlay).toEqual({ unreadCount: 0, atYou: false });
+  });
+
+  it("asks only when a reply goes while the line is at me", () => {
+    const asks = (
+      held: ReturnType<typeof root>,
+      next: ReturnType<typeof summary>,
+    ) => asksAtYou(held, next, viewerHalfAfter(held, next, "me", false));
+    expect(asks(counted(true), summary(1, "dee")), "a reply gone").toBe(true);
+    expect(asks(counted(false), summary(1, "dee"))).toBe(false);
+    expect(asks(counted(false), summary(3, "dee")), "a new reply").toBe(false);
+    expect(asks(counted(true), summary(3, "dee"))).toBe(false);
+    const muted = root({
+      thread: summary(2, "dee", {
+        participating: true,
+        muted: true,
+        atYou: true,
+      }),
+    });
+    expect(asks(muted, summary(1, "dee")), "muted").toBe(false);
   });
 });

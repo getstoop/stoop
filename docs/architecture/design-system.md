@@ -137,6 +137,11 @@ still declares a border, a fill and a radius, it has not adopted the part.
   `.warn` and `.danger` pick the tint, so status colour is never a
   per-feature decision. Not for counts — unread pills belong to their
   features.
+- **`.new-chip`** is how many are new, in a pill: "4 new", and an
+  Activity stack's count. `.alert` turns it the badges' red when what is
+  new is for the reader, and an `@` with a `.new-chip-dot` before the
+  words says it is at them ("@ · 4 new"). An Activity card's chip and a
+  thread's line under its root wear it.
 - **`<StatusLine tone>`** (`.status-line` in `base.css`) is a
   service's reading on one line: a dot and a few words, with no box, so
   it reads as neither a field nor a hint. `tone` is `muted` (off),
