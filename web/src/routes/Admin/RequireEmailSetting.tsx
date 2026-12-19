@@ -13,7 +13,7 @@ import { Switch } from "../../components/Switch";
 import { confirm } from "../../stores/dialogs";
 
 // Whether every person needs a confirmed email address to use the server.
-// On the Accounts tab, after self-deletion, above the list it applies to.
+// On the Accounts tab, after the token setting, above the list it applies to.
 // It is in force only while the server can send links, so it can't be
 // turned on before then (the server refuses too).
 export function RequireEmailSetting() {

@@ -61,7 +61,6 @@ type Service struct {
 	passwords PasswordPolicy
 	tokens    TokenPolicy
 	sessions  SessionPolicy
-	deletion  DeletionPolicy
 	// requirement is the require_email setting (required_email.go).
 	requirement EmailRequirement
 	departure   AccountDeparture

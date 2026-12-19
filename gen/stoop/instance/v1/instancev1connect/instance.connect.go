@@ -151,7 +151,9 @@ type InstanceServiceClient interface {
 	ResetUserPassword(context.Context, *connect.Request[v1.ResetUserPasswordRequest]) (*connect.Response[v1.ResetUserPasswordResponse], error)
 	// RenameUser changes another account's username and/or display name —
 	// e.g. cleaning up a handle derived from a login provider's claims.
-	// Instance admins only.
+	// Instance admins only. Renaming a deleted account releases the
+	// username it held; its display name becomes the new username too,
+	// whatever display_name says.
 	RenameUser(context.Context, *connect.Request[v1.RenameUserRequest]) (*connect.Response[v1.RenameUserResponse], error)
 	// SetUsernameFrozen locks (or unlocks) an account's username against
 	// self-service renames — the follow-up to fixing an offensive handle.
@@ -601,7 +603,9 @@ type InstanceServiceHandler interface {
 	ResetUserPassword(context.Context, *connect.Request[v1.ResetUserPasswordRequest]) (*connect.Response[v1.ResetUserPasswordResponse], error)
 	// RenameUser changes another account's username and/or display name —
 	// e.g. cleaning up a handle derived from a login provider's claims.
-	// Instance admins only.
+	// Instance admins only. Renaming a deleted account releases the
+	// username it held; its display name becomes the new username too,
+	// whatever display_name says.
 	RenameUser(context.Context, *connect.Request[v1.RenameUserRequest]) (*connect.Response[v1.RenameUserResponse], error)
 	// SetUsernameFrozen locks (or unlocks) an account's username against
 	// self-service renames — the follow-up to fixing an offensive handle.

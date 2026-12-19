@@ -182,8 +182,7 @@ type AuthServiceClient interface {
 	// only. Their messages stay under their username, marked as a deleted
 	// author; everything else that was theirs goes, and every session and
 	// token is revoked. Needs a recent sign-in (Reauthenticate). Refused
-	// when the operator has turned self-deletion off, and for the last
-	// admin.
+	// for the server's owner and the last admin.
 	DeleteAccount(context.Context, *connect.Request[v1.DeleteAccountRequest]) (*connect.Response[v1.DeleteAccountResponse], error)
 	// ListSessions lists where the caller is signed in, most recently used
 	// first. Needs a session: a token can't see or end sessions.
@@ -623,8 +622,7 @@ type AuthServiceHandler interface {
 	// only. Their messages stay under their username, marked as a deleted
 	// author; everything else that was theirs goes, and every session and
 	// token is revoked. Needs a recent sign-in (Reauthenticate). Refused
-	// when the operator has turned self-deletion off, and for the last
-	// admin.
+	// for the server's owner and the last admin.
 	DeleteAccount(context.Context, *connect.Request[v1.DeleteAccountRequest]) (*connect.Response[v1.DeleteAccountResponse], error)
 	// ListSessions lists where the caller is signed in, most recently used
 	// first. Needs a session: a token can't see or end sessions.

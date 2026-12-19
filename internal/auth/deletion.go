@@ -13,12 +13,6 @@ import (
 	"github.com/getstoop/stoop/internal/dbgen"
 )
 
-// DeletionPolicy is auth's port for whether people may delete their own
-// accounts; backed by instance. Nil means they may.
-type DeletionPolicy interface {
-	SelfDeletion(ctx context.Context) (bool, error)
-}
-
 // AccountDeparture is auth's port onto chat for what a deleted person
 // leaves behind: the spaces they own go to someone else, and they leave
 // every space. fallbackOwnerID takes a space no space admin can. The
@@ -47,9 +41,8 @@ func (s *Service) UseVoiceEviction(voice VoiceEviction) {
 	s.voice = voice
 }
 
-// UseDeletionPorts wires both. Set once at startup.
-func (s *Service) UseDeletionPorts(policy DeletionPolicy, departure AccountDeparture) {
-	s.deletion = policy
+// UseAccountDeparture wires the port. Set once at startup.
+func (s *Service) UseAccountDeparture(departure AccountDeparture) {
 	s.departure = departure
 }
 
@@ -63,16 +56,6 @@ func (s *Service) DeleteAccount(ctx context.Context, req *connect.Request[authv1
 	id, ok := authctx.From(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("not logged in"))
-	}
-	if s.deletion != nil {
-		allowed, err := s.deletion.SelfDeletion(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if !allowed {
-			return nil, connect.NewError(connect.CodePermissionDenied,
-				errors.New("this server doesn't let people delete their own accounts; ask an admin"))
-		}
 	}
 	user, err := s.q.GetUserByID(ctx, id.UserID)
 	if err != nil {

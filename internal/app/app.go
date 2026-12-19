@@ -146,7 +146,7 @@ func newModules(ctx context.Context, cfg config.Config, log *slog.Logger, newBus
 	authSvc.UsePasswordPolicy(instanceSvc)
 	authSvc.UseTokenPolicy(instanceSvc)
 	authSvc.UseSessionPolicy(instanceSvc)
-	authSvc.UseDeletionPorts(instanceSvc, chatSvc)
+	authSvc.UseAccountDeparture(chatSvc)
 	authSvc.UseEmailRequirement(instanceSvc)
 	authSvc.UseVoiceEviction(chatSvc)
 	authSvc.UseRenameAnnouncer(chatSvc)

@@ -42,7 +42,9 @@ service InstanceService {
   rpc ResetUserPassword(ResetUserPasswordRequest) returns (ResetUserPasswordResponse) {}
   // RenameUser changes another account's username and/or display name —
   // e.g. cleaning up a handle derived from a login provider's claims.
-  // Instance admins only.
+  // Instance admins only. Renaming a deleted account releases the
+  // username it held; its display name becomes the new username too,
+  // whatever display_name says.
   rpc RenameUser(RenameUserRequest) returns (RenameUserResponse) {}
   // SetUsernameFrozen locks (or unlocks) an account's username against
   // self-service renames — the follow-up to fixing an offensive handle.
@@ -204,9 +206,10 @@ message GetInstanceStatusResponse {
   reserved "webhooks_incoming";
   bool webhooks_outgoing = 13;
   bool webhooks_allow_private_targets = 14;
-  // Whether a person may delete their own account; on unless the operator
-  // turned it off.
-  bool self_deletion = 15;
+  // The self-deletion switch is gone (2026-12-19): everyone may delete
+  // their own account.
+  reserved 15;
+  reserved "self_deletion";
   // How long a sign-in lasts, in days. Applies to sign-ins from now on.
   int32 session_lifetime_days = 16;
   // Messages older than this many days are deleted, pinned ones excepted;
@@ -271,7 +274,9 @@ message UpdateSettingsRequest {
   // Let outgoing webhooks reach private, loopback and CGNAT addresses.
   // Link-local is never reachable.
   optional bool webhooks_allow_private_targets = 10;
-  optional bool self_deletion = 11;
+  // The self-deletion switch is gone (2026-12-19).
+  reserved 11;
+  reserved "self_deletion";
   // 1-365. 0 clears the saved value, falling back to
   // STOOP_SESSION_LIFETIME_DAYS.
   optional int32 session_lifetime_days = 12;
