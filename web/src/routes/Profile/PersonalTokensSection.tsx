@@ -182,11 +182,11 @@ export function PersonalTokensSection() {
         <DataTable
           rows={tokens}
           columns={columns}
-          rowId={(t) => t.id}
+          rowId={(token) => token.id}
           noun={["token", "tokens"]}
           empty="No tokens yet."
           rowInactive={isExpired}
-          rowProps={(t) => ({ "data-token": t.name })}
+          rowProps={(token) => ({ "data-token": token.name })}
         />
         {error && (
           <p className="error" role="alert">

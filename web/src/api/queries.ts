@@ -366,7 +366,10 @@ const sessionsQuery = {
     let offset = 0;
     const { sessions } = await authClient.listSessions(
       {},
-      { onHeader: (h) => (offset = clockOffset(h.get("date"), Date.now())) },
+      {
+        onHeader: (headers) =>
+          (offset = clockOffset(headers.get("date"), Date.now())),
+      },
     );
     return { sessions, offset };
   },

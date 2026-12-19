@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clockOffset } from "./serverClock";
 
-const minutes = (n: number) => n * 60 * 1000;
+const minutes = (count: number) => count * 60 * 1000;
 // The server's time when it answered, to the second as the header has it.
 const serverNow = Date.parse("Sat, 19 Dec 2026 12:00:00 GMT");
 const header = new Date(serverNow).toUTCString();

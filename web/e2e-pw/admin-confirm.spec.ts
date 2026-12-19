@@ -10,29 +10,29 @@ test("a dialog open when the window closes still offers to confirm", async ({
   browser,
 }) => {
   const { tokens } = await seed();
-  const P = await (await browser.newContext()).newPage();
-  await signIn(P, tokens.ada, "/admin?tab=login");
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, tokens.ada, "/admin?tab=login");
 
-  await P.locator("button[data-add-provider]").click();
-  await P.locator('button[data-preset="Google"]').click();
+  await admin.locator("button[data-add-provider]").click();
+  await admin.locator('button[data-preset="Google"]').click();
   // The sign-in grows old with the dialog open.
   await ageSessions();
-  await P.locator('input[name="provider-client-id"]').fill("client-123");
-  await P.locator('input[name="provider-client-secret"]').fill(
-    "hunter2hunter2",
-  );
-  await P.locator('button[form="provider-form"]').click();
+  await admin.locator('input[name="provider-client-id"]').fill("client-123");
+  await admin
+    .locator('input[name="provider-client-secret"]')
+    .fill("hunter2hunter2");
+  await admin.locator('button[form="provider-form"]').click();
 
   await expect(
-    P.locator(".modal[data-dialog]"),
+    admin.locator(".modal[data-dialog]"),
     "the refusal offers to confirm",
   ).toContainText("Confirm it's you");
-  await acceptDialog(P);
-  await expect(P, "on the confirm page, with the way back").toHaveURL(
+  await acceptDialog(admin);
+  await expect(admin, "on the confirm page, with the way back").toHaveURL(
     /\/confirm\?next=.*admin.*login/,
   );
   await expect(
-    P.locator('[data-provider-row="google"]'),
+    admin.locator('[data-provider-row="google"]'),
     "nothing was saved",
   ).toHaveCount(0);
 });

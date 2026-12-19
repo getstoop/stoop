@@ -109,38 +109,38 @@ export function LoginProvidersForm() {
         </div>
         {rows.length > 0 && (
           <ul className="user-list">
-            {rows.map((r) => (
-              <li key={r.id} className="user-row" data-provider-row={r.id}>
+            {rows.map((row) => (
+              <li key={row.id} className="user-row" data-provider-row={row.id}>
                 <div className="user-row-main">
                   <strong className="user-row-name">
-                    <ProviderIcon icon={r.icon} />
-                    {r.displayName || r.id}
+                    <ProviderIcon icon={row.icon} />
+                    {row.displayName || row.id}
                   </strong>
                   <span className="muted small">
-                    {r.id} · {r.issuer}
-                    {r.fromEnv && <span className="badge">from env</span>}
+                    {row.id} · {row.issuer}
+                    {row.fromEnv && <span className="badge">from env</span>}
                   </span>
                 </div>
                 <div className="user-row-actions">
                   <button
                     type="button"
                     className="icon-button"
-                    aria-label={`Edit ${r.displayName || r.id}`}
+                    aria-label={`Edit ${row.displayName || row.id}`}
                     title="Edit"
                     data-edit
                     disabled={waiting}
-                    onClick={() => setEditing(r)}
+                    onClick={() => setEditing(row)}
                   >
                     <PencilIcon />
                   </button>
                   <button
                     type="button"
                     className="icon-button"
-                    aria-label={`Remove ${r.displayName || r.id}`}
+                    aria-label={`Remove ${row.displayName || row.id}`}
                     title="Remove"
                     data-delete
                     disabled={waiting}
-                    onClick={() => remove(r)}
+                    onClick={() => remove(row)}
                   >
                     <TrashIcon />
                   </button>

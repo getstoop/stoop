@@ -20,7 +20,7 @@ vi.mock("./queries", () => ({
 // Says what the hook says.
 const Probe = () => String(useRecentSignIn());
 
-const minutes = (n: number) => n * 60 * 1000;
+const minutes = (count: number) => count * 60 * 1000;
 const serverNow = Date.parse("2026-12-19T12:00:00Z");
 
 // The hook's answer on its first render, in a browser whose clock is

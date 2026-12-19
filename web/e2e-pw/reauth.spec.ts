@@ -62,44 +62,44 @@ test("confirming it's you before account changes", async ({ browser }) => {
 test("server admin asks to confirm it's you up front", async ({ browser }) => {
   const { suffix, tokens, password } = await seed();
   await ageSessions();
-  const A = await (await browser.newContext()).newPage();
-  await signIn(A, tokens.ada, "/admin?tab=integrations");
+  const admin = await (await browser.newContext()).newPage();
+  await signIn(admin, tokens.ada, "/admin?tab=integrations");
 
-  const banner = A.locator(".confirm-banner");
+  const banner = admin.locator(".confirm-banner");
   await expect(banner, "an old sign-in is asked to confirm").toContainText(
     "Confirm it's you to add bots, tokens or webhooks.",
   );
   await expect(
-    A.getByRole("button", { name: "New bot" }),
+    admin.getByRole("button", { name: "New bot" }),
     "a new bot waits for it",
   ).toBeDisabled();
   await expect(
-    A.locator("#webhooks-outgoing"),
+    admin.locator("#webhooks-outgoing"),
     "the switches don't",
   ).toBeEnabled();
 
-  await A.locator('.settings-tab[data-tab="login"]').click();
+  await admin.locator('.settings-tab[data-tab="login"]').click();
   await expect(banner).toContainText(
     "Confirm it's you to change login settings.",
   );
   await expect(
-    A.locator(".providers-form"),
+    admin.locator(".providers-form"),
     "login providers wait, dimmed",
   ).toHaveCSS("opacity", "0.5");
   await expect(
-    A.locator("[data-add-provider]"),
+    admin.locator("[data-add-provider]"),
     "and adding one waits for it",
   ).toBeDisabled();
   await expect(
-    A.locator("select#password-sign-in"),
+    admin.locator("select#password-sign-in"),
     "password sign-in doesn't wait",
   ).toBeEnabled();
 
-  await A.locator('.settings-tab[data-tab="email"]').click();
+  await admin.locator('.settings-tab[data-tab="email"]').click();
   await expect(banner).toContainText(
     "Confirm it's you to change email settings.",
   );
-  const mail = A.locator(".email-settings");
+  const mail = admin.locator(".email-settings");
   await expect(mail, "the mail settings wait, dimmed").toHaveCSS(
     "opacity",
     "0.5",
@@ -109,15 +109,16 @@ test("server admin asks to confirm it's you up front", async ({ browser }) => {
     "Save with them",
   ).toBeDisabled();
 
-  await A.locator('.settings-tab[data-tab="accounts"]').click();
+  await admin.locator('.settings-tab[data-tab="accounts"]').click();
   await expect(banner).toContainText(
     "Confirm it's you to change roles or reset passwords.",
   );
   const bea = `bea${suffix}`;
-  await A.locator(".dt-row", { hasText: `@${bea}` })
+  await admin
+    .locator(".dt-row", { hasText: `@${bea}` })
     .locator(`button[aria-label="Actions for @${bea}"]`)
     .click();
-  const menu = A.locator(".dots-menu");
+  const menu = admin.locator(".dots-menu");
   const makeAdmin = menu.getByRole("menuitem", { name: /Make admin/ });
   await expect(makeAdmin, "a role change waits for it").toHaveAttribute(
     "aria-disabled",
@@ -131,15 +132,18 @@ test("server admin asks to confirm it's you up front", async ({ browser }) => {
     menu.getByRole("menuitem", { name: "Change username" }),
     "the rest of the menu doesn't",
   ).not.toHaveAttribute("aria-disabled", "true");
-  await A.keyboard.press("Escape");
+  await admin.keyboard.press("Escape");
 
   await banner.getByRole("button", { name: "Confirm it's you" }).click();
-  await expect(A).toHaveURL(/\/confirm\?next=/);
-  await A.locator('input[autocomplete="current-password"]').fill(password);
-  await A.getByRole("button", { name: "Confirm" }).click();
-  await expect(A, "back on the same tab").toHaveURL(/\/admin\?tab=accounts$/);
+  await expect(admin).toHaveURL(/\/confirm\?next=/);
+  await admin.locator('input[autocomplete="current-password"]').fill(password);
+  await admin.getByRole("button", { name: "Confirm" }).click();
+  await expect(admin, "back on the same tab").toHaveURL(
+    /\/admin\?tab=accounts$/,
+  );
   await expect(banner, "with a recent sign-in").toHaveCount(0);
-  await A.locator(".dt-row", { hasText: `@${bea}` })
+  await admin
+    .locator(".dt-row", { hasText: `@${bea}` })
     .locator(`button[aria-label="Actions for @${bea}"]`)
     .click();
   await expect(

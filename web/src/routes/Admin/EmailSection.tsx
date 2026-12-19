@@ -60,7 +60,7 @@ export function EmailSection() {
                 <Switch
                   id="email-enabled"
                   checked={fields.enabled}
-                  onChange={(e) => set("enabled", e.target.checked)}
+                  onChange={(event) => set("enabled", event.target.checked)}
                 />
               </SettingRow>
 
