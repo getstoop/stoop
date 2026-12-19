@@ -172,7 +172,11 @@ import a screen; the screens themselves live in `src/screens`, so
   terms gate's answer and puts the email step (`src/screens/EmailGate`)
   in place of the stack, in the terms gate's look: Send link, then
   "Check your email" with Resend and Use a different address
-  (`api/accountEmail.ts`), and Sign out of that server. Resend says
+  (`api/accountEmail.ts`), and Sign out of that server, with Delete
+  account, a link under it as on web, which puts the Delete account
+  form (`DeleteAccount/DeleteAccountForm.tsx`, below) in the step's
+  place under "Delete your account", with Keep my account to come back
+  (Android's back too, except while the delete is out). Resend says
   "Sent."; the check button by the server's name asks at once and says
   "Not confirmed yet." or that the server is out of reach, which the
   quiet asking every few seconds on that face never does. Use a
@@ -1562,7 +1566,11 @@ cases are web's alone.
   deleted their account. You can still read this conversation."
   (`AccountDeleted.tsx`), and the menu has no Quote in reply or Edit
   message, nor Reply in thread; a thread there has the same card in its
-  composer's place. A group with a deleted account in it is unchanged.
+  composer's place. Nor is anything else that writes offered there, which
+  the server refuses: no reactions row or picker in the menu, reaction
+  chips that only show, no voting on a poll or Close poll, no Going or
+  Can't go on an event, no Edit or Cancel event. Copy, delete and the
+  rest stay. A group with a deleted account in it is unchanged.
 - A root with replies has a line under it, as the server summarises the
   thread (`message.thread`; nothing is counted on the phone): the two
   who replied last, "N replies" in the accent, an "N new" badge while
