@@ -47,6 +47,7 @@ import { usePushOnce } from "../../hooks/usePushOnce";
 import { useFocusedPlace } from "../../notifications/focus";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
+import AccountDeleted from "./AccountDeleted";
 import BlockedMessage from "./BlockedMessage";
 import CallPill, { useCallPill } from "./CallPill";
 import ChannelOutcome from "./ChannelOutcome";
@@ -77,6 +78,7 @@ import SystemMenu from "./SystemMenu";
 import SystemRow from "./SystemRow";
 import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
+import { deletedPartner } from "./deletedPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
@@ -147,7 +149,8 @@ import { useScrollRetry } from "./useScrollRetry";
 // this screen marks read and draws. In an announcement channel, for
 // someone who can't post there (core/permissions canPost), a line says
 // so in the composer's place, as on web, and the menu has no Quote in
-// reply or Edit message; a quote or an edit begun goes as that starts.
+// reply or Edit message; so does a one-to-one conversation with someone
+// who has deleted their account (AccountDeleted); a quote or an edit begun goes as that starts.
 // An unsent draft waits on the device (Composer, useSavedDraft) and is
 // back if posting reopens. A system message (the channel renamed, its
 // topic set) is a row of its own (SystemRow); a long press on one opens
@@ -362,8 +365,10 @@ export default function Channel({
     [messages, newAfter, readerId, today, blocks.blocked, blocks.opened],
   );
   // Whether the reader may post here: otherwise there is no composer, and
-  // nothing to quote or edit into.
-  const posting = canPost(header?.space, header?.channel);
+  // nothing to quote or edit into. A one-to-one conversation with someone
+  // whose account is deleted stays to read only (deletedPartner).
+  const gonePartner = header ? deletedPartner(header.dm, header.myUserId) : undefined;
+  const posting = !gonePartner && canPost(header?.space, header?.channel);
   const actions = useMessageActions({
     scope: channelId,
     shown: messages,
@@ -994,6 +999,8 @@ export default function Channel({
               editing={actions.editing}
               onEditDone={actions.endEdit}
             />
+          ) : gonePartner ? (
+            <AccountDeleted name={headerPlace(header)} />
           ) : (
             <PostingClosed place={headerPlace(header)} />
           )
