@@ -414,8 +414,9 @@ gets nothing: that is not first-run setup. The rule passes while that
 time is ahead. Nothing copies it: signing in again, a second browser, and the
 session that replaces this one on confirming are all ordinary sessions,
 and it ends when the session does. `ListSessions` carries it
-(`Session.recent_until`) so the web app's own check agrees
-(`web/src/api/recentSignIn.ts`).
+(`Session.recent_until`) so the apps' own check agrees
+(`web/src/core/recentSignIn.ts`, shared by the web page and the mobile
+app).
 
 **Server admin's lasting-access actions need it too**, so a stolen admin
 session can't keep a way in: resetting someone's password, changing a
