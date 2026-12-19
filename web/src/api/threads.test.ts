@@ -21,6 +21,7 @@ import {
   applyThreadMuted,
   applyThreadRead,
   noteMentionInThread,
+  recheckAfterChannelRead,
   recheckAtYou,
 } from "./threads";
 
@@ -195,51 +196,11 @@ describe("mute and read", () => {
   });
 });
 
-describe("at you, live", () => {
-  const mention = (from: string) =>
-    ({
-      threadRootId: ROOT,
-      author: { id: from },
-      mentionUserIds: [ME],
-      mentionsEntireChannel: false,
-      mentionsHere: false,
-    }) as unknown as Message;
+describe("at you, from the server", () => {
   const inThread = { participating: true, unreadCount: 1 };
-
-  it("turns on with a reply naming me, and a thread read clears it", async () => {
-    const { queryClient, read, change } = await setup({
-      thread: summary(inThread),
-    });
-    noteMentionInThread(queryClient, mention("bea"));
-    change({ replyCount: 2 });
-    expect(read()).toMatchObject({ unreadCount: 2, atYou: true });
-    applyThreadRead(CHANNEL, ROOT);
-    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
-  });
-
-  it("keeps a naming noted before an @here's note lands", async () => {
-    const { queryClient, read, change } = await setup({ thread: summary() });
-    noteMentionInThread(queryClient, mention("bea"));
-    noteMentionInThread(queryClient, {
-      ...mention("cy"),
-      mentionsHere: true,
-    } as unknown as Message);
-    change({ replyCount: 2 });
-    expect(read()).toMatchObject({ participating: true, atYou: true });
-  });
-
-  it("stays off for a blocked author's mention", async () => {
-    const { queryClient, read, change } = await setup({
-      thread: summary(inThread),
-    });
-    noteMentionInThread(queryClient, mention("bea"), true);
-    change({ replyCount: 2 });
-    expect(read()).toMatchObject({ unreadCount: 2, atYou: false });
-  });
-
-  // The server's copy of the root, with its viewer half changed by a read
-  // the client could not follow (Activity's, a channel marker's).
-  const readOnServer = (atYou: boolean) => {
+  // The server's own copy of the root's at-you, which the client cannot
+  // see change (an item written or read).
+  const onServer = (atYou: boolean) => {
     server.rows = server.rows.map((row) =>
       row.id === ROOT && row.thread
         ? { ...row, thread: { ...row.thread, atYou } }
@@ -249,49 +210,101 @@ describe("at you, live", () => {
   const asked = () =>
     listMessages.mock.calls.filter(([req]) => req.aroundId === ROOT).length;
   const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
+  const release = () => {
+    for (const answer of server.held.splice(0)) answer();
+  };
 
-  it("asks the server once for a burst of reads and clears what it says is read", async () => {
-    const { read } = await setup({
-      thread: summary({ ...inThread, atYou: true }),
-    });
-    readOnServer(false);
-    recheckAtYou();
-    recheckAtYou(CHANNEL);
-    recheckAtYou();
-    await vi.waitFor(() => expect(read()?.atYou).toBe(false));
-    expect(read()?.unreadCount).toBe(1);
+  it("asks after another's reply and turns the line on, count untouched", async () => {
+    const { read, change } = await setup({ thread: summary(inThread) });
+    onServer(true);
+    change({ replyCount: 2 });
+    expect(read()?.atYou, "never set by the client").toBe(false);
+    await vi.waitFor(() => expect(read()?.atYou).toBe(true));
+    expect(read()?.unreadCount).toBe(2);
     expect(asked()).toBe(1);
   });
 
-  it("keeps the line when the server says it is still at me", async () => {
-    const { read } = await setup({
-      thread: summary({ ...inThread, atYou: true }),
-    });
-    recheckAtYou(CHANNEL);
+  it("asks nothing after my own reply or in a thread I'm not in", async () => {
+    const mine = await setup({ thread: summary(inThread) });
+    mine.change({ replyCount: 2, recentAuthors: [me] });
     await settle();
-    expect(asked()).toBe(1);
-    expect(read()?.atYou).toBe(true);
-  });
-
-  it("asks nothing when no line is at me", async () => {
-    await setup({ thread: summary(inThread) });
-    recheckAtYou();
+    expect(asked()).toBe(0);
+    const outside = await setup({ thread: summary() });
+    outside.change({ replyCount: 2 });
     await settle();
     expect(asked()).toBe(0);
   });
 
-  it("never clears a line a newer reply changed while the answer was out", async () => {
-    const { queryClient, read, change } = await setup({
+  it("asks when a reply goes while the line is red, and turns it off", async () => {
+    const { read, change } = await setup({
+      thread: summary({ ...inThread, replyCount: 2, atYou: true }),
+    });
+    onServer(false);
+    change({ replyCount: 1 });
+    await vi.waitFor(() => expect(read()?.atYou).toBe(false));
+    expect(read()?.unreadCount).toBe(1);
+  });
+
+  it("asks on unmuting", async () => {
+    const { queryClient, read } = await setup({
+      thread: summary({ participating: true, muted: true }),
+    });
+    onServer(true);
+    applyThreadMuted(queryClient, CHANNEL, ROOT, false);
+    await vi.waitFor(() => expect(read()?.atYou).toBe(true));
+  });
+
+  it("rechecks red lines once for a burst of reads, and only red ones", async () => {
+    const { read } = await setup({
       thread: summary({ ...inThread, atYou: true }),
     });
-    readOnServer(false);
+    onServer(false);
+    recheckAtYou();
+    recheckAtYou(CHANNEL);
+    recheckAtYou();
+    await vi.waitFor(() => expect(read()?.atYou).toBe(false));
+    expect(asked()).toBe(1);
+    recheckAtYou();
+    await settle();
+    expect(asked(), "nothing red left to ask about").toBe(1);
+  });
+
+  it("asks about a space channel's read only for a root with a reply also sent there", async () => {
+    await setup({ thread: summary({ ...inThread, atYou: true }) });
+    recheckAfterChannelRead(CHANNEL, "porch");
+    await settle();
+    expect(asked()).toBe(0);
+    recheckAfterChannelRead(CHANNEL, "");
+    await settle();
+    expect(asked(), "a conversation's read asks").toBe(1);
+  });
+
+  it("keeps one request out per root and asks once more after it", async () => {
+    await setup({ thread: summary({ ...inThread, atYou: true }) });
     server.holding = true;
     recheckAtYou();
     await vi.waitFor(() => expect(server.held.length).toBe(1));
-    noteMentionInThread(queryClient, mention("bea"));
-    change({ replyCount: 2 });
-    for (const release of server.held.splice(0)) release();
+    recheckAtYou();
+    recheckAtYou();
     await settle();
-    expect(read()).toMatchObject({ unreadCount: 2, atYou: true });
+    expect(asked(), "none stacked while one is out").toBe(1);
+    release();
+    await vi.waitFor(() => expect(asked()).toBe(2));
+    await vi.waitFor(() => expect(server.held.length).toBe(1));
+    release();
+    await settle();
+    expect(asked()).toBe(2);
+  });
+
+  it("never lets an answer asked before a thread read light the line again", async () => {
+    const { read, change } = await setup({ thread: summary(inThread) });
+    onServer(true);
+    server.holding = true;
+    change({ replyCount: 2 });
+    await vi.waitFor(() => expect(server.held.length).toBe(1));
+    applyThreadRead(CHANNEL, ROOT);
+    release();
+    await settle();
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
   });
 });

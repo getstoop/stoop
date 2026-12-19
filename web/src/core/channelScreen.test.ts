@@ -1247,7 +1247,7 @@ describe("a thread over the channel", () => {
     ).toBe(mine);
   });
 
-  it("counts the reader in and turns the line to them when a reply names them", () => {
+  it("counts the reader in when a reply names them", () => {
     const outside = run([
       opened(0, {
         rows: rows(0, 10).map((row) =>
@@ -1283,51 +1283,40 @@ describe("a thread over the channel", () => {
     expect(named.log.rows.get(root)?.thread).toMatchObject({
       participating: true,
       unreadCount: 1,
-      atYou: true,
     });
-    expect(named.noted).toEqual({});
-    const read = screenReducer(named, { type: "threadRead", rootId: root });
-    expect(read.log.rows.get(root)?.thread).toMatchObject({
-      unreadCount: 0,
-      atYou: false,
-    });
+    expect(named.namedIn).toEqual({});
   });
 
-  it("keeps both notes when two replies land before the first summary", () => {
-    const outside = run([
+  it("keeps the server's at-you through a reply and clears it on a read", () => {
+    const red = run([
       opened(0, {
         rows: rows(0, 10).map((row) =>
           row.id === root
-            ? { ...row, thread: create(ThreadSummarySchema, { replyCount: 2 }) }
+            ? {
+                ...row,
+                thread: create(ThreadSummarySchema, {
+                  replyCount: 2,
+                  participating: true,
+                  unreadCount: 1,
+                  atYou: true,
+                }),
+              }
             : row,
         ),
       }),
     ]);
-    const created = (id: string, seq: bigint, here: boolean) => ({
-      type: "event" as const,
-      event: event({
-        case: "messageCreated",
-        value: message(id, {
-          threadRootId: root,
-          inChannel: false,
-          seq,
-          mentionUserIds: ["me"],
-          mentionsHere: here,
-        }),
-      }),
+    const more = screenReducer(red, {
+      type: "event",
+      event: changed(3, "them", 11),
     });
-    const both = run(
-      [
-        created("r9", 11n, false),
-        created("r10", 12n, true),
-        { type: "event", event: changed(3, "them", 13) },
-      ],
-      outside,
-    );
-    expect(both.log.rows.get(root)?.thread).toMatchObject({
-      participating: true,
-      unreadCount: 1,
+    expect(more.log.rows.get(root)?.thread).toMatchObject({
+      unreadCount: 2,
       atYou: true,
+    });
+    const read = screenReducer(more, { type: "threadRead", rootId: root });
+    expect(read.log.rows.get(root)?.thread).toMatchObject({
+      unreadCount: 0,
+      atYou: false,
     });
   });
 

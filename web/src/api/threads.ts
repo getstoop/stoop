@@ -1,11 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
 import {
+  asksAtYou,
   mutedOverlay,
-  noteOf,
-  type ReplyNote,
+  namesMe,
   readOverlay,
   viewerHalfAfter,
-  withNote,
 } from "../core/threadUnread";
 import type { GetMeResponse } from "../gen/stoop/auth/v1/auth_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
@@ -26,31 +25,33 @@ import { chatClient } from "./clients";
 // A thread's summary as this person sees it: the shared half comes from
 // ThreadChanged, and participating, muted, unreadCount and atYou are
 // theirs, filled by ListMessages and kept here, patched on the held root
-// with no seq (channelLog patchThread). docs/architecture/messaging.md → Threads.
+// with no seq (channelLog patchThread). atYou is only ever the server's:
+// this file decides when to ask for it again (recheckAtYou).
+// docs/architecture/messaging.md → Threads.
 
-// What a new reply meant for this person, by root (core/threadUnread
-// noteOf): MessageCreated lands before its ThreadChanged, which then
-// counts them in or turns the line to them.
-const noted = new Map<string, ReplyNote>();
+// Threads a new reply named this person in, by root: MessageCreated lands
+// before its ThreadChanged, which then counts them in (the server counts
+// a named mention as taking part; @channel and @here don't).
+const namedIn = new Set<string>();
 
 export function noteMentionInThread(
   queryClient: QueryClient,
   message: Message,
-  fromBlocked = false,
 ) {
   const me = queryClient.getQueryData<GetMeResponse>(["me"])?.user?.id;
-  const note = noteOf(message, me, fromBlocked);
-  const rootId = message.threadRootId;
-  if (note) noted.set(rootId, withNote(noted.get(rootId), note));
+  if (namesMe(message, me) && message.threadRootId) {
+    namedIn.add(message.threadRootId);
+  }
 }
 
 // A new summary from ThreadChanged: the log takes the shared half at the
 // event's seq, keeping this person's half; then that half moves on. A
 // reply by someone else adds to the count of a thread they are in and
-// haven't muted, and one at them turns its line to them; reading it
-// (MarkThreadRead → ThreadRead) clears both. An event the log did not
-// apply (stale, or the root not held) changes nothing, so a catch-up's
-// copy of the root is never counted twice.
+// haven't muted; reading it (MarkThreadRead → ThreadRead) clears it. A
+// reply that may be at them, or a reply gone while the line is at them,
+// asks the server (asksAtYou). An event the log did not apply (stale, or
+// the root not held) changes nothing, so a catch-up's copy of the root is
+// never counted twice.
 export function applyThreadChanged(
   queryClient: QueryClient,
   event: ServerEvent,
@@ -62,13 +63,14 @@ export function applyThreadChanged(
   const after = readRow(channelId, rootId);
   const applied = !!root && !!after && after !== root;
   if (!applied || !next) {
-    noted.delete(rootId);
+    namedIn.delete(rootId);
     return;
   }
   const me = queryClient.getQueryData<GetMeResponse>(["me"])?.user?.id;
-  const half = viewerHalfAfter(root, next, me, noted.get(rootId));
-  noted.delete(rootId);
+  const half = viewerHalfAfter(root, next, me, namedIn.has(rootId));
+  namedIn.delete(rootId);
   patchThread(channelId, rootId, half);
+  if (asksAtYou(root, next, me, half)) askAtYou(channelId, rootId);
 }
 
 export function applyThreadMuted(
@@ -78,60 +80,114 @@ export function applyThreadMuted(
   muted: boolean,
 ) {
   patchThread(channelId, rootId, mutedOverlay(muted));
+  // A mute clears the line, and an older answer must not light it again;
+  // unmuting asks, as items from before the mute may still be unread.
+  if (muted) noteRead(channelId, rootId);
+  else askAtYou(channelId, rootId);
   queryClient.invalidateQueries({ queryKey: ["threadMutes"] });
   refetchActivity(queryClient);
 }
 
 export function applyThreadRead(channelId: string, rootId: string) {
   patchThread(channelId, rootId, readOverlay);
+  noteRead(channelId, rootId);
 }
 
-// Reads that take a thread's mention and reply items without moving its
-// marker (Activity's, a channel marker passing them) can leave a line no
-// longer at the reader, and only the server knows which. Each held root
-// at the reader, in channelId or in every held log, is asked for again
-// (ListMessages around it), a burst of reads gathered into one round. An
-// answer only ever turns atYou off, and only while the root is as it was
-// asked: a ThreadRead may already have cleared it, and a newer reply may
-// have turned it on since.
+// Whether the server says a held root's line is at the reader: an unread
+// mention of them or reply to them in the thread, the same test as its
+// Activity card. Asked (ListMessages around the root) when something may
+// have changed that the client cannot see: a reply that may be at them, a
+// reply gone, a read that takes items without moving the thread's marker
+// (Activity's, a channel marker's), an unmute, a block. The answer sets
+// atYou either way and never touches the count.
+//
+// Per root at most one request is out; a trigger meanwhile asks once more
+// when it lands. Triggers within RECHECK_MS go out together, and the root
+// is read when the request goes. A read or a mute while a request is out
+// wins over its answer, which was worked out before it.
 const RECHECK_MS = 250;
-const toRecheck = new Map<string, { channelId: string; root: Message }>();
-let recheckTimer: ReturnType<typeof setTimeout> | undefined;
+const waiting = new Map<string, { channelId: string; rootId: string }>();
+const inFlight = new Set<string>();
+const again = new Set<string>();
+const readSince = new Map<string, number>();
+let timer: ReturnType<typeof setTimeout> | undefined;
 
-export function recheckAtYou(channelId?: string) {
+const key = (channelId: string, rootId: string) => `${channelId}/${rootId}`;
+const readCount = (channelId: string, rootId: string) =>
+  readSince.get(key(channelId, rootId)) ?? 0;
+const noteRead = (channelId: string, rootId: string) =>
+  readSince.set(key(channelId, rootId), readCount(channelId, rootId) + 1);
+
+function askAtYou(channelId: string, rootId: string) {
+  const at = key(channelId, rootId);
+  if (inFlight.has(at)) {
+    again.add(at);
+    return;
+  }
+  waiting.set(at, { channelId, rootId });
+  timer ??= setTimeout(sendAsks, RECHECK_MS);
+}
+
+function sendAsks() {
+  timer = undefined;
+  const asks = [...waiting.values()];
+  waiting.clear();
+  for (const { channelId, rootId } of asks) void ask(channelId, rootId);
+}
+
+async function ask(channelId: string, rootId: string) {
+  const at = key(channelId, rootId);
+  if (!readRow(channelId, rootId)?.thread) return;
+  inFlight.add(at);
+  const reads = readCount(channelId, rootId);
+  try {
+    const res = await chatClient.listMessages({
+      channelId,
+      aroundId: rootId,
+      limit: 1,
+    });
+    const answer = res.messages.find((row) => row.id === rootId);
+    if (answer && readCount(channelId, rootId) === reads) {
+      patchThread(channelId, rootId, { atYou: !!answer.thread?.atYou });
+    }
+  } catch {
+    // The next page puts it right.
+  } finally {
+    inFlight.delete(at);
+    if (again.delete(at)) askAtYou(channelId, rootId);
+  }
+}
+
+// The held roots whose line is at the reader, in channelId or in every
+// held log, that pick keeps, each asked about again.
+export function recheckAtYou(
+  channelId?: string,
+  pick: (root: Message, rows: ReadonlyMap<string, Message>) => boolean = () =>
+    true,
+) {
   const { logs } = useChannelLogStore.getState();
   for (const [id, log] of Object.entries(logs)) {
     if (channelId && id !== channelId) continue;
     for (const root of log.rows.values()) {
-      if (root.thread?.atYou)
-        toRecheck.set(`${id}/${root.id}`, { channelId: id, root });
+      if (root.thread?.atYou && pick(root, log.rows)) askAtYou(id, root.id);
     }
-  }
-  if (toRecheck.size > 0 && !recheckTimer) {
-    recheckTimer = setTimeout(recheck, RECHECK_MS);
   }
 }
 
-async function recheck() {
-  recheckTimer = undefined;
-  const asked = [...toRecheck.values()];
-  toRecheck.clear();
-  await Promise.all(
-    asked.map(async ({ channelId, root }) => {
-      try {
-        const res = await chatClient.listMessages({
-          channelId,
-          aroundId: root.id,
-          limit: 1,
-        });
-        const answer = res.messages.find((row) => row.id === root.id);
-        if (!answer || answer.thread?.atYou) return;
-        if (readRow(channelId, root.id) !== root) return;
-        patchThread(channelId, root.id, { atYou: false });
-      } catch {
-        // The next page puts it right.
-      }
-    }),
+// A channel's marker moved. A conversation's reads every item at or
+// before it, thread replies included; a space channel's only those about
+// replies also sent there, so only roots with one held are asked about.
+export function recheckAfterChannelRead(channelId: string, spaceId: string) {
+  recheckAtYou(
+    channelId,
+    spaceId === ""
+      ? undefined
+      : (root, rows) => {
+          for (const row of rows.values()) {
+            if (row.inChannel && row.threadRootId === root.id) return true;
+          }
+          return false;
+        },
   );
 }
 

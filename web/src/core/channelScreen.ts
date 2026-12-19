@@ -34,11 +34,9 @@ import {
 } from "./channelLog";
 import {
   mutedOverlay,
-  noteOf,
-  type ReplyNote,
+  namesMe,
   readOverlay,
   viewerHalfAfter,
-  withNote,
 } from "./threadUnread";
 
 // A channel screen's state over its log: the log itself (channelLog owns
@@ -93,10 +91,9 @@ export type ChannelScreen = {
   threads: Record<string, ThreadScreen>;
   // The last thread opening's epoch.
   threadEpoch: number;
-  // What a reply meant for the reader since its thread's summary last
-  // moved (core/threadUnread noteOf), by root: its ThreadChanged counts
-  // them in or turns the line to them.
-  noted: Record<string, ReplyNote>;
+  // Threads a reply has named the reader in since its summary last moved
+  // (core/threadUnread namesMe): its ThreadChanged counts them in.
+  namedIn: Record<string, true>;
 };
 
 export type ScreenAction =
@@ -240,7 +237,7 @@ export const emptyScreen = (channelId: string): ChannelScreen => ({
   landOn: null,
   threads: {},
   threadEpoch: 0,
-  noted: {},
+  namedIn: {},
 });
 
 export function screenReducer(
@@ -365,19 +362,15 @@ export function screenReducer(
         return withThreadChanged(state, action.event, payload.value);
       const log = withEvent(state.log, action.event);
       const next = header ? withHeaderEvent(header, action.event) : header;
-      const note =
+      const named =
         payload.case === "messageCreated" &&
-        payload.value.channelId === state.log.channelId
-          ? noteOf(payload.value, header?.myUserId)
-          : undefined;
-      const rootId =
-        payload.case === "messageCreated" ? payload.value.threadRootId : "";
-      const noted = note
-        ? { ...state.noted, [rootId]: withNote(state.noted[rootId], note) }
-        : state.noted;
-      if (log === state.log && next === header && noted === state.noted)
+        payload.value.channelId === state.log.channelId &&
+        namesMe(payload.value, header?.myUserId)
+          ? { ...state.namedIn, [payload.value.threadRootId]: true as const }
+          : state.namedIn;
+      if (log === state.log && next === header && named === state.namedIn)
         return state;
-      return { ...state, log, header: next, noted };
+      return { ...state, log, header: next, namedIn: named };
     }
     case "caughtUp":
       return { ...state, log: caughtUp(state.log, action.res) };
@@ -562,12 +555,17 @@ function withThreadChanged(
     log = withThreadOverlay(
       log,
       rootId,
-      viewerHalfAfter(root, next, state.header?.myUserId, state.noted[rootId]),
+      viewerHalfAfter(
+        root,
+        next,
+        state.header?.myUserId,
+        !!state.namedIn[rootId],
+      ),
     );
   }
-  const { [rootId]: _counted, ...noted } = state.noted;
-  if (log === state.log && !(rootId in state.noted)) return state;
-  return { ...state, log, noted };
+  const { [rootId]: _counted, ...namedIn } = state.namedIn;
+  if (log === state.log && !(rootId in state.namedIn)) return state;
+  return { ...state, log, namedIn };
 }
 
 // Whether the event means the reader can no longer see the channel. With

@@ -5,45 +5,16 @@ import type { ThreadOverlay } from "./channelLog";
 // fills it per request; between requests each client moves it on from the
 // shared half a ThreadChanged carries (docs/architecture/messaging.md →
 // Threads): a reply by someone else adds to the count of a thread the
-// reader is in and hasn't muted, and reading it clears it.
+// reader is in and hasn't muted, and reading it clears it. atYou is only
+// ever the server's: here it is kept while the thread counts and cleared
+// by a read or a mute, and asksAtYou says when to ask the server again.
 
-// What a new reply means for the reader, noted from its MessageCreated
-// until its ThreadChanged lands. named: it names them, which counts them
-// in to the thread (@channel and @here don't). atMe: it mentions them,
-// @channel and @here included, or replies to one of their messages, as
-// the server's mention and reply activity items do.
-export type ReplyNote = { named: boolean; atMe: boolean };
-
-// The note for a reply, or undefined when it means nothing to the reader.
-// A reply from someone the reader blocked is never at them: the server
-// writes them no item for it.
-export function noteOf(
-  message: Message,
-  me: string | undefined,
-  fromBlocked = false,
-): ReplyNote | undefined {
-  if (!message.threadRootId || !me || message.author?.id === me) return;
-  const named = namesMe(message, me);
-  const atMe =
-    !fromBlocked &&
-    (message.mentionUserIds.includes(me) || message.replyTo?.author?.id === me);
-  return named || atMe ? { named, atMe } : undefined;
-}
-
-// A note on top of one still waiting for its ThreadChanged: two replies
-// can land before the first one's summary does.
-export function withNote(
-  pending: ReplyNote | undefined,
-  note: ReplyNote,
-): ReplyNote {
-  return pending
-    ? { named: pending.named || note.named, atMe: pending.atMe || note.atMe }
-    : note;
-}
-
-// Whether a reply names the reader (@channel and @here don't).
-function namesMe(message: Message, me: string): boolean {
+// Whether a reply names the reader, which counts them in to its thread
+// when its ThreadChanged lands (@channel and @here don't).
+export function namesMe(message: Message, me: string | undefined): boolean {
   return (
+    !!message.threadRootId &&
+    !!me &&
     !message.mentionsEntireChannel &&
     !message.mentionsHere &&
     message.mentionUserIds.includes(me)
@@ -51,12 +22,12 @@ function namesMe(message: Message, me: string): boolean {
 }
 
 // The reader's half after a new shared summary (next) for the held root:
-// note is what a reply since meant for them (noteOf).
+// namedIn is whether a reply since named them (namesMe).
 export function viewerHalfAfter(
   root: Message,
   next: ThreadSummary,
   me: string | undefined,
-  note: ReplyNote | undefined,
+  namedIn: boolean,
 ): Required<ThreadOverlay> {
   // A first reply has no summary to carry: the root says whether we
   // started it or were named in it (@channel and @here don't count).
@@ -75,18 +46,34 @@ export function viewerHalfAfter(
   const added = next.replyCount - previous.replyCount;
   const byMe = next.recentAuthors[0]?.id === me;
   const participating =
-    previous.participating || (added > 0 && byMe) || !!note?.named;
+    previous.participating || (added > 0 && byMe) || namedIn;
   const counts = participating && !previous.muted;
-  const counted = counts && added > 0 && !byMe;
   return {
     participating,
     muted: previous.muted,
     unreadCount: Math.min(
       next.replyCount,
-      previous.unreadCount + (counted ? added : 0),
+      previous.unreadCount + (counts && added > 0 && !byMe ? added : 0),
     ),
-    atYou: counts && (previous.atYou || (counted && !!note?.atMe)),
+    atYou: counts && previous.atYou,
   };
+}
+
+// Whether a new shared summary (next) for the held root means asking the
+// server whether the line is at the reader (half is the reader's half
+// after it): in a thread that counts for them, a reply by someone else
+// while it is not, which may mention them or reply to them, or a reply
+// gone while it is, which may have been the one at them.
+export function asksAtYou(
+  root: Message,
+  next: ThreadSummary,
+  me: string | undefined,
+  half: Required<ThreadOverlay>,
+): boolean {
+  if (!half.participating || half.muted) return false;
+  const added = next.replyCount - (root.thread?.replyCount ?? 0);
+  if (added > 0) return !half.atYou && next.recentAuthors[0]?.id !== me;
+  return added < 0 && half.atYou;
 }
 
 // The reader's half once they read the thread, here or on another

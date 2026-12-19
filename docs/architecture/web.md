@@ -1491,21 +1491,22 @@ The summary under a root carries the reader's own half (`participating`,
 since every viewer gets the same event. `api/threads.ts` keeps it through
 `patchThread`: a new summary keeps the held half and adds others'
 replies to the count of a thread the reader is in and hasn't muted, and
-a first reply works that out from the held root. A reply that mentions
-the reader (`@channel` and `@here` too) or replies to one of their
-messages (its `reply_to` author) turns `atYou` on in such a thread, as
-the server's `mention` and `reply` items do (`core/threadUnread.ts`
-`noteOf`), unless its author is someone the reader blocked; two
-replies noted before the first summary lands keep both notes
-(`withNote`). Reading or muting the thread clears it. Other reads take
-its items without moving the thread's marker (Activity's, and a channel
-marker passing a conversation's replies or a reply also sent to the
-channel), and only the server knows what they left: on `ActivityRead`
-and `ChannelRead`, `recheckAtYou` asks again (`ListMessages` around the
-root, one round for a burst of events) about each held root at the
-reader, and clears `atYou` where the answer says it is off and the root
-has not changed since it asked. It never turns it on or touches the
-count. The line then draws Activity's chip (`components/NewChip.tsx`). `MessageUpdated` and
+a first reply works that out from the held root. `atYou` is only ever
+the server's: the client keeps it while the thread counts and clears it
+when the reader reads or mutes the thread, and asks the server again
+(`ListMessages` around the root) whenever it may have changed in a way
+the client cannot see. That is: another person's reply in a thread that
+counts while the line is not red, a reply gone while it is red
+(`asksAtYou`, `core/threadUnread.ts`), an `ActivityRead` or a
+conversation's `ChannelRead` for each red line, a space channel's
+`ChannelRead` for red lines with a reply also sent there, an unmute,
+and a block, for each red line. The answer sets `atYou` either way and
+never the count. Per root one request is out at a time, a trigger
+meanwhile asks once more when it lands, triggers within 250 ms go
+together, and a read or mute while a request is out wins over its
+answer (`recheckAtYou`, `api/threads.ts`). The line draws Activity's
+chip (`components/NewChip.tsx`). Mobile carries `atYou` from each fetch
+and clears it on a read or mute, but never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the

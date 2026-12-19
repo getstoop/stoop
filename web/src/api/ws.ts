@@ -63,6 +63,7 @@ import {
   applyThreadRead,
   noteMentionInThread,
   openThreadRootId,
+  recheckAfterChannelRead,
   recheckAtYou,
 } from "./threads";
 import { startTimeZoneReport } from "./timeZoneReport";
@@ -345,7 +346,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // A quiet row (a system message) is in the timeline and nothing
       // more: it marks nothing read or unread and alerts no one.
       if (m.quiet) break;
-      noteMentionInThread(queryClient, m, fromBlocked(queryClient, m));
+      noteMentionInThread(queryClient, m);
       const { userId, activeChannelId } = useConnectionStore.getState();
       // A reply that stays in its thread is not in the channel's timeline
       // and does not make the channel unread. Addressed to us, it is an
@@ -451,10 +452,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       if (payload.value.spaceId === "") {
         refetchIfPreviewBehind(queryClient, payload.value.channelId);
       }
-      // The marker reads items about replies it passed, a conversation's
-      // and a space channel's also sent there, so a line may be at the
-      // reader no longer.
-      recheckAtYou(read.channelId);
+      // The marker reads items about replies it passed, so a line may be
+      // at the reader no longer.
+      recheckAfterChannelRead(read.channelId, read.spaceId);
       recomputeSpaceUnread(queryClient, payload.value.spaceId);
       refetchActivityAfterRead(queryClient, payload.value.channelId);
       // The alerts the marker passed are gone, but not one in a thread

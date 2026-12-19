@@ -6,11 +6,11 @@ import {
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
 import {
+  asksAtYou,
   mutedOverlay,
-  noteOf,
+  namesMe,
   readOverlay,
   viewerHalfAfter,
-  withNote,
 } from "./threadUnread";
 
 const root = (init: MessageInitShape<typeof MessageSchema> = {}) => {
@@ -42,7 +42,7 @@ describe("viewerHalfAfter", () => {
         root({ author: { id: "me" } }),
         summary(1, "dee"),
         "me",
-        undefined,
+        false,
       ),
     ).toEqual({
       participating: true,
@@ -55,14 +55,14 @@ describe("viewerHalfAfter", () => {
   it("counts a first reply where I was named, not where @channel was", () => {
     const named = root({ mentionUserIds: ["me"] });
     expect(
-      viewerHalfAfter(named, summary(1, "dee"), "me", undefined).unreadCount,
+      viewerHalfAfter(named, summary(1, "dee"), "me", false).unreadCount,
     ).toBe(1);
     const everyone = root({
       mentionUserIds: ["me"],
       mentionsEntireChannel: true,
     });
     expect(
-      viewerHalfAfter(everyone, summary(1, "dee"), "me", undefined).unreadCount,
+      viewerHalfAfter(everyone, summary(1, "dee"), "me", false).unreadCount,
     ).toBe(0);
   });
 
@@ -71,28 +71,27 @@ describe("viewerHalfAfter", () => {
       thread: summary(2, "dee", { participating: true, unreadCount: 1 }),
     });
     expect(
-      viewerHalfAfter(held, summary(4, "dee"), "me", undefined).unreadCount,
+      viewerHalfAfter(held, summary(4, "dee"), "me", false).unreadCount,
     ).toBe(3);
     expect(
-      viewerHalfAfter(held, summary(3, "me"), "me", undefined).unreadCount,
+      viewerHalfAfter(held, summary(3, "me"), "me", false).unreadCount,
     ).toBe(1);
     const outside = root({ thread: summary(2, "dee") });
     expect(
-      viewerHalfAfter(outside, summary(3, "me"), "me", undefined).participating,
+      viewerHalfAfter(outside, summary(3, "me"), "me", false).participating,
     ).toBe(true);
   });
 
   it("counts me in when a reply named me", () => {
-    const named = { named: true, atMe: true };
     const outside = root({ thread: summary(2, "dee") });
     expect(
-      viewerHalfAfter(outside, summary(3, "dee"), "me", undefined).unreadCount,
+      viewerHalfAfter(outside, summary(3, "dee"), "me", false).unreadCount,
     ).toBe(0);
-    expect(viewerHalfAfter(outside, summary(3, "dee"), "me", named)).toEqual({
+    expect(viewerHalfAfter(outside, summary(3, "dee"), "me", true)).toEqual({
       participating: true,
       muted: false,
       unreadCount: 1,
-      atYou: true,
+      atYou: false,
     });
   });
 
@@ -100,7 +99,7 @@ describe("viewerHalfAfter", () => {
     const muted = root({
       thread: summary(2, "dee", { participating: true, muted: true }),
     });
-    expect(viewerHalfAfter(muted, summary(3, "dee"), "me", undefined)).toEqual({
+    expect(viewerHalfAfter(muted, summary(3, "dee"), "me", false)).toEqual({
       participating: true,
       muted: true,
       unreadCount: 0,
@@ -110,118 +109,22 @@ describe("viewerHalfAfter", () => {
       thread: summary(3, "dee", { participating: true, unreadCount: 3 }),
     });
     expect(
-      viewerHalfAfter(after, summary(2, "dee"), "me", undefined).unreadCount,
+      viewerHalfAfter(after, summary(2, "dee"), "me", false).unreadCount,
     ).toBe(2);
   });
 });
 
-describe("at you", () => {
-  const atMe = { named: false, atMe: true };
-  const counted = root({
-    thread: summary(2, "dee", { participating: true, unreadCount: 1 }),
-  });
-
-  it("turns on with a reply at me in a thread that counts for me", () => {
-    expect(viewerHalfAfter(counted, summary(3, "dee"), "me", atMe).atYou).toBe(
-      true,
-    );
+describe("namesMe", () => {
+  it("is a reply naming me, not @here or a top-level message", () => {
+    const reply = { threadRootId: "root", mentionUserIds: ["me"] };
+    expect(namesMe(create(MessageSchema, reply), "me")).toBe(true);
     expect(
-      viewerHalfAfter(counted, summary(3, "dee"), "me", undefined).atYou,
+      namesMe(create(MessageSchema, { ...reply, mentionsHere: true }), "me"),
     ).toBe(false);
-  });
-
-  it("stays on through later replies until the thread is read", () => {
-    const on = root({
-      thread: summary(3, "dee", {
-        participating: true,
-        unreadCount: 2,
-        atYou: true,
-      }),
-    });
-    expect(viewerHalfAfter(on, summary(4, "dee"), "me", undefined).atYou).toBe(
-      true,
-    );
-    expect(readOverlay).toEqual({ unreadCount: 0, atYou: false });
-  });
-
-  it("stays off where the reply doesn't count: outside the thread or muted", () => {
-    const outside = root({ thread: summary(2, "dee") });
-    expect(viewerHalfAfter(outside, summary(3, "dee"), "me", atMe).atYou).toBe(
-      false,
-    );
-    const muted = root({
-      thread: summary(2, "dee", { participating: true, muted: true }),
-    });
-    expect(viewerHalfAfter(muted, summary(3, "dee"), "me", atMe).atYou).toBe(
-      false,
-    );
-  });
-});
-
-describe("noteOf", () => {
-  const reply = { threadRootId: "root", author: { id: "dee" } };
-
-  it("names me for a mention by name, not @channel or @here", () => {
-    const named = { ...reply, mentionUserIds: ["me"] };
-    expect(noteOf(create(MessageSchema, named), "me")).toEqual({
-      named: true,
-      atMe: true,
-    });
     expect(
-      noteOf(create(MessageSchema, { ...named, mentionsHere: true }), "me"),
-    ).toEqual({ named: false, atMe: true });
-    expect(
-      noteOf(
-        create(MessageSchema, { ...named, mentionsEntireChannel: true }),
-        "me",
-      ),
-    ).toEqual({ named: false, atMe: true });
-  });
-
-  it("is at me for a reply to my message", () => {
-    const quoting = { ...reply, replyTo: { author: { id: "me" } } };
-    expect(noteOf(create(MessageSchema, quoting), "me")).toEqual({
-      named: false,
-      atMe: true,
-    });
-  });
-
-  it("is nothing for a plain reply, my own, a top-level message or no reader", () => {
-    expect(noteOf(create(MessageSchema, reply), "me")).toBeUndefined();
-    const mine = {
-      threadRootId: "root",
-      author: { id: "me" },
-      replyTo: { author: { id: "me" } },
-    };
-    expect(noteOf(create(MessageSchema, mine), "me")).toBeUndefined();
-    expect(
-      noteOf(create(MessageSchema, { mentionUserIds: ["me"] }), "me"),
-    ).toBeUndefined();
-    const named = { ...reply, mentionUserIds: ["me"] };
-    expect(noteOf(create(MessageSchema, named), undefined)).toBeUndefined();
-  });
-});
-
-describe("withNote", () => {
-  it("keeps what either reply meant", () => {
-    const atMe = { named: false, atMe: true };
-    const named = { named: true, atMe: false };
-    expect(withNote(undefined, atMe)).toEqual(atMe);
-    expect(withNote(atMe, named)).toEqual({ named: true, atMe: true });
-  });
-});
-
-describe("noteOf, blocked", () => {
-  it("names me for a blocked author's reply but is not at me", () => {
-    const named = {
-      threadRootId: "root",
-      author: { id: "dee" },
-      mentionUserIds: ["me"],
-    };
-    expect(noteOf(create(MessageSchema, named), "me", true)).toEqual({
-      named: true,
-      atMe: false,
-    });
+      namesMe(create(MessageSchema, { mentionUserIds: ["me"] }), "me"),
+    ).toBe(false);
+    expect(namesMe(create(MessageSchema, reply), undefined)).toBe(false);
   });
 });
 
@@ -233,5 +136,67 @@ describe("mutedOverlay", () => {
       atYou: false,
     });
     expect(mutedOverlay(false)).toEqual({ muted: false });
+  });
+});
+
+describe("at you", () => {
+  const counted = (atYou: boolean) =>
+    root({
+      thread: summary(2, "dee", { participating: true, unreadCount: 1, atYou }),
+    });
+
+  it("is kept from the server's answer, never set by a reply", () => {
+    expect(
+      viewerHalfAfter(counted(false), summary(3, "dee"), "me", true).atYou,
+    ).toBe(false);
+    expect(
+      viewerHalfAfter(counted(true), summary(3, "dee"), "me", false).atYou,
+    ).toBe(true);
+    const muted = root({
+      thread: summary(2, "dee", {
+        participating: true,
+        muted: true,
+        atYou: true,
+      }),
+    });
+    expect(viewerHalfAfter(muted, summary(3, "dee"), "me", false).atYou).toBe(
+      false,
+    );
+    expect(readOverlay).toEqual({ unreadCount: 0, atYou: false });
+  });
+
+  it("asks on another's reply while not at me, and on a reply gone while at me", () => {
+    const asks = (
+      held: ReturnType<typeof root>,
+      next: ReturnType<typeof summary>,
+    ) => asksAtYou(held, next, "me", viewerHalfAfter(held, next, "me", false));
+    expect(asks(counted(false), summary(3, "dee"))).toBe(true);
+    expect(asks(counted(true), summary(3, "dee")), "already at me").toBe(false);
+    expect(asks(counted(false), summary(3, "me")), "my own reply").toBe(false);
+    expect(asks(counted(true), summary(1, "dee")), "a reply gone").toBe(true);
+    expect(asks(counted(false), summary(1, "dee"))).toBe(false);
+  });
+
+  it("never asks where the thread doesn't count", () => {
+    const outside = root({ thread: summary(2, "dee") });
+    expect(
+      asksAtYou(
+        outside,
+        summary(3, "dee"),
+        "me",
+        viewerHalfAfter(outside, summary(3, "dee"), "me", false),
+      ),
+    ).toBe(false);
+    const muted = root({
+      thread: summary(2, "dee", { participating: true, muted: true }),
+    });
+    expect(
+      asksAtYou(
+        muted,
+        summary(3, "dee"),
+        "me",
+        viewerHalfAfter(muted, summary(3, "dee"), "me", false),
+      ),
+    ).toBe(false);
   });
 });
