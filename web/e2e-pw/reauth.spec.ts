@@ -82,15 +82,14 @@ test("server admin asks to confirm it's you up front", async ({ browser }) => {
   await expect(banner).toContainText(
     "Confirm it's you to change login settings.",
   );
-  const providers = A.locator(".card:has([data-add-provider])");
-  await expect(providers, "login providers wait, dimmed").toHaveCSS(
-    "opacity",
-    "0.5",
-  );
-  expect(
-    await providers.evaluate((el) => (el as HTMLElement).inert),
-    "and can't be reached",
-  ).toBe(true);
+  await expect(
+    A.locator(".providers-form"),
+    "login providers wait, dimmed",
+  ).toHaveCSS("opacity", "0.5");
+  await expect(
+    A.locator("[data-add-provider]"),
+    "and adding one waits for it",
+  ).toBeDisabled();
   await expect(
     A.locator("select#password-sign-in"),
     "password sign-in doesn't wait",
