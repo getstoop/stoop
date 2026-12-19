@@ -1,10 +1,12 @@
+import { useMemo } from "react";
+import { useDepartedProfiles } from "../api/authors";
 import { useCustomEmojiSet } from "../api/customEmoji";
 import { usePeople } from "../api/dms";
 import { emojiName } from "../api/emoji";
 import { useMe } from "../api/queries";
 import { toggleReaction } from "../api/reactions";
 import { reactionCustomEmoji, shownReactions } from "../core/customEmoji";
-import { mentionText } from "../core/mentions";
+import { mentionMembers, mentionText } from "../core/mentions";
 import { nameForEmoji } from "../core/shortcodes";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import { CustomEmojiImage } from "./CustomEmojiImage";
@@ -16,7 +18,8 @@ const TIP_NAMES = 10;
 
 // The row of reaction chips under a message: "👍 3", highlighted when the
 // viewer is among the reactors. Its tooltip shows the emoji large over
-// its :name: and who reacted, the first ten by name; the chip's label
+// its :name: and who reacted, the first ten by name (someone no longer
+// listed here by their profile's); the chip's label
 // names them all. It opens below the chip, off the message, and above
 // only when below would run out of the message list. Clicking toggles the
 // viewer's own reaction (optimistically). A custom emoji's chip shows its
@@ -33,14 +36,23 @@ export function ReactionBar({
   readOnly?: boolean;
 }) {
   const { data: me } = useMe();
-  const members = usePeople(spaceId, message.channelId);
+  const people = usePeople(spaceId, message.channelId);
+  const members = useMemo(
+    () => (people ? mentionMembers(people) : undefined),
+    [people],
+  );
   const customEmoji = useCustomEmojiSet();
   const reactions = shownReactions(message.reactions, customEmoji.index);
+  // Someone off the list (deactivated, left) is named from their profile.
+  const departed = useDepartedProfiles(
+    reactions.flatMap((reaction) => reaction.userIds),
+    members,
+  );
   if (reactions.length === 0) return null;
 
   const nameOf = (id: string) => {
-    const member = members?.find((candidate) => candidate.userId === id);
-    return member ? member.displayName || member.username : "someone";
+    const person = members?.get(id) ?? departed.get(id);
+    return person ? person.displayName || person.username : "someone";
   };
 
   return (

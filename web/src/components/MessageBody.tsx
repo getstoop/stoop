@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { useDepartedProfile } from "../api/authors";
 import { useCustomEmojiSet } from "../api/customEmoji";
 import {
   CHANNEL_LINK_CLASS,
@@ -27,6 +28,7 @@ import {
   NO_GROUPS,
   splitEveryone,
 } from "../core/mentions";
+import type { PublicProfile } from "../gen/stoop/auth/v1/auth_pb";
 import type { Group } from "../gen/stoop/chat/v1/group_pb";
 import { ChannelPlaceLink } from "./ChannelPlaceLink";
 import { EmojiTip } from "./EmojiTip";
@@ -114,7 +116,10 @@ export function MessageBody({
     );
 
   // Someone or something this channel can't find reads as its saved
-  // handle, as plain text.
+  // handle, as plain text. A person off the members list (deactivated,
+  // left) is looked up by their profile first and, found, is a mention
+  // like any other with their current handle; a deleted account stays
+  // text.
   const mention = (
     ref: MentionRef,
     key: number,
@@ -122,6 +127,22 @@ export function MessageBody({
   ): ReactNode => {
     if (ref.kind === "emoji") return emoji(ref, key);
     const handle = currentHandle(ref, members, groups, channels);
+    if (handle === null && ref.kind === "person") {
+      return (
+        <DepartedMention key={key} userId={ref.id} members={members}>
+          {(profile) =>
+            profile
+              ? personMention(
+                  ref.id,
+                  profile.username.toLowerCase(),
+                  mentionClass({ userId: profile.id, kind: profile.kind }),
+                  inControl,
+                )
+              : text(mentionText(ref))
+          }
+        </DepartedMention>
+      );
+    }
     if (handle === null) {
       return <Fragment key={key}>{text(mentionText(ref))}</Fragment>;
     }
@@ -144,22 +165,27 @@ export function MessageBody({
       );
     }
     const group = ref.kind === "group" ? groups.get(ref.id) : undefined;
-    const className = group
-      ? groupMentionClass(group, myUserId)
-      : mentionClass(members.get(ref.id), myUserId);
-    const open = (anchor: DOMRect) => {
-      if (group) onGroup?.(group, anchor);
-      else onMention?.(ref.id, anchor);
-    };
-    const clickable = !inControl && (group ? !!onGroup : !!onMention);
-    return clickable ? (
+    if (!group) {
+      return (
+        <Fragment key={key}>
+          {personMention(
+            ref.id,
+            handle,
+            mentionClass(members.get(ref.id), myUserId),
+            inControl,
+          )}
+        </Fragment>
+      );
+    }
+    const className = groupMentionClass(group, myUserId);
+    return !inControl && onGroup ? (
       <button
         key={key}
         type="button"
         className={className}
         onClick={(event) => {
           event.stopPropagation();
-          open(event.currentTarget.getBoundingClientRect());
+          onGroup(group, event.currentTarget.getBoundingClientRect());
         }}
       >
         @{handle}
@@ -170,6 +196,28 @@ export function MessageBody({
       </span>
     );
   };
+
+  // A person's pill, which opens their card.
+  const personMention = (
+    userId: string,
+    handle: string,
+    className: string,
+    inControl: boolean,
+  ): ReactNode =>
+    !inControl && onMention ? (
+      <button
+        type="button"
+        className={className}
+        onClick={(event) => {
+          event.stopPropagation();
+          onMention(userId, event.currentTarget.getBoundingClientRect());
+        }}
+      >
+        @{handle}
+      </button>
+    ) : (
+      <span className={className}>@{handle}</span>
+    );
 
   // A custom emoji the server has is its image; one removed reads as
   // :name:. While the list loads its place is held, empty, so the line
@@ -298,6 +346,22 @@ export function marked(
   if (last === 0) return s;
   if (last < s.length) out.push(s.slice(last));
   return out;
+}
+
+// A mention of someone off the members list, drawn once their profile
+// is in (api/authors.ts): null while it loads, for a deleted account or
+// one that can't be found, and the caller draws the saved handle then.
+function DepartedMention({
+  userId,
+  members,
+  children,
+}: {
+  userId: string;
+  members: MentionMembers;
+  children: (profile: PublicProfile | null) => ReactNode;
+}) {
+  const profile = useDepartedProfile(userId, members);
+  return <>{children(profile && !profile.deleted ? profile : null)}</>;
 }
 
 // Hidden until asked for. A button, not a div with a click handler: it is

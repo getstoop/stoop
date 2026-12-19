@@ -8,9 +8,12 @@ import type { Member } from "../gen/stoop/chat/v1/member_pb";
 
 // A person's mention: a person or bot glyph, and the accent ring when it
 // is us (otherwise the accent words alone, mentions.css).
-export function mentionClass(member: Member | undefined, myUserId?: string) {
-  const glyph = isBot(member?.kind) ? "bot" : "person";
-  const mine = myUserId && member?.userId === myUserId ? "me" : "";
+export function mentionClass(
+  person: Pick<Member, "userId" | "kind"> | undefined,
+  myUserId?: string,
+) {
+  const glyph = isBot(person?.kind) ? "bot" : "person";
+  const mine = myUserId && person?.userId === myUserId ? "me" : "";
   return ["mention", glyph, mine].filter(Boolean).join(" ");
 }
 
