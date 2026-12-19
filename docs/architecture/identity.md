@@ -40,7 +40,10 @@ suggestions built on it), `ListChannelMembers`, each group's people in
 `ListGroups`, the new-message picker (`ListDirectMessageCandidates`)
 and the member counts: a space's on the server admin's Spaces page and
 on an invite's preview, and a private channel's on Space settings →
-Channels. A bot deactivated is left out the same way; one that is only
+Channels. Chat reads no `users` column for any of this: it resolves the
+member ids through its `UserDirectory` port, once per request, and
+counts in Go; only the new-message picker's query, which has a limit,
+filters on `users.deactivated_at` itself. A bot deactivated is left out the same way; one that is only
 stopped with its creator is not deactivated and stays listed.
 `GetMember` and `GetUserProfile` still answer for the account (a
 profile card opened from an old message), and its old messages keep

@@ -173,26 +173,38 @@ func (s *Service) ListAllSpaces(ctx context.Context, _ *connect.Request[chatv1.L
 	if err != nil {
 		return nil, fmt.Errorf("resolve owners: %w", err)
 	}
+	pairs, err := s.q.ListAllSpaceMemberIDs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list memberships: %w", err)
+	}
+	memberships := make([]membership, len(pairs))
+	for i, pair := range pairs {
+		memberships[i] = membership{in: pair.SpaceID, userID: pair.UserID}
+	}
+	counts, err := s.listedCounts(ctx, memberships)
+	if err != nil {
+		return nil, err
+	}
 	spaces := make([]*chatv1.SpaceSummary, len(rows))
 	for i, row := range rows {
-		spaces[i] = toProtoSpaceSummary(row, owners[row.Space.OwnerID])
+		spaces[i] = toProtoSpaceSummary(row, owners[row.Space.OwnerID], counts[row.Space.ID])
 	}
 	return connect.NewResponse(&chatv1.ListAllSpacesResponse{Spaces: spaces}), nil
 }
 
 // toProtoSpaceSummary renders one admin row. An owner the directory does
 // not know about leaves the names empty rather than failing the list.
-func toProtoSpaceSummary(r dbgen.ListAllSpacesForAdminRow, owner UserRecord) *chatv1.SpaceSummary {
+func toProtoSpaceSummary(row dbgen.ListAllSpacesForAdminRow, owner UserRecord, members int) *chatv1.SpaceSummary {
 	summary := &chatv1.SpaceSummary{
-		Id: r.Space.ID, Name: r.Space.Name, Description: r.Space.Description,
-		OwnerId: r.Space.OwnerID, OwnerUsername: owner.Username,
+		Id: row.Space.ID, Name: row.Space.Name, Description: row.Space.Description,
+		OwnerId: row.Space.OwnerID, OwnerUsername: owner.Username,
 		OwnerDisplayName: owner.DisplayName, OwnerDeleted: owner.Deleted,
-		MemberCount:    uint32(r.MemberCount), //nolint:gosec // a count of rows
-		CreatedAt:      timestamppb.New(r.Space.CreatedAt),
-		ViewerIsMember: r.ViewerIsMember,
+		MemberCount:    uint32(members), //nolint:gosec // a count of rows
+		CreatedAt:      timestamppb.New(row.Space.CreatedAt),
+		ViewerIsMember: row.ViewerIsMember,
 	}
-	if r.Space.IconFileID != nil {
-		summary.IconFileId = *r.Space.IconFileID
+	if row.Space.IconFileID != nil {
+		summary.IconFileId = *row.Space.IconFileID
 	}
 	return summary
 }

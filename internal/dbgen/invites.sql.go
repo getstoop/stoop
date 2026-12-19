@@ -245,9 +245,7 @@ const lookupInviteByCode = `-- name: LookupInviteByCode :one
 SELECT i.id, i.space_id, i.code, i.created_by, i.expires_at, i.max_uses, i.use_count, i.revoked_at, i.created_at, i.role, i.label,
     s.name AS space_name,
     s.description AS space_description,
-    s.icon_file_id AS space_icon_file_id,
-    (SELECT count(*) FROM space_members m JOIN users u ON u.id = m.user_id
-     WHERE m.space_id = s.id AND u.deactivated_at IS NULL) AS member_count
+    s.icon_file_id AS space_icon_file_id
 FROM invites i
 JOIN spaces s ON s.id = i.space_id
 WHERE i.code = $1
@@ -258,13 +256,12 @@ type LookupInviteByCodeRow struct {
 	SpaceName        string
 	SpaceDescription string
 	SpaceIconFileID  *string
-	MemberCount      int64
 }
 
 // LookupInviteByCode backs the public invite preview: the code with its
-// space's public face and size, so a stranger can see what they are being
-// asked to join. The space's welcome text is deliberately not selected,
-// and a deactivated account is not counted.
+// space's public face, so a stranger can see what they are being asked
+// to join; its size is counted from the space's members. The space's
+// welcome text is deliberately not selected.
 func (q *Queries) LookupInviteByCode(ctx context.Context, code string) (LookupInviteByCodeRow, error) {
 	row := q.db.QueryRow(ctx, lookupInviteByCode, code)
 	var i LookupInviteByCodeRow
@@ -283,7 +280,6 @@ func (q *Queries) LookupInviteByCode(ctx context.Context, code string) (LookupIn
 		&i.SpaceName,
 		&i.SpaceDescription,
 		&i.SpaceIconFileID,
-		&i.MemberCount,
 	)
 	return i, err
 }

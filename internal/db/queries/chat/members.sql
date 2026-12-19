@@ -48,6 +48,15 @@ SELECT space_id FROM space_members WHERE user_id = $1 ORDER BY joined_at, space_
 SELECT role FROM space_members WHERE space_id = $1 AND user_id = $2;
 
 -- ListSpaceMembers is the owner, the admins, the members, then the bots.
+-- ListAllSpaceMemberIDs is every membership on the server, for the
+-- server admin's member counts.
+-- name: ListAllSpaceMemberIDs :many
+SELECT space_id, user_id FROM space_members;
+
+-- ListSpaceMemberIDs is a space's members, for its invite preview's count.
+-- name: ListSpaceMemberIDs :many
+SELECT user_id FROM space_members WHERE space_id = $1;
+
 -- name: ListSpaceMembers :many
 SELECT * FROM space_members
 WHERE space_id = $1
