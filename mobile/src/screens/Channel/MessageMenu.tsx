@@ -99,7 +99,9 @@ export default function MessageMenu({
   token: string;
   // The message's link, ready to copy.
   link: string;
-  onReact: (emoji: string) => void;
+  // Not where nothing can be written (a one-to-one conversation with a
+  // deleted account): then no reactions row, and no picker.
+  onReact?: (emoji: string) => void;
   onCopyFailed: () => void;
   // Not in a thread, where every message is in it already.
   onThread?: () => void;
@@ -162,7 +164,7 @@ export default function MessageMenu({
     message.reactions.some((group) => group.emoji === emoji && group.userIds.includes(myUserId));
 
   const react = (emoji: string) => {
-    if (closing()) return;
+    if (closing() || !onReact) return;
     onReact(emoji);
     dismiss();
   };
@@ -332,7 +334,7 @@ export default function MessageMenu({
             onLateFailure={report.onLateFailure}
             onClose={onClose}
           />
-        ) : picking ? (
+        ) : picking && onReact ? (
           <EmojiPicker
             ref={picker}
             shown={shown}
@@ -352,31 +354,33 @@ export default function MessageMenu({
             accessibilityLabel="Message actions"
           >
             <View style={styles.handle} />
-            <View style={styles.reactions}>
-              {QUICK_REACTIONS.map((emoji) => {
-                const on = reacted(emoji);
-                return (
-                  <Pressable
-                    key={emoji}
-                    accessibilityRole="button"
-                    accessibilityLabel={`React with ${emoji}`}
-                    accessibilityState={{ selected: on }}
-                    onPress={() => react(emoji)}
-                    style={({ pressed }) => [styles.reaction, on && styles.reacted, pressed && styles.down]}
-                  >
-                    <Text style={styles.emoji}>{emoji}</Text>
-                  </Pressable>
-                );
-              })}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="More reactions"
-                onPress={openPicker}
-                style={({ pressed }) => [styles.reaction, pressed && styles.down]}
-              >
-                <SmileyIcon color={theme.textMuted} />
-              </Pressable>
-            </View>
+            {onReact && (
+              <View style={styles.reactions}>
+                {QUICK_REACTIONS.map((emoji) => {
+                  const on = reacted(emoji);
+                  return (
+                    <Pressable
+                      key={emoji}
+                      accessibilityRole="button"
+                      accessibilityLabel={`React with ${emoji}`}
+                      accessibilityState={{ selected: on }}
+                      onPress={() => react(emoji)}
+                      style={({ pressed }) => [styles.reaction, on && styles.reacted, pressed && styles.down]}
+                    >
+                      <Text style={styles.emoji}>{emoji}</Text>
+                    </Pressable>
+                  );
+                })}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="More reactions"
+                  onPress={openPicker}
+                  style={({ pressed }) => [styles.reaction, pressed && styles.down]}
+                >
+                  <SmileyIcon color={theme.textMuted} />
+                </Pressable>
+              </View>
+            )}
             {items.map((item) => (
               <Pressable
                 key={item.label}

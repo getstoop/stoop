@@ -367,6 +367,8 @@ export default function Channel({
   // Whether the reader may post here: otherwise there is no composer, and
   // nothing to quote or edit into. A one-to-one conversation with someone
   // whose account is deleted stays to read only (deletedPartner).
+  // No reacting, voting, answering an event, or changing a poll or an
+  // event there either: the server refuses every write but a delete.
   const gonePartner = header ? deletedPartner(header.dm, header.myUserId) : undefined;
   const posting = !gonePartner && canPost(header?.space, header?.channel);
   const actions = useMessageActions({
@@ -823,7 +825,7 @@ export default function Channel({
                     token={token}
                     flashed={item.message.id === flashId}
                     opened={item.opened}
-                    onVote={polls.vote}
+                    onVote={gonePartner ? undefined : polls.vote}
                     onViewVotes={polls.viewVotes}
                     onLongPress={actions.openMenu}
                   />
@@ -837,7 +839,7 @@ export default function Channel({
                     voiceOn={!!space?.voiceEnabled}
                     flashed={item.message.id === flashId}
                     opened={item.opened}
-                    onAnswer={events.answer}
+                    onAnswer={gonePartner ? undefined : events.answer}
                     onJoin={events.join}
                     onOpenLink={events.openLink}
                     onOpenAddress={events.openAddress}
@@ -890,7 +892,7 @@ export default function Channel({
                     onLongPress={actions.openMenu}
                     onOpenThread={openThread}
                     onOpenOrigin={openOrigin}
-                    onReact={actions.reactTo}
+                    onReact={gonePartner ? undefined : actions.reactTo}
                     target={actions.targetOf(item.message) ?? (item.message.id === flashId ? "focus" : undefined)}
                     opened={item.opened}
                     blocked={blocks.blocked}
@@ -1016,7 +1018,7 @@ export default function Channel({
             link={messageLink(server.origin, spaceId, menuMessage)}
             onCopyFailed={actions.linkNotCopied}
             onPin={pollMay.pin ? () => actions.togglePin(menuMessage) : undefined}
-            onClosePoll={pollMay.close ? () => polls.close(menuMessage) : undefined}
+            onClosePoll={pollMay.close && !gonePartner ? () => polls.close(menuMessage) : undefined}
             onDelete={pollMay.delete ? () => polls.deletePoll(menuMessage) : undefined}
             onHide={hide}
             report={report}
@@ -1040,8 +1042,8 @@ export default function Channel({
                 : undefined
             }
             onPin={eventMay.pin ? () => actions.togglePin(menuMessage) : undefined}
-            onEdit={eventMay.edit ? () => eventForm.editAfterMenu(menuMessage) : undefined}
-            onCancel={eventMay.cancel ? () => events.cancelEvent(menuMessage) : undefined}
+            onEdit={eventMay.edit && !gonePartner ? () => eventForm.editAfterMenu(menuMessage) : undefined}
+            onCancel={eventMay.cancel && !gonePartner ? () => events.cancelEvent(menuMessage) : undefined}
             onDelete={eventMay.delete ? () => events.deleteEvent(menuMessage) : undefined}
             onHide={hide}
             report={report}
@@ -1073,7 +1075,7 @@ export default function Channel({
             origin={server.origin}
             token={token}
             link={messageLink(server.origin, spaceId, menuMessage)}
-            onReact={(emoji) => actions.reactTo(menuMessage, emoji)}
+            onReact={gonePartner ? undefined : (emoji) => actions.reactTo(menuMessage, emoji)}
             onCopyFailed={actions.linkNotCopied}
             onThread={
               // As web's: where the reader may start one, and not on a reply

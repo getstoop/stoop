@@ -227,7 +227,8 @@ export default function Thread({
   // composer, and nothing to quote or edit into.
   const closed = header ? threadRepliesClosed(header.channel, root) : null;
   // A one-to-one conversation with someone whose account is deleted takes
-  // no replies either: the channel's card stands in (AccountDeleted).
+  // no replies either, nor reactions: the channel's card stands in
+  // (AccountDeleted).
   const gonePartner = header ? deletedPartner(header.dm, header.myUserId) : undefined;
   const replying = !closed && !gonePartner;
   const actions = useMessageActions({
@@ -430,7 +431,7 @@ export default function Thread({
                     origin={server.origin}
                     token={token}
                     onLongPress={actions.openMenu}
-                    onReact={actions.reactTo}
+                    onReact={gonePartner ? undefined : actions.reactTo}
                     target={actions.targetOf(item.message) ?? (item.message.id === flashId ? "focus" : undefined)}
                     alsoSentTo={item.message.inChannel ? headerPlace(header) : undefined}
                     opened={item.opened}
@@ -459,7 +460,7 @@ export default function Thread({
                     origin={server.origin}
                     token={token}
                     onLongPress={actions.openMenu}
-                    onReact={actions.reactTo}
+                    onReact={gonePartner ? undefined : actions.reactTo}
                     target={actions.targetOf(root)}
                     view={blockView(root, blocks.blocked, blocks.opened)}
                     blocked={blocks.blocked}
@@ -515,7 +516,7 @@ export default function Thread({
             origin={server.origin}
             token={token}
             link={threadMessageLink(server.origin, spaceId, menuMessage)}
-            onReact={(emoji) => actions.reactTo(menuMessage, emoji)}
+            onReact={gonePartner ? undefined : (emoji) => actions.reactTo(menuMessage, emoji)}
             onCopyFailed={actions.linkNotCopied}
             onQuote={replying ? () => actions.quote(menuMessage) : undefined}
             onEdit={replying ? () => actions.startEdit(menuMessage) : undefined}
