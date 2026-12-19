@@ -6,6 +6,7 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 import { loadBots } from "../../api/bots";
 import { deleteAccount } from "../../api/deleteAccount";
 import { loadSignedInMe } from "../../api/me";
+import { useRecentSignIn } from "../../hooks/useRecentSignIn";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
 import { useLeaveServer } from "../../servers/useLeaveServer";
@@ -13,6 +14,7 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import ActionButton from "./ActionButton";
 import BotsGoing from "./BotsGoing";
 import { confirmDelete } from "./confirmDelete";
+import { formFace, type Line } from "./formFace";
 
 // Deleting your account on a server: what stays and what goes, in web's
 // words (DeleteAccountForm), then the system's second ask
@@ -21,15 +23,13 @@ import { confirmDelete } from "./confirmDelete";
 // every other screen. A server admin also sees the bots that stop with
 // the account, and can't delete before that list is in (or has failed),
 // so a fast press can't skip it. A sign-in too old for the server asks to
-// sign in again, as the email step does; any other refusal (the owner,
-// the last admin) is said in the server's words. Once deleted, the
+// sign in again from the start (useRecentSignIn, formFace), and so does
+// the server's refusal of one that aged on the screen; any other refusal
+// (the owner, the last admin) is said in the server's words. Once deleted, the
 // server comes off this phone as a sign-out takes it (useLeaveServer),
 // drafts and all, even if the form has gone meanwhile, and the route's
 // guard leaves for the next server or the start. `onBusy` says while
 // the delete is out, for the screen around it to stay put.
-
-// What is said under the paragraph after a press.
-type Line = { kind: "confirm" } | { kind: "ended" } | { kind: "error"; text: string };
 
 export default function DeleteAccountForm({
   server,
@@ -41,6 +41,7 @@ export default function DeleteAccountForm({
   const styles = makeStyles(useTheme());
   const signInAgain = useSignInAgain(server.origin);
   const leave = useLeaveServer();
+  const recent = useRecentSignIn(server);
   // The bots that go with the account: undefined while still asked, empty
   // for anyone but a server admin, or when the list couldn't be had.
   const [bots, setBots] = useState<Bot[] | undefined>(undefined);
@@ -93,7 +94,7 @@ export default function DeleteAccountForm({
     setLine(outcome.state === "failed" ? { kind: "error", text: outcome.message } : { kind: outcome.state });
   };
 
-  const signInFirst = line?.kind === "confirm" || line?.kind === "ended";
+  const face = formFace(line, recent, busy, bots === undefined);
 
   return (
     <View style={styles.form}>
@@ -104,24 +105,24 @@ export default function DeleteAccountForm({
       </Text>
       <Text style={styles.warning}>This can’t be undone, not even by an admin.</Text>
       {bots !== undefined && bots.length > 0 && <BotsGoing bots={bots} />}
-      {line?.kind === "confirm" && (
+      {face.line?.kind === "confirm" && (
         <Text style={styles.about}>Sign in again to confirm your identity, then delete your account.</Text>
       )}
-      {line?.kind === "ended" && (
+      {face.line?.kind === "ended" && (
         <Text style={styles.about}>Your sign-in to {server.name} has ended. Sign in again to carry on.</Text>
       )}
-      {line?.kind === "error" && (
+      {face.line?.kind === "error" && (
         <Text style={styles.error} accessibilityRole="alert" testID="delete-account-error">
-          {line.text}
+          {face.line.text}
         </Text>
       )}
-      {signInFirst ? (
+      {face.signInFirst ? (
         <ActionButton label="Sign in again" disabled={false} onPress={signInAgain} testID="delete-account-sign-in" />
       ) : (
         <ActionButton
           danger
           label="Delete my account…"
-          disabled={busy || bots === undefined}
+          disabled={face.waiting}
           onPress={() => confirmDelete(server, run)}
           testID="delete-account-button"
         />

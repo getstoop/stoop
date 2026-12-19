@@ -1498,16 +1498,27 @@ cases are web's alone.
   colour; a server admin also sees the bots of theirs that still run,
   which deactivate with the account (`ListBots`, `api/bots.ts`;
   `core/botAccess` `botsGoing`), and the button waits until that list is in or has
-  failed. "Delete my account…" asks again in a system alert ("Delete
+  failed, and until the server has said how recent the sign-in is.
+  That comes from the account's sessions (`ListSessions`,
+  `api/sessions.ts`; `hooks/useRecentSignIn.ts`, with web's rule from
+  `core/recentSignIn`): a sign-in too old for it (over 30 minutes, or
+  past the session's `recent_until`) is said from the start, "Sign in
+  again to confirm your identity, then delete your account.", with Sign
+  in again in the button's place (`formFace.ts`), so nobody begins a
+  delete the server would refuse; a timer turns the screen so when the
+  window closes on it. With no answer, the button is offered and the
+  server judges. "Delete my account…" asks again in a system alert ("Delete
   your account on NAME?", Keep my account or Delete, `confirmDelete.ts`)
   and calls `DeleteAccount` (`api/deleteAccount.ts`); while it is out the
   screen can't be left (no back button or swipe, Android's back
   ignored), and a delete the server took removes the server even if the
-  screen has gone. A sign-in too old
-  for it (the server's `stoop-confirm` refusal, as at the email step)
-  puts Sign in again in the button's place, and so does one that has
+  screen has gone. The server's own refusal of a sign-in too old (its
+  `stoop-confirm`, as at the email step) puts Sign in again in the
+  button's place too, and so does a sign-in that has
   ended; any other refusal (the server's owner, its last admin) is said
-  under the paragraph in the server's words. Once deleted, the server
+  under the paragraph in the server's words. Signing in again lands on
+  the server's start, as every sign-in does (a new session's screens
+  mount afresh), so Delete account is reached from the You tab again. Once deleted, the server
   comes off this phone as a sign-out takes it (`useLeaveServer`, drafts
   and all), and the route's guard leaves for the next server or the
   start.
