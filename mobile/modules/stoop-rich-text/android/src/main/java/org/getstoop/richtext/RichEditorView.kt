@@ -472,12 +472,12 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     return true
   }
 
-  // What typing at the caret carries, as the toolbar shows it.
   // What typing at [from, to) would carry: at a caret, the marks toggled
   // there (Bold pressed with nothing selected) if any.
   private fun pickMarks(text: Editable, from: Int, to: Int): Int =
     if (from == to) caretMarksNow(text, from) else Marks.typing(text, from)
 
+  // What typing at the caret carries, as the toolbar shows it.
   private fun caretMarksNow(text: Editable, caret: Int): Int =
     caretMarks?.takeIf { it.second == caret }?.first ?: Marks.typing(text, caret)
 
