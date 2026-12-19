@@ -2,7 +2,6 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { useBlockedIds } from "../../api/blocks";
 import { Avatar } from "../../components/Avatar";
 import { BellOffIcon } from "../../components/Icons";
-import { NewChip } from "../../components/NewChip";
 import { unblockedFaces } from "../../core/blocks";
 import { fullDateTime, shortDateTime } from "../../core/dates";
 import type { ThreadSummary as Summary } from "../../gen/stoop/chat/v1/message_pb";
@@ -51,9 +50,10 @@ export function ThreadSummary({
         {count} {count === 1 ? "reply" : "replies"}
       </span>
       {atYou ? (
-        <NewChip at alert className="thread-new">
+        <span className="new-chip alert thread-new">
+          @<span className="new-chip-dot">·</span>
           {unread} new
-        </NewChip>
+        </span>
       ) : (
         unread > 0 && <span className="badge thread-new">{unread} new</span>
       )}

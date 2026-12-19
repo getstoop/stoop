@@ -165,38 +165,22 @@ describe("at you", () => {
     expect(readOverlay).toEqual({ unreadCount: 0, atYou: false });
   });
 
-  it("asks on another's reply while not at me, and on a reply gone while at me", () => {
+  it("asks only when a reply goes while the line is at me", () => {
     const asks = (
       held: ReturnType<typeof root>,
       next: ReturnType<typeof summary>,
-    ) => asksAtYou(held, next, "me", viewerHalfAfter(held, next, "me", false));
-    expect(asks(counted(false), summary(3, "dee"))).toBe(true);
-    expect(asks(counted(true), summary(3, "dee")), "already at me").toBe(false);
-    expect(asks(counted(false), summary(3, "me")), "my own reply").toBe(false);
+    ) => asksAtYou(held, next, viewerHalfAfter(held, next, "me", false));
     expect(asks(counted(true), summary(1, "dee")), "a reply gone").toBe(true);
     expect(asks(counted(false), summary(1, "dee"))).toBe(false);
-  });
-
-  it("never asks where the thread doesn't count", () => {
-    const outside = root({ thread: summary(2, "dee") });
-    expect(
-      asksAtYou(
-        outside,
-        summary(3, "dee"),
-        "me",
-        viewerHalfAfter(outside, summary(3, "dee"), "me", false),
-      ),
-    ).toBe(false);
+    expect(asks(counted(false), summary(3, "dee")), "a new reply").toBe(false);
+    expect(asks(counted(true), summary(3, "dee"))).toBe(false);
     const muted = root({
-      thread: summary(2, "dee", { participating: true, muted: true }),
+      thread: summary(2, "dee", {
+        participating: true,
+        muted: true,
+        atYou: true,
+      }),
     });
-    expect(
-      asksAtYou(
-        muted,
-        summary(3, "dee"),
-        "me",
-        viewerHalfAfter(muted, summary(3, "dee"), "me", false),
-      ),
-    ).toBe(false);
+    expect(asks(muted, summary(1, "dee")), "muted").toBe(false);
   });
 });

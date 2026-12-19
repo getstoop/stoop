@@ -61,6 +61,7 @@ import {
   applyThreadChanged,
   applyThreadMuted,
   applyThreadRead,
+  askAtYou,
   noteMentionInThread,
   openThreadRootId,
   recheckAfterChannelRead,
@@ -660,6 +661,14 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       const item = payload.value.item;
       if (item) {
         refetchActivity(queryClient);
+        // A mention of us or reply to us in a thread: its line may be red.
+        if (
+          item.threadRootId &&
+          (item.kind === ActivityKind.MENTION ||
+            item.kind === ActivityKind.REPLY)
+        ) {
+          askAtYou(item.channelId, item.threadRootId);
+        }
         // No banner while reading that DM or thread, while we're on Do not
         // disturb, or from somewhere we muted — the server stamped that on
         // the item, so it holds even for a space this tab has never opened.

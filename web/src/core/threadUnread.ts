@@ -7,7 +7,8 @@ import type { ThreadOverlay } from "./channelLog";
 // Threads): a reply by someone else adds to the count of a thread the
 // reader is in and hasn't muted, and reading it clears it. atYou is only
 // ever the server's: here it is kept while the thread counts and cleared
-// by a read or a mute, and asksAtYou says when to ask the server again.
+// by a read or a mute, and the server is asked again when it may have
+// changed (api/threads.ts recheckAtYou).
 
 // Whether a reply names the reader, which counts them in to its thread
 // when its ThreadChanged lands (@channel and @here don't).
@@ -61,19 +62,15 @@ export function viewerHalfAfter(
 
 // Whether a new shared summary (next) for the held root means asking the
 // server whether the line is at the reader (half is the reader's half
-// after it): in a thread that counts for them, a reply by someone else
-// while it is not, which may mention them or reply to them, or a reply
-// gone while it is, which may have been the one at them.
+// after it): a reply gone while it is, which may have been the one at
+// them. A reply that is at them says so itself, as the server's
+// ActivityItemCreated.
 export function asksAtYou(
   root: Message,
   next: ThreadSummary,
-  me: string | undefined,
   half: Required<ThreadOverlay>,
 ): boolean {
-  if (!half.participating || half.muted) return false;
-  const added = next.replyCount - (root.thread?.replyCount ?? 0);
-  if (added > 0) return !half.atYou && next.recentAuthors[0]?.id !== me;
-  return added < 0 && half.atYou;
+  return half.atYou && next.replyCount < (root.thread?.replyCount ?? 0);
 }
 
 // The reader's half once they read the thread, here or on another

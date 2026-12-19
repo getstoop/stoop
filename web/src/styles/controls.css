@@ -217,8 +217,9 @@ button.link {
   background: var(--danger-soft);
 }
 
-/* What is new in a pill (<NewChip>): "4 new", "@ · 4 new" when it is at
-   the reader, or an Activity stack's count. */
+/* What is new in a pill: "4 new", "@ · 4 new" when it is at the reader
+   (an "@" and a .new-chip-dot before the words), or an Activity stack's
+   count. */
 .new-chip {
   height: 18px;
   display: inline-flex;

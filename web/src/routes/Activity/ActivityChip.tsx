@@ -1,5 +1,4 @@
 import { ChevronIcon } from "../../components/Icons";
-import { NewChip } from "../../components/NewChip";
 import type { ActivityCard } from "../../gen/stoop/chat/v1/activity_pb";
 import { chipOf } from "./cards";
 
@@ -15,13 +14,16 @@ export function ActivityChip({
   const chip = chipOf(card);
   if (!chip) return null;
   return (
-    <NewChip
-      at={chip.at}
-      alert={chip.alert}
-      className={stacked ? "activity-new stacked" : "activity-new"}
+    <span
+      className={`new-chip activity-new ${chip.alert ? "alert" : ""} ${stacked ? "stacked" : ""}`}
     >
+      {chip.at && (
+        <>
+          @<span className="new-chip-dot">·</span>
+        </>
+      )}
       {chip.label}
       {stacked && <ChevronIcon />}
-    </NewChip>
+    </span>
   );
 }

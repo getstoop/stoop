@@ -1494,19 +1494,21 @@ replies to the count of a thread the reader is in and hasn't muted, and
 a first reply works that out from the held root. `atYou` is only ever
 the server's: the client keeps it while the thread counts and clears it
 when the reader reads or mutes the thread, and asks the server again
-(`ListMessages` around the root) whenever it may have changed in a way
-the client cannot see. That is: another person's reply in a thread that
-counts while the line is not red, a reply gone while it is red
-(`asksAtYou`, `core/threadUnread.ts`), an `ActivityRead` or a
+(`ListMessages` around the root) whenever it may have changed. That is:
+an `ActivityItemCreated` of kind mention or reply in a thread (the
+server wrote the reader an item there), a reply gone while the line is
+red (`asksAtYou`, `core/threadUnread.ts`), an `ActivityRead` or a
 conversation's `ChannelRead` for each red line, a space channel's
 `ChannelRead` for red lines with a reply also sent there, an unmute,
-and a block, for each red line. The answer sets `atYou` either way and
-never the count. Per root one request is out at a time, a trigger
-meanwhile asks once more when it lands, triggers within 250 ms go
-together, and a read or mute while a request is out wins over its
-answer (`recheckAtYou`, `api/threads.ts`). The line draws Activity's
-chip (`components/NewChip.tsx`). Mobile carries `atYou` from each fetch
-and clears it on a read or mute, but never asks. `MessageUpdated` and
+and a block, for each red line. A read also asks about any root with a
+request already out, whose answer may turn it red. The answer sets
+`atYou` either way and never the count. Per root one request is out at
+a time, a trigger meanwhile asks once more when it lands, triggers
+within 250 ms go together, and a thread read or mute while a request is
+out, or the log being forgotten, wins over its answer (`recheckAtYou`,
+`api/threads.ts`). Plain replies cost no request. The line draws the
+kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
+each fetch and clears it on a read or mute, but never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the
