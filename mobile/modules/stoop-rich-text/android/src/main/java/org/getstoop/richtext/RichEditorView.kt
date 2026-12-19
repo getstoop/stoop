@@ -382,8 +382,11 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   // A keyboard's suggestion or correction over a pill's words, or inside
-  // them, would rewrite the pill: it is let go (EditorText's filter).
+  // them, would rewrite the pill: it is let go (EditorText's filter). The
+  // editor's own edits (a pick in place of a selected pill) are not the
+  // keyboard's.
   internal fun rewritesPill(start: Int, end: Int): Boolean {
+    if (applying) return false
     val text = text ?: return false
     val inside = Mentions.pill(text, start)
     return (inside != null && start > inside.first) || Mentions.isWholePill(text, start, end)
@@ -677,6 +680,7 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   fun load(lines: List<EditorLine>) {
+    heldSelection = null
     linkDraft = null
     pasteRange = null
     lastRule = null
@@ -725,8 +729,10 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   private fun putText(from: Int, to: Int, text: String) {
     edit {
       val marks = pickMarks(it, from, to)
+      val href = Links.picking(it, from, to)
       it.replace(from, to, text)
       Marks.set(it, from, from + text.length) { marks }
+      if (href != null) Links.extend(it, from, from + text.length, href)
       from + text.length
     }
   }

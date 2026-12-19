@@ -29,6 +29,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from "react-native";
@@ -225,6 +226,12 @@ export const GAP = 8;
 
 const MAX_LINES = 6;
 
+// Under this window width the card's row of seven 40pt buttons and their
+// gaps (308) doesn't fit inside the card (the window less 32), as on an
+// iPhone SE with Display Zoom (320) or an Android phone at its largest
+// display size: the row is drawn at 36 with gaps of 2 (266) instead.
+const NARROW_WINDOW = 340;
+
 // Where the emoji list stays shut: an emoji there would be its words.
 const EMOJI_OFF: Format[] = ["code", "codeblock", "link"];
 
@@ -309,6 +316,7 @@ export default forwardRef<
 ) {
   const theme = useTheme();
   const styles = makeStyles(theme);
+  const narrow = useWindowDimensions().width < NARROW_WINDOW;
   // The draft kept on the device for this conversation is the field's
   // first state.
   const [restored] = useState(() => restoredDraft(draftAddress));
@@ -809,11 +817,16 @@ export default forwardRef<
   // on this server are read, so it is drawn final; the card stays open
   // meanwhile. A pick goes in at the caret (RichField insertEmoji), and
   // either way the field has the keyboard back once the picker has gone.
+  // A pick lands only in the words the picker opened over: not once the
+  // field has been loaded with others meanwhile (an edit ended because its
+  // message went, a refused send's words put back).
   const [emojiRecent, setEmojiRecent] = useState<string[] | null>(null);
   const emojiAsked = useRef(false);
+  const emojiOver = useRef({ session: 0, loads: 0 });
   const openEmoji = () => {
     if (emojiAsked.current) return;
     emojiAsked.current = true;
+    emojiOver.current = { session: session.current, loads };
     hold();
     // Before the blur, which on Android collapses a selection.
     input.current?.holdSelection();
@@ -823,7 +836,9 @@ export default forwardRef<
   const closeEmoji = (emoji: string | null) => {
     emojiAsked.current = false;
     setEmojiRecent(null);
-    if (emoji) input.current?.insertEmoji(emoji);
+    const same = emojiOver.current.session === session.current && emojiOver.current.loads === loads;
+    if (emoji && same) input.current?.insertEmoji(emoji);
+    else input.current?.releaseSelection();
     fieldBack();
   };
 
@@ -1067,11 +1082,12 @@ export default forwardRef<
             onIndent={(step) => input.current?.format(step > 0 ? "indent" : "outdent")}
           />
         )}
-        <View style={styles.buttons}>
-          <Round label="Attach files" disabled={!!editing} onPress={openAttach} style={raised}>
+        <View style={[styles.buttons, narrow && styles.buttonsNarrow]}>
+          <Round compact={narrow} label="Attach files" disabled={!!editing} onPress={openAttach} style={raised}>
             <PlusIcon color={theme.text} size={22} />
           </Round>
           <Round
+            compact={narrow}
             label="Formatting"
             pressed={formatting}
             onPress={() => setFormatting((open) => !open)}
@@ -1079,13 +1095,14 @@ export default forwardRef<
           >
             <Text style={styles.aa}>Aa</Text>
           </Round>
-          <Round label="Mention someone" onPress={mentions.typeAt}>
+          <Round compact={narrow} label="Mention someone" onPress={mentions.typeAt}>
             <Text style={styles.at}>@</Text>
           </Round>
-          <Round label="Emoji" onPress={openEmoji}>
+          <Round compact={narrow} label="Emoji" onPress={openEmoji}>
             <SmileyIcon color={theme.text} size={22} />
           </Round>
           <Round
+            compact={narrow}
             label="Record a voice clip"
             hint={micReason ?? undefined}
             dimmed={!!micReason}
@@ -1095,6 +1112,7 @@ export default forwardRef<
             <MicIcon color={theme.text} size={22} />
           </Round>
           <Round
+            compact={narrow}
             label="Record a camera clip"
             hint={cameraReason ?? undefined}
             dimmed={!!cameraReason}
@@ -1105,11 +1123,12 @@ export default forwardRef<
           </Round>
           <View style={styles.spacer} />
           {editing ? (
-            <Round label="Save" disabled={sending || over > 0} onPress={submit} style={styles.send}>
+            <Round compact={narrow} label="Save" disabled={sending || over > 0} onPress={submit} style={styles.send}>
               {sending ? <ActivityIndicator color={theme.onAccent} /> : <CheckIcon color={theme.onAccent} size={20} />}
             </Round>
           ) : (
             <Round
+            compact={narrow}
               label={waiting ? "Send, waiting for uploads" : "Send"}
               disabled={(blank && !attachments.ready) || sending || waiting || over > 0 || recorder.phase !== "idle"}
               onPress={submit}
@@ -1167,6 +1186,7 @@ function Round({
   disabled,
   dimmed,
   pressed,
+  compact,
   style,
 }: {
   label: string;
@@ -1176,6 +1196,8 @@ function Round({
   disabled?: boolean;
   dimmed?: boolean;
   pressed?: boolean;
+  // Drawn at 36, for the card's row on a narrow window.
+  compact?: boolean;
   style?: ViewStyle | false;
 }) {
   return (
@@ -1188,6 +1210,7 @@ function Round({
       onPress={onPress}
       style={({ pressed: down }) => [
         roundStyles.round,
+        compact && roundStyles.compact,
         style,
         (disabled || dimmed) && roundStyles.disabled,
         down && roundStyles.down,
@@ -1205,6 +1228,10 @@ const roundStyles = StyleSheet.create({
     borderRadius: tokens.radiusPill,
     alignItems: "center",
     justifyContent: "center",
+  },
+  compact: {
+    width: 36,
+    height: 36,
   },
   disabled: {
     opacity: 0.5,
@@ -1314,6 +1341,9 @@ function makeStyles(theme: Theme) {
       flexDirection: "row",
       alignItems: "center",
       gap: 4,
+    },
+    buttonsNarrow: {
+      gap: 2,
     },
     spacer: {
       flex: 1,

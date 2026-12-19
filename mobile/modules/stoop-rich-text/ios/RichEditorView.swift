@@ -603,7 +603,7 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   // Text in place of `range`, formatted as typing there would be, a
   // link's words staying in the link.
   private func putText(_ range: NSRange, _ text: String) {
-    let attrs = pickAttributes(range, href: Links.typing(storage, at: range.location))
+    let attrs = pickAttributes(range, href: Links.picking(storage, in: range))
     edit {
       storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: attrs))
       return range.location + (text as NSString).length
@@ -673,6 +673,7 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   }
 
   func load(_ lines: [EditorLine]) {
+    heldSelection = nil
     openLink = nil
     pasteRange = nil
     lastRule = nil

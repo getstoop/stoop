@@ -52,9 +52,12 @@ export type RichFieldHandle = {
   // put in at the caret, or in place of the selection, by web's rules
   // (emojiInsert), whether or not the field has the keyboard.
   insertEmoji: (emoji: string) => void;
-  // The selection kept for the next insertEmoji, before the field lets
-  // the keyboard go to the picker.
+  // The selection and its formats kept for the next insertEmoji, before
+  // the field lets the keyboard go to the picker (on Android losing focus
+  // collapses the selection, and what it reports with it); and let go
+  // when the picker closes with no pick.
   holdSelection: () => void;
+  releaseSelection: () => void;
   // The words `typed` at `location` made a pill, if still there.
   markMention: (location: number, typed: string, mention: MentionRef) => void;
   // The link dialog's starting values (null where links can't go), and
@@ -172,17 +175,19 @@ export default forwardRef<
   // selected) and the formats as last reported, for a pick from the emoji
   // picker (made while the field has let the keyboard go). A draft loaded
   // starts them again, the selection not yet reported.
-  // `heldEnd` is the end of the selection held for a pick
-  // (holdSelection), which the pick goes in place of.
+  // `forPick` is the selection's end and the formats as they stood when
+  // the selection was held for a pick (holdSelection), which the pick
+  // goes in place of.
+  type Spot = { end: number | null; formats: Format[] };
   const latest = useRef<{
     revision: number;
     lines: EditorLine[];
     end: number | null;
-    heldEnd: number | null;
     formats: Format[];
+    forPick: Spot | null;
   } | null>(null);
   if (latest.current?.revision !== document.revision) {
-    latest.current = { revision: document.revision, lines: document.lines, end: null, heldEnd: null, formats: [] };
+    latest.current = { revision: document.revision, lines: document.lines, end: null, formats: [], forPick: null };
   }
   const held = latest.current;
   useEffect(() => registerField(focusKey, () => native.current?.blur()), [focusKey]);
@@ -196,9 +201,9 @@ export default forwardRef<
       format: (format) => void native.current?.format(format),
       insertMention: (count, mention, after) => void native.current?.insertMention(count, mention, after),
       insertEmoji: (emoji) => {
-        const { lines, formats } = held;
-        const end = held.heldEnd ?? held.end;
-        held.heldEnd = null;
+        const { end, formats } = held.forPick ?? held;
+        held.forPick = null;
+        const { lines } = held;
         // A space follows at a line's end, which over a selection is
         // where the selection ends, as web reads it.
         const insert = emojiInsert(emoji, formats, end === null || caretAtLineEnd(lines, end));
@@ -206,9 +211,15 @@ export default forwardRef<
         else void native.current?.replaceSelection(insert.text, null, "");
       },
       holdSelection: () => {
+        const spot: Spot = { end: held.end, formats: held.formats };
+        held.forPick = spot;
+        // The field's own figure, which no event has yet overtaken.
         void native.current?.holdSelection().then(({ end }) => {
-          held.heldEnd = end;
+          spot.end = end;
         });
+      },
+      releaseSelection: () => {
+        held.forPick = null;
       },
       markMention: (location, typed, mention) => void native.current?.markMention(location, typed, mention),
       linkDraft: async () => (await native.current?.linkDraft()) ?? null,

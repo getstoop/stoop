@@ -25,11 +25,10 @@ export function emojiInsert(emoji: string, formats: readonly Format[], atLineEnd
 // Whether the caret (an offset into the field's text, as the field
 // reports it) is at the end of its line, from the lines the field last
 // reported: each line's words, a pill as its words (a custom emoji's
-// :name: is its length in the field too), a line break as one, and an
-// empty line in a block as one, its holder (the zero-width space the
-// field keeps there, EditorBlocks). A caret past the text is at its end.
-// An empty block line loaded from a draft mid-text has no holder, so
-// past one the count may be one out; that costs only the space.
+// :name: is its length in the field too) and a line break as one. A
+// caret past the text is at its end, as one after the holder of an empty
+// last line in a block is (the zero-width space the field keeps there
+// alone, EditorBlocks).
 export function caretAtLineEnd(lines: readonly EditorLine[], caret: number): boolean {
   let start = 0;
   for (const line of lines) {
@@ -37,11 +36,6 @@ export function caretAtLineEnd(lines: readonly EditorLine[], caret: number): boo
       (sum, run) => sum + ("text" in run ? run.text.length : mentionText(run.mention).length),
       0,
     );
-    if (words === 0 && line.block !== "paragraph") {
-      if (caret <= start + 1) return true;
-      start += 2;
-      continue;
-    }
     const end = start + words;
     if (caret <= end) return caret === end;
     start = end + 1;

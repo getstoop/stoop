@@ -147,6 +147,21 @@ class LinksTests {
   }
 
   @Test
+  fun pickingKeepsALinkSelectedFromItsEdge() {
+    assertEquals("from its first character", "https://x.org", Links.picking(built, 4, 7))
+    assertEquals("all of it", "https://x.org", Links.picking(built, 4, 12))
+    assertNull("a caret at its edge types outside", Links.picking(built, 4, 4))
+    assertEquals("https://x.org", Links.picking(built, 6, 6))
+    assertNull("running into it", Links.picking(built, 2, 6))
+    // What goes in at the link's start, which its span leaves out, joins
+    // it as one link.
+    val picked = text(listOf(paragraph(words("see "), words("the docs", href = "https://x.org"))))
+    picked.replace(4, 7, "\uD83D\uDE00")
+    Links.extend(picked, 4, 6, "https://x.org")
+    assertEquals(listOf(paragraph(words("see "), words("\uD83D\uDE00 docs", href = "https://x.org"))), Document.lines(picked))
+  }
+
+  @Test
   fun draftAndSet() {
     assertEquals(Links.Draft(4..11, "the docs", "https://x.org", true), Links.draft(built, 6, 6))
     assertEquals(Links.Draft(13..15, "now", "", false), Links.draft(built, 13, 16))

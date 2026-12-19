@@ -68,11 +68,16 @@ describe("the caret at its line's end", () => {
     expect(caretAtLineEnd(lines, 8)).toBe(true);
   });
 
-  it("counts an empty line in a block as its holder", () => {
+  // As the field holds them: "one\n\nnext", and "ab\n" then the last
+  // line's holder.
+  it("counts an empty line in a block as its line break, the last one's holder past the text", () => {
     const bullet = (text: string): EditorLine => ({ block: "bullet", depth: 0, group: 0, runs: text ? [{ text, marks: [] }] : [] });
     const lines = [bullet("one"), bullet(""), para("next", 1)];
-    expect(caretAtLineEnd(lines, 5)).toBe(true);
-    expect(caretAtLineEnd(lines, 6)).toBe(false);
-    expect(caretAtLineEnd(lines, 10)).toBe(true);
+    expect(caretAtLineEnd(lines, 4)).toBe(true);
+    expect(caretAtLineEnd(lines, 5)).toBe(false);
+    expect(caretAtLineEnd(lines, 9)).toBe(true);
+    const last = [para("ab"), bullet("")];
+    expect(caretAtLineEnd(last, 3)).toBe(true);
+    expect(caretAtLineEnd(last, 4)).toBe(true);
   });
 });

@@ -113,6 +113,14 @@ final class LinksTests: XCTestCase {
     XCTAssertEqual(Links.typing(built, at: 8), "https://x.org")
   }
 
+  func testPickingKeepsALinkSelectedFromItsEdge() {
+    XCTAssertEqual(Links.picking(built, in: range(4, 3)), "https://x.org", "from its first character")
+    XCTAssertEqual(Links.picking(built, in: range(4, 8)), "https://x.org", "all of it")
+    XCTAssertNil(Links.picking(built, in: range(4)), "a caret at its edge types outside")
+    XCTAssertEqual(Links.picking(built, in: range(6)), "https://x.org")
+    XCTAssertNil(Links.picking(built, in: range(2, 4)), "running into it")
+  }
+
   func testDraftAndSet() {
     XCTAssertEqual(Links.draft(built, selection: range(6)), Links.Draft(range: range(4, 8), text: "the docs", href: "https://x.org", editing: true))
     XCTAssertEqual(Links.draft(built, selection: range(13, 3)), Links.Draft(range: range(13, 3), text: "now", href: "", editing: false))

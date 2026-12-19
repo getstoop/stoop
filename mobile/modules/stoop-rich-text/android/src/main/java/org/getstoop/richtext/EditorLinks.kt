@@ -38,6 +38,25 @@ internal object Links {
     return if (at(text, at) == href) href else null
   }
 
+  // The address a pick in place of [start, end) carries: at a caret, what
+  // typing there would; over a selection, the link it lies inside (its
+  // first or last character included), as web keeps it.
+  fun picking(text: Spanned, start: Int, end: Int): String? =
+    if (start == end) typing(text, start) else around(text, start, end)?.second
+
+  // The link `href` over [start, end), one span with its neighbours of
+  // the same address: what went in at a link's edge, which its span
+  // leaves out, joins it.
+  fun extend(text: Spannable, start: Int, end: Int, href: String) {
+    if (end <= start) return
+    var from = start
+    while (from > 0 && at(text, from - 1) == href) from--
+    var to = end
+    while (to < text.length && at(text, to) == href) to++
+    remove(text, from until to)
+    text.setSpan(HrefSpan(href), from, to, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+  }
+
   // What the link dialog opens with (web's linkDraft): the link being
   // edited, else the selected words on one line, else nothing at the
   // caret (or, across lines, at the end of the last). Null in a code

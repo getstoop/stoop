@@ -32,6 +32,13 @@ enum Links {
     return href
   }
 
+  // The address a pick in place of `range` carries: at a caret, what
+  // typing there would; over a selection, the link it lies inside (its
+  // first or last character included), as web keeps it.
+  static func picking(_ text: NSAttributedString, in range: NSRange) -> String? {
+    range.length == 0 ? typing(text, at: range.location) : around(text, selection: range)?.href
+  }
+
   // What the link dialog opens with (web's linkDraft): the link being
   // edited, else the selected words on one line, else nothing at the
   // caret (or, across lines, at the end of the last). Nil in a code
