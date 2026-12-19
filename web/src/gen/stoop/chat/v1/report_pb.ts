@@ -133,7 +133,8 @@ export type MessageReport = Message<"stoop.chat.v1.MessageReport"> & {
   status: MessageReportStatus;
 
   /**
-   * Oldest first. Empty when every reporter's account is gone.
+   * Oldest first, and never empty: a reporter who deleted their account
+   * stays, marked deleted.
    *
    * @generated from field: repeated stoop.chat.v1.MessageReportFiling filings = 12;
    */
@@ -303,7 +304,8 @@ export type UserReport = Message<"stoop.chat.v1.UserReport"> & {
   status: UserReportStatus;
 
   /**
-   * Oldest first. Empty when every reporter's account is gone.
+   * Oldest first, and never empty: a reporter who deleted their account
+   * stays, marked deleted.
    *
    * @generated from field: repeated stoop.chat.v1.UserReportFiling filings = 4;
    */

@@ -400,7 +400,8 @@ type MessageReport struct {
 	// the author edited it since.
 	CurrentText *string             `protobuf:"bytes,10,opt,name=current_text,json=currentText,proto3,oneof" json:"current_text,omitempty"`
 	Status      MessageReportStatus `protobuf:"varint,11,opt,name=status,proto3,enum=stoop.chat.v1.MessageReportStatus" json:"status,omitempty"`
-	// Oldest first. Empty when every reporter's account is gone.
+	// Oldest first, and never empty: a reporter who deleted their account
+	// stays, marked deleted.
 	Filings []*MessageReportFiling `protobuf:"bytes,12,rep,name=filings,proto3" json:"filings,omitempty"`
 	// Who closed the case and when; unset while it is open.
 	ClosedBy *MessageAuthor         `protobuf:"bytes,13,opt,name=closed_by,json=closedBy,proto3" json:"closed_by,omitempty"`
@@ -744,7 +745,8 @@ type UserReport struct {
 	// Who was reported.
 	Subject *UserReportSubject `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
 	Status  UserReportStatus   `protobuf:"varint,3,opt,name=status,proto3,enum=stoop.chat.v1.UserReportStatus" json:"status,omitempty"`
-	// Oldest first. Empty when every reporter's account is gone.
+	// Oldest first, and never empty: a reporter who deleted their account
+	// stays, marked deleted.
 	Filings []*UserReportFiling `protobuf:"bytes,4,rep,name=filings,proto3" json:"filings,omitempty"`
 	// Who closed the case and when; unset while it is open.
 	ClosedBy *MessageAuthor         `protobuf:"bytes,5,opt,name=closed_by,json=closedBy,proto3" json:"closed_by,omitempty"`

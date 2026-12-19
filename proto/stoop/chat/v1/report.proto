@@ -75,7 +75,8 @@ message MessageReport {
   // the author edited it since.
   optional string current_text = 10;
   MessageReportStatus status = 11;
-  // Oldest first. Empty when every reporter's account is gone.
+  // Oldest first, and never empty: a reporter who deleted their account
+  // stays, marked deleted.
   repeated MessageReportFiling filings = 12;
   // Who closed the case and when; unset while it is open.
   MessageAuthor closed_by = 13;
@@ -145,7 +146,8 @@ message UserReport {
   // Who was reported.
   UserReportSubject subject = 2;
   UserReportStatus status = 3;
-  // Oldest first. Empty when every reporter's account is gone.
+  // Oldest first, and never empty: a reporter who deleted their account
+  // stays, marked deleted.
   repeated UserReportFiling filings = 4;
   // Who closed the case and when; unset while it is open.
   MessageAuthor closed_by = 5;

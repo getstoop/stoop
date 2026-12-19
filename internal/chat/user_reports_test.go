@@ -710,12 +710,12 @@ func TestUserReportsOfDeletedAccounts(t *testing.T) {
 	if n := fixture.count(`SELECT count(*) FROM user_report_filings`); n != 4 {
 		t.Errorf("filings left = %d, want all 4", n)
 	}
-	about := fixture.only(fixture.owner, fixture.cal)
+	about := fixture.about(fixture.owner, fixture.cal)
 	if !about.Subject.Deleted || !about.Subject.Deactivated || about.Status != chatv1.UserReportStatus_USER_REPORT_STATUS_OPEN {
 		t.Errorf("the open case about cal: %+v", about)
 	}
 	var byCal *chatv1.UserReportFiling
-	for _, filing := range fixture.only(fixture.owner, fixture.bea).Filings {
+	for _, filing := range fixture.about(fixture.owner, fixture.bea).Filings {
 		if filing.Reporter.GetId() == calID {
 			byCal = filing
 		}

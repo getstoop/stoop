@@ -13,16 +13,9 @@ type Filing = Pick<
 >;
 
 // Who reported a message or a person and why, oldest first: each reporter with their
-// reason, their note and when. A case whose reporters all deleted their
-// accounts has no filings left and says so.
+// reason, their note and when. A reporter who deleted their account stays,
+// marked deleted, so a case always has at least one.
 export function ReportFilings({ filings }: { filings: Filing[] }) {
-  if (filings.length === 0) {
-    return (
-      <p className="report-filings-none muted small">
-        Whoever reported this has since deleted their account.
-      </p>
-    );
-  }
   return (
     <div className="report-filings">
       <h4 className="eyebrow">
