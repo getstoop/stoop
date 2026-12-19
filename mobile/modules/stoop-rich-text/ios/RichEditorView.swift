@@ -593,6 +593,14 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
     return ["start": held.location, "end": NSMaxRange(held)]
   }
 
+  // The picker closed with no pick: the held selection selected again
+  // (iOS kept it, but the same is done as on Android), and let go.
+  func releaseSelection() {
+    guard let held = heldSelection else { return }
+    heldSelection = nil
+    if NSMaxRange(held) <= storage.length { textView.selectedRange = held }
+  }
+
   // A pill, then `after`, in place of `range`, formatted as typing there
   // would be (a pill is never linked).
   private func putPill(_ range: NSRange, _ mention: EditorMention, _ after: String) {

@@ -336,6 +336,18 @@ class BlocksTests {
     assertEquals(listOf(EditorLine("bullet", 0, runs = listOf(words("a"))), EditorLine("bullet", 1, runs = listOf(words("s")))), Document.lines(built))
   }
 
+  // A pick into an empty one-line list (RichEditorView.edit settles
+  // before the holder comes out).
+  @Test
+  fun wordsPutInAfterALoneHolderKeepItsBlock() {
+    val built = text(listOf(EditorLine("bullet")))
+    built.insert(1, "\uD83D\uDE00")
+    Document.settle(built, 0, built.length)
+    val stray = Blocks.holderFix(built)!!
+    built.delete(stray, stray + 1)
+    assertEquals(listOf(EditorLine("bullet", runs = listOf(words("\uD83D\uDE00")))), Document.lines(built))
+  }
+
   @Test
   fun touchedLinesAndToggle() {
     val built = text(listOf(paragraph(words("a")), paragraph(words("b")), paragraph(words("c"))))

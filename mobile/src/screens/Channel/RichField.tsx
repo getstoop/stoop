@@ -54,8 +54,8 @@ export type RichFieldHandle = {
   insertEmoji: (emoji: string) => void;
   // The selection and its formats kept for the next insertEmoji, before
   // the field lets the keyboard go to the picker (on Android losing focus
-  // collapses the selection, and what it reports with it); and let go
-  // when the picker closes with no pick.
+  // collapses the selection, and what it reports with it); and when the
+  // picker closes with no pick, selected again and let go.
   holdSelection: () => void;
   releaseSelection: () => void;
   // The words `typed` at `location` made a pill, if still there.
@@ -220,6 +220,7 @@ export default forwardRef<
       },
       releaseSelection: () => {
         held.forPick = null;
+        void native.current?.releaseSelection();
       },
       markMention: (location, typed, mention) => void native.current?.markMention(location, typed, mention),
       linkDraft: async () => (await native.current?.linkDraft()) ?? null,

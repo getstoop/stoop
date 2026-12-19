@@ -33,13 +33,17 @@ export default function ComposerEmojiPicker({
   const picker = useRef<EmojiPickerHandle>(null);
   const picked = useRef<string | null>(null);
   const [visible, setVisible] = useState(true);
-  // Handed over once, whichever of the two says it has gone.
+  // Handed over once, whichever of the two says it has gone, to the
+  // composer as it stands then (the sheet keeps the callback it started
+  // closing with).
   const handed = useRef(false);
+  const latestClose = useRef(onClose);
+  latestClose.current = onClose;
   const gone = useCallback(() => {
     if (handed.current) return;
     handed.current = true;
-    onClose(picked.current);
-  }, [onClose]);
+    latestClose.current(picked.current);
+  }, []);
   const fallback = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closed = useCallback(() => {
     if (Platform.OS !== "ios") {

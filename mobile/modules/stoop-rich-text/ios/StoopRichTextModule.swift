@@ -97,6 +97,9 @@ public class StoopRichTextModule: Module {
       AsyncFunction("holdSelection") { (view: RichEditorView) -> [String: Int] in
         view.holdSelection()
       }.runOnQueue(.main)
+      AsyncFunction("releaseSelection") { (view: RichEditorView) in
+        view.releaseSelection()
+      }.runOnQueue(.main)
       AsyncFunction("markMention") { (view: RichEditorView, location: Int, typed: String, mention: EditorMentionRecord) in
         view.markMention(location, typed, mention)
       }.runOnQueue(.main)

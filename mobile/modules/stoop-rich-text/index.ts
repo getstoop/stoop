@@ -199,6 +199,9 @@ export type RichEditorMethods = {
   // lets the keyboard go to the emoji picker (Android collapses it on
   // losing focus), and returned.
   holdSelection(): Promise<{ start: number; end: number }>;
+  // The picker closed with no pick: the held selection selected again,
+  // and let go.
+  releaseSelection(): Promise<void>;
   // The words `typed` at `location` made a pill, if they are still there.
   markMention(location: number, typed: string, mention: MentionRef): Promise<void>;
   // What the link dialog opens with, null where links can't go; and its

@@ -324,9 +324,12 @@ export default forwardRef<
   // Counts the drafts put in the field from outside, so it loads each
   // (RichField loadKey), even one whose Markdown is what it already holds.
   const [loads, setLoads] = useState(0);
+  // The same count as it stands, for a callback made renders ago.
+  const loadsNow = useRef(0);
   const putDraft = (text: string | ((typedSince: string) => string)) => {
     setDraft(text);
     setLoads((count) => count + 1);
+    loadsNow.current++;
   };
   const [writing, setWriting] = useState(false);
   const [formatting, setFormatting] = useState(false);
@@ -826,7 +829,7 @@ export default forwardRef<
   const openEmoji = () => {
     if (emojiAsked.current) return;
     emojiAsked.current = true;
-    emojiOver.current = { session: session.current, loads };
+    emojiOver.current = { session: session.current, loads: loadsNow.current };
     hold();
     // Before the blur, which on Android collapses a selection.
     input.current?.holdSelection();
@@ -836,7 +839,7 @@ export default forwardRef<
   const closeEmoji = (emoji: string | null) => {
     emojiAsked.current = false;
     setEmojiRecent(null);
-    const same = emojiOver.current.session === session.current && emojiOver.current.loads === loads;
+    const same = emojiOver.current.session === session.current && emojiOver.current.loads === loadsNow.current;
     if (emoji && same) input.current?.insertEmoji(emoji);
     else input.current?.releaseSelection();
     fieldBack();
@@ -1196,7 +1199,8 @@ function Round({
   disabled?: boolean;
   dimmed?: boolean;
   pressed?: boolean;
-  // Drawn at 36, for the card's row on a narrow window.
+  // Drawn at 36, for the card's row on a narrow window, its touch area
+  // 40 high and into half of each 2pt gap.
   compact?: boolean;
   style?: ViewStyle | false;
 }) {
@@ -1207,6 +1211,7 @@ function Round({
       accessibilityHint={hint}
       accessibilityState={{ disabled, selected: pressed }}
       disabled={disabled}
+      hitSlop={compact ? COMPACT_SLOP : undefined}
       onPress={onPress}
       style={({ pressed: down }) => [
         roundStyles.round,
@@ -1220,6 +1225,8 @@ function Round({
     </Pressable>
   );
 }
+
+const COMPACT_SLOP = { top: 2, bottom: 2, left: 1, right: 1 };
 
 const roundStyles = StyleSheet.create({
   round: {

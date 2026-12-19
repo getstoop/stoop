@@ -253,6 +253,9 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     val wanted = body(text)
     var caret = wanted ?: start
     var length = if (wanted == null) end - start else 0
+    // Lines settled first, as after typing, so words put in beside a
+    // holder take its block before the holder comes out.
+    Document.settle(text, 0, text.length)
     // A holder left standing beside words comes out.
     while (true) {
       val stray = Blocks.holderFix(text) ?: break
@@ -618,6 +621,15 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     return mapOf("start" to held.first, "end" to held.second)
   }
 
+  // The picker closed with no pick: the held selection selected again,
+  // as it was before the blur collapsed it, and let go.
+  fun releaseSelection() {
+    val text = text ?: return
+    val held = heldSelection ?: return
+    heldSelection = null
+    if (held.second <= text.length) input.setSelection(held.first, held.second)
+  }
+
   // A pill, then `after`, in place of [from, to), formatted as typing
   // there would be.
   private fun putPill(from: Int, to: Int, mention: EditorMention, after: String) {
@@ -732,6 +744,9 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
       val href = Links.picking(it, from, to)
       it.replace(from, to, text)
       Marks.set(it, from, from + text.length) { marks }
+      // A link the replace stretched over the new text comes off it; the
+      // picked one, if any, takes it in.
+      Links.remove(it, from until from + text.length)
       if (href != null) Links.extend(it, from, from + text.length, href)
       from + text.length
     }
