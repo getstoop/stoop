@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { loadRecentWindow, type RecentWindow } from "../api/sessions";
 import type { SavedServer } from "../servers";
+import { sessionKey } from "../servers/sessionKey";
 import { type RecentSignIn, recentState } from "./recentState";
 
 // Whether this phone's session on a server signed in recently enough for
@@ -11,14 +12,18 @@ import { type RecentSignIn, recentState } from "./recentState";
 export function useRecentSignIn(server: SavedServer): RecentSignIn {
   // Undefined while asked, null when not had.
   const [held, setHeld] = useState<RecentWindow | null | undefined>(undefined);
+  // Asked again for a new session, not for a new name or icon.
+  const latest = useRef(server);
+  latest.current = server;
+  const key = sessionKey(server);
   useEffect(() => {
     let live = true;
     setHeld(undefined);
-    loadRecentWindow(server).then((had) => live && setHeld(had));
+    loadRecentWindow(latest.current).then((had) => live && setHeld(had));
     return () => {
       live = false;
     };
-  }, [server]);
+  }, [key]);
 
   // Read from the clock on every render; a timer marks the window closed
   // when it ends, which holds even if it fires a little early.
