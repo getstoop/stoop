@@ -67,7 +67,10 @@ test("deleting your own account", async ({ browser }) => {
   ).toBeVisible();
 
   // A server admin can free the username: the one thing the row offers.
+  // Deleted accounts are hidden until a filter finds them.
   await C.goto("/admin?tab=accounts");
+  const filter = C.getByLabel("Filter accounts");
+  await filter.fill(bName);
   const userRow = C.locator(".dt-row", { hasText: `@${bName}` });
   await userRow.locator(`button[aria-label="Actions for @${bName}"]`).click();
   await expect(
@@ -79,9 +82,11 @@ test("deleting your own account", async ({ browser }) => {
   await expect(nameField).toHaveValue(/^deleted_[0-9a-f]{6}$/);
   const freedAs = await nameField.inputValue();
   await acceptDialog(C);
+  await filter.fill(freedAs);
   await expect(
     C.locator(".dt-row", { hasText: `@${freedAs}` }),
     "the account now goes by the offered name",
   ).toHaveCount(1);
+  await filter.fill(bName);
   await expect(userRow, "and the old name is free").toHaveCount(0);
 });
