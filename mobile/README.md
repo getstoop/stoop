@@ -48,7 +48,7 @@ profile (your names, pronouns, bio and avatar; leaving with unsaved edits
 asks first), picks the theme, turns on do not disturb, lists the phone's
 servers, each with a Server info screen that lists the people who run
 it, each a Message away, lists the people blocked on the current server,
-each with an Unblock, opens About (who publishes the app, how to reach
+each with an Unblock, deletes the account on it, opens About (who publishes the app, how to reach
 them, the terms of use and the version; Welcome opens it too), and signs
 out.
 A channel or a conversation is read and written in: messages with their
@@ -1486,6 +1486,24 @@ cases are web's alone.
   "Couldn't reach" the server with Try again once that load has failed,
   and a sign-in that has ended (the socket, the list's load or an
   Unblock said so) says so with Sign in again in the list's place.
+- Delete account (`s/[id]/delete-account`, `src/screens/DeleteAccount`)
+  is pushed from the row "Delete account", in the danger colour, last in
+  the You tab's section named for the current server. Under the stack's
+  own header it says what stays and what goes, in web's words, then
+  "This can’t be undone, not even by an admin." in bold and the danger
+  colour; a server admin also sees the bots of theirs that still run,
+  which deactivate with the account (`ListBots`, `api/bots.ts`
+  `botsGoing`), and the button waits until that list is in or has
+  failed. "Delete my account…" asks again in a system alert ("Delete
+  your account on NAME?", Keep my account or Delete, `confirmDelete.ts`)
+  and calls `DeleteAccount` (`api/deleteAccount.ts`). A sign-in too old
+  for it (the server's `stoop-confirm` refusal, as at the email step)
+  puts Sign in again in the button's place, and so does one that has
+  ended; any other refusal (the server's owner, its last admin) is said
+  under the paragraph in the server's words. Once deleted, the server
+  comes off this phone as a sign-out takes it (`useLeaveServer`, drafts
+  and all), and the route's guard leaves for the next server or the
+  start.
 - Leave channel, last in a private channel's title menu, is web's
   People panel's: anyone in a private text channel of a space can
   leave it (`leaveRules.ts` `offersLeave`; web offers it in a private
@@ -1535,6 +1553,13 @@ cases are web's alone.
   and an unsent draft waits on the device, back if posting reopens. They
   can still react, copy, and delete their own. Admins have the composer
   as in any channel.
+- A one-to-one conversation with someone who has deleted their account
+  (the other participant's `deleted`, `deletedPartner.ts`) is read-only
+  the same way: a card with a lock in the composer's place says "NAME
+  deleted their account. You can still read this conversation."
+  (`AccountDeleted.tsx`), and the menu has no Quote in reply or Edit
+  message. A group with a deleted account in it is unchanged, and so is
+  a thread's composer.
 - A root with replies has a line under it, as the server summarises the
   thread (`message.thread`; nothing is counted on the phone): the two
   who replied last, "N replies" in the accent, an "N new" badge while
