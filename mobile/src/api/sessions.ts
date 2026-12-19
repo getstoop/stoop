@@ -30,7 +30,7 @@ export async function loadRecentWindow(server: SavedServer): Promise<RecentWindo
       { timeoutMs: TIMEOUT_MS, onHeader: (headers) => (serverNow = Date.parse(headers.get("date") ?? "")) },
     );
     const offset = Number.isNaN(serverNow) ? 0 : serverNow - Date.now();
-    return { until: recentSignInEnds(sessions.find((s) => s.current)), offset };
+    return { until: recentSignInEnds(sessions.find((session) => session.current)), offset };
   } catch {
     return null;
   }

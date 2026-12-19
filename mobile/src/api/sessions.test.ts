@@ -13,14 +13,14 @@ vi.mock("./servers", () => ({ sessionToken: vi.fn() }));
 
 const SERVER = { id: "aaaaaa", origin: "https://stoop.example", name: "Stoop" };
 const signedIn = Date.parse("2026-12-19T12:00:00Z");
-const minutes = (n: number) => n * 60 * 1000;
+const minutes = (count: number) => count * 60 * 1000;
 
 const token = vi.mocked(sessionToken);
 const call = vi.fn();
 
 // ListSessions answering with these sessions, and a Date header when given.
 function answer(sessions: unknown[], date?: string) {
-  call.mockImplementation(async (_req, options: { onHeader?: (h: Headers) => void }) => {
+  call.mockImplementation(async (_req, options: { onHeader?: (headers: Headers) => void }) => {
     options.onHeader?.(new Headers(date ? { date } : {}));
     return { sessions };
   });

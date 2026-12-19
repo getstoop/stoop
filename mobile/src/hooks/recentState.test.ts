@@ -4,7 +4,7 @@ import { recentState } from "./recentState";
 
 const signedIn = 1_000_000_000;
 const until = signedIn + RECENT_SIGN_IN_MS;
-const minutes = (n: number) => n * 60 * 1000;
+const minutes = (count: number) => count * 60 * 1000;
 
 describe("recentState", () => {
   it("is asking while the server is asked, and unknown when it can't be had", () => {
