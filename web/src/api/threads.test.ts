@@ -1,5 +1,4 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,10 +7,7 @@ import {
   type ThreadSummary,
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
-import {
-  ActivityReadSchema,
-  ServerEventSchema,
-} from "../gen/stoop/realtime/v1/realtime_pb";
+import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
 import { openChannel } from "./channelLog";
 import {
   CHANNEL,
@@ -21,12 +17,11 @@ import {
   server,
 } from "./channelLogTestServer";
 import {
-  applyActivityRead,
-  applyConversationRead,
   applyThreadChanged,
   applyThreadMuted,
   applyThreadRead,
   noteMentionInThread,
+  recheckAtYou,
 } from "./threads";
 
 const { listMessages, listChanges } = vi.hoisted(() => ({
@@ -242,52 +237,61 @@ describe("at you, live", () => {
     expect(read()).toMatchObject({ unreadCount: 2, atYou: false });
   });
 
-  it("clears when Activity says nothing in a space's threads is at me", async () => {
+  // The server's copy of the root, with its viewer half changed by a read
+  // the client could not follow (Activity's, a channel marker's).
+  const readOnServer = (atYou: boolean) => {
+    server.rows = server.rows.map((row) =>
+      row.id === ROOT && row.thread
+        ? { ...row, thread: { ...row.thread, atYou } }
+        : row,
+    );
+  };
+  const asked = () =>
+    listMessages.mock.calls.filter(([req]) => req.aroundId === ROOT).length;
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
+
+  it("asks the server once for a burst of reads and clears what it says is read", async () => {
     const { read } = await setup({
-      spaceId: "porch",
       thread: summary({ ...inThread, atYou: true }),
     });
-    const activityRead = (alerts: {
-      forYouAlert: boolean;
-      threadsAlert: boolean;
-    }) => applyActivityRead(create(ActivityReadSchema, alerts));
-    activityRead({ forYouAlert: false, threadsAlert: true });
-    expect(read()?.atYou).toBe(true);
-    activityRead({ forYouAlert: true, threadsAlert: false });
-    expect(read()).toMatchObject({ unreadCount: 1, atYou: false });
+    readOnServer(false);
+    recheckAtYou();
+    recheckAtYou(CHANNEL);
+    recheckAtYou();
+    await vi.waitFor(() => expect(read()?.atYou).toBe(false));
+    expect(read()?.unreadCount).toBe(1);
+    expect(asked()).toBe(1);
   });
 
-  it("clears in a conversation on For you's alert, not the Threads one", async () => {
+  it("keeps the line when the server says it is still at me", async () => {
     const { read } = await setup({
-      spaceId: "",
       thread: summary({ ...inThread, atYou: true }),
     });
-    applyActivityRead(
-      create(ActivityReadSchema, { forYouAlert: true, threadsAlert: false }),
-    );
+    recheckAtYou(CHANNEL);
+    await settle();
+    expect(asked()).toBe(1);
     expect(read()?.atYou).toBe(true);
-    applyActivityRead(
-      create(ActivityReadSchema, { forYouAlert: false, threadsAlert: true }),
-    );
-    expect(read()?.atYou).toBe(false);
   });
 
-  it("clears when a conversation is read past its newest reply", async () => {
-    const at = (lastReplyMs: number) =>
-      setup({
-        spaceId: "",
-        createdAt: timestampFromMs(2000),
-        thread: summary({
-          ...inThread,
-          atYou: true,
-          lastReplyAt: timestampFromMs(lastReplyMs),
-        }),
-      });
-    const later = await at(3000);
-    applyConversationRead(CHANNEL, ROOT);
-    expect(later.read()?.atYou).toBe(true);
-    const before = await at(1000);
-    applyConversationRead(CHANNEL, ROOT);
-    expect(before.read()).toMatchObject({ unreadCount: 1, atYou: false });
+  it("asks nothing when no line is at me", async () => {
+    await setup({ thread: summary(inThread) });
+    recheckAtYou();
+    await settle();
+    expect(asked()).toBe(0);
+  });
+
+  it("never clears a line a newer reply changed while the answer was out", async () => {
+    const { queryClient, read, change } = await setup({
+      thread: summary({ ...inThread, atYou: true }),
+    });
+    readOnServer(false);
+    server.holding = true;
+    recheckAtYou();
+    await vi.waitFor(() => expect(server.held.length).toBe(1));
+    noteMentionInThread(queryClient, mention("bea"));
+    change({ replyCount: 2 });
+    for (const release of server.held.splice(0)) release();
+    await settle();
+    expect(read()).toMatchObject({ unreadCount: 2, atYou: true });
   });
 });

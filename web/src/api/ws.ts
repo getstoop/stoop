@@ -58,13 +58,12 @@ import { BOT_ACCESS_KEY, linkedMessageKey } from "./queries";
 import { invalidateEvents } from "./scheduledEvents";
 import { refetch, refetchMatching, refetchOlderThan } from "./stale";
 import {
-  applyActivityRead,
-  applyConversationRead,
   applyThreadChanged,
   applyThreadMuted,
   applyThreadRead,
   noteMentionInThread,
   openThreadRootId,
+  recheckAtYou,
 } from "./threads";
 import { startTimeZoneReport } from "./timeZoneReport";
 import {
@@ -451,9 +450,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // asks an unmounted list to refetch.
       if (payload.value.spaceId === "") {
         refetchIfPreviewBehind(queryClient, payload.value.channelId);
-        // A conversation's marker reads its thread replies' items too.
-        applyConversationRead(read.channelId, read.lastReadMessageId);
       }
+      // The marker reads items about replies it passed, a conversation's
+      // and a space channel's also sent there, so a line may be at the
+      // reader no longer.
+      recheckAtYou(read.channelId);
       recomputeSpaceUnread(queryClient, payload.value.spaceId);
       refetchActivityAfterRead(queryClient, payload.value.channelId);
       // The alerts the marker passed are gone, but not one in a thread
@@ -520,7 +521,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // Read here or on another device: the dots now, the cards after,
       // and the alert counts, which are of unread items too.
       setActivityFlags(queryClient, payload.value);
-      applyActivityRead(payload.value);
+      recheckAtYou();
       refetchActivity(queryClient);
       refetchEveryAlertIfAny(queryClient);
       break;

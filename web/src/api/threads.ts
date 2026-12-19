@@ -1,4 +1,3 @@
-import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   mutedOverlay,
@@ -11,13 +10,17 @@ import {
 import type { GetMeResponse } from "../gen/stoop/auth/v1/auth_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type {
-  ActivityRead,
   ServerEvent,
   ThreadChanged,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useSidePanelStore } from "../stores/sidePanel";
 import { refetchActivity } from "./activity";
-import { applyEvent, patchThread, patchThreads, readRow } from "./channelLog";
+import {
+  applyEvent,
+  patchThread,
+  readRow,
+  useChannelLogStore,
+} from "./channelLog";
 import { chatClient } from "./clients";
 
 // A thread's summary as this person sees it: the shared half comes from
@@ -83,36 +86,52 @@ export function applyThreadRead(channelId: string, rootId: string) {
   patchThread(channelId, rootId, readOverlay);
 }
 
-// Activity read, here or on another device. Its badges say what is still
-// unread: no For you alert means no conversation has an unread item, a
-// thread's in one included, and no Threads alert means no thread in a
-// space has a mention or reply left. Those lines are no longer at the
-// reader; the counts stay, as the thread markers did not move. A line it
-// cannot settle waits for the next page.
-export function applyActivityRead(read: ActivityRead) {
-  patchThreads(
-    (root) =>
-      !!root.thread?.atYou &&
-      (root.spaceId === "" ? !read.forYouAlert : !read.threadsAlert),
-    { atYou: false },
-  );
+// Reads that take a thread's mention and reply items without moving its
+// marker (Activity's, a channel marker passing them) can leave a line no
+// longer at the reader, and only the server knows which. Each held root
+// at the reader, in channelId or in every held log, is asked for again
+// (ListMessages around it), a burst of reads gathered into one round. An
+// answer only ever turns atYou off, and only while the root is as it was
+// asked: a ThreadRead may already have cleared it, and a newer reply may
+// have turned it on since.
+const RECHECK_MS = 250;
+const toRecheck = new Map<string, { channelId: string; root: Message }>();
+let recheckTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function recheckAtYou(channelId?: string) {
+  const { logs } = useChannelLogStore.getState();
+  for (const [id, log] of Object.entries(logs)) {
+    if (channelId && id !== channelId) continue;
+    for (const root of log.rows.values()) {
+      if (root.thread?.atYou)
+        toRecheck.set(`${id}/${root.id}`, { channelId: id, root });
+    }
+  }
+  if (toRecheck.size > 0 && !recheckTimer) {
+    recheckTimer = setTimeout(recheck, RECHECK_MS);
+  }
 }
 
-// A conversation read to marker reads every item at or before it, thread
-// replies included (MarkChannelActivityRead): a line in it whose newest
-// reply is no later than the marker is no longer at the reader. Nothing
-// when the marker's row is not held.
-export function applyConversationRead(channelId: string, markerId: string) {
-  const marker = readRow(channelId, markerId);
-  if (!marker?.createdAt) return;
-  const readTo = timestampMs(marker.createdAt);
-  patchThreads(
-    (root) =>
-      !!root.thread?.atYou &&
-      !!root.thread.lastReplyAt &&
-      timestampMs(root.thread.lastReplyAt) <= readTo,
-    { atYou: false },
-    channelId,
+async function recheck() {
+  recheckTimer = undefined;
+  const asked = [...toRecheck.values()];
+  toRecheck.clear();
+  await Promise.all(
+    asked.map(async ({ channelId, root }) => {
+      try {
+        const res = await chatClient.listMessages({
+          channelId,
+          aroundId: root.id,
+          limit: 1,
+        });
+        const answer = res.messages.find((row) => row.id === root.id);
+        if (!answer || answer.thread?.atYou) return;
+        if (readRow(channelId, root.id) !== root) return;
+        patchThread(channelId, root.id, { atYou: false });
+      } catch {
+        // The next page puts it right.
+      }
+    }),
   );
 }
 

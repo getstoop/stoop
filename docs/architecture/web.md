@@ -1497,12 +1497,15 @@ messages (its `reply_to` author) turns `atYou` on in such a thread, as
 the server's `mention` and `reply` items do (`core/threadUnread.ts`
 `noteOf`), unless its author is someone the reader blocked; two
 replies noted before the first summary lands keep both notes
-(`withNote`). Reading or muting the thread clears it, and so do the
-reads that take its items without moving the thread's marker:
-`ActivityRead` once its For you alert (a conversation's lines) or
-Threads alert (a space's lines) is off, and a conversation's
-`ChannelRead` for the lines whose newest reply it passed. The line then
-draws Activity's chip (`components/NewChip.tsx`). `MessageUpdated` and
+(`withNote`). Reading or muting the thread clears it. Other reads take
+its items without moving the thread's marker (Activity's, and a channel
+marker passing a conversation's replies or a reply also sent to the
+channel), and only the server knows what they left: on `ActivityRead`
+and `ChannelRead`, `recheckAtYou` asks again (`ListMessages` around the
+root, one round for a burst of events) about each held root at the
+reader, and clears `atYou` where the answer says it is off and the root
+has not changed since it asked. It never turns it on or touches the
+count. The line then draws Activity's chip (`components/NewChip.tsx`). `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the
