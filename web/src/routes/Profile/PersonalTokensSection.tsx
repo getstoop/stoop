@@ -157,50 +157,55 @@ export function PersonalTokensSection() {
     );
   }
 
+  // The dialogs sit outside the section, which goes inert when the
+  // window closes: one already open keeps working (a secret shown once
+  // can still be copied).
   return (
-    <section
-      className="card personal-tokens needs-confirm"
-      inert={recent === false}
-    >
-      <h3>Personal access tokens</h3>
-      <p className="hint">
-        A token lets a script act as you, with only the permissions you give it.
-        It can never change your password, link an account or make another
-        token.
-      </p>
-      {!allowed && (
+    <>
+      <section
+        className="card personal-tokens needs-confirm"
+        inert={recent === false}
+      >
+        <h3>Personal access tokens</h3>
         <p className="hint">
-          {setting === PersonalTokens.OFF
-            ? "Personal tokens are turned off on this server, so these don't work right now."
-            : "Only server admins can use personal tokens on this server, so these don't work right now."}
+          A token lets a script act as you, with only the permissions you give
+          it. It can never change your password, link an account or make another
+          token.
         </p>
-      )}
-      <DataTable
-        rows={tokens}
-        columns={columns}
-        rowId={(t) => t.id}
-        noun={["token", "tokens"]}
-        empty="No tokens yet."
-        rowInactive={isExpired}
-        rowProps={(t) => ({ "data-token": t.name })}
-      />
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {allowed && (
-        <div className="setting-actions">
-          <button
-            type="button"
-            className="primary"
-            onClick={() => setCreating(true)}
-            disabled={recent === false}
-          >
-            New token
-          </button>
-        </div>
-      )}
+        {!allowed && (
+          <p className="hint">
+            {setting === PersonalTokens.OFF
+              ? "Personal tokens are turned off on this server, so these don't work right now."
+              : "Only server admins can use personal tokens on this server, so these don't work right now."}
+          </p>
+        )}
+        <DataTable
+          rows={tokens}
+          columns={columns}
+          rowId={(t) => t.id}
+          noun={["token", "tokens"]}
+          empty="No tokens yet."
+          rowInactive={isExpired}
+          rowProps={(t) => ({ "data-token": t.name })}
+        />
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        {allowed && (
+          <div className="setting-actions">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => setCreating(true)}
+              disabled={recent === false}
+            >
+              New token
+            </button>
+          </div>
+        )}
+      </section>
       {creating && (
         <NewTokenModal
           onClose={() => setCreating(false)}
@@ -217,6 +222,6 @@ export function PersonalTokensSection() {
           onClose={() => setCreated(null)}
         />
       )}
-    </section>
+    </>
   );
 }
