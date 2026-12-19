@@ -106,35 +106,39 @@ export function OutgoingTable({
         header: "",
         enableSorting: false,
         meta: { width: 190, actions: true },
-        cell: ({ row: { original: h } }) => {
-          const { actions: a, onEdit: edit } = latest.current;
+        cell: ({ row: { original: hook } }) => {
+          const { actions: act, onEdit: edit } = latest.current;
           const waits = confirmFirst(recent);
           return (
             <>
-              <button type="button" className="chip" onClick={() => a.test(h)}>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => act.test(hook)}
+              >
                 Test
               </button>
               <button
                 type="button"
                 className="chip"
                 disabled={waits.disabled}
-                onClick={() => a.toggle(h)}
+                onClick={() => act.toggle(hook)}
               >
-                {h.enabled ? "Turn off" : "Turn on"}
+                {hook.enabled ? "Turn off" : "Turn on"}
               </button>
               <DotsMenu
-                label={`Actions for ${h.name}`}
+                label={`Actions for ${hook.name}`}
                 items={[
-                  { label: "Edit", onSelect: () => edit(h), ...waits },
+                  { label: "Edit", onSelect: () => edit(hook), ...waits },
                   {
                     label: "Rotate secret",
-                    onSelect: () => a.rotate(h),
+                    onSelect: () => act.rotate(hook),
                     ...waits,
                   },
                   {
                     label: "Delete",
                     danger: true,
-                    onSelect: () => a.remove(h),
+                    onSelect: () => act.remove(hook),
                   },
                 ]}
               />

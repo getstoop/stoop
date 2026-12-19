@@ -161,17 +161,17 @@ test("space webhooks ask to confirm it's you up front", async ({ browser }) => {
   const hook = `relay${suffix}`;
   await createOutgoing(tokens.ada, space.id, hook);
   await ageSessions();
-  const A = await (await browser.newContext()).newPage();
+  const admin = await (await browser.newContext()).newPage();
   const page = `/s/${space.id}/settings?tab=integrations`;
-  await signIn(A, tokens.ada, page);
+  await signIn(admin, tokens.ada, page);
 
-  const banner = A.locator(".confirm-banner");
+  const banner = admin.locator(".confirm-banner");
   await expect(banner, "an old sign-in is asked to confirm").toContainText(
     "Confirm it's you to add or change webhooks.",
   );
-  const add = A.getByRole("button", { name: "New outgoing webhook" });
+  const add = admin.getByRole("button", { name: "New outgoing webhook" });
   await expect(add, "a new webhook waits for it").toBeDisabled();
-  const row = A.locator(`[data-outgoing="${hook}"]`);
+  const row = admin.locator(`[data-outgoing="${hook}"]`);
   await expect(
     row.getByRole("button", { name: "Turn off" }),
     "so does turning one off",
@@ -181,7 +181,7 @@ test("space webhooks ask to confirm it's you up front", async ({ browser }) => {
     "a test doesn't",
   ).toBeEnabled();
   await row.locator(`button[aria-label="Actions for ${hook}"]`).click();
-  const menu = A.locator(".dots-menu");
+  const menu = admin.locator(".dots-menu");
   for (const name of [/Edit/, /Rotate secret/]) {
     await expect(
       menu.getByRole("menuitem", { name }),
@@ -192,13 +192,13 @@ test("space webhooks ask to confirm it's you up front", async ({ browser }) => {
     menu.getByRole("menuitem", { name: "Delete" }),
     "deleting doesn't",
   ).not.toHaveAttribute("aria-disabled", "true");
-  await A.keyboard.press("Escape");
+  await admin.keyboard.press("Escape");
 
   await banner.getByRole("button", { name: "Confirm it's you" }).click();
-  await expect(A).toHaveURL(/\/confirm\?next=/);
-  await A.locator('input[autocomplete="current-password"]').fill(password);
-  await A.getByRole("button", { name: "Confirm" }).click();
-  await expect(A, "back on the same tab").toHaveURL(
+  await expect(admin).toHaveURL(/\/confirm\?next=/);
+  await admin.locator('input[autocomplete="current-password"]').fill(password);
+  await admin.getByRole("button", { name: "Confirm" }).click();
+  await expect(admin, "back on the same tab").toHaveURL(
     new RegExp(`/s/${space.id}/settings\\?tab=integrations$`),
   );
   await expect(banner, "with a recent sign-in").toHaveCount(0);
