@@ -668,44 +668,66 @@ func TestUserReportsChangedRecipients(t *testing.T) {
 	expect("a report of someone deactivated", map[string]int{})
 }
 
-// Deleting an account takes the filings it made and the cases about it.
+// Deleting an account keeps the filings it made and the cases about it:
+// they stay in the admins' queue, about an account that reads as
+// deleted, and the admins hear to fetch them again. The person's own
+// notes go.
 func TestUserReportsOfDeletedAccounts(t *testing.T) {
 	fixture := newUserReportsFixture(t)
 	fixture.mustReport(fixture.ada, fixture.bea)
 	fixture.mustReport(fixture.cal, fixture.bea)
 	fixture.mustReport(fixture.ada, fixture.cal)
-	if err := fixture.resolve(fixture.owner, fixture.list(fixture.owner, false)[0].Id, dismissPerson); err != nil {
+	if err := fixture.resolve(fixture.owner, fixture.about(fixture.owner, fixture.cal).Id, dismissPerson); err != nil {
 		t.Fatal(err)
 	}
 	fixture.mustReport(fixture.bea, fixture.cal)
+	notes, err := fixture.svc.OpenDirectMessage(fixture.cal, connect.NewRequest(&chatv1.OpenDirectMessageRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	notesID := notes.Msg.DirectMessage.Channel.Id
+	if _, err := fixture.svc.SendMessage(fixture.cal, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: notesID, Content: "milk"})); err != nil {
+		t.Fatal(err)
+	}
 
 	sub := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(fixture.owner)))
 	t.Cleanup(sub.Close)
-	// Cal deletes his account: his filing on bea's case goes, and both his
-	// cases, open and closed, with the filings in them.
-	if _, err := fixture.svc.RemovePerson(context.Background(), authctx.UserID(fixture.cal), ""); err != nil {
+	// Cal deletes his account, as auth does it: the departure, the mark,
+	// the announcement.
+	calID := authctx.UserID(fixture.cal)
+	spaces, err := fixture.svc.RemovePerson(context.Background(), calID, "")
+	if err != nil {
 		t.Fatal(err)
 	}
+	fixture.exec(`UPDATE users SET deleted_at = now(), deactivated_at = now() WHERE id = $1`, calID)
+	fixture.svc.AnnounceDeparture(context.Background(), calID, spaces)
 	if heard := userReportsChanged(t, sub); heard != 1 {
 		t.Errorf("the owner heard %d user_reports_changed, want 1", heard)
 	}
-	if n := fixture.count(`SELECT count(*) FROM user_reports WHERE subject_id = $1`, authctx.UserID(fixture.cal)); n != 0 {
-		t.Errorf("cases about cal left: %d", n)
+	if n := fixture.count(`SELECT count(*) FROM user_reports WHERE subject_id = $1`, calID); n != 2 {
+		t.Errorf("cases about cal = %d, want the closed one and the open one", n)
 	}
-	report := fixture.only(fixture.owner, fixture.bea)
-	if len(report.Filings) != 1 || report.Filings[0].Reporter.GetUsername() != "ada" {
-		t.Errorf("bea's case after cal went: %+v", report.Filings)
+	if n := fixture.count(`SELECT count(*) FROM user_report_filings`); n != 4 {
+		t.Errorf("filings left = %d, want all 4", n)
 	}
-	if n := fixture.count(`SELECT count(*) FROM user_report_filings`); n != 1 {
-		t.Errorf("filings left = %d, want ada's 1", n)
+	about := fixture.only(fixture.owner, fixture.cal)
+	if !about.Subject.Deleted || !about.Subject.Deactivated || about.Status != chatv1.UserReportStatus_USER_REPORT_STATUS_OPEN {
+		t.Errorf("the open case about cal: %+v", about)
 	}
-
-	// Ada deletes hers: bea's case stays, with no one's filing.
-	if _, err := fixture.svc.RemovePerson(context.Background(), authctx.UserID(fixture.ada), ""); err != nil {
-		t.Fatal(err)
+	var byCal *chatv1.UserReportFiling
+	for _, filing := range fixture.only(fixture.owner, fixture.bea).Filings {
+		if filing.Reporter.GetId() == calID {
+			byCal = filing
+		}
 	}
-	if report := fixture.only(fixture.owner, fixture.bea); len(report.Filings) != 0 {
-		t.Errorf("bea's case after ada went: %+v", report.Filings)
+	if byCal == nil || !byCal.Reporter.GetDeleted() {
+		t.Errorf("cal's filing on bea's case: %+v", byCal)
+	}
+	if n := fixture.count(`SELECT count(*) FROM channels WHERE id = $1`, notesID); n != 0 {
+		t.Errorf("cal's notes are still there")
+	}
+	if n := fixture.count(`SELECT count(*) FROM messages WHERE channel_id = $1`, notesID); n != 0 {
+		t.Errorf("%d of cal's notes are still there", n)
 	}
 }
 
@@ -833,27 +855,6 @@ func TestListUserReportsClosedOrder(t *testing.T) {
 	}
 	if rest := page(idOf(second[0])); len(rest) != 0 {
 		t.Errorf("after the last closed case: %v", rest)
-	}
-}
-
-// A deleted account's filings going changes the admins' queue even when
-// no case is about the person: the admins hear it, less the person the
-// case is about.
-func TestDeletedReporterTellsTheAdmins(t *testing.T) {
-	fixture := newUserReportsFixture(t)
-	fixture.mustReport(fixture.ada, fixture.dee)
-	owner := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(fixture.owner)))
-	t.Cleanup(owner.Close)
-	dee := fixture.bus.Subscribe(events.UserTopic(authctx.UserID(fixture.dee)))
-	t.Cleanup(dee.Close)
-	if _, err := fixture.svc.RemovePerson(context.Background(), authctx.UserID(fixture.ada), ""); err != nil {
-		t.Fatal(err)
-	}
-	if heard := userReportsChanged(t, owner); heard != 1 {
-		t.Errorf("the owner heard %d, want 1", heard)
-	}
-	if heard := userReportsChanged(t, dee); heard != 0 {
-		t.Errorf("dee, the case's subject, heard %d, want 0", heard)
 	}
 }
 

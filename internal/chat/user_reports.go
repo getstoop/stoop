@@ -303,6 +303,7 @@ func userReportSubject(id string, users map[string]UserRecord) *chatv1.UserRepor
 		Id: user.ID, Username: user.Username, DisplayName: user.DisplayName,
 		AvatarFileId: user.AvatarFileID, CreatedAt: timestamppb.New(user.CreatedAt),
 		Owner: user.Owner, Admin: user.InstanceAdmin, Deactivated: user.Deactivated,
+		Deleted: user.Deleted,
 	}
 }
 
@@ -410,7 +411,7 @@ func (s *Service) UserReportAdmins(ctx context.Context, except ...string) ([]str
 
 // publishUserReportsChanged tells the server's admins that the cases
 // about people changed: one opened, gained or lost a filing, closed, or
-// went with the account it was about. It goes to the own topic of each
+// the account it is about was deleted. It goes to the own topic of each
 // active admin, never to a person the cases concerned are about
 // (subjectIDs), who sees nothing of them. Called after the commit.
 func (s *Service) publishUserReportsChanged(ctx context.Context, subjectIDs ...string) {

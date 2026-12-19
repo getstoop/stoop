@@ -209,17 +209,6 @@ func (q *Queries) DeleteClosedMessageReportsBefore(ctx context.Context, closedAt
 	return result.RowsAffected(), nil
 }
 
-const deleteMessageReportFilingsBy = `-- name: DeleteMessageReportFilingsBy :exec
-DELETE FROM message_report_filings WHERE reporter_id = $1
-`
-
-// DeleteMessageReportFilingsBy removes every report a person filed, when
-// their account is deleted. The cases stay.
-func (q *Queries) DeleteMessageReportFilingsBy(ctx context.Context, reporterID string) error {
-	_, err := q.db.Exec(ctx, deleteMessageReportFilingsBy, reporterID)
-	return err
-}
-
 const getMessageReport = `-- name: GetMessageReport :one
 SELECT id, space_id, channel_id, message_id, author_id, message_sent_at, snapshot_text, snapshot_files, status, closed_by, closed_at, created_at FROM message_reports WHERE id = $1
 `

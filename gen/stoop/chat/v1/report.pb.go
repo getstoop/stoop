@@ -634,7 +634,10 @@ type UserReportSubject struct {
 	// The account is deactivated now, through this case or otherwise (the
 	// Accounts page). A case stays open when the account is deactivated
 	// elsewhere.
-	Deactivated   bool `protobuf:"varint,8,opt,name=deactivated,proto3" json:"deactivated,omitempty"`
+	Deactivated bool `protobuf:"varint,8,opt,name=deactivated,proto3" json:"deactivated,omitempty"`
+	// The account was deleted by its owner, which also deactivates it for
+	// good. The case stays in the queue for an admin to close.
+	Deleted       bool `protobuf:"varint,9,opt,name=deleted,proto3" json:"deleted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -721,6 +724,13 @@ func (x *UserReportSubject) GetAdmin() bool {
 func (x *UserReportSubject) GetDeactivated() bool {
 	if x != nil {
 		return x.Deactivated
+	}
+	return false
+}
+
+func (x *UserReportSubject) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
 	}
 	return false
 }
@@ -905,7 +915,7 @@ const file_stoop_chat_v1_report_proto_rawDesc = "" +
 	"\x06reason\x18\x02 \x01(\x0e2\x1b.stoop.chat.v1.ReportReasonR\x06reason\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\x129\n" +
 	"\n" +
-	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x91\x02\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xab\x02\n" +
 	"\x11UserReportSubject\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
@@ -915,7 +925,8 @@ const file_stoop_chat_v1_report_proto_rawDesc = "" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x14\n" +
 	"\x05owner\x18\x06 \x01(\bR\x05owner\x12\x14\n" +
 	"\x05admin\x18\a \x01(\bR\x05admin\x12 \n" +
-	"\vdeactivated\x18\b \x01(\bR\vdeactivated\"\xc2\x05\n" +
+	"\vdeactivated\x18\b \x01(\bR\vdeactivated\x12\x18\n" +
+	"\adeleted\x18\t \x01(\bR\adeleted\"\xc2\x05\n" +
 	"\n" +
 	"UserReport\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12:\n" +

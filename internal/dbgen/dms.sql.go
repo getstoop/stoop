@@ -59,6 +59,18 @@ func (q *Queries) BlockedAmong(ctx context.Context, arg BlockedAmongParams) ([]s
 	return items, nil
 }
 
+const deleteNotesChannel = `-- name: DeleteNotesChannel :exec
+DELETE FROM channels WHERE kind = 3 AND dm_key = $1::text
+`
+
+// DeleteNotesChannel deletes a person's own notes: the conversation whose
+// key is their id alone, with its messages by cascade. For an account
+// being deleted.
+func (q *Queries) DeleteNotesChannel(ctx context.Context, userID string) error {
+	_, err := q.db.Exec(ctx, deleteNotesChannel, userID)
+	return err
+}
+
 const isDMMember = `-- name: IsDMMember :one
 SELECT EXISTS (
     SELECT 1 FROM dm_members WHERE channel_id = $1 AND user_id = $2

@@ -132,6 +132,9 @@ message UserReportSubject {
   // Accounts page). A case stays open when the account is deactivated
   // elsewhere.
   bool deactivated = 8;
+  // The account was deleted by its owner, which also deactivates it for
+  // good. The case stays in the queue for an admin to close.
+  bool deleted = 9;
 }
 
 // UserReport is one case: a reported person and everyone who reported

@@ -7,9 +7,8 @@
 -- Additive: an older binary never reads either table.
 --
 -- status is 1 open, 2 deactivated, 3 dismissed. Deleting an account only
--- marks the row, so neither cascade on users fires for one: the account
--- deletion path deletes the cases about the person and the filings they
--- made itself (internal/chat/departure.go).
+-- marks the row, so neither cascade on users fires for one: the cases
+-- about the person and the filings they made stay.
 CREATE TABLE user_reports (
     id         uuid PRIMARY KEY,
     subject_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -24,8 +23,7 @@ CREATE TABLE user_reports (
 CREATE UNIQUE INDEX user_reports_open_subject_idx ON user_reports (subject_id)
     WHERE status = 1;
 -- A person's cases of any status: the queue counts each listed case's
--- earlier ones by person, and account deletion deletes every case about
--- the person.
+-- earlier ones by person.
 CREATE INDEX user_reports_subject_idx ON user_reports (subject_id);
 -- The server's queue, newest first.
 CREATE INDEX user_reports_queue_idx ON user_reports (status, id DESC);

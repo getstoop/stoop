@@ -97,49 +97,6 @@ func (q *Queries) DeleteClosedUserReportsBefore(ctx context.Context, closedAt *t
 	return result.RowsAffected(), nil
 }
 
-const deleteUserReportFilingsBy = `-- name: DeleteUserReportFilingsBy :many
-WITH gone AS (
-    DELETE FROM user_report_filings WHERE reporter_id = $1 RETURNING report_id
-)
-SELECT r.subject_id FROM user_reports r JOIN gone ON gone.report_id = r.id
-`
-
-// DeleteUserReportFilingsBy removes every report of a person a deleted
-// account filed, and returns whom each was about. The cases stay.
-func (q *Queries) DeleteUserReportFilingsBy(ctx context.Context, reporterID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, deleteUserReportFilingsBy, reporterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var subject_id string
-		if err := rows.Scan(&subject_id); err != nil {
-			return nil, err
-		}
-		items = append(items, subject_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const deleteUserReportsAbout = `-- name: DeleteUserReportsAbout :execrows
-DELETE FROM user_reports WHERE subject_id = $1
-`
-
-// DeleteUserReportsAbout removes every case about a deleted account, open
-// or closed, with their filings by cascade.
-func (q *Queries) DeleteUserReportsAbout(ctx context.Context, subjectID string) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteUserReportsAbout, subjectID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const getUserReport = `-- name: GetUserReport :one
 SELECT id, subject_id, status, closed_by, closed_at, created_at FROM user_reports WHERE id = $1
 `
