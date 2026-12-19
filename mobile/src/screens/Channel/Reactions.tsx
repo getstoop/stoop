@@ -14,7 +14,8 @@ const CUSTOM_SIZE = 16;
 // and web's ReactionBar draw them: the emoji and how many, filled and
 // ringed in the accent when the reader is among them, wrapping to more
 // lines when there are many. A tap toggles the reader's own reaction
-// with that emoji (onReact, the same path as the menu's); a long press
+// with that emoji (onReact, the same path as the menu's; with none, as
+// where nothing can be written, a tap does nothing); a long press
 // is the row's (onLongPress), since a touch on a chip never reaches the
 // row. No chips, no row. Who reacted isn't said: the app has no member
 // list to name them from yet. A custom emoji's chip (its emoji a token,
@@ -35,7 +36,8 @@ export default function Reactions({
   myUserId: string;
   origin: string;
   token: string;
-  onReact: (message: Message, emoji: string) => void;
+  // None where nothing can be written: the chips then only show.
+  onReact?: (message: Message, emoji: string) => void;
   onLongPress?: () => void;
 }) {
   const styles = makeStyles(useTheme());
@@ -56,8 +58,8 @@ export default function Reactions({
             key={group.emoji}
             accessibilityRole="button"
             accessibilityLabel={mine ? `${label}, including yours` : label}
-            accessibilityState={{ selected: mine }}
-            onPress={() => onReact(message, group.emoji)}
+            accessibilityState={{ selected: mine, disabled: !onReact }}
+            onPress={onReact && (() => onReact(message, group.emoji))}
             onLongPress={onLongPress}
             style={({ pressed }) => [styles.chip, mine && styles.mine, pressed && styles.down]}
           >

@@ -28,7 +28,8 @@ import SignOutButton from "./SignOutButton";
 
 // The You tab: who you are on the current server, every server on this
 // phone, the reports about people for a server admin, the people
-// blocked on the current one, what is set on the
+// blocked on the current one, the way to delete the account there, what
+// is set on the
 // phone, and signing out. Loaded on opening, on a pull,
 // on coming back to it or the app, and a moment after the socket says this
 // account's username or avatar changed (a server sends no event for its
@@ -192,6 +193,15 @@ export default function You({ server }: { server: SavedServer }) {
             testID="blocked-people-row"
             onPress={() =>
               pushOnce(() => router.push({ pathname: "/s/[id]/blocked-people", params: { id: server.id } }))
+            }
+          />
+          <SettingRow
+            label="Delete account"
+            danger
+            divided
+            testID="delete-account-row"
+            onPress={() =>
+              pushOnce(() => router.push({ pathname: "/s/[id]/delete-account", params: { id: server.id } }))
             }
           />
         </Section>

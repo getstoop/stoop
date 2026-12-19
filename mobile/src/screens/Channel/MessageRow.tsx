@@ -44,7 +44,8 @@ const GAP = 10;
 // (onOpenOrigin); in its thread it says where else it went
 // (`alsoSentTo`). Its reactions are chips under its words and files,
 // over the thread's line (Reactions), each toggling the reader's own
-// (onReact); not on the card, nor on a placeholder. Its links' preview
+// (onReact; with none they only show); not on the card, nor on a
+// placeholder. Its links' preview
 // cards come after its files (LinkPreviews), as on web; not on the card,
 // as web's pins, search and linked-message cards draw none. An edited
 // message's "(edited)" closes its words, unless it has files or cards:
@@ -168,7 +169,7 @@ export default memo(function MessageRow({
       )}
       {message.editedAt && editedLast && <Text style={styles.edited}>(edited)</Text>}
       {alsoSentTo && <Text style={styles.time}>Also sent to {alsoSentTo}</Text>}
-      {!card && onReact && (
+      {!card && (
         <Reactions
           message={message}
           myUserId={myUserId}

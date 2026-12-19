@@ -48,7 +48,7 @@ profile (your names, pronouns, bio and avatar; leaving with unsaved edits
 asks first), picks the theme, turns on do not disturb, lists the phone's
 servers, each with a Server info screen that lists the people who run
 it, each a Message away, lists the people blocked on the current server,
-each with an Unblock, opens About (who publishes the app, how to reach
+each with an Unblock, deletes the account on it, opens About (who publishes the app, how to reach
 them, the terms of use and the version; Welcome opens it too), and signs
 out.
 A channel or a conversation is read and written in: messages with their
@@ -172,7 +172,11 @@ import a screen; the screens themselves live in `src/screens`, so
   terms gate's answer and puts the email step (`src/screens/EmailGate`)
   in place of the stack, in the terms gate's look: Send link, then
   "Check your email" with Resend and Use a different address
-  (`api/accountEmail.ts`), and Sign out of that server. Resend says
+  (`api/accountEmail.ts`), and Sign out of that server, with Delete
+  account, a link under it as on web, which puts the Delete account
+  form (`DeleteAccount/DeleteAccountForm.tsx`, below) in the step's
+  place under "Delete your account", with Keep my account to come back
+  (Android's back too, except while the delete is out). Resend says
   "Sent."; the check button by the server's name asks at once and says
   "Not confirmed yet." or that the server is out of reach, which the
   quiet asking every few seconds on that face never does. Use a
@@ -1486,6 +1490,27 @@ cases are web's alone.
   "Couldn't reach" the server with Try again once that load has failed,
   and a sign-in that has ended (the socket, the list's load or an
   Unblock said so) says so with Sign in again in the list's place.
+- Delete account (`s/[id]/delete-account`, `src/screens/DeleteAccount`)
+  is pushed from the row "Delete account", in the danger colour, last in
+  the You tab's section named for the current server. Under the stack's
+  own header it says what stays and what goes, in web's words, then
+  "This can’t be undone, not even by an admin." in bold and the danger
+  colour; a server admin also sees the bots of theirs that still run,
+  which deactivate with the account (`ListBots`, `api/bots.ts`;
+  `core/botAccess` `botsGoing`), and the button waits until that list is in or has
+  failed. "Delete my account…" asks again in a system alert ("Delete
+  your account on NAME?", Keep my account or Delete, `confirmDelete.ts`)
+  and calls `DeleteAccount` (`api/deleteAccount.ts`); while it is out the
+  screen can't be left (no back button or swipe, Android's back
+  ignored), and a delete the server took removes the server even if the
+  screen has gone. A sign-in too old
+  for it (the server's `stoop-confirm` refusal, as at the email step)
+  puts Sign in again in the button's place, and so does one that has
+  ended; any other refusal (the server's owner, its last admin) is said
+  under the paragraph in the server's words. Once deleted, the server
+  comes off this phone as a sign-out takes it (`useLeaveServer`, drafts
+  and all), and the route's guard leaves for the next server or the
+  start.
 - Leave channel, last in a private channel's title menu, is web's
   People panel's: anyone in a private text channel of a space can
   leave it (`leaveRules.ts` `offersLeave`; web offers it in a private
@@ -1535,6 +1560,17 @@ cases are web's alone.
   and an unsent draft waits on the device, back if posting reopens. They
   can still react, copy, and delete their own. Admins have the composer
   as in any channel.
+- A one-to-one conversation with someone who has deleted their account
+  (the other participant's `deleted`, `deletedPartner.ts`) is read-only
+  the same way: a card with a lock in the composer's place says "NAME
+  deleted their account. You can still read this conversation."
+  (`AccountDeleted.tsx`), and the menu has no Quote in reply or Edit
+  message, nor Reply in thread; a thread there has the same card in its
+  composer's place. Nor is anything else that writes offered there, which
+  the server refuses: no reactions row or picker in the menu, reaction
+  chips that only show, no voting on a poll or Close poll, no Going or
+  Can't go on an event, no Edit or Cancel event. Copy, delete and the
+  rest stay. A group with a deleted account in it is unchanged.
 - A root with replies has a line under it, as the server summarises the
   thread (`message.thread`; nothing is counted on the phone): the two
   who replied last, "N replies" in the accent, an "N new" badge while

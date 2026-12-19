@@ -30,6 +30,7 @@ export default function EventButtons({
   mine: EventResponse;
   // The button pressed whose answer is out, or null.
   pending: EventResponse | null;
+  // None where nothing can be written: then no Going or Can't go.
   onAnswer?: (pressed: EventResponse) => void;
   onJoin?: () => void;
   onOpenLink?: () => void;
@@ -85,8 +86,8 @@ export default function EventButtons({
         </Pressable>
       )}
       <View style={styles.chips}>
-        {answer(EventResponse.GOING, "Going")}
-        {answer(EventResponse.NOT_GOING, "Can't go")}
+        {onAnswer && answer(EventResponse.GOING, "Going")}
+        {onAnswer && answer(EventResponse.NOT_GOING, "Can't go")}
         {onAddToCalendar && (
           <Pressable
             accessibilityRole="button"
