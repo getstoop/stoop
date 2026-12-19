@@ -1,6 +1,10 @@
-/* ---- "Confirm it's you" (components/ConfirmBanner.tsx): heads a settings
-   tab while the session is too old for some of its changes. The reason,
-   and the one button that deals with it. ---- */
+/* ---- Kit: "Confirm it's you" (components/ConfirmBanner.tsx). Heads a
+   settings tab while the session is too old for some of its changes:
+   Profile → Security, Server admin's tabs, a bot's page. The reason, and
+   the one button that deals with it; what waits for it is marked
+   .needs-confirm. Loaded with the kit, before the pages, so no rule here
+   leans on coming after a page's sheet: each is specific enough to win
+   by itself. ---- */
 
 .confirm-banner {
   display: flex;
@@ -21,7 +25,7 @@
 
 /* Right above a section that waits for it, the banner heads that section:
    no rule between them. */
-.settings-content > .confirm-card + .needs-confirm {
+.settings-content > .confirm-card + .card.needs-confirm {
   padding-top: 0;
   border-top: none;
 }

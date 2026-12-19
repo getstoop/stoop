@@ -48,7 +48,8 @@ in their head. Add to this when a new rule earns its place.
   admin page goes in `admin.css`. A new feature gets a new file, added to
   `index.css` before `mobile.css`.
 - **Shared controls go in the kit** — `controls.css`, `fields.css`,
-  `surfaces.css`, `date-time-field.css`, `text-tabs.css` (next section); page furniture and utilities (`.muted`,
+  `surfaces.css`, `confirm-banner.css` (`<ConfirmBanner>` and the
+  `.needs-confirm` it greys), `date-time-field.css`, `text-tabs.css` (next section); page furniture and utilities (`.muted`,
   `.small`, `.hint`, `.eyebrow`, `.error`, `.empty-state`, `.skeleton-bar`) in `base.css`. A class the
   second feature wants to reuse moves there.
 - **Order is the cascade.** `index.css` runs general → specific: `tokens`,
