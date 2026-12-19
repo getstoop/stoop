@@ -348,6 +348,22 @@ describe("at you, from the server", () => {
     expect(read()?.atYou).toBe(false);
   });
 
+  it("asks again after a stale on when a reply goes meanwhile", async () => {
+    const { read, change } = await ready({
+      thread: summary({ ...inThread, replyCount: 2 }),
+    });
+    onServer(true);
+    server.holding = true;
+    askAtYou(CHANNEL, ROOT);
+    await settle();
+    onServer(false);
+    change({ replyCount: 1 });
+    await release();
+    await release();
+    expect(read()?.atYou).toBe(false);
+    expect(asked()).toBe(2);
+  });
+
   it("drops an answer for a log forgotten and opened again meanwhile", async () => {
     const { read } = await ready({ thread: summary(inThread) });
     onServer(true);

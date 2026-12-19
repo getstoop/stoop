@@ -70,7 +70,11 @@ export function applyThreadChanged(
   const half = viewerHalfAfter(root, next, me, namedIn.has(rootId));
   namedIn.delete(rootId);
   patchThread(channelId, rootId, half);
-  if (asksAtYou(root, next, half)) askAtYou(channelId, rootId);
+  // A lookup out may have been answered before the replies changed.
+  const recount = next.replyCount !== root.thread?.replyCount;
+  if (asksAtYou(root, next, half) || (recount && asking(channelId, rootId))) {
+    askAtYou(channelId, rootId);
+  }
 }
 
 export function applyThreadMuted(
@@ -116,6 +120,12 @@ const readWhileOut = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const key = (channelId: string, rootId: string) => `${channelId}/${rootId}`;
+
+// Whether a lookup for the root is waiting to go or out.
+function asking(channelId: string, rootId: string) {
+  const at = key(channelId, rootId);
+  return waiting.has(at) || inFlight.has(at);
+}
 
 function noteRead(channelId: string, rootId: string) {
   const at = key(channelId, rootId);
@@ -175,9 +185,7 @@ export function recheckAtYou(
   for (const [id, log] of Object.entries(logs)) {
     if (channelId && id !== channelId) continue;
     for (const root of log.rows.values()) {
-      const asking =
-        waiting.has(key(id, root.id)) || inFlight.has(key(id, root.id));
-      if ((root.thread?.atYou || asking) && pick(root, log.rows)) {
+      if ((root.thread?.atYou || asking(id, root.id)) && pick(root, log.rows)) {
         askAtYou(id, root.id);
       }
     }
