@@ -19,10 +19,6 @@
 /* Phones in either orientation: narrow, or too short for three columns
    to be worth the width. */
 @media (max-width: 768px), (max-height: 480px) {
-  .app-shell {
-    position: relative;
-  }
-
   .space-rail,
   .channel-sidebar {
     position: fixed;
