@@ -192,16 +192,14 @@ export function EmailGate({ replacing = false }: { replacing?: boolean }) {
             >
               Log out
             </button>
-            {status?.selfDeletion && (
-              <button
-                type="button"
-                className="link front-door-aside-link"
-                onClick={() => setDeleting(true)}
-                disabled={busy}
-              >
-                Delete account
-              </button>
-            )}
+            <button
+              type="button"
+              className="link front-door-aside-link"
+              onClick={() => setDeleting(true)}
+              disabled={busy}
+            >
+              Delete account
+            </button>
           </div>
         )}
       </div>

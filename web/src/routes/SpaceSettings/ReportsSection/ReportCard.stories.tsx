@@ -136,8 +136,24 @@ export const NoLongerKept: Story = {
   },
 };
 
-export const NoReporterLeft: Story = {
-  args: { report: report({ filings: [] }) },
+export const ReporterDeleted: Story = {
+  args: {
+    report: report({
+      filings: [
+        create(MessageReportFilingSchema, {
+          reporter: create(MessageAuthorSchema, {
+            id: "gone",
+            username: "wren",
+            displayName: "wren",
+            deleted: true,
+          }),
+          reason: ReportReason.SPAM,
+          note: "",
+          createdAt: hoursAgo(5),
+        }),
+      ],
+    }),
+  },
 };
 
 export const Failed: Story = {

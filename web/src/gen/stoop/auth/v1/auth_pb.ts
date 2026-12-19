@@ -1734,8 +1734,7 @@ export const AuthService: GenService<{
    * only. Their messages stay under their username, marked as a deleted
    * author; everything else that was theirs goes, and every session and
    * token is revoked. Needs a recent sign-in (Reauthenticate). Refused
-   * when the operator has turned self-deletion off, and for the last
-   * admin.
+   * for the server's owner and the last admin.
    *
    * @generated from rpc stoop.auth.v1.AuthService.DeleteAccount
    */

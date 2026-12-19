@@ -250,7 +250,9 @@ func (s *Service) underAdminGuard(ctx context.Context, targetID string, write fu
 }
 
 // RenameAccount changes an account's username and/or display name on an
-// admin's behalf — same rules as the profile page's own rename.
+// admin's behalf — same rules as the profile page's own rename. A
+// deleted account may be renamed too, which is how an admin releases the
+// username it holds.
 func (s *Service) RenameAccount(ctx context.Context, userID string, username, displayName *string) (AccountSummary, error) {
 	if err := rowid.Require(userID, "user"); err != nil {
 		return AccountSummary{}, err
@@ -262,6 +264,12 @@ func (s *Service) RenameAccount(ctx context.Context, userID string, username, di
 	change, err := renameFrom(username, displayName)
 	if err != nil {
 		return AccountSummary{}, err
+	}
+	// A deleted account shows its username as its name (DeleteAccount), so
+	// moving it off a username moves the display name with it: the old
+	// name is then free in both places for whoever it is released to.
+	if current.DeletedAt != nil && change.username != nil {
+		change.displayName = change.username
 	}
 	var renamed dbgen.User
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {

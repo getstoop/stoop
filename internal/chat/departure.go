@@ -16,10 +16,11 @@ import (
 // not admin), or to fallbackOwnerID
 // (the longest-serving instance admin) when it has none; then they leave
 // every space, and the spaces left are returned for AnnounceDeparture.
-// Conversations are left as they are: a deleted person's messages stay,
-// and so does the other side's view of them. The reports they filed are
-// deleted; the cases stay (reports.go). The cases about them, as a
-// person reported to the server's admins, are deleted (user_reports.go).
+// Their own notes are deleted. Other conversations are left as they are:
+// a deleted person's messages stay, and so does the other side's view of
+// them (a one-to-one conversation becomes read-only: writableChannel). So are reports: the ones
+// they filed stay, and the cases about them stay in the admins' queue
+// (reports.go, user_reports.go).
 func (s *Service) RemovePerson(ctx context.Context, userID, fallbackOwnerID string) ([]string, error) {
 	owned, err := s.q.ListOwnedSpaceIDs(ctx, userID)
 	if err != nil {
@@ -59,28 +60,12 @@ func (s *Service) RemovePerson(ctx context.Context, userID, fallbackOwnerID stri
 		// has them refetch it.
 		s.announceLeftChannels(ctx, userID, left)
 	}
-	// Once they are out of every space and can file no more. On a
-	// failure the spaces hear of the leave, as above.
-	if err := s.q.DeleteMessageReportFilingsBy(ctx, userID); err != nil {
+	// Their own notes go, with the messages in them; the files those
+	// carried are collected by the sweep, as a deleted channel's are. On
+	// a failure the spaces hear of the leave, as above.
+	if err := s.q.DeleteNotesChannel(ctx, userID); err != nil {
 		s.AnnounceDeparture(ctx, userID, spaces)
-		return nil, fmt.Errorf("delete report filings: %w", err)
-	}
-	// The same for reports of people, and the cases about them go too: a
-	// deleted account is beyond an admin's review (user_reports.go).
-	subjects, err := s.q.DeleteUserReportFilingsBy(ctx, userID)
-	if err != nil {
-		s.AnnounceDeparture(ctx, userID, spaces)
-		return nil, fmt.Errorf("delete person report filings: %w", err)
-	}
-	removed, err := s.q.DeleteUserReportsAbout(ctx, userID)
-	if err != nil {
-		s.AnnounceDeparture(ctx, userID, spaces)
-		return nil, fmt.Errorf("delete reports about them: %w", err)
-	}
-	// The admins' queue changed, less for the people those cases are
-	// about and for the person going.
-	if removed > 0 || len(subjects) > 0 {
-		s.publishUserReportsChanged(ctx, append(subjects, userID)...)
+		return nil, fmt.Errorf("delete notes: %w", err)
 	}
 	return spaces, nil
 }
@@ -90,12 +75,17 @@ func (s *Service) RemovePerson(ctx context.Context, userID, fallbackOwnerID stri
 // clients refetch their messages on the event, and what they fetch then
 // carries the deleted author. When the deletion fails after the spaces
 // were left (here in RemovePerson, or in auth after it), it runs anyway
-// for an account still live, as a leave would.
+// for an account still live, as a leave would. The server's admins hear
+// user_reports_changed either way, since a case about the person now
+// reads as about a deleted account.
 func (s *Service) AnnounceDeparture(ctx context.Context, userID string, spaceIDs []string) {
 	for _, spaceID := range spaceIDs {
 		s.publishMemberRemoved(spaceID, userID, false)
 		s.evictFromSpaceVoice(ctx, spaceID, userID)
 	}
+	// A case about the person stays in the admins' queue, now about a
+	// deleted account: the admins fetch it again to see so.
+	s.publishUserReportsChanged(ctx, userID)
 }
 
 // handOver makes heir the owner of a space, joining them to it first when

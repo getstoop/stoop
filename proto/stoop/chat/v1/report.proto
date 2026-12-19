@@ -75,7 +75,8 @@ message MessageReport {
   // the author edited it since.
   optional string current_text = 10;
   MessageReportStatus status = 11;
-  // Oldest first. Empty when every reporter's account is gone.
+  // Oldest first, and never empty: a reporter who deleted their account
+  // stays, marked deleted.
   repeated MessageReportFiling filings = 12;
   // Who closed the case and when; unset while it is open.
   MessageAuthor closed_by = 13;
@@ -132,6 +133,9 @@ message UserReportSubject {
   // Accounts page). A case stays open when the account is deactivated
   // elsewhere.
   bool deactivated = 8;
+  // The account was deleted by its owner, which also deactivates it for
+  // good. The case stays in the queue for an admin to close.
+  bool deleted = 9;
 }
 
 // UserReport is one case: a reported person and everyone who reported
@@ -142,7 +146,8 @@ message UserReport {
   // Who was reported.
   UserReportSubject subject = 2;
   UserReportStatus status = 3;
-  // Oldest first. Empty when every reporter's account is gone.
+  // Oldest first, and never empty: a reporter who deleted their account
+  // stays, marked deleted.
   repeated UserReportFiling filings = 4;
   // Who closed the case and when; unset while it is open.
   MessageAuthor closed_by = 5;

@@ -30,7 +30,7 @@ import (
 // twice; clients fetch the cases again on user_reports_changed, which
 // every filing sends. Closing the case deletes its items in the closing
 // statement (CloseUserReport), and the foreign key takes them when the
-// case goes (the retention sweep, an account deleted).
+// case goes (the retention sweep).
 //
 // Push sends an item only while its holder is an active server admin
 // (GetPendingActivityItem), so an admin who steps down stops hearing of

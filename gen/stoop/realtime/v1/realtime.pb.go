@@ -2987,7 +2987,8 @@ func (x *ReportsChanged) GetSpaceId() string {
 
 // UserReportsChanged is delivered on the personal topic of each active
 // server admin (instance.users.manage) when a report of a person opens a
-// case, gains another person's report, or closes. The reported person is
+// case, gains another person's report, or closes, and when an account is
+// deleted, which a case about it then shows. The reported person is
 // not sent it, admin or not. It carries nothing: clients refetch
 // ListUserReports if they are showing it.
 type UserReportsChanged struct {

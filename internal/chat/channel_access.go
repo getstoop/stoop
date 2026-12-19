@@ -59,9 +59,11 @@ func peopleWith(ctx context.Context, queries *dbgen.Queries, channel dbgen.Chann
 }
 
 // writableChannel loads a channel the caller may write in: accessChannel,
-// plus the block rule in a direct message. Every RPC that adds to or
+// plus, in a direct message, the block rule and the rule that a
+// one-to-one conversation with a deleted account is read-only. Every RPC that adds to or
 // changes what the other side sees — send, edit, react — goes through
-// this one, so a kick, a ban or a block stops all three together. The
+// this one, so a kick, a ban, a block or the other person's deletion
+// stops all three together. The
 // channel's people come back with it (see people), for the rest of the
 // request to use.
 func (s *Service) writableChannel(ctx context.Context, channelID string) (dbgen.Channel, []string, error) {
@@ -86,7 +88,37 @@ func (s *Service) writableChannel(ctx context.Context, channelID string) (dbgen.
 	if blocked {
 		return dbgen.Channel{}, nil, blockRefusal(len(participants), errBlockedGroupSend)
 	}
+	if err := s.refuseDeletedPair(ctx, participants, authctx.UserID(ctx)); err != nil {
+		return dbgen.Channel{}, nil, err
+	}
 	return channel, participants, nil
+}
+
+// errDeletedPair is the refusal for writing in a one-to-one conversation
+// whose other person deleted their account.
+var errDeletedPair = connect.NewError(connect.CodeFailedPrecondition,
+	errors.New("this account was deleted, so the conversation is read-only"))
+
+// refuseDeletedPair makes a one-to-one conversation read-only once the
+// other person has deleted their account: nobody is left to read what is
+// written there. A group is left as it is, since the others still read
+// it, and so are a person's own notes.
+func (s *Service) refuseDeletedPair(ctx context.Context, participants []string, userID string) error {
+	if len(participants) != 2 {
+		return nil
+	}
+	other := participants[0]
+	if other == userID {
+		other = participants[1]
+	}
+	user, found, err := s.lookupUser(ctx, other)
+	if err != nil {
+		return fmt.Errorf("look up participant: %w", err)
+	}
+	if found && user.Deleted {
+		return errDeletedPair
+	}
+	return nil
 }
 
 // publishChannel delivers an event to everyone who can see the channel:

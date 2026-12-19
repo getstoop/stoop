@@ -234,9 +234,9 @@ func TestUserReportActivityRefresh(t *testing.T) {
 }
 
 // Closing a case, either way, deletes every admin's item for it, read or
-// not, and leaves the items of other cases; so does the case going with
-// the account it was about. A new report after a close is a new case and
-// a new item.
+// not, and leaves the items of other cases; so does the case going. A
+// new report after a close is a new case and a new item. An account
+// deleted leaves the case about it open, and the items with it.
 func TestUserReportActivityGoesWhenTheCaseCloses(t *testing.T) {
 	fixture := newPersonReportsFixture(t)
 	people := map[string]context.Context{"root": fixture.root, "rue": fixture.rue}
@@ -277,17 +277,17 @@ func TestUserReportActivityGoesWhenTheCaseCloses(t *testing.T) {
 	}
 	fixture.expectItems("the case deleted", map[string]int{"root": 0, "rue": 0}, people)
 
-	// An account deleted takes the cases about it, and their items.
+	// An account deleted leaves the case about it, and its items, for an
+	// admin to close.
 	eve := newUser(t, fixture.pool, "eve", authctx.RoleMember)
 	fixture.reportPerson(fixture.ada, eve)
 	fixture.expectItems("a report of eve", map[string]int{"root": 1, "rue": 1}, people)
 	if _, err := fixture.svc.RemovePerson(context.Background(), authctx.UserID(eve), ""); err != nil {
 		t.Fatalf("remove person: %v", err)
 	}
-	fixture.expectItems("eve's account deleted", map[string]int{"root": 0, "rue": 0}, people)
-	if _, unread := fixture.userReportItems(fixture.root); unread != 0 {
-		t.Errorf("root's unread count after the account went = %d, want 0", unread)
-	}
+	fixture.expectItems("eve's account deleted", map[string]int{"root": 1, "rue": 1}, people)
+	resolve(eve, chatv1.UserReportOutcome_USER_REPORT_OUTCOME_DISMISS)
+	fixture.expectItems("eve's case closed", map[string]int{"root": 0, "rue": 0}, people)
 }
 
 // A block between an admin and the reporter leaves the item, made before

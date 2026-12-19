@@ -89,11 +89,6 @@ SELECT * FROM message_report_filings
 WHERE report_id = ANY(sqlc.arg(report_ids)::uuid[])
 ORDER BY created_at, reporter_id;
 
--- DeleteMessageReportFilingsBy removes every report a person filed, when
--- their account is deleted. The cases stay.
--- name: DeleteMessageReportFilingsBy :exec
-DELETE FROM message_report_filings WHERE reporter_id = $1;
-
 -- CountOpenMessageReports is each space's open cases as one moderator
 -- counts them: without the cases about their own messages, as
 -- ListMessageReports leaves them out. A space with none has no row.
