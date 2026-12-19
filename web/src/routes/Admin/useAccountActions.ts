@@ -10,6 +10,7 @@ import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import type { InstanceUser } from "../../gen/stoop/instance/v1/user_pb";
 import { confirm, prompt } from "../../stores/dialogs";
 import { confirmDeactivateBot } from "./botConfirms";
+import { deletedUsername } from "./deletedUsername";
 
 // What a server admin can do to an account from its row in Accounts, and
 // the state those actions leave behind: the row that failed, a temporary
@@ -130,6 +131,22 @@ export function useAccountActions(
       },
     });
   };
+  // A deleted account keeps its username until an admin frees it; the
+  // prompt starts on a name nobody would pick, so freeing is one click.
+  const renameDeleted = async (u: InstanceUser) => {
+    await prompt({
+      title: `Change @${u.username}'s username`,
+      body: `This account was deleted. Renaming it frees @${u.username} for someone else. Its messages show the new name, still marked deleted.`,
+      label: "Username",
+      initial: deletedUsername(u.id),
+      action: "Rename",
+      submit: async (username) => {
+        if (username === u.username) return;
+        await instanceClient.renameUser({ userId: u.id, username });
+        await queryClient.invalidateQueries({ queryKey: ["instance-users"] });
+      },
+    });
+  };
   const renameDisplay = async (u: InstanceUser) => {
     await prompt({
       title: `Change ${u.displayName || u.username}'s display name`,
@@ -204,12 +221,32 @@ export function useAccountActions(
     );
   };
 
-  // A deactivated account can only be reactivated; everything else
-  // waits until it is. A deactivated bot never comes back, so it offers
-  // nothing. A bot has no password to reset, no username to freeze and is
+  // A deleted account never comes back; all an admin can do is free its
+  // username. A deactivated account can only be reactivated; everything
+  // else waits until it is. A deactivated bot never comes back, so it
+  // offers nothing. A bot has no password to reset, no username to freeze and is
   // never a server admin, and its spaces, tokens and webhooks are managed
   // under Integrations; the server refuses those actions for a bot too.
   const actionsFor = (u: InstanceUser): MenuItem[] => {
+    const outranked =
+      rank(u) >= myRank
+        ? {
+            disabled: true,
+            title: u.owner
+              ? "Only the server owner changes their own profile"
+              : "Only the server owner can change another admin's profile",
+          }
+        : {};
+    if (u.deletedAt) {
+      return [
+        {
+          label: "Change username",
+          onSelect: () => renameDeleted(u),
+          title: "Change their @username",
+          ...outranked,
+        },
+      ];
+    }
     if (u.deactivatedAt) {
       return isBot(u.kind)
         ? []
@@ -223,15 +260,6 @@ export function useAccountActions(
     const ownerOnly = u.owner
       ? { disabled: true, title: "The server owner; only they can hand it on" }
       : {};
-    const outranked =
-      rank(u) >= myRank
-        ? {
-            disabled: true,
-            title: u.owner
-              ? "Only the server owner changes their own profile"
-              : "Only the server owner can change another admin's profile",
-          }
-        : {};
     if (bot) {
       items.push({
         label: "Manage integrations",
