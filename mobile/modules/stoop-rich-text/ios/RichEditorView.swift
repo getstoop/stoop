@@ -38,6 +38,8 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   private var lastRule: TypedRule?
   private var typedAt: Int?
   private var pasteRange: NSRange?
+  // The selection as the emoji picker opened over it, for its pick.
+  private var heldSelection: NSRange?
   private var openLink: (draft: Links.Draft, length: Int)?
   // Every code block the field makes or takes in gets the next number, so
   // two never share a group by accident.
@@ -567,24 +569,48 @@ final class RichEditorView: ExpoView, UITextViewDelegate, NSTextStorageDelegate 
   // A pick from the emoji picker: what is selected (any pill it cuts
   // into taken whole), or nothing at the caret, replaced by text as if
   // typed there, or by a pill, then `after`.
+  // The selection held (holdSelection) if it still fits, else the
+  // selection now. Not through the keyboard's path, which lets nothing
+  // replace a whole pill.
   func replaceSelection(_ text: String, _ mention: EditorMentionRecord?, _ after: String) {
-    let range = Mentions.whole(storage, selection)
+    let held = heldSelection.flatMap { NSMaxRange($0) <= storage.length ? $0 : nil } ?? selection
+    heldSelection = nil
+    let range = Mentions.whole(storage, held)
     if let mention = mention {
       putPill(range, mention.mention, after)
     } else {
-      replace(range, with: text)
+      putText(range, text)
     }
+  }
+
+  // The selection kept for replaceSelection, taken before the field lets
+  // the keyboard go to the emoji picker (Android collapses a selection
+  // on losing focus; iOS keeps it, and holds it the same way), and
+  // handed to JS for where the pick's space is decided.
+  func holdSelection() -> [String: Int] {
+    let held = selection
+    heldSelection = held
+    return ["start": held.location, "end": NSMaxRange(held)]
   }
 
   // A pill, then `after`, in place of `range`, formatted as typing there
   // would be.
   private func putPill(_ range: NSRange, _ mention: EditorMention, _ after: String) {
+    edit { Mentions.put(storage, in: range, mention, after: after, attributes: typingAttributes(at: range.location)) }
+  }
+
+  // Text in place of `range`, formatted as typing there would be.
+  private func putText(_ range: NSRange, _ text: String) {
     edit {
-      let attrs = styler.typing(
-        block: Blocks.at(storage, line: Document.line(string, at: range.location)),
-        marks: Marks.typing(storage, at: range.location), href: nil)
-      return Mentions.put(storage, in: range, mention, after: after, attributes: attrs)
+      storage.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: typingAttributes(at: range.location)))
+      return range.location + (text as NSString).length
     }
+  }
+
+  private func typingAttributes(at location: Int) -> [NSAttributedString.Key: Any] {
+    styler.typing(
+      block: Blocks.at(storage, line: Document.line(string, at: location)), marks: Marks.typing(storage, at: location),
+      href: nil)
   }
 
   // A handle typed in full that JS found has one owner: its words, at

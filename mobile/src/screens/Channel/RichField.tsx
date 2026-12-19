@@ -52,6 +52,9 @@ export type RichFieldHandle = {
   // put in at the caret, or in place of the selection, by web's rules
   // (emojiInsert), whether or not the field has the keyboard.
   insertEmoji: (emoji: string) => void;
+  // The selection kept for the next insertEmoji, before the field lets
+  // the keyboard go to the picker.
+  holdSelection: () => void;
   // The words `typed` at `location` made a pill, if still there.
   markMention: (location: number, typed: string, mention: MentionRef) => void;
   // The link dialog's starting values (null where links can't go), and
@@ -169,11 +172,17 @@ export default forwardRef<
   // selected) and the formats as last reported, for a pick from the emoji
   // picker (made while the field has let the keyboard go). A draft loaded
   // starts them again, the selection not yet reported.
-  const latest = useRef<{ revision: number; lines: EditorLine[]; end: number | null; formats: Format[] } | null>(
-    null,
-  );
+  // `heldEnd` is the end of the selection held for a pick
+  // (holdSelection), which the pick goes in place of.
+  const latest = useRef<{
+    revision: number;
+    lines: EditorLine[];
+    end: number | null;
+    heldEnd: number | null;
+    formats: Format[];
+  } | null>(null);
   if (latest.current?.revision !== document.revision) {
-    latest.current = { revision: document.revision, lines: document.lines, end: null, formats: [] };
+    latest.current = { revision: document.revision, lines: document.lines, end: null, heldEnd: null, formats: [] };
   }
   const held = latest.current;
   useEffect(() => registerField(focusKey, () => native.current?.blur()), [focusKey]);
@@ -187,12 +196,19 @@ export default forwardRef<
       format: (format) => void native.current?.format(format),
       insertMention: (count, mention, after) => void native.current?.insertMention(count, mention, after),
       insertEmoji: (emoji) => {
-        const { lines, end, formats } = held;
+        const { lines, formats } = held;
+        const end = held.heldEnd ?? held.end;
+        held.heldEnd = null;
         // A space follows at a line's end, which over a selection is
         // where the selection ends, as web reads it.
         const insert = emojiInsert(emoji, formats, end === null || caretAtLineEnd(lines, end));
         if ("mention" in insert) void native.current?.replaceSelection("", insert.mention, insert.after);
         else void native.current?.replaceSelection(insert.text, null, "");
+      },
+      holdSelection: () => {
+        void native.current?.holdSelection().then(({ end }) => {
+          held.heldEnd = end;
+        });
       },
       markMention: (location, typed, mention) => void native.current?.markMention(location, typed, mention),
       linkDraft: async () => (await native.current?.linkDraft()) ?? null,

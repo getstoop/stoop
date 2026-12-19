@@ -62,6 +62,8 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   // it, and what the link dialog opened with.
   private var lastRule: TypedRule? = null
   private var pasteRange: IntRange? = null
+  // The selection as the emoji picker opened over it, for its pick.
+  private var heldSelection: Pair<Int, Int>? = null
   private var linkDraft: Links.Draft? = null
   // Every code block the field makes or takes in gets the next number, so
   // two never share a group by accident.
@@ -582,16 +584,36 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     val text = text ?: return
     val caret = selectionStart
     val from = max(Document.lineStart(text, caret), caret - max(0, count))
-    edit { Mentions.put(it, from, caret, mention.mention, after) }
+    putPill(from, caret, mention.mention, after)
   }
 
   // A pick from the emoji picker: what is selected (any pill it cuts
   // into taken whole), or nothing at the caret, replaced by text as if
   // typed there, or by a pill, then `after`.
+  // The selection held (holdSelection) if it still fits, else the
+  // selection now.
   fun replaceSelection(text: String, mention: EditorMentionRecord?, after: String) {
     val editable = this.text ?: return
-    val (from, to) = Mentions.whole(editable, selectionStart, selectionEnd)
-    if (mention != null) edit { Mentions.put(it, from, to, mention.mention, after) } else putText(from, to, text)
+    val held = heldSelection?.takeIf { it.second <= editable.length } ?: (selectionStart to selectionEnd)
+    heldSelection = null
+    val (from, to) = Mentions.whole(editable, held.first, held.second)
+    if (mention != null) putPill(from, to, mention.mention, after) else putText(from, to, text)
+  }
+
+  // The selection kept for replaceSelection, taken before the field lets
+  // the keyboard go to the emoji picker (losing focus collapses a
+  // selection here; iOS keeps it, and holds it the same way), and handed
+  // to JS for where the pick's space is decided.
+  fun holdSelection(): Map<String, Int> {
+    val held = selectionStart to selectionEnd
+    heldSelection = held
+    return mapOf("start" to held.first, "end" to held.second)
+  }
+
+  // A pill, then `after`, in place of [from, to), formatted as typing
+  // there would be.
+  private fun putPill(from: Int, to: Int, mention: EditorMention, after: String) {
+    edit { Mentions.put(it, from, to, mention, after) }
   }
 
   // A handle typed in full that JS found has one owner: its words, at

@@ -815,6 +815,8 @@ export default forwardRef<
     if (emojiAsked.current) return;
     emojiAsked.current = true;
     hold();
+    // Before the blur, which on Android collapses a selection.
+    input.current?.holdSelection();
     input.current?.blur();
     void recentEmoji(server.id).then(setEmojiRecent);
   };

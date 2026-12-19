@@ -94,6 +94,9 @@ public class StoopRichTextModule: Module {
       AsyncFunction("replaceSelection") { (view: RichEditorView, text: String, mention: EditorMentionRecord?, after: String) in
         view.replaceSelection(text, mention, after)
       }.runOnQueue(.main)
+      AsyncFunction("holdSelection") { (view: RichEditorView) -> [String: Int] in
+        view.holdSelection()
+      }.runOnQueue(.main)
       AsyncFunction("markMention") { (view: RichEditorView, location: Int, typed: String, mention: EditorMentionRecord) in
         view.markMention(location, typed, mention)
       }.runOnQueue(.main)
