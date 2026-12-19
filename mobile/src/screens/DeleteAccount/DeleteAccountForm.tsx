@@ -97,8 +97,8 @@ export default function DeleteAccountForm({
   return (
     <View style={styles.form}>
       <Text style={styles.about}>
-        Your messages stay where they were, under your username with a “(deleted)” mark. Your profile, avatar, bio and
-        pronouns go, every device is logged out, and your tokens stop working. Spaces you own pass to their
+        Your messages stay where they were, under your username with a “(deleted)” mark. Your profile, avatar, bio,
+        pronouns and notes to self go, every device is logged out, and your tokens stop working. Spaces you own pass to their
         longest-serving admin. Your username stays held unless an admin frees it.
       </Text>
       <Text style={styles.warning}>This can’t be undone, not even by an admin.</Text>
