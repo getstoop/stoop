@@ -371,6 +371,10 @@ message ThreadSummary {
   // Replies by others after the caller's read marker. 0 unless
   // participating and not muted.
   int32 unread_count = 6;
+  // Those unread replies hold an unread mention of the caller or reply to
+  // one of their messages, as an Activity thread card's at_you says.
+  // False unless unread_count is set.
+  bool at_you = 7;
 }
 
 // LinkPreview is the unfurled metadata of a URL in a message.

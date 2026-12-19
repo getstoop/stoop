@@ -90,7 +90,7 @@ ALTER TABLE channels DROP COLUMN swept_seq;            -- 00070, 0.16.0
   `thread_changed` and `message_deleted` each gained a `seq`: the row's
   position after that change. Webhook payloads are unchanged.
 - **Per-viewer fields stay an overlay.** A thread's `unread_count`,
-  `muted` and `participating` are not row facts; the server adds them per
+  `at_you`, `muted` and `participating` are not row facts; the server adds them per
   request (`addThreadViewerStates`) and the client applies its own read
   and mute events on top.
 

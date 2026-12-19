@@ -211,3 +211,75 @@ func TestThreadMutesHideWithVoiceOff(t *testing.T) {
 		t.Errorf("voice back on: %d muted threads listed, want 1", got)
 	}
 }
+
+// A thread's line is at you exactly when its Activity card is: an unread
+// mention of the reader or reply to their message in it, while the line
+// shows new replies (STOOP-725).
+func TestThreadLineAtYouMatchesActivity(t *testing.T) {
+	fixture := newCardsFixture(t)
+	// line is ada's summary of the root, as her page shows it.
+	line := func(rootID string) *chatv1.ThreadSummary {
+		t.Helper()
+		res, err := fixture.svc.ListMessages(fixture.ada, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: fixture.channelID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, message := range res.Msg.Messages {
+			if message.Id == rootID {
+				return message.Thread
+			}
+		}
+		t.Fatalf("root %s not on the page", rootID)
+		return nil
+	}
+	// expect checks the line and, when the thread has a card, that its
+	// card says the same.
+	expect := func(step string, rootID string, unread int32, atYou bool) {
+		t.Helper()
+		got := line(rootID)
+		if got.UnreadCount != unread || got.AtYou != atYou {
+			t.Errorf("%s: line unread=%d at_you=%v, want %d %v", step, got.UnreadCount, got.AtYou, unread, atYou)
+		}
+		for _, card := range fixture.list(threads).Cards {
+			if card.Key == "thread:"+rootID && card.Unread && card.AtYou != atYou {
+				t.Errorf("%s: card at_you=%v, line %v", step, card.AtYou, atYou)
+			}
+		}
+	}
+	read := func(rootID string) {
+		t.Helper()
+		if _, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: rootID})); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "who has the ladder?"})
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "mine", ThreadRootId: root.Id})
+	expect("a plain reply", root.Id, 1, false)
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " yours?", ThreadRootId: root.Id})
+	expect("a mention", root.Id, 2, true)
+	read(root.Id)
+	expect("read in the thread", root.Id, 0, false)
+
+	mine := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "I have one", ThreadRootId: root.Id})
+	fixture.send(fixture.casey, &chatv1.SendMessageRequest{Content: "bring it", ThreadRootId: root.Id, ReplyToMessageId: mine.Id})
+	expect("a reply to ada's reply", root.Id, 1, true)
+
+	// Read in Activity: the card is read, so the line's new replies are
+	// no longer at her.
+	fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{"thread:" + root.Id}})
+	expect("read in Activity", root.Id, 1, false)
+	read(root.Id)
+
+	// @channel in a thread is a mention for everyone in the channel.
+	fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: "@channel ladder's back", ThreadRootId: root.Id})
+	expect("@channel", root.Id, 1, true)
+
+	// A muted thread counts nothing, and is not at you either.
+	if _, err := fixture.svc.SetThreadMuted(fixture.ada, connect.NewRequest(&chatv1.SetThreadMutedRequest{MessageId: root.Id, Muted: true})); err != nil {
+		t.Fatal(err)
+	}
+	if got := line(root.Id); got.UnreadCount != 0 || got.AtYou {
+		t.Errorf("muted: line unread=%d at_you=%v, want 0 false", got.UnreadCount, got.AtYou)
+	}
+}
