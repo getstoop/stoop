@@ -6,7 +6,9 @@ import {
   useMyPermissions,
   useWebhooks,
 } from "../../api/queries";
+import { useWaitingToConfirm } from "../../api/recentSignIn";
 import { ChannelName } from "../../components/ChannelName";
+import { ConfirmBanner } from "../../components/ConfirmBanner";
 import { OutgoingHookModal } from "../../components/Integrations/OutgoingHookModal";
 import {
   type Secret,
@@ -19,7 +21,9 @@ import { OutgoingTable } from "./OutgoingTable";
 
 // Space settings → Integrations: where the space's events go. Every
 // member reads it; instance admins change it
-// (docs/architecture/integrations.md).
+// (docs/architecture/integrations.md). Adding or changing a webhook needs
+// a recent sign-in: while the banner asks an admin for one, those wait
+// for it (OutgoingTable).
 export function IntegrationsSection({ space }: { space: Space }) {
   const { data: hooks } = useWebhooks(space.id);
   const { data: members } = useMembers(space.id);
@@ -27,6 +31,7 @@ export function IntegrationsSection({ space }: { space: Space }) {
   const { data: status } = useInstanceStatus();
   const { data: mine } = useMyPermissions();
   const manage = !!mine?.includes(Permission.INSTANCE_INTEGRATIONS_MANAGE);
+  const waiting = useWaitingToConfirm();
   const [outgoing, setOutgoing] = useState<{
     existing?: OutgoingWebhook;
   } | null>(null);
@@ -40,6 +45,13 @@ export function IntegrationsSection({ space }: { space: Space }) {
 
   return (
     <>
+      {manage && (
+        <ConfirmBanner
+          title="Confirm it's you to add or change webhooks."
+          body="You'll be asked to log in again first. Everything else here works as usual."
+          next={`/s/${space.id}/settings?tab=integrations`}
+        />
+      )}
       <section className="card" data-section="outgoing">
         <div className="integrations-head">
           <h3>Send events out</h3>
@@ -47,6 +59,7 @@ export function IntegrationsSection({ space }: { space: Space }) {
             <button
               type="button"
               className="chip"
+              disabled={waiting}
               onClick={() => setOutgoing({})}
             >
               New outgoing webhook

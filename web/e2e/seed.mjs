@@ -174,6 +174,23 @@ export async function createBotToken(
   return { id: res.token.id, secret: res.secret };
 }
 
+// An outgoing webhook on a space, as Space settings → Integrations makes
+// one, sending new messages to an address that is public but never
+// answers. The session must be a fresh sign-in, which a seeded one is.
+export async function createOutgoing(token, spaceId, name) {
+  const res = await rpc(
+    "integrations.v1.IntegrationService/CreateOutgoing",
+    {
+      spaceId,
+      name,
+      url: "https://203.0.113.10/hook",
+      eventTypes: ["message.created"],
+    },
+    token,
+  );
+  return res.webhook.id;
+}
+
 // A personal token for the session's own account, as Profile → Tokens
 // makes one; permissions are the wire's names, as for a bot token. The
 // session must be a fresh sign-in, which a seeded one is.

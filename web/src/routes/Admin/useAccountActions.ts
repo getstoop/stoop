@@ -5,13 +5,13 @@ import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
 import { botsQuery, useBots, userProfileKey } from "../../api/queries";
 import { useRecentSignIn } from "../../api/recentSignIn";
+import { confirmFirst } from "../../components/confirmFirst";
 import type { MenuItem } from "../../components/DotsMenu";
 import { isBot } from "../../core/identity";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import type { InstanceUser } from "../../gen/stoop/instance/v1/user_pb";
 import { confirm, prompt } from "../../stores/dialogs";
 import { confirmDeactivateBot } from "./botConfirms";
-import { confirmFirst } from "./confirmFirst";
 import { deletedUsername } from "./deletedUsername";
 
 // What a server admin can do to an account from its row in Accounts, and
