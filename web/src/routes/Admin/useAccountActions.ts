@@ -4,12 +4,14 @@ import { useState } from "react";
 import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
 import { botsQuery, useBots, userProfileKey } from "../../api/queries";
+import { useRecentSignIn } from "../../api/recentSignIn";
 import type { MenuItem } from "../../components/DotsMenu";
 import { isBot } from "../../core/identity";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
 import type { InstanceUser } from "../../gen/stoop/instance/v1/user_pb";
 import { confirm, prompt } from "../../stores/dialogs";
 import { confirmDeactivateBot } from "./botConfirms";
+import { confirmFirst } from "./confirmFirst";
 import { deletedUsername } from "./deletedUsername";
 
 // What a server admin can do to an account from its row in Accounts, and
@@ -21,6 +23,9 @@ export function useAccountActions(
 ) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  // A role, the ownership and a password reset need a recent sign-in:
+  // while this one is too old they wait, greyed, for the tab's banner.
+  const waits = confirmFirst(useRecentSignIn());
   const [failed, setFailed] = useState<{ userId: string; text: string } | null>(
     null,
   );
@@ -266,6 +271,8 @@ export function useAccountActions(
     const ownerOnly = u.owner
       ? { disabled: true, title: "The server owner; only they can hand it on" }
       : {};
+    // Confirming wouldn't help with the owner, so they don't say to.
+    const ownerOrConfirm = u.owner ? ownerOnly : waits;
     if (bot) {
       items.push({
         label: "Manage integrations",
@@ -287,7 +294,7 @@ export function useAccountActions(
       items.push({
         label: admin ? "Remove admin" : "Make admin",
         onSelect: () => toggleRole(u),
-        ...ownerOnly,
+        ...ownerOrConfirm,
       });
     }
     if (iOwn && admin && !bot) {
@@ -295,6 +302,7 @@ export function useAccountActions(
         label: "Make owner",
         onSelect: () => makeOwner(u),
         title: "Hand them the server; you stay an admin",
+        ...waits,
       });
     }
     items.push(
@@ -338,7 +346,7 @@ export function useAccountActions(
         label: "Reset password",
         onSelect: () => resetPassword(u),
         title: "Set a temporary password and sign them out everywhere",
-        ...ownerOnly,
+        ...ownerOrConfirm,
       });
     }
     items.push({

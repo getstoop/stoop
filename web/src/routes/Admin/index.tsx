@@ -153,6 +153,11 @@ export function AdminPage() {
         // this back to loading and round again (useLoadedInstanceStatus).
         (status || statusFailed ? (
           <>
+            <ConfirmBanner
+              title="Confirm it's you to change roles or reset passwords."
+              body="You'll be asked to log in again first. Everything else here works as usual."
+              next="/admin?tab=accounts"
+            />
             <PersonalTokensSetting />
             <RequireEmailSetting />
             <UsersSection meId={me.id} />
