@@ -3164,7 +3164,8 @@ differences:
   refreshes an unread item under the same id with no event, and
   `CloseUserReport` deletes the items in the statement that closes the
   case (dismissed or deactivated). The foreign key takes them when the
-  case goes (the retention sweep, the account deleted). Blocks leave it,
+  case goes (the retention sweep); the account's deletion leaves the
+  case and its items for an admin to close. Blocks leave it,
   and it is never muted.
 - **Only an admin is pushed it.** What push asks
   (`GetPendingActivityItem`) admits a person report item only while its
