@@ -1026,9 +1026,13 @@ the mention was written, and a later membership change doesn't retroactively
 rewrite who was addressed.
 
 Open tabs refetch messages when a group changes (`groups_changed`) and
-when a username does: auth calls chat's `AnnounceRename` for a rename
-on the profile page, by an admin or of a bot, and chat sends
-`member_updated` to each of the person's spaces and their own devices.
+when a username does: auth calls chat's `AnnounceMemberUpdated` (its
+`MemberAnnouncer` port) for a rename on the profile page, by an admin
+or of a bot, and chat sends `member_updated` to each of the person's
+spaces, their own devices, and, by their own topic, the people in a
+conversation with them who share no space with them. Deactivating and
+reactivating an account go through the same port
+([identity.md](identity.md#accounts)).
 
 **The phone's list** (`mobile/src/screens/Channel/MentionList.tsx`,
 `useMentionQuery.tsx`) is web's picker over the composer's card: it
@@ -1055,6 +1059,14 @@ A group is a set of a space's members with a name ("Garden crew") and a
 handle, made by those with `members.manage`. A handle is unique only
 within its space, may match a username, and `channel` and `here` are
 refused.
+
+A deactivated account stays in its groups but `ListGroups` leaves it
+out of each group's `user_ids`, as `ListMembers` leaves it out of the
+members. Saving a group (`UpdateGroup`) keeps a deactivated person who
+is in it already, whatever `user_ids` says, so a client that sends back
+the people it was shown does not drop them; a deactivated person is
+never added anew (`FailedPrecondition` on `user_ids`). The 100-person
+limit counts the people sent, so it is the people the group shows.
 
 A group works in public channels only. In a private channel or a DM a
 group token is saved as text and reaches nobody. Every member of the
@@ -3472,8 +3484,8 @@ somebody who shares one with each; that is what an introduction is.
 Nothing else about instance admins reaches into DMs — see
 [permissions.md](permissions.md) for the boundary and its honest limits.
 `ListDirectMessageCandidates` is the shared-space part of that rule as a
-list, for the picker; the admins anyone may write to are
-`ListInstanceAdmins` ([permissions.md](permissions.md)).
+list, for the picker, without bots and deactivated accounts; the admins
+anyone may write to are `ListInstanceAdmins` ([permissions.md](permissions.md)).
 
 **Blocks are the whole safety story**, since nothing can be left. One rule,
 two people or ten: a conversation holding somebody you blocked cannot be
@@ -3507,6 +3519,15 @@ No new conversation is opened with a deleted account either:
 `OpenDirectMessage` answers as for an unknown id (`dmTargets`). A group is unaffected, since the others still read it. A
 deleted person's own notes are deleted with the account
 ([identity.md](identity.md#deleting-your-account)).
+
+**So is one with a deactivated account, while it is.** The same check
+(`refuseInactivePair`) refuses with its own sentence, "this account is
+deactivated, so the conversation is read-only", and the conversation is
+writable again the moment the account is reactivated. `OpenDirectMessage`
+still opens a conversation with a deactivated person that exists, so it
+can be read, and refuses a new one with `FailedPrecondition` ("you can't
+start a conversation with a deactivated account"). A client tells the
+case from `MessageAuthor.deactivated` on the participant.
 
 **Closing is list grooming, nothing more.** `SetDirectMessageClosed` sets `closed_at` on the caller's own `dm_members` row, and only theirs: the
 list hides it, the badge stops counting it, and a link to it still

@@ -76,6 +76,7 @@ func (s *Service) ListAllChannels(ctx context.Context, req *connect.Request[chat
 
 // ListChannelMembers answers someone in the private channel, or someone
 // who manages the space's channels. Anyone else is told it is not found.
+// Deactivated accounts are left out, as ListMembers leaves them out.
 func (s *Service) ListChannelMembers(ctx context.Context, req *connect.Request[chatv1.ListChannelMembersRequest]) (*connect.Response[chatv1.ListChannelMembersResponse], error) {
 	channel, err := s.q.GetChannel(ctx, req.Msg.ChannelId)
 	if err != nil {
@@ -94,6 +95,9 @@ func (s *Service) ListChannelMembers(ctx context.Context, req *connect.Request[c
 	ids, err := s.q.ListPrivateChannelMemberIDs(ctx, channel.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list channel members: %w", err)
+	}
+	if ids, err = s.withoutDeactivated(ctx, ids); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&chatv1.ListChannelMembersResponse{UserIds: ids}), nil
 }

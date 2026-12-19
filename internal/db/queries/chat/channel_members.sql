@@ -19,11 +19,12 @@ ON CONFLICT DO NOTHING;
 DELETE FROM channel_members WHERE channel_id = $1 AND user_id = $2;
 
 -- ListAllChannelsBySpace is every channel in the space for Space
--- settings: how many people a private one holds, and whether the caller
--- is in it.
+-- settings: how many people a private one holds, deactivated accounts
+-- left out, and whether the caller is in it.
 -- name: ListAllChannelsBySpace :many
 SELECT sqlc.embed(c),
-    (SELECT count(*) FROM channel_members pm WHERE pm.channel_id = c.id)::int AS member_count,
+    (SELECT count(*) FROM channel_members pm JOIN users u ON u.id = pm.user_id
+     WHERE pm.channel_id = c.id AND u.deactivated_at IS NULL)::int AS member_count,
     (NOT c.private OR EXISTS (SELECT 1 FROM channel_members pm
                               WHERE pm.channel_id = c.id AND pm.user_id = sqlc.arg(user_id)))::bool AS joined
 FROM channels c

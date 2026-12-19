@@ -66,11 +66,14 @@ Grouped by what they touch rather than declaration order:
 - **Spaces** — `CreateSpace`, `ListSpaces` (`all` lists every space on
   the server, for holders of `spaces.join_any`), `ListAllSpaces` (the
   server admin's Spaces page: every space as a `SpaceSummary`, with its
-  owner, member count and whether the caller is a member; needs
+  owner, member count (deactivated accounts not counted) and whether the
+  caller is a member; needs
   `instance.read`), `GetSpace`, `UpdateSpace`, `DeleteSpace`,
   `JoinSpace`, `LeaveSpace`, `TransferOwnership`
-- **Members** — `ListMembers`, `GetMember`, `AddMember`, `SetMemberRole`,
-  `KickMember`, `BanMember`, `UnbanMember`, `ListBans`
+- **Members** — `ListMembers` (deactivated accounts left out),
+  `GetMember` (answers for anyone with a membership, deactivated or
+  not), `AddMember`, `SetMemberRole`, `KickMember`, `BanMember`,
+  `UnbanMember`, `ListBans`
 - **Blocks** — `BlockUser`, `UnblockUser`, `ListBlockedUsers`
 - **Invites** — `CreateInvite`, `ListInvites`, `RevokeInvite`,
   `ListInviteUses` (who joined through one), `LookupInvite` (**public**)
@@ -109,7 +112,7 @@ Grouped by what they touch rather than declaration order:
 `LookupInvite` is public because an invited stranger has to see what they
 are being invited to before they have an account to see it with. It answers
 with the *public face* of a space only — name, icon, description, member
-count, and the role the code grants — never the welcome text, which is for
+count (deactivated accounts not counted), and the role the code grants — never the welcome text, which is for
 people who joined.
 
 ### `stoop.instance.v1.InstanceService`

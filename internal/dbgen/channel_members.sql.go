@@ -59,7 +59,8 @@ func (q *Queries) IsPrivateChannelMember(ctx context.Context, arg IsPrivateChann
 
 const listAllChannelsBySpace = `-- name: ListAllChannelsBySpace :many
 SELECT c.id, c.space_id, c.name, c.kind, c.position, c.created_at, c.last_message_id, c.dm_key, c.topic, c.post_policy, c.private, c.seq,
-    (SELECT count(*) FROM channel_members pm WHERE pm.channel_id = c.id)::int AS member_count,
+    (SELECT count(*) FROM channel_members pm JOIN users u ON u.id = pm.user_id
+     WHERE pm.channel_id = c.id AND u.deactivated_at IS NULL)::int AS member_count,
     (NOT c.private OR EXISTS (SELECT 1 FROM channel_members pm
                               WHERE pm.channel_id = c.id AND pm.user_id = $1))::bool AS joined
 FROM channels c
@@ -79,8 +80,8 @@ type ListAllChannelsBySpaceRow struct {
 }
 
 // ListAllChannelsBySpace is every channel in the space for Space
-// settings: how many people a private one holds, and whether the caller
-// is in it.
+// settings: how many people a private one holds, deactivated accounts
+// left out, and whether the caller is in it.
 func (q *Queries) ListAllChannelsBySpace(ctx context.Context, arg ListAllChannelsBySpaceParams) ([]ListAllChannelsBySpaceRow, error) {
 	rows, err := q.db.Query(ctx, listAllChannelsBySpace, arg.UserID, arg.SpaceID)
 	if err != nil {

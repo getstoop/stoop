@@ -59,6 +59,28 @@ func (q *Queries) BlockedAmong(ctx context.Context, arg BlockedAmongParams) ([]s
 	return items, nil
 }
 
+const dMChannelExists = `-- name: DMChannelExists :one
+SELECT EXISTS (
+    SELECT 1 FROM channels c
+    JOIN dm_members d ON d.channel_id = c.id AND d.user_id = $1
+    WHERE c.dm_key = $2::text
+) AS found
+`
+
+type DMChannelExistsParams struct {
+	UserID string
+	DmKey  string
+}
+
+// DMChannelExists is whether the user is in a conversation with this key
+// already: one that was started.
+func (q *Queries) DMChannelExists(ctx context.Context, arg DMChannelExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, dMChannelExists, arg.UserID, arg.DmKey)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
 const deleteNotesChannel = `-- name: DeleteNotesChannel :exec
 DELETE FROM channels WHERE kind = 3 AND dm_key = $1::text
 `
@@ -92,7 +114,7 @@ func (q *Queries) IsDMMember(ctx context.Context, arg IsDMMemberParams) (bool, e
 const listDMCandidates = `-- name: ListDMCandidates :many
 SELECT DISTINCT o.user_id FROM space_members me
 JOIN space_members o ON o.space_id = me.space_id AND o.user_id <> me.user_id
-JOIN users u ON u.id = o.user_id AND u.kind = 'person'
+JOIN users u ON u.id = o.user_id AND u.kind = 'person' AND u.deactivated_at IS NULL
 WHERE me.user_id = $1
   AND NOT EXISTS (
     SELECT 1 FROM user_blocks b
@@ -108,8 +130,9 @@ type ListDMCandidatesParams struct {
 }
 
 // ListDMCandidates: everyone the caller may start a conversation with —
-// the people they share a space with, minus blocks in either direction.
-// Bots are left out: see docs/architecture/integrations.md.
+// the people they share a space with, minus blocks in either direction
+// and deactivated accounts. Bots are left out: see
+// docs/architecture/integrations.md.
 func (q *Queries) ListDMCandidates(ctx context.Context, arg ListDMCandidatesParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, listDMCandidates, arg.UserID, arg.Lim)
 	if err != nil {
@@ -309,6 +332,40 @@ func (q *Queries) ListDMMembersForChannels(ctx context.Context, channelIds []str
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDMPartnersOutsideSpaces = `-- name: ListDMPartnersOutsideSpaces :many
+SELECT DISTINCT o.user_id FROM dm_members me
+JOIN dm_members o ON o.channel_id = me.channel_id AND o.user_id <> me.user_id
+WHERE me.user_id = $1
+  AND NOT EXISTS (
+    SELECT 1 FROM space_members a
+    JOIN space_members b ON b.space_id = a.space_id
+    WHERE a.user_id = $1 AND b.user_id = o.user_id
+  )
+`
+
+// ListDMPartnersOutsideSpaces is everyone in a conversation with the
+// user who shares no space with them: a change to the user reaches
+// those people by their own topic, as the rest hear it in a space.
+func (q *Queries) ListDMPartnersOutsideSpaces(ctx context.Context, userID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listDMPartnersOutsideSpaces, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

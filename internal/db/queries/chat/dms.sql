@@ -18,6 +18,15 @@ RETURNING *;
 -- name: DeleteNotesChannel :exec
 DELETE FROM channels WHERE kind = 3 AND dm_key = sqlc.arg(user_id)::text;
 
+-- DMChannelExists is whether the user is in a conversation with this key
+-- already: one that was started.
+-- name: DMChannelExists :one
+SELECT EXISTS (
+    SELECT 1 FROM channels c
+    JOIN dm_members d ON d.channel_id = c.id AND d.user_id = sqlc.arg(user_id)
+    WHERE c.dm_key = sqlc.arg(dm_key)::text
+) AS found;
+
 -- name: AddDMMember :exec
 INSERT INTO dm_members (channel_id, user_id) VALUES ($1, $2)
 ON CONFLICT DO NOTHING;
@@ -105,12 +114,13 @@ WHERE (blocker_id = sqlc.arg(user_id) AND blocked_id = ANY(sqlc.arg(ids)::uuid[]
    OR (blocked_id = sqlc.arg(user_id) AND blocker_id = ANY(sqlc.arg(ids)::uuid[]));
 
 -- ListDMCandidates: everyone the caller may start a conversation with —
--- the people they share a space with, minus blocks in either direction.
--- Bots are left out: see docs/architecture/integrations.md.
+-- the people they share a space with, minus blocks in either direction
+-- and deactivated accounts. Bots are left out: see
+-- docs/architecture/integrations.md.
 -- name: ListDMCandidates :many
 SELECT DISTINCT o.user_id FROM space_members me
 JOIN space_members o ON o.space_id = me.space_id AND o.user_id <> me.user_id
-JOIN users u ON u.id = o.user_id AND u.kind = 'person'
+JOIN users u ON u.id = o.user_id AND u.kind = 'person' AND u.deactivated_at IS NULL
 WHERE me.user_id = sqlc.arg(user_id)
   AND NOT EXISTS (
     SELECT 1 FROM user_blocks b
@@ -118,3 +128,16 @@ WHERE me.user_id = sqlc.arg(user_id)
        OR (b.blocked_id = sqlc.arg(user_id) AND b.blocker_id = o.user_id)
   )
 LIMIT sqlc.arg(lim);
+
+-- ListDMPartnersOutsideSpaces is everyone in a conversation with the
+-- user who shares no space with them: a change to the user reaches
+-- those people by their own topic, as the rest hear it in a space.
+-- name: ListDMPartnersOutsideSpaces :many
+SELECT DISTINCT o.user_id FROM dm_members me
+JOIN dm_members o ON o.channel_id = me.channel_id AND o.user_id <> me.user_id
+WHERE me.user_id = sqlc.arg(user_id)
+  AND NOT EXISTS (
+    SELECT 1 FROM space_members a
+    JOIN space_members b ON b.space_id = a.space_id
+    WHERE a.user_id = sqlc.arg(user_id) AND b.user_id = o.user_id
+  );

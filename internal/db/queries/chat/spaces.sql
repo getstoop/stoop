@@ -14,10 +14,12 @@ SELECT * FROM spaces ORDER BY name, id;
 
 -- Every space with the numbers the server admin's list shows, and whether
 -- the caller holds a membership row: instance admins inherit admin
--- without one, so their role cannot answer it.
+-- without one, so their role cannot answer it. A deactivated account is
+-- not counted.
 -- name: ListAllSpacesForAdmin :many
 SELECT sqlc.embed(s),
-    (SELECT count(*) FROM space_members m WHERE m.space_id = s.id) AS member_count,
+    (SELECT count(*) FROM space_members m JOIN users u ON u.id = m.user_id
+     WHERE m.space_id = s.id AND u.deactivated_at IS NULL) AS member_count,
     EXISTS (
         SELECT 1 FROM space_members m
         WHERE m.space_id = s.id AND m.user_id = $1

@@ -36,6 +36,9 @@ type groupInput struct {
 	userIDs      []string
 }
 
+// ListGroups leaves deactivated accounts out of each group's people, as
+// ListMembers leaves them out; their group rows stay, so reactivating
+// puts them back.
 func (s *Service) ListGroups(ctx context.Context, req *connect.Request[chatv1.ListGroupsRequest]) (*connect.Response[chatv1.ListGroupsResponse], error) {
 	if err := s.requirePermission(ctx, req.Msg.SpaceId, authctx.SpaceRead); err != nil {
 		return nil, err
@@ -48,9 +51,19 @@ func (s *Service) ListGroups(ctx context.Context, req *connect.Request[chatv1.Li
 	if err != nil {
 		return nil, fmt.Errorf("list group members: %w", err)
 	}
+	ids := make([]string, len(members))
+	for i, member := range members {
+		ids[i] = member.UserID
+	}
+	users, err := s.usersByID(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("resolve group members: %w", err)
+	}
 	byGroup := map[string][]string{}
 	for _, member := range members {
-		byGroup[member.GroupID] = append(byGroup[member.GroupID], member.UserID)
+		if !users[member.UserID].Deactivated {
+			byGroup[member.GroupID] = append(byGroup[member.GroupID], member.UserID)
+		}
 	}
 	out := make([]*chatv1.Group, len(groups))
 	for i, group := range groups {
@@ -64,7 +77,7 @@ func (s *Service) CreateGroup(ctx context.Context, req *connect.Request[chatv1.C
 	if err := s.requirePermission(ctx, spaceID, authctx.MembersManage); err != nil {
 		return nil, err
 	}
-	input, err := s.groupInputFrom(ctx, spaceID, req.Msg.Handle, req.Msg.Name, req.Msg.UserIds)
+	input, err := s.groupInputFrom(ctx, spaceID, req.Msg.Handle, req.Msg.Name, req.Msg.UserIds, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -90,10 +103,17 @@ func (s *Service) UpdateGroup(ctx context.Context, req *connect.Request[chatv1.U
 	if err != nil {
 		return nil, err
 	}
-	input, err := s.groupInputFrom(ctx, current.SpaceID, req.Msg.Handle, req.Msg.Name, req.Msg.UserIds)
+	// Deactivated members are not listed, so the client sends the group
+	// back without them; the save keeps them, for when they return.
+	hidden, err := s.deactivatedGroupMembers(ctx, current.ID)
 	if err != nil {
 		return nil, err
 	}
+	input, err := s.groupInputFrom(ctx, current.SpaceID, req.Msg.Handle, req.Msg.Name, req.Msg.UserIds, hidden)
+	if err != nil {
+		return nil, err
+	}
+	kept := slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(input.userIDs), hidden...))))
 	var group dbgen.Group
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		group, err = qtx.UpdateGroup(ctx, dbgen.UpdateGroupParams{
@@ -114,7 +134,7 @@ func (s *Service) UpdateGroup(ctx context.Context, req *connect.Request[chatv1.U
 			return err
 		}
 		if err := qtx.RemoveGroupMembersExcept(ctx, dbgen.RemoveGroupMembersExceptParams{
-			GroupID: group.ID, UserIds: input.userIDs,
+			GroupID: group.ID, UserIds: kept,
 		}); err != nil {
 			return fmt.Errorf("remove group members: %w", err)
 		}
@@ -124,7 +144,37 @@ func (s *Service) UpdateGroup(ctx context.Context, req *connect.Request[chatv1.U
 		return nil, err
 	}
 	s.publishGroupsChanged(group.SpaceID)
-	return connect.NewResponse(&chatv1.UpdateGroupResponse{Group: toProtoGroup(group, input.userIDs)}), nil
+	return connect.NewResponse(&chatv1.UpdateGroupResponse{Group: toProtoGroup(group, withoutIDs(input.userIDs, hidden))}), nil
+}
+
+// deactivatedGroupMembers is who in the group is deactivated.
+func (s *Service) deactivatedGroupMembers(ctx context.Context, groupID string) ([]string, error) {
+	ids, err := s.q.ListGroupMemberIDsByGroupIDs(ctx, []string{groupID})
+	if err != nil {
+		return nil, fmt.Errorf("list group members: %w", err)
+	}
+	users, err := s.usersByID(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("resolve group members: %w", err)
+	}
+	var hidden []string
+	for _, id := range ids {
+		if users[id].Deactivated {
+			hidden = append(hidden, id)
+		}
+	}
+	return hidden, nil
+}
+
+// withoutIDs is ids less those in drop.
+func withoutIDs(ids, drop []string) []string {
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if !slices.Contains(drop, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func (s *Service) DeleteGroup(ctx context.Context, req *connect.Request[chatv1.DeleteGroupRequest]) (*connect.Response[chatv1.DeleteGroupResponse], error) {
@@ -152,8 +202,9 @@ func (s *Service) groupToManage(ctx context.Context, groupID string) (dbgen.Grou
 }
 
 // groupInputFrom checks every field before anything is written. The people
-// must be people, not bots, and members of the space.
-func (s *Service) groupInputFrom(ctx context.Context, spaceID, rawHandle, rawName string, rawUserIDs []string) (groupInput, error) {
+// must be people, not bots, and members of the space; a deactivated
+// account only when it is in the group already (held).
+func (s *Service) groupInputFrom(ctx context.Context, spaceID, rawHandle, rawName string, rawUserIDs, held []string) (groupInput, error) {
 	handle := strings.ToLower(strings.TrimSpace(rawHandle))
 	if !groupHandleRE.MatchString(handle) {
 		return groupInput{}, apierr.Field(connect.CodeInvalidArgument, "handle",
@@ -194,6 +245,10 @@ func (s *Service) groupInputFrom(ctx context.Context, spaceID, rawHandle, rawNam
 		if record.Kind == authctx.KindBot {
 			return groupInput{}, apierr.Field(connect.CodeInvalidArgument, "user_ids",
 				errors.New("a group can't include bots"))
+		}
+		if record.Deactivated && !slices.Contains(held, record.ID) {
+			return groupInput{}, apierr.Field(connect.CodeFailedPrecondition, "user_ids",
+				errors.New("a deactivated account can't be added to a group"))
 		}
 	}
 	return groupInput{handle: handle, name: name, userIDs: userIDs}, nil
