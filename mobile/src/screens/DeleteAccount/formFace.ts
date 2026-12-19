@@ -1,4 +1,4 @@
-import type { RecentSignIn } from "../../hooks/useRecentSignIn";
+import type { RecentSignIn } from "../../hooks/recentState";
 
 // What the Delete account form (DeleteAccountForm) shows under its
 // paragraph, and which button. A sign-in too old for the server is said

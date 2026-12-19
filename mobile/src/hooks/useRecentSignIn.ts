@@ -1,23 +1,20 @@
-import { recentSignIn } from "@stoop/core/recentSignIn";
 import { useEffect, useState } from "react";
-import { loadRecentSignInEnds } from "../api/sessions";
+import { loadRecentWindow, type RecentWindow } from "../api/sessions";
 import type { SavedServer } from "../servers";
+import { type RecentSignIn, recentState } from "./recentState";
 
 // Whether this phone's session on a server signed in recently enough for
-// the changes that need it (core/recentSignIn), as web's useRecentSignIn:
-// "asking" until the server answers, "unknown" when it can't be had, and
-// otherwise whether the window is open. It turns "old" by itself when the
-// window closes. A new sign-in is a new session, whose screens mount
-// afresh and ask again (servers/sessionKey).
-export type RecentSignIn = "asking" | "recent" | "old" | "unknown";
-
+// the changes that need it (core/recentSignIn), as web's useRecentSignIn,
+// judged on the server's clock (api/sessions offset). It turns "old" by
+// itself when the window closes. A new sign-in is a new session, whose
+// screens mount afresh and ask again (servers/sessionKey).
 export function useRecentSignIn(server: SavedServer): RecentSignIn {
-  // When the window ends; undefined while asked, null when not had.
-  const [until, setUntil] = useState<number | null | undefined>(undefined);
+  // Undefined while asked, null when not had.
+  const [held, setHeld] = useState<RecentWindow | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
-    setUntil(undefined);
-    loadRecentSignInEnds(server).then((ends) => live && setUntil(ends));
+    setHeld(undefined);
+    loadRecentWindow(server).then((had) => live && setHeld(had));
     return () => {
       live = false;
     };
@@ -27,14 +24,12 @@ export function useRecentSignIn(server: SavedServer): RecentSignIn {
   // when it ends, which holds even if it fires a little early.
   const [closedFor, setClosedFor] = useState<number | null>(null);
   useEffect(() => {
-    if (until == null) return;
-    const left = until - Date.now();
+    if (!held) return;
+    const left = held.until - (Date.now() + held.offset);
     if (left <= 0) return;
-    const timer = setTimeout(() => setClosedFor(until), left);
+    const timer = setTimeout(() => setClosedFor(held.until), left);
     return () => clearTimeout(timer);
-  }, [until]);
+  }, [held]);
 
-  if (until === undefined) return "asking";
-  if (until === null) return "unknown";
-  return recentSignIn(true, until, closedFor, Date.now()) ? "recent" : "old";
+  return recentState(held, closedFor, Date.now());
 }

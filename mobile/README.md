@@ -1506,7 +1506,9 @@ cases are web's alone.
   again to confirm your identity, then delete your account.", with Sign
   in again in the button's place (`formFace.ts`), so nobody begins a
   delete the server would refuse; a timer turns the screen so when the
-  window closes on it. With no answer, the button is offered and the
+  window closes on it, unless a delete is out. The window is judged on
+  the server's clock, from the answer's Date header, so a phone whose
+  clock is wrong still agrees. With no answer, the button is offered and the
   server judges. "Delete my account…" asks again in a system alert ("Delete
   your account on NAME?", Keep my account or Delete, `confirmDelete.ts`)
   and calls `DeleteAccount` (`api/deleteAccount.ts`); while it is out the
