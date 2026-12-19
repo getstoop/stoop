@@ -8,6 +8,8 @@ import {
   useInstanceStatus,
   useWebhooks,
 } from "../../api/queries";
+import { useWaitingToConfirm } from "../../api/recentSignIn";
+import { ConfirmBanner } from "../../components/ConfirmBanner";
 import { EditBotModal } from "../../components/Integrations/EditBotModal";
 import { NewBot } from "../../components/Integrations/NewBot";
 import { SettingRow } from "../../components/SettingRow";
@@ -20,9 +22,11 @@ import { SpaceWebhooksTable } from "./SpaceWebhooksTable";
 // Server admin → Integrations: the two switches, every bot with who
 // made it and whether it runs, and every webhook on the server grouped by
 // space — the one place that answers "what is my server talking to?". A
-// bot's tokens are on its own page (BotPage).
+// bot's tokens are on its own page (BotPage). A new bot needs a recent
+// sign-in: while the banner asks for one, New bot waits for it.
 export function IntegrationsSection() {
   const queryClient = useQueryClient();
+  const waiting = useWaitingToConfirm();
   const { data: status } = useInstanceStatus();
   const { data: bots } = useBots(true);
   const { data: hooks } = useWebhooks("", true);
@@ -72,6 +76,11 @@ export function IntegrationsSection() {
 
   return (
     <>
+      <ConfirmBanner
+        title="Confirm it's you to add bots, tokens or webhooks."
+        body="You'll be asked to log in again first. Everything else here works as usual."
+        next="/admin?tab=integrations"
+      />
       <section className="card integration-switches">
         {status && !status.webhooksAvailable && (
           <p className="hint">
@@ -116,6 +125,7 @@ export function IntegrationsSection() {
           <button
             type="button"
             className="chip"
+            disabled={waiting}
             onClick={() => setNewBot(true)}
           >
             New bot

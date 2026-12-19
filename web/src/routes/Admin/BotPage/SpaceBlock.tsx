@@ -1,5 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { MENTION_EVENT, sendsText } from "../../../api/integrations";
+import { useWaitingToConfirm } from "../../../api/recentSignIn";
 import { lastUsedText } from "../../../api/tokenOptions";
 import { StateCell } from "../../../components/DataTable";
 import { DotsMenu } from "../../../components/DotsMenu";
@@ -15,7 +16,8 @@ const madeBy = (person: MessageAuthor | undefined) =>
 
 // One space a bot is in, on its page: the tokens that work there and the
 // outgoing webhooks its mention sets off there. Tokens are revoked here;
-// webhooks change from the space's own settings.
+// webhooks change from the space's own settings. A new token needs a
+// recent sign-in: while the page's banner asks for one, it waits.
 export function SpaceBlock({
   bot,
   space,
@@ -36,6 +38,7 @@ export function SpaceBlock({
   onRevoke: (token: BotToken) => void;
   onRemove: () => void;
 }) {
+  const waiting = useWaitingToConfirm();
   const mentions = outgoing.filter(
     (h) => h.eventTypes.includes(MENTION_EVENT) && h.mentionUserId === bot.id,
   );
@@ -53,7 +56,12 @@ export function SpaceBlock({
         </h3>
         {live && (
           <div className="bot-page-space-actions">
-            <button type="button" className="chip" onClick={onNewToken}>
+            <button
+              type="button"
+              className="chip"
+              disabled={waiting}
+              onClick={onNewToken}
+            >
               New token
             </button>
             <DotsMenu
