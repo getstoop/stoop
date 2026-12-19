@@ -24,6 +24,7 @@ import { CurrentServer, type SavedServer, useServers } from "../../servers";
 import { confirmSignOut } from "../../servers/confirmSignOut";
 import { useLeaveServer } from "../../servers/useLeaveServer";
 import { type Theme, tokens, useTheme } from "../../theme";
+import DeleteAccountForm from "../DeleteAccount/DeleteAccountForm";
 import AddressField from "./AddressField";
 import StepButton from "./StepButton";
 import { canCancel, canSend, checkedLine, chipShown, type Line, startsEditing, stepFor } from "./steps";
@@ -32,7 +33,10 @@ import { canCancel, canSend, checkedLine, chipShown, type Line, startsEditing, s
 // holds the account for a confirmed address (src/email/EmailGated.tsx
 // decides). Laid out as the terms gate, with the server named, and,
 // unlike it, the server switcher row at the foot: the step holds only
-// this server, so the others stay in reach.
+// this server, so the others stay in reach. Delete account, under Sign
+// out as on web, puts the account's deletion in the step's place
+// (DeleteAccountForm, as on the You tab's screen, which the step keeps
+// out of reach), with Keep my account to come back.
 export default function EmailGate({
   server,
   gate,
@@ -71,6 +75,11 @@ export default function EmailGate({
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [line, setLine] = useState<Line | null>(null);
+  // Delete account's face, and whether its delete is out.
+  const [deleting, setDeleting] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const backState = useRef({ deleting, deleteBusy });
+  backState.current = { deleting, deleteBusy };
   // Counts the actions started and the faces shown, so an answer landing
   // after a later action began, or on another face, says nothing there.
   const actions = useRef(0);
@@ -83,9 +92,17 @@ export default function EmailGate({
   }, []);
 
   // As the terms gate: back leaves the app rather than uncover the server.
+  // On Delete account's face it comes back to the step, and does nothing
+  // while the delete is out.
   useFocusEffect(
     useCallback(() => {
       const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        const held = backState.current;
+        if (held.deleteBusy) return true;
+        if (held.deleting) {
+          setDeleting(false);
+          return true;
+        }
         BackHandler.exitApp();
         return true;
       });
@@ -228,7 +245,7 @@ export default function EmailGate({
           <Text style={styles.serverName} maxFontSizeMultiplier={FRAME_SCALE} numberOfLines={1}>
             {server.name}
           </Text>
-          {step === "sent" && (
+          {step === "sent" && !deleting && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Check again"
@@ -246,70 +263,102 @@ export default function EmailGate({
             </Pressable>
           )}
         </View>
-        <View style={styles.headings}>
-          <Text style={styles.heading} maxFontSizeMultiplier={FRAME_SCALE} accessibilityRole="header">
-            {step === "add" ? "Email address" : step === "sent" ? "Check your email" : "Confirm it's you"}
-          </Text>
-          <Text style={styles.sub} maxFontSizeMultiplier={FRAME_SCALE}>
-            {step === "add" &&
-              `The admins of ${server.name} require an email address on member accounts. Add one to carry on.`}
-            {gate.state === "sent" && step === "sent" && (
-              <>
-                Open the link sent to <Text style={styles.strong}>{gate.address}</Text> to carry on to {server.name}.
-              </>
-            )}
-            {step === "confirm" &&
-              `The admins of ${server.name} require an email address on member accounts. Sign in again to confirm your identity, then add one.`}
-          </Text>
-        </View>
-        {step === "add" && (
-          <AddressField value={address} onChange={edit} onSubmit={send} editable={!busy} />
-        )}
-        {line && (
-          <Text
-            style={line.kind === "error" ? styles.error : styles.note}
-            maxFontSizeMultiplier={FRAME_SCALE}
-            accessibilityRole={line.kind === "error" ? "alert" : undefined}
-            testID={line.kind === "error" ? undefined : "email-gate-note"}
-          >
-            {line.text}
-          </Text>
-        )}
-        <View style={styles.buttons}>
-          {step === "add" && (
+        {deleting ? (
+          <>
+            <Text style={styles.heading} maxFontSizeMultiplier={FRAME_SCALE} accessibilityRole="header">
+              Delete your account
+            </Text>
+            <DeleteAccountForm server={server} onBusy={setDeleteBusy} />
             <StepButton
-              primary
-              label="Send link"
-              disabled={busy || !canSend(address)}
-              onPress={send}
-              testID="email-gate-send"
+              label="Keep my account"
+              disabled={deleteBusy}
+              onPress={() => setDeleting(false)}
+              testID="email-gate-keep-account"
             />
-          )}
-          {canCancel(gate.state, step) && (
-            <StepButton label="Cancel" disabled={busy} onPress={cancel} testID="email-gate-cancel" />
-          )}
-          {step === "sent" && (
-            <>
-              <StepButton
-                primary
-                label="Resend"
-                disabled={busy}
-                onPress={resend}
-                testID="email-gate-resend"
-              />
-              <StepButton
-                label="Use a different address"
-                disabled={busy}
-                onPress={() => setEditing(true)}
-                testID="email-gate-different"
-              />
-            </>
-          )}
-          {step === "confirm" && (
-            <StepButton primary label="Sign in again" disabled={busy} onPress={signInAgain} testID="email-gate-sign-in" />
-          )}
-          {signOutButton}
-        </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.headings}>
+              <Text style={styles.heading} maxFontSizeMultiplier={FRAME_SCALE} accessibilityRole="header">
+                {step === "add" ? "Email address" : step === "sent" ? "Check your email" : "Confirm it's you"}
+              </Text>
+              <Text style={styles.sub} maxFontSizeMultiplier={FRAME_SCALE}>
+                {step === "add" &&
+                  `The admins of ${server.name} require an email address on member accounts. Add one to carry on.`}
+                {gate.state === "sent" && step === "sent" && (
+                  <>
+                    Open the link sent to <Text style={styles.strong}>{gate.address}</Text> to carry on to {server.name}.
+                  </>
+                )}
+                {step === "confirm" &&
+                  `The admins of ${server.name} require an email address on member accounts. Sign in again to confirm your identity, then add one.`}
+              </Text>
+            </View>
+            {step === "add" && (
+              <AddressField value={address} onChange={edit} onSubmit={send} editable={!busy} />
+            )}
+            {line && (
+              <Text
+                style={line.kind === "error" ? styles.error : styles.note}
+                maxFontSizeMultiplier={FRAME_SCALE}
+                accessibilityRole={line.kind === "error" ? "alert" : undefined}
+                testID={line.kind === "error" ? undefined : "email-gate-note"}
+              >
+                {line.text}
+              </Text>
+            )}
+            <View style={styles.buttons}>
+              {step === "add" && (
+                <StepButton
+                  primary
+                  label="Send link"
+                  disabled={busy || !canSend(address)}
+                  onPress={send}
+                  testID="email-gate-send"
+                />
+              )}
+              {canCancel(gate.state, step) && (
+                <StepButton label="Cancel" disabled={busy} onPress={cancel} testID="email-gate-cancel" />
+              )}
+              {step === "sent" && (
+                <>
+                  <StepButton
+                    primary
+                    label="Resend"
+                    disabled={busy}
+                    onPress={resend}
+                    testID="email-gate-resend"
+                  />
+                  <StepButton
+                    label="Use a different address"
+                    disabled={busy}
+                    onPress={() => setEditing(true)}
+                    testID="email-gate-different"
+                  />
+                </>
+              )}
+              {step === "confirm" && (
+                <StepButton primary label="Sign in again" disabled={busy} onPress={signInAgain} testID="email-gate-sign-in" />
+              )}
+              {signOutButton}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              onPress={() => {
+                setLine(null);
+                setDeleting(true);
+              }}
+              testID="email-gate-delete-account"
+              style={({ pressed }) => [styles.aside, pressed && styles.asidePressed]}
+            >
+              <Text style={styles.asideText} maxFontSizeMultiplier={FRAME_SCALE}>
+                Delete account
+              </Text>
+            </Pressable>
+          </>
+        )}
       </ScrollView>
       {docked && (
         <CurrentServer server={server}>
@@ -392,6 +441,21 @@ function makeStyles(theme: Theme) {
     strong: {
       color: theme.text,
       fontWeight: "700",
+    },
+    // Delete account, a link under the buttons, as web's way out.
+    aside: {
+      alignSelf: "center",
+      minHeight: 44,
+      justifyContent: "center",
+      paddingHorizontal: 12,
+    },
+    asidePressed: {
+      opacity: 0.5,
+    },
+    asideText: {
+      color: theme.textMuted,
+      fontSize: tokens.textUi,
+      textDecorationLine: "underline",
     },
     error: {
       color: theme.danger,

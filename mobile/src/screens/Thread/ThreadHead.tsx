@@ -27,7 +27,8 @@ export default function ThreadHead({
   origin: string;
   token: string;
   onLongPress: (message: Message) => void;
-  onReact: (message: Message, emoji: string) => void;
+  // None where nothing can be written (MessageRow).
+  onReact?: (message: Message, emoji: string) => void;
   target?: "reply" | "edit";
   view: BlockView | undefined;
   blocked: BlockedIds;
