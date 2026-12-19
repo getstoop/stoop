@@ -1149,7 +1149,10 @@ type PublicProfile struct {
 	// personal tokens don't count. Unset when never recorded, for a bot and
 	// for a deleted account. A client words it roughly ("Active 3 days
 	// ago") and shows presence instead while they are online.
-	LastActiveAt  *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=last_active_at,json=lastActiveAt,proto3" json:"last_active_at,omitempty"`
+	LastActiveAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=last_active_at,json=lastActiveAt,proto3" json:"last_active_at,omitempty"`
+	// An admin deactivated the account; it may be reactivated. Unset for a
+	// deleted account, which has deleted instead.
+	Deactivated   bool `protobuf:"varint,13,opt,name=deactivated,proto3" json:"deactivated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1266,6 +1269,13 @@ func (x *PublicProfile) GetLastActiveAt() *timestamppb.Timestamp {
 		return x.LastActiveAt
 	}
 	return nil
+}
+
+func (x *PublicProfile) GetDeactivated() bool {
+	if x != nil {
+		return x.Deactivated
+	}
+	return false
 }
 
 type GetUserProfileRequest struct {
@@ -3283,7 +3293,7 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"\x12AcceptTermsRequest\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\"K\n" +
 	"\x13AcceptTermsResponse\x124\n" +
-	"\x16accepted_terms_version\x18\x01 \x01(\x05R\x14acceptedTermsVersion\"\xab\x03\n" +
+	"\x16accepted_terms_version\x18\x01 \x01(\x05R\x14acceptedTermsVersion\"\xcd\x03\n" +
 	"\rPublicProfile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12!\n" +
@@ -3298,7 +3308,8 @@ const file_stoop_auth_v1_auth_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1b\n" +
 	"\ttime_zone\x18\v \x01(\tR\btimeZone\x12@\n" +
-	"\x0elast_active_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\flastActiveAt\"0\n" +
+	"\x0elast_active_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\flastActiveAt\x12 \n" +
+	"\vdeactivated\x18\r \x01(\bR\vdeactivated\"0\n" +
 	"\x15GetUserProfileRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\"P\n" +
 	"\x16GetUserProfileResponse\x126\n" +

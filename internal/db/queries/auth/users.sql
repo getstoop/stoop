@@ -66,7 +66,7 @@ SELECT id FROM running_accounts WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 -- put the password hash one line away from a response.
 -- name: GetUserProfile :one
 SELECT id, username, display_name, avatar_file_id, pronouns, bio, kind, dnd, dnd_until, deleted_at, created_at,
-       time_zone, show_local_time, last_active_at
+       time_zone, show_local_time, last_active_at, deactivated_at
 FROM users WHERE id = $1;
 
 -- UpdateUserProfile writes the fields a person (or an admin acting on

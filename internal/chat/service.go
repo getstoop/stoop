@@ -288,6 +288,7 @@ func authorOf(user UserRecord) *chatv1.MessageAuthor {
 	return &chatv1.MessageAuthor{
 		Id: user.ID, Username: user.Username, DisplayName: user.DisplayName, AvatarFileId: user.AvatarFileID,
 		Kind: accesswire.KindToProto(user.Kind), Deleted: user.Deleted,
+		Deactivated: user.Deactivated && !user.Deleted,
 	}
 }
 

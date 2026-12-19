@@ -85,6 +85,7 @@ func (b botIdentities) People(ctx context.Context, ids []string) (map[string]int
 		out[user.ID] = integrations.Person{
 			ID: user.ID, Username: user.Username, DisplayName: user.DisplayName,
 			AvatarFileID: user.AvatarFileID, Kind: user.Kind, Deleted: user.Deleted,
+			Deactivated: user.Deactivated && !user.Deleted,
 		}
 	}
 	return out, nil

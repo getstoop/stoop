@@ -42,7 +42,7 @@ func (c creators) proto(id string) *chatv1.MessageAuthor {
 	}
 	return &chatv1.MessageAuthor{
 		Id: person.ID, Username: person.Username, DisplayName: person.DisplayName, AvatarFileId: person.AvatarFileID,
-		Kind: accesswire.KindToProto(person.Kind), Deleted: person.Deleted,
+		Kind: accesswire.KindToProto(person.Kind), Deleted: person.Deleted, Deactivated: person.Deactivated,
 	}
 }
 

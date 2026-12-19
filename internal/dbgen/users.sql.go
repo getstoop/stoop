@@ -441,7 +441,7 @@ func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User,
 
 const getUserProfile = `-- name: GetUserProfile :one
 SELECT id, username, display_name, avatar_file_id, pronouns, bio, kind, dnd, dnd_until, deleted_at, created_at,
-       time_zone, show_local_time, last_active_at
+       time_zone, show_local_time, last_active_at, deactivated_at
 FROM users WHERE id = $1
 `
 
@@ -460,6 +460,7 @@ type GetUserProfileRow struct {
 	TimeZone      string
 	ShowLocalTime bool
 	LastActiveAt  *time.Time
+	DeactivatedAt *time.Time
 }
 
 // GetUserProfile is one person's public face, for their profile card. Its
@@ -483,6 +484,7 @@ func (q *Queries) GetUserProfile(ctx context.Context, id string) (GetUserProfile
 		&i.TimeZone,
 		&i.ShowLocalTime,
 		&i.LastActiveAt,
+		&i.DeactivatedAt,
 	)
 	return i, err
 }

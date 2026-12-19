@@ -73,6 +73,8 @@ type Person struct {
 	AvatarFileID string
 	Kind         authctx.IdentityKind
 	Deleted      bool
+	// Deactivated: an admin turned the account off; not set when deleted.
+	Deactivated bool
 }
 
 // Credential is a bot token, never its secret.
