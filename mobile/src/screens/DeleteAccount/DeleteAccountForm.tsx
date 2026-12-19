@@ -29,17 +29,21 @@ import { formFace, type Line } from "./formFace";
 // server comes off this phone as a sign-out takes it (useLeaveServer),
 // drafts and all, even if the form has gone meanwhile, and the route's
 // guard leaves for the next server or the start. `onBusy` says while
-// the delete is out, for the screen around it to stay put.
+// the delete is out, for the screen around it to stay put; `back` is the
+// path Sign in again lands on afterwards, the screen's own (index.tsx),
+// where it has one.
 
 export default function DeleteAccountForm({
   server,
   onBusy,
+  back,
 }: {
   server: SavedServer;
   onBusy?: (busy: boolean) => void;
+  back?: string;
 }) {
   const styles = makeStyles(useTheme());
-  const signInAgain = useSignInAgain(server.origin);
+  const signInAgain = useSignInAgain(server.origin, back);
   const leave = useLeaveServer();
   const recent = useRecentSignIn(server);
   // The bots that go with the account: undefined while still asked, empty

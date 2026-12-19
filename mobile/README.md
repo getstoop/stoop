@@ -1518,9 +1518,13 @@ cases are web's alone.
   `stoop-confirm`, as at the email step) puts Sign in again in the
   button's place too, and so does a sign-in that has
   ended; any other refusal (the server's owner, its last admin) is said
-  under the paragraph in the server's words. Signing in again lands on
-  the server's start, as every sign-in does (a new session's screens
-  mount afresh), so Delete account is reached from the You tab again. Once deleted, the server
+  under the paragraph in the server's words. Signing in again comes back
+  to Delete account, now with the button: Sign in again carries the
+  screen's path (`/sign-in?server=…&back=/s/<id>/delete-account`,
+  `useSignInAgain`), and the sign-in replaces to it rather than to the
+  start, since a new session's screens mount afresh (`SignIn/landing.ts`,
+  which takes only a path inside the app). Every other sign-in lands on
+  the start as before. Once deleted, the server
   comes off this phone as a sign-out takes it (`useLeaveServer`, drafts
   and all), and the route's guard leaves for the next server or the
   start.
