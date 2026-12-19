@@ -79,7 +79,7 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 	}
 	// Read before anything is written: the activity needs the closer
 	// whether or not the saved row reads back.
-	authors, err := s.resolveAuthors(ctx, []string{userID})
+	authors, known, err := s.authorAndRecipients(ctx, userID, channel, participants)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +139,7 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 			return err
 		}
 		// In a channel a closing row only marks unread, as a poll does.
-		items, err = recordActivity(ctx, qtx, s.newRecipientCheck(nil), closing, channel, participants, nil, nil)
+		items, err = recordActivity(ctx, qtx, known, closing, channel, participants, nil, nil)
 		return err
 	})
 	if err != nil {

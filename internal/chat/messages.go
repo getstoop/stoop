@@ -137,20 +137,20 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	if alsoSend {
 		authorIDs = append(authorIDs, threadRoot.AuthorID)
 	}
-	// One directory call for the authors and everyone this message may
-	// tell, so the recipient check rarely needs another.
-	known := append(append([]string{}, authorIDs...), mentioned...)
+	// One directory call, before the transaction, for the authors and
+	// everyone this message may tell (deactivated_recipients.go).
+	lookup := append(append([]string{}, authorIDs...), mentioned...)
 	if isDM(channel) {
-		known = append(known, participants...)
+		lookup = append(lookup, participants...)
 	}
 	if threadRoot != nil {
 		inThread, err := s.q.ThreadParticipants(ctx, dbgen.ThreadParticipantsParams{RootID: threadRoot.ID, ReplyID: lastID})
 		if err != nil {
 			return nil, fmt.Errorf("thread participants: %w", err)
 		}
-		known = append(known, inThread...)
+		lookup = append(lookup, inThread...)
 	}
-	users, err := s.usersByID(ctx, known)
+	users, err := s.usersByID(ctx, lookup)
 	if err != nil {
 		return nil, fmt.Errorf("resolve authors: %w", err)
 	}
@@ -160,12 +160,10 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 			authors[id] = authorOf(user)
 		}
 	}
-	check := s.newRecipientCheck(users)
+	known := recipientsFrom(users)
 	// A deactivated account named in the message keeps its token, which
 	// renders as any mention does, and is told nothing.
-	if mentioned, err = check.active(ctx, mentioned); err != nil {
-		return nil, err
-	}
+	mentioned = known.active(mentioned)
 
 	// Everything that belongs to the message lands together: a claim that
 	// fails (file already used) must not leave a bare message behind.
@@ -247,7 +245,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 		}
 		// Last: at the most people this is the longest part of the
 		// transaction.
-		items, err = recordActivity(ctx, qtx, check, row, channel, participants, parent, mentioned)
+		items, err = recordActivity(ctx, qtx, known, row, channel, participants, parent, mentioned)
 		return err
 	})
 	if err != nil {

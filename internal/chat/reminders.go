@@ -328,20 +328,18 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		}
 		text = checked
 	}
-	// One directory call for the people it may tell; a deactivated
-	// account among them is told nothing (deactivated_recipients.go).
-	known := mentions.userIDs
+	// One directory call, before the transaction, for the people it may
+	// tell; a deactivated account among them is told nothing
+	// (deactivated_recipients.go).
+	lookup := mentions.userIDs
 	if isDM(channel) {
-		known = append(append([]string{}, known...), readers...)
+		lookup = append(append([]string{}, lookup...), readers...)
 	}
-	users, err := s.usersByID(ctx, known)
+	known, err := s.resolveRecipients(ctx, lookup)
 	if err != nil {
-		return reminderGone, fmt.Errorf("look up recipients: %w", err)
-	}
-	check := s.newRecipientCheck(users)
-	if mentions.userIDs, err = check.active(ctx, mentions.userIDs); err != nil {
 		return reminderGone, err
 	}
+	mentions.userIDs = known.active(mentions.userIDs)
 
 	outcome := reminderGone
 	var participants []string
@@ -400,7 +398,7 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 				return fmt.Errorf("record mention: %w", err)
 			}
 		}
-		if items, err = recordReminderActivity(ctx, qtx, check, row, channel, participants, mentions.userIDs); err != nil {
+		if items, err = recordReminderActivity(ctx, qtx, known, row, channel, participants, mentions.userIDs); err != nil {
 			return err
 		}
 		outcome = reminderDelivered
@@ -444,8 +442,8 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 // it, the person who set it included: it is the one message of theirs
 // they were not there to send, and in their own notes they are the only
 // one to tell. Someone mentioned there has their one alert already.
-func recordReminderActivity(ctx context.Context, qtx *dbgen.Queries, check *recipientCheck, row messageRow, channel dbgen.Channel, participants, mentioned []string) ([]dbgen.ActivityItem, error) {
-	items, err := recordMentions(ctx, qtx, check, row, channel, mentioned)
+func recordReminderActivity(ctx context.Context, qtx *dbgen.Queries, known resolvedRecipients, row messageRow, channel dbgen.Channel, participants, mentioned []string) ([]dbgen.ActivityItem, error) {
+	items, err := recordMentions(ctx, qtx, known, row, channel, mentioned)
 	if err != nil || !isDM(channel) {
 		return items, err
 	}
@@ -453,7 +451,7 @@ func recordReminderActivity(ctx context.Context, qtx *dbgen.Queries, check *reci
 	for _, id := range mentioned {
 		told[id] = true
 	}
-	inConversation, err := recordDM(ctx, qtx, check, row, channel, participants, told)
+	inConversation, err := recordDM(ctx, qtx, known, row, channel, participants, told)
 	return append(items, inConversation...), err
 }
 

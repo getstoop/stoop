@@ -1125,12 +1125,19 @@ A deactivated account, a deleted one included, is written nothing
 either: no mention row and no item of any kind, whether @channel, a
 group, its own name, a reply, a thread, a conversation, a reminder, an
 event's line or a report. Nobody reads those while the account is off,
-so they would only pile up. The check is one place, `recipientCheck`
-(`internal/chat/deactivated_recipients.go`): the send resolves the authors
-and everyone it may tell in one directory call it makes anyway, and
-`writeActivity` and each `InsertMessageMentions` drop whoever that
-found deactivated, asking the directory again only for someone a write
-meets that the send had not seen. A mention token of a deactivated
+so they would only pile up. The check is one place, `resolvedRecipients`
+(`internal/chat/deactivated_recipients.go`). Every path resolves the
+people it may tell in one directory call **before** its transaction
+opens: a send with its authors, the people it mentions, a
+conversation's participants and a thread's people as they stand; a
+reminder with the people it mentions and a conversation's; a poll and
+its closing row with a conversation's people; an event's start and
+change lines with the people going. Inside the transaction
+`writeActivity` and each `InsertMessageMentions` only read that answer:
+nobody is looked up under the channel row, since the directory's read
+takes a second pool connection. Someone the write meets that was not
+resolved beforehand (they joined the thread in between) is kept, so at
+worst a person deactivated in that instant gets one item. A mention token of a deactivated
 person stays in the message and renders as any mention does; it is just
 not in `mention_user_ids`. What was written before stays, and nothing
 is backfilled on reactivation: from then on the person hears of new
