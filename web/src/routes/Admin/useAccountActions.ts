@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { instanceClient } from "../../api/clients";
 import { errorText } from "../../api/errors";
-import { botsQuery, useBots } from "../../api/queries";
+import { botsQuery, useBots, userProfileKey } from "../../api/queries";
 import type { MenuItem } from "../../components/DotsMenu";
 import { isBot } from "../../core/identity";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
@@ -144,6 +144,12 @@ export function useAccountActions(
         if (username === u.username) return;
         await instanceClient.renameUser({ userId: u.id, username });
         await queryClient.invalidateQueries({ queryKey: ["instance-users"] });
+        // No event reaches anyone for a deleted account (it has no spaces
+        // or sessions), so this session asks again for the name its
+        // messages and conversations show; others see it on their next
+        // load.
+        queryClient.invalidateQueries({ queryKey: userProfileKey(u.id) });
+        queryClient.invalidateQueries({ queryKey: ["dms"] });
       },
     });
   };
