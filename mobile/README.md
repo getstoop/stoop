@@ -113,7 +113,13 @@ import a screen; the screens themselves live in `src/screens`, so
   one exception: it dispatches a plain stack `REPLACE` at the screen
   under its sheet, so the sheet closes onto the new server
   (`src/screens/ServerSwitcher/index.tsx`); a tapped notification for
-  another server swaps the same way (Notifications, below).
+  another server swaps the same way (Notifications, below). A sign-in
+  with a way back (`?back=`, from Delete account's Sign in again) is the
+  other: it replaces to that path with `withAnchor: true`, so the tabs
+  sit under it, and only to one under the server just signed in to
+  (`/s/<id>/…`, `src/screens/SignIn/landing.ts`). Sign in again opens
+  the sign-in over that same server's screens, so there is no other
+  server's `/s/<id>` under it for expo-router to stay inside.
 - Typed routes are off for now: Expo generates their types only while
   Metro runs, and `make mobile-typecheck` runs without it.
 - A server shows nothing of itself until its account has accepted the
@@ -1498,16 +1504,34 @@ cases are web's alone.
   colour; a server admin also sees the bots of theirs that still run,
   which deactivate with the account (`ListBots`, `api/bots.ts`;
   `core/botAccess` `botsGoing`), and the button waits until that list is in or has
-  failed. "Delete my account…" asks again in a system alert ("Delete
+  failed, and until the server has said how recent the sign-in is.
+  That comes from the account's sessions (`ListSessions`,
+  `api/sessions.ts`; `hooks/useRecentSignIn.ts`, with web's rule from
+  `core/recentSignIn`): a sign-in too old for it (over 30 minutes, or
+  past the session's `recent_until`) is said from the start, "Sign in
+  again to confirm your identity, then delete your account.", with Sign
+  in again in the button's place (`formFace.ts`), so nobody begins a
+  delete the server would refuse; a timer turns the screen so when the
+  window closes on it, unless a delete is out. The window is judged on
+  the server's clock, from the answer's Date header, so a phone whose
+  clock is wrong still agrees. With no answer, the button is offered and the
+  server judges. "Delete my account…" asks again in a system alert ("Delete
   your account on NAME?", Keep my account or Delete, `confirmDelete.ts`)
   and calls `DeleteAccount` (`api/deleteAccount.ts`); while it is out the
   screen can't be left (no back button or swipe, Android's back
   ignored), and a delete the server took removes the server even if the
-  screen has gone. A sign-in too old
-  for it (the server's `stoop-confirm` refusal, as at the email step)
-  puts Sign in again in the button's place, and so does one that has
+  screen has gone. The server's own refusal of a sign-in too old (its
+  `stoop-confirm`, as at the email step) puts Sign in again in the
+  button's place too, and so does a sign-in that has
   ended; any other refusal (the server's owner, its last admin) is said
-  under the paragraph in the server's words. Once deleted, the server
+  under the paragraph in the server's words. Signing in again comes back
+  to Delete account, now with the button: Sign in again carries the
+  screen's path (`/sign-in?server=…&back=/s/<id>/delete-account`,
+  `useSignInAgain`), and the sign-in replaces to it rather than to the
+  start, with the tabs under it (`withAnchor`), since a new session's
+  screens mount afresh (`SignIn/landing.ts`, which takes only a path
+  on the server just signed in to). Every other sign-in lands on
+  the start as before. Once deleted, the server
   comes off this phone as a sign-out takes it (`useLeaveServer`, drafts
   and all), and the route's guard leaves for the next server or the
   start.
@@ -4009,7 +4033,8 @@ which reads the Connect code, with its words kept once in
   beside it (`core/channelHeader.ts`) and the channel screen's state over
   both (`core/channelScreen.ts`), and the terms of use with their
   version and who is asked to accept them (`core/terms.ts`), and the
-publisher's contact page (`core/contact.ts`). Its tests
+publisher's contact page (`core/contact.ts`), and when a sign-in stops
+  counting as recent (`core/recentSignIn.ts`). Its tests
   run with web's (`make test`).
 
 Both mappings are in `tsconfig.json`; Metro reads them too, and

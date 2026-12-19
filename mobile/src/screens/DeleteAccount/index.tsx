@@ -9,7 +9,8 @@ import DeleteAccountForm from "./DeleteAccountForm";
 // Deleting your account on the current server, pushed from the You tab:
 // the form (DeleteAccountForm) under the stack's own header. While the
 // delete is out the screen can't be left: no back button, no swipe, and
-// Android's back does nothing, so the answer lands here.
+// Android's back does nothing, so the answer lands here. Sign in again
+// comes back here.
 export default function DeleteAccount({ server }: { server: SavedServer }) {
   const styles = makeStyles(useTheme());
   const insets = useSafeAreaInsets();
@@ -30,7 +31,7 @@ export default function DeleteAccount({ server }: { server: SavedServer }) {
       testID="delete-account-screen"
     >
       <Stack.Screen options={{ gestureEnabled: !busy, headerBackVisible: !busy }} />
-      <DeleteAccountForm server={server} onBusy={setBusy} />
+      <DeleteAccountForm server={server} onBusy={setBusy} back={`/s/${server.id}/delete-account`} />
     </ScrollView>
   );
 }

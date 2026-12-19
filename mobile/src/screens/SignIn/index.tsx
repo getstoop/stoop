@@ -1,6 +1,6 @@
 import type { GetInstanceStatusResponse } from "@stoop/gen/stoop/instance/v1/instance_pb";
 import { PasswordSignIn, RegistrationPolicy } from "@stoop/gen/stoop/instance/v1/instance_pb";
-import { Stack, useRouter } from "expo-router";
+import { type Href, Stack, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -22,6 +22,7 @@ import { useServers } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ModeToggle, { type Mode } from "./ModeToggle";
 import PasswordForm from "./PasswordForm";
+import { landing } from "./landing";
 import ProviderButtons from "./ProviderButtons";
 import StatusNotice from "./StatusNotice";
 
@@ -32,14 +33,15 @@ import StatusNotice from "./StatusNotice";
 // Over the options the server says which it is: its icon, its name and
 // its description, when it has one.
 // Reached from Invite, it carries the invite code, and joins its space
-// once signed in.
+// once signed in. Reached from a screen's Sign in again with a way back,
+// it lands there (landing.ts).
 
 type Status =
   | { state: "loading" }
   | { state: "failed" }
   | { state: "ready"; status: GetInstanceStatusResponse };
 
-export default function SignIn({ origin, invite }: { origin: string; invite?: string }) {
+export default function SignIn({ origin, invite, back }: { origin: string; invite?: string; back?: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
@@ -118,7 +120,7 @@ export default function SignIn({ origin, invite }: { origin: string; invite?: st
 
   const finish = async (token: string) => {
     if (!here.current) return;
-    await signedIn(origin, identity, token);
+    const serverId = await signedIn(origin, identity, token);
     if (invite) {
       // Signed in either way: an invite that fails now (used up since it
       // was checked) is said, and the person still lands on the server.
@@ -131,9 +133,12 @@ export default function SignIn({ origin, invite }: { origin: string; invite?: st
     if (!here.current) return;
     // Opened from a link, sign-in can be the only screen in the stack,
     // with nothing under it to dismiss. The start opens the server saved
-    // last, this one (src/app/index.tsx says why not /s/<id>).
+    // last, this one (src/app/index.tsx says why not /s/<id>); a way back
+    // is a screen on it (landing.ts). The server's stack may not be
+    // mounted yet (its gates load first), so the anchor puts the tabs
+    // under that screen, for its back button and the system's back.
     if (router.canDismiss()) router.dismissAll();
-    router.replace("/");
+    router.replace(landing(back, serverId) as Href, { withAnchor: true });
   };
 
   const submitPassword = async (username: string, password: string) => {

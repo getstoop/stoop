@@ -414,8 +414,9 @@ gets nothing: that is not first-run setup. The rule passes while that
 time is ahead. Nothing copies it: signing in again, a second browser, and the
 session that replaces this one on confirming are all ordinary sessions,
 and it ends when the session does. `ListSessions` carries it
-(`Session.recent_until`) so the web app's own check agrees
-(`web/src/api/recentSignIn.ts`).
+(`Session.recent_until`) so the apps' own check agrees
+(`web/src/core/recentSignIn.ts`, shared by the web page and the mobile
+app).
 
 **Server admin's lasting-access actions need it too**, so a stolen admin
 session can't keep a way in: resetting someone's password, changing a
@@ -1017,11 +1018,16 @@ this account's, replaces the session (a new cookie, and the token in
 `{"token": …, "reauthed": "PROVIDER"}`) and spends the code. Failures
 carry `reauth=1` back, and land on `/confirm?error=`.
 
-The phone app has no Confirm it's you screen. The one change it offers
-that needs a recent sign-in is adding an address at its email step,
-which offers Sign in again when the server refuses for want of one
+The phone app has no Confirm it's you screen. Two changes it offers
+need a recent sign-in, and both offer Sign in again instead
 (`mobile/README.md` → Screens and routes): the new sign-in replaces the
-session.
+session. Adding an address at its email step offers it when the server
+refuses for want of one. Delete account asks first, reading the
+current session from `ListSessions` with web's rule
+(`core/recentSignIn.ts`, `mobile/src/hooks/useRecentSignIn.ts`), and
+offers it in the Delete button's place while the sign-in is too old;
+the server's refusal after a press says the same, and the new sign-in
+comes back to Delete account.
 
 #### What a stolen attempt id can do
 
