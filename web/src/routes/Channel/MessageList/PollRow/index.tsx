@@ -57,6 +57,7 @@ export const PollRow = memo(function PollRow({
   canClose,
   canDelete,
   canPin,
+  readOnly = false,
   rowIdPrefix = "msg-",
   onCard,
   onDelete,
@@ -76,6 +77,8 @@ export const PollRow = memo(function PollRow({
   canClose: boolean;
   canDelete: boolean;
   canPin: boolean;
+  // The conversation takes no writes: the options show, but take no vote.
+  readOnly?: boolean;
   rowIdPrefix?: string;
   onCard: (userId: string, anchor: DOMRect) => void;
   onDelete: (message: Message) => void;
@@ -117,6 +120,7 @@ export const PollRow = memo(function PollRow({
       badge={result.leading ? outcome : null}
       pending={pending === result.id}
       busy={pending !== null}
+      readOnly={readOnly}
       myUserId={myUserId}
       members={members}
       onVote={vote}

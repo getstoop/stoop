@@ -34,7 +34,13 @@ import { SidePanelFrame } from "../../components/SidePanel/SidePanelFrame";
 import { SidePanelUnavailable } from "../../components/SidePanel/SidePanelUnavailable";
 import { Tooltip } from "../../components/Tooltip";
 import { isShown } from "../../core/channelLog";
-import { dmIsGroup, dmIsNotes, dmTitle } from "../../core/dms";
+import {
+  dmDeletedOther,
+  dmIsGroup,
+  dmIsNotes,
+  dmTitle,
+  personName,
+} from "../../core/dms";
 import { canDeleteAnyMessage } from "../../core/permissions";
 import { threadRepliesClosed } from "../../core/threadReplies";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
@@ -119,7 +125,10 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
     );
   }
 
-  const closedNote = threadRepliesClosed(channel, rootMessage);
+  const deletedOther = dmDeletedOther(dm, me?.id);
+  const closedNote = deletedOther
+    ? `${personName(deletedOther)} deleted their account. You can still read this conversation.`
+    : threadRepliesClosed(channel, rootMessage);
   const canModerate = !isDM && !!space && canDeleteAnyMessage(space);
   const deleteThread = async () => {
     const ok = await confirm({
@@ -287,6 +296,7 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
           onEdit={setEditingId}
           onReply={setReplyTo}
           threadRoot={rootMessage}
+          readOnly={!!deletedOther}
         />
       )}
     </SidePanelFrame>

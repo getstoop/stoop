@@ -51,6 +51,7 @@ export const MessageRow = memo(function MessageRow({
   myUserId,
   threadOpen,
   canStartThread,
+  readOnly = false,
   withDay = false,
   rowIdPrefix = "msg-",
   onJumpTo,
@@ -93,6 +94,8 @@ export const MessageRow = memo(function MessageRow({
   threadOpen: boolean;
   // The toolbar offers to start a thread (not in an announcement channel).
   canStartThread: boolean;
+  // Nothing in the conversation takes a write (MessageList's readOnly).
+  readOnly?: boolean;
   // The time says its day too, where no day separator does (a thread).
   withDay?: boolean;
   // Element ids are this plus the message id: "msg-" in a channel, and
@@ -268,6 +271,7 @@ export const MessageRow = memo(function MessageRow({
           message={message}
           link={link}
           mine={mine}
+          readOnly={readOnly}
           canDelete={canDelete}
           canPin={canPin}
           onReply={() => onReply(message)}
@@ -333,7 +337,7 @@ export const MessageRow = memo(function MessageRow({
           </span>
         )}
       </div>
-      <ReactionBar message={message} spaceId={spaceId} />
+      <ReactionBar message={message} spaceId={spaceId} readOnly={readOnly} />
       {summary}
     </div>
   );

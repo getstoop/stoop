@@ -1,4 +1,4 @@
-import { BASE } from "../e2e/seed.mjs";
+import { BASE, SESSION_COOKIE } from "../e2e/seed.mjs";
 import { acceptDialog, expect, seed, signIn, test } from "./lib";
 
 // A ChatService call as the token's account; a refusal fails the spec.
@@ -40,6 +40,20 @@ test("reports about people reach the server admins", async ({ browser }) => {
     tokens.bea,
   );
 
+  // Dee then deletes their own account; the case about them stays open.
+  const deleted = await fetch(
+    `${BASE}/stoop.auth.v1.AuthService/DeleteAccount`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: `${SESSION_COOKIE}=${tokens.dee}`,
+      },
+      body: "{}",
+    },
+  );
+  expect(deleted.ok, "DeleteAccount answered").toBe(true);
+
   const A = await (await browser.newContext()).newPage();
   await signIn(A, tokens.ada, "/admin?tab=reports");
   const tab = A.locator('.settings-tab[data-tab="reports"]');
@@ -59,8 +73,16 @@ test("reports about people reach the server admins", async ({ browser }) => {
   await expect(card).toContainText("Keeps messaging me after I asked them");
   await expect(card.getByText("Earlier reports")).toHaveCount(0);
 
-  // Dismiss needs no confirmation.
+  // A deleted account's case says so and leaves only Dismiss.
   const dee = A.locator(`[aria-label="Report on dee${suffix}"]`);
+  await expect(dee.locator(".user-report-who .badge")).toHaveText("deleted");
+  await expect(dee).toContainText("This account was deleted.");
+  await expect(dee.getByText("View profile")).toHaveCount(0);
+  await expect(
+    dee.getByRole("button", { name: "Deactivate account" }),
+  ).toHaveCount(0);
+
+  // Dismiss needs no confirmation.
   await dee.getByRole("button", { name: "Dismiss" }).click();
   await expect(dee).toHaveCount(0);
   await expect(A.getByRole("button", { name: "Open · 1" })).toBeVisible();

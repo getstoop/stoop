@@ -3,6 +3,7 @@ import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { MessageAuthor } from "../gen/stoop/chat/v1/message_pb";
 import {
+  dmDeletedOther,
   dmFaces,
   dmIsGroup,
   dmIsNotes,
@@ -63,6 +64,29 @@ describe("dmOther", () => {
 
   it("is undefined when there are no participants", () => {
     expect(dmOther(dm(channel("d1")), "u1")).toBeUndefined();
+  });
+});
+
+describe("dmDeletedOther", () => {
+  const gone = { ...author("u2", "bea"), deleted: true } as MessageAuthor;
+  it("is the other person in a 1:1 when they deleted their account", () => {
+    expect(
+      dmDeletedOther(dm(channel("c"), [author("me", "ada"), gone]), "me"),
+    ).toBe(gone);
+  });
+  it("is nobody while they are still here", () => {
+    const d = dm(channel("c"), [author("me", "ada"), author("u2", "bea")]);
+    expect(dmDeletedOther(d, "me")).toBeUndefined();
+  });
+  it("is nobody in a group, even with a deleted member", () => {
+    const d = dm(channel("c"), [author("me", "ada"), gone, author("u3", "cy")]);
+    expect(dmDeletedOther(d, "me")).toBeUndefined();
+  });
+  it("is nobody in my own notes or before the list loads", () => {
+    expect(
+      dmDeletedOther(dm(channel("c"), [author("me", "ada")]), "me"),
+    ).toBeUndefined();
+    expect(dmDeletedOther(undefined, "me")).toBeUndefined();
   });
 });
 
