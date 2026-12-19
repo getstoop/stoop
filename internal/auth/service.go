@@ -65,7 +65,9 @@ type Service struct {
 	requirement EmailRequirement
 	departure   AccountDeparture
 	voice       VoiceEviction
-	renames     RenameAnnouncer
+	// memberUpdates tells chat about a rename or a (de)activation
+	// (member_updates.go).
+	memberUpdates MemberAnnouncer
 	// members is what a bot may see of other accounts (bot_reach.go).
 	members SpaceMembership
 	// bus carries CredentialRevoked to the gateway (revocation.go).

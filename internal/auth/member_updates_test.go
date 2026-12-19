@@ -15,7 +15,7 @@ import (
 
 type renameLog struct{ userIDs []string }
 
-func (r *renameLog) AnnounceRename(_ context.Context, userID string) {
+func (r *renameLog) AnnounceMemberUpdated(_ context.Context, userID string) {
 	r.userIDs = append(r.userIDs, userID)
 }
 
@@ -25,7 +25,7 @@ func TestRenamesAreAnnounced(t *testing.T) {
 	pool := dbtest.New(t)
 	svc := auth.New(pool, auth.Options{Argon2Params: testArgon2})
 	renames := &renameLog{}
-	svc.UseRenameAnnouncer(renames)
+	svc.UseMemberAnnouncer(renames)
 	casey, _ := signIn(t, svc, "casey", "correct horse battery")
 	caseyID := authctx.UserID(casey)
 	bg := context.Background()
@@ -66,5 +66,38 @@ func TestRenamesAreAnnounced(t *testing.T) {
 
 	if want := []string{caseyID, caseyID, bot.ID}; !slices.Equal(renames.userIDs, want) {
 		t.Errorf("announced %v, want %v", renames.userIDs, want)
+	}
+}
+
+// Deactivating and reactivating are announced, from the Accounts page
+// and from a report, so other people's lists follow at once; a refused
+// deactivation is not.
+func TestActivationIsAnnounced(t *testing.T) {
+	pool := dbtest.New(t)
+	svc := auth.New(pool, auth.Options{Argon2Params: testArgon2})
+	announced := &renameLog{}
+	svc.UseMemberAnnouncer(announced)
+	casey, _ := signIn(t, svc, "casey", "correct horse battery")
+	signedIn, _ := signIn(t, svc, "ada", "correct horse battery")
+	adaID := authctx.UserID(signedIn)
+	bg := context.Background()
+
+	if _, err := svc.SetAccountActive(bg, authctx.UserID(casey), false); err == nil {
+		t.Fatal("the owner was deactivated")
+	}
+	if len(announced.userIDs) != 0 {
+		t.Fatalf("a refused deactivation was announced: %v", announced.userIDs)
+	}
+	if _, err := svc.SetAccountActive(bg, adaID, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SetAccountActive(bg, adaID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.EnsureDeactivated(bg, adaID); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{adaID, adaID, adaID}; !slices.Equal(announced.userIDs, want) {
+		t.Errorf("announced %v, want %v", announced.userIDs, want)
 	}
 }
