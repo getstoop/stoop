@@ -8,9 +8,10 @@ import { useTheme } from "../../theme";
 // The EdgeFade's twin where iOS has Liquid Glass: a strip of glass over
 // one end of the list, masked by the same curve the fade uses, so the
 // rows blur by degrees as they near the edge instead of washing out.
-// The glass carries the theme's tint, so the status bar's time and the
-// home indicator stay readable over it. Nothing here is drawn where
-// the glass isn't (ComposerDock chooses).
+// The glass is tinted with the theme's surface, so it reads as the page
+// thickening rather than a pale frost on dark themes, and the status
+// bar's time and the home indicator stay readable over it. Nothing here
+// is drawn where the glass isn't (the caller chooses).
 
 // The masked view's class types predate React 19's, so its props are
 // spelled out here: the mask, and what shows through it.
@@ -45,7 +46,12 @@ export default function EdgeBlur({ edge, height }: { edge: "top" | "bottom"; hei
           </Svg>
         }
       >
-        <GlassView glassEffectStyle="regular" colorScheme={theme.scheme} style={styles.fill} />
+        <GlassView
+          glassEffectStyle="regular"
+          colorScheme={theme.scheme}
+          tintColor={theme.surface}
+          style={styles.fill}
+        />
       </Masked>
     </View>
   );
