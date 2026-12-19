@@ -1,3 +1,4 @@
+import { createOutgoing } from "../e2e/seed.mjs";
 import { ageSessions, expect, say, seed, signIn, test } from "./lib";
 
 // Confirm it's you (STOOP-511): a session too old for account changes
@@ -150,4 +151,56 @@ test("server admin asks to confirm it's you up front", async ({ browser }) => {
     menu.getByRole("menuitem", { name: "Make admin" }),
     "and the role change is open",
   ).not.toHaveAttribute("aria-disabled", "true");
+});
+
+// A space's webhooks the same way: adding one, editing it, turning it on
+// or off and a new secret wait under the banner; testing and deleting
+// don't, and confirming comes back to the same tab.
+test("space webhooks ask to confirm it's you up front", async ({ browser }) => {
+  const { suffix, tokens, space, password } = await seed();
+  const hook = `relay${suffix}`;
+  await createOutgoing(tokens.ada, space.id, hook);
+  await ageSessions();
+  const A = await (await browser.newContext()).newPage();
+  const page = `/s/${space.id}/settings?tab=integrations`;
+  await signIn(A, tokens.ada, page);
+
+  const banner = A.locator(".confirm-banner");
+  await expect(banner, "an old sign-in is asked to confirm").toContainText(
+    "Confirm it's you to add or change webhooks.",
+  );
+  const add = A.getByRole("button", { name: "New outgoing webhook" });
+  await expect(add, "a new webhook waits for it").toBeDisabled();
+  const row = A.locator(`[data-outgoing="${hook}"]`);
+  await expect(
+    row.getByRole("button", { name: "Turn off" }),
+    "so does turning one off",
+  ).toBeDisabled();
+  await expect(
+    row.getByRole("button", { name: "Test" }),
+    "a test doesn't",
+  ).toBeEnabled();
+  await row.locator(`button[aria-label="Actions for ${hook}"]`).click();
+  const menu = A.locator(".dots-menu");
+  for (const name of [/Edit/, /Rotate secret/]) {
+    await expect(
+      menu.getByRole("menuitem", { name }),
+      "editing and a new secret wait",
+    ).toHaveAttribute("aria-disabled", "true");
+  }
+  await expect(
+    menu.getByRole("menuitem", { name: "Delete" }),
+    "deleting doesn't",
+  ).not.toHaveAttribute("aria-disabled", "true");
+  await A.keyboard.press("Escape");
+
+  await banner.getByRole("button", { name: "Confirm it's you" }).click();
+  await expect(A).toHaveURL(/\/confirm\?next=/);
+  await A.locator('input[autocomplete="current-password"]').fill(password);
+  await A.getByRole("button", { name: "Confirm" }).click();
+  await expect(A, "back on the same tab").toHaveURL(
+    new RegExp(`/s/${space.id}/settings\\?tab=integrations$`),
+  );
+  await expect(banner, "with a recent sign-in").toHaveCount(0);
+  await expect(add, "and adding one is open").toBeEnabled();
 });

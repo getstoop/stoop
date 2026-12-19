@@ -87,6 +87,12 @@ export function createBotToken(
   name?: string,
 ): Promise<{ id: string; secret: string }>;
 
+export function createOutgoing(
+  token: string,
+  spaceId: string,
+  name: string,
+): Promise<string>;
+
 export function createPersonalToken(
   token: string,
   permissions: string[],
