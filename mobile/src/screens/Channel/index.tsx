@@ -47,7 +47,7 @@ import { usePushOnce } from "../../hooks/usePushOnce";
 import { useFocusedPlace } from "../../notifications/focus";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
-import AccountDeleted from "./AccountDeleted";
+import AccountClosed from "./AccountClosed";
 import BlockedMessage from "./BlockedMessage";
 import CallPill, { useCallPill } from "./CallPill";
 import ChannelOutcome from "./ChannelOutcome";
@@ -78,7 +78,7 @@ import SystemMenu from "./SystemMenu";
 import SystemRow from "./SystemRow";
 import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
-import { deletedPartner } from "./deletedPartner";
+import { readOnlyPartner } from "./readOnlyPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
@@ -150,7 +150,7 @@ import { useScrollRetry } from "./useScrollRetry";
 // someone who can't post there (core/permissions canPost), a line says
 // so in the composer's place, as on web, and the menu has no Quote in
 // reply or Edit message; so does a one-to-one conversation with someone
-// who has deleted their account (AccountDeleted); a quote or an edit begun goes as that starts.
+// who has deleted their account or been deactivated (AccountClosed); a quote or an edit begun goes as that starts.
 // An unsent draft waits on the device (Composer, useSavedDraft) and is
 // back if posting reopens. A system message (the channel renamed, its
 // topic set) is a row of its own (SystemRow); a long press on one opens
@@ -366,10 +366,11 @@ export default function Channel({
   );
   // Whether the reader may post here: otherwise there is no composer, and
   // nothing to quote or edit into. A one-to-one conversation with someone
-  // whose account is deleted stays to read only (deletedPartner).
+  // whose account is deleted or deactivated stays to read only
+  // (readOnlyPartner).
   // No reacting, voting, answering an event, or changing a poll or an
   // event there either: the server refuses every write but a delete.
-  const gonePartner = header ? deletedPartner(header.dm, header.myUserId) : undefined;
+  const gonePartner = header ? readOnlyPartner(header.dm, header.myUserId) : undefined;
   const posting = !gonePartner && canPost(header?.space, header?.channel);
   const actions = useMessageActions({
     scope: channelId,
@@ -1002,7 +1003,7 @@ export default function Channel({
               onEditDone={actions.endEdit}
             />
           ) : gonePartner ? (
-            <AccountDeleted name={headerPlace(header)} />
+            <AccountClosed name={headerPlace(header)} deleted={gonePartner.deleted} />
           ) : (
             <PostingClosed place={headerPlace(header)} />
           )
@@ -1080,7 +1081,7 @@ export default function Channel({
             onThread={
               // As web's: where the reader may start one, and not on a reply
               // also sent here, which is in a thread already. None where
-              // nobody may post (a deleted partner, deletedPartner).
+              // nobody may post (a deleted or deactivated partner, readOnlyPartner).
               posting && canStartThreads(space, channel) && !menuMessage.threadRootId
                 ? () => {
                     threadAfterMenu.current = menuMessage.id;

@@ -1,7 +1,7 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { Permission } from "@stoop/gen/stoop/access/v1/access_pb";
+import { IdentityKind, Permission } from "@stoop/gen/stoop/access/v1/access_pb";
 import { InstanceRole, PublicProfileSchema, UserSchema } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import { MemberSchema } from "@stoop/gen/stoop/chat/v1/member_pb";
 import { MessageAuthorSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
@@ -16,6 +16,7 @@ import {
   isServerAdmin,
   lastActiveWords,
   NOTHING_YET,
+  offersMessage,
   presenceWords,
   profileFailure,
   staleAfter,
@@ -188,5 +189,19 @@ describe("botView", () => {
     expect(view.notice).toBe("Deploy bot is deactivated. It can't act again; its messages stay.");
     expect(view.by).toBe("Casey");
     expect(view.spaces).toEqual({});
+  });
+});
+
+describe("offersMessage", () => {
+  const profile = (init: MessageInitShape<typeof PublicProfileSchema>) => create(PublicProfileSchema, init);
+
+  it("offers Message to someone still here, and Your notes on your own", () => {
+    expect(offersMessage(profile({ id: "ada" }), false)).toBe(true);
+    expect(offersMessage(profile({ id: "me" }), true)).toBe(true);
+  });
+
+  it("offers nothing to start with a bot or a deactivated account", () => {
+    expect(offersMessage(profile({ id: "bot", kind: IdentityKind.BOT }), false)).toBe(false);
+    expect(offersMessage(profile({ id: "alan", deactivated: true }), false)).toBe(false);
   });
 });

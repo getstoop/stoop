@@ -1379,11 +1379,13 @@ cases are web's alone.
   joining date in each (`ListSpaces`, then one `GetMember` per space).
   The words and rules are web's (`core/tenure`, `core/bioLinks`,
   `core/profile`). The reader's own has Edit profile and Your notes in
-  Message's place, and lists all their spaces; a bot has no Message; a
-  deleted account has no buttons. The rest (`ProfileMenu.tsx`) is Copy
-  mention, Report (a flag, in the muted colour, above Block; on someone
-  else's profile that is not a bot's or a deleted account's,
-  `core/userReports` `canReportUser`; see Reports, below), and Block or
+  Message's place, and lists all their spaces; a bot has no Message, nor
+  does an account an admin deactivated (`profileRules` `offersMessage`,
+  with nothing more said of it); a deleted account has no buttons.
+  The rest (`ProfileMenu.tsx`) is Copy mention, Report (a flag, in the
+  muted colour, above Block; on someone else's profile that is not a
+  bot's or a deleted account's, `core/userReports` `canReportUser`; see
+  Reports, below), and Block or
   Unblock once the server's held block list
   (`src/blocks`, below) says which: neither is drawn before that list
   has loaded, and the profile asks for it only while it never has.
@@ -1584,17 +1586,24 @@ cases are web's alone.
   and an unsent draft waits on the device, back if posting reopens. They
   can still react, copy, and delete their own. Admins have the composer
   as in any channel.
-- A one-to-one conversation with someone who has deleted their account
-  (the other participant's `deleted`, `deletedPartner.ts`) is read-only
-  the same way: a card with a lock in the composer's place says "NAME
-  deleted their account. You can still read this conversation."
-  (`AccountDeleted.tsx`), and the menu has no Quote in reply or Edit
+- A one-to-one conversation with someone who has deleted their account,
+  or whose account an admin deactivated (the other participant's
+  `deleted` or `deactivated`, `readOnlyPartner.ts`), is read-only the
+  same way: a card with a lock in the composer's place says "NAME
+  deleted their account. You can still read this conversation.", or
+  "NAME's account is deactivated. You can still read this
+  conversation." (`AccountClosed.tsx`), and the menu has no Quote in reply or Edit
   message, nor Reply in thread; a thread there has the same card in its
   composer's place. Nor is anything else that writes offered there, which
   the server refuses: no reactions row or picker in the menu, reaction
   chips that only show, no voting on a poll or Close poll, no Going or
   Can't go on an event, no Edit or Cancel event. Copy, delete and the
-  rest stay. A group with a deleted account in it is unchanged.
+  rest stay. A group with a deleted or deactivated account in it is
+  unchanged, though a deactivated person is not offered as a mention
+  there (`api/conversationMembers.ts`). Deactivating or reactivating
+  someone sends `memberUpdated` (with no space to their conversation
+  partners), on which the open conversation loads its header again, so
+  it turns read-only and back live in place.
 - A root with replies has a line under it, as the server summarises the
   thread (`message.thread`; nothing is counted on the phone): the two
   who replied last, "N replies" in the accent, an "N new" badge while

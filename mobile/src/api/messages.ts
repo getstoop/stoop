@@ -1,11 +1,11 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { type ChannelHeader, NO_ROOMS, voiceRooms } from "@stoop/core/channelHeader";
-import { dmMembers } from "@stoop/core/dms";
 import { SEND_STALL_MS } from "@stoop/core/drafts";
 import { linkableChannels, NO_CHANNELS } from "@stoop/core/mentions";
 import type { ListChangesResponse, ListMessagesResponse } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { authClient, chatClient } from "./clients";
+import { conversationMentionMembers } from "./conversationMembers";
 
 // A channel's screen: the channel and its space for the title, how many
 // people can read it, who is reading (for the "New" line and what
@@ -87,7 +87,7 @@ async function loadConversationHeader(origin: string, token: string, channelId: 
     myUserId: user.id,
     channels: NO_CHANNELS,
     rooms: NO_ROOMS,
-    members: dmMembers(dm),
+    members: conversationMentionMembers(dm),
     groups: [],
   };
 }
