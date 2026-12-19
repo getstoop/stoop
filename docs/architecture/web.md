@@ -1495,8 +1495,14 @@ a first reply works that out from the held root. A reply that mentions
 the reader (`@channel` and `@here` too) or replies to one of their
 messages (its `reply_to` author) turns `atYou` on in such a thread, as
 the server's `mention` and `reply` items do (`core/threadUnread.ts`
-`noteOf`); reading or muting the thread clears it. The line then draws
-Activity's chip (`components/NewChip.tsx`). `MessageUpdated` and
+`noteOf`), unless its author is someone the reader blocked; two
+replies noted before the first summary lands keep both notes
+(`withNote`). Reading or muting the thread clears it, and so do the
+reads that take its items without moving the thread's marker:
+`ActivityRead` once its For you alert (a conversation's lines) or
+Threads alert (a space's lines) is off, and a conversation's
+`ChannelRead` for the lines whose newest reply it passed. The line then
+draws Activity's chip (`components/NewChip.tsx`). `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the

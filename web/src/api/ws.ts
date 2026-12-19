@@ -58,6 +58,8 @@ import { BOT_ACCESS_KEY, linkedMessageKey } from "./queries";
 import { invalidateEvents } from "./scheduledEvents";
 import { refetch, refetchMatching, refetchOlderThan } from "./stale";
 import {
+  applyActivityRead,
+  applyConversationRead,
   applyThreadChanged,
   applyThreadMuted,
   applyThreadRead,
@@ -344,7 +346,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // A quiet row (a system message) is in the timeline and nothing
       // more: it marks nothing read or unread and alerts no one.
       if (m.quiet) break;
-      noteMentionInThread(queryClient, m);
+      noteMentionInThread(queryClient, m, fromBlocked(queryClient, m));
       const { userId, activeChannelId } = useConnectionStore.getState();
       // A reply that stays in its thread is not in the channel's timeline
       // and does not make the channel unread. Addressed to us, it is an
@@ -449,6 +451,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // asks an unmounted list to refetch.
       if (payload.value.spaceId === "") {
         refetchIfPreviewBehind(queryClient, payload.value.channelId);
+        // A conversation's marker reads its thread replies' items too.
+        applyConversationRead(read.channelId, read.lastReadMessageId);
       }
       recomputeSpaceUnread(queryClient, payload.value.spaceId);
       refetchActivityAfterRead(queryClient, payload.value.channelId);
@@ -516,6 +520,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // Read here or on another device: the dots now, the cards after,
       // and the alert counts, which are of unread items too.
       setActivityFlags(queryClient, payload.value);
+      applyActivityRead(payload.value);
       refetchActivity(queryClient);
       refetchEveryAlertIfAny(queryClient);
       break;

@@ -90,9 +90,9 @@ ALTER TABLE channels DROP COLUMN swept_seq;            -- 00070, 0.16.0
   `thread_changed` and `message_deleted` each gained a `seq`: the row's
   position after that change. Webhook payloads are unchanged.
 - **Per-viewer fields stay an overlay.** A thread's `unread_count`,
-  `at_you`, `muted` and `participating` are not row facts; the server adds them per
-  request (`addThreadViewerStates`) and the client applies its own read
-  and mute events on top.
+  `at_you`, `muted` and `participating` are not row facts; the server
+  adds them per request (`addThreadViewerStates`) and the client applies
+  its own read and mute events on top.
 
 Gaps in the sequence are fine (a rolled-back transaction, a hard delete
 during a rollback to an older binary). The client rule needs monotonic,

@@ -8,7 +8,11 @@ export { caughtUp, nextSince, reconnected, refreshed } from "./catchUp";
 export { channelOfEvent, withEvent } from "./events";
 export { withFloor } from "./floor";
 export { channelItems, forgetItems, threadItems } from "./items";
-export { type ThreadOverlay, withThreadOverlay } from "./overlay";
+export {
+  type ThreadOverlay,
+  withThreadOverlay,
+  withThreadsOverlay,
+} from "./overlay";
 export { hasPage, jumped, opened, type PageAnswer, paged } from "./pages";
 export { withPatch } from "./patch";
 export {

@@ -15,15 +15,30 @@ import type { ThreadOverlay } from "./channelLog";
 export type ReplyNote = { named: boolean; atMe: boolean };
 
 // The note for a reply, or undefined when it means nothing to the reader.
+// A reply from someone the reader blocked is never at them: the server
+// writes them no item for it.
 export function noteOf(
   message: Message,
   me: string | undefined,
+  fromBlocked = false,
 ): ReplyNote | undefined {
   if (!message.threadRootId || !me || message.author?.id === me) return;
   const named = namesMe(message, me);
   const atMe =
-    message.mentionUserIds.includes(me) || message.replyTo?.author?.id === me;
+    !fromBlocked &&
+    (message.mentionUserIds.includes(me) || message.replyTo?.author?.id === me);
   return named || atMe ? { named, atMe } : undefined;
+}
+
+// A note on top of one still waiting for its ThreadChanged: two replies
+// can land before the first one's summary does.
+export function withNote(
+  pending: ReplyNote | undefined,
+  note: ReplyNote,
+): ReplyNote {
+  return pending
+    ? { named: pending.named || note.named, atMe: pending.atMe || note.atMe }
+    : note;
 }
 
 // Whether a reply names the reader (@channel and @here don't).

@@ -1293,6 +1293,44 @@ describe("a thread over the channel", () => {
     });
   });
 
+  it("keeps both notes when two replies land before the first summary", () => {
+    const outside = run([
+      opened(0, {
+        rows: rows(0, 10).map((row) =>
+          row.id === root
+            ? { ...row, thread: create(ThreadSummarySchema, { replyCount: 2 }) }
+            : row,
+        ),
+      }),
+    ]);
+    const created = (id: string, seq: bigint, here: boolean) => ({
+      type: "event" as const,
+      event: event({
+        case: "messageCreated",
+        value: message(id, {
+          threadRootId: root,
+          inChannel: false,
+          seq,
+          mentionUserIds: ["me"],
+          mentionsHere: here,
+        }),
+      }),
+    });
+    const both = run(
+      [
+        created("r9", 11n, false),
+        created("r10", 12n, true),
+        { type: "event", event: changed(3, "them", 13) },
+      ],
+      outside,
+    );
+    expect(both.log.rows.get(root)?.thread).toMatchObject({
+      participating: true,
+      unreadCount: 1,
+      atYou: true,
+    });
+  });
+
   it("counts nothing while muted, here or on another device, and stays muted through a reply of the reader's", () => {
     const muted = screenReducer(ready, {
       type: "threadMuted",

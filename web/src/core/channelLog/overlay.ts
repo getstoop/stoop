@@ -1,4 +1,7 @@
-import type { ThreadSummary } from "../../gen/stoop/chat/v1/message_pb";
+import type {
+  Message,
+  ThreadSummary,
+} from "../../gen/stoop/chat/v1/message_pb";
 import type { ChannelLog } from "./types";
 
 // The reader's own half of a root's thread summary: not a row fact, so it
@@ -28,4 +31,18 @@ export function withThreadOverlay(
   const rows = new Map(log.rows);
   rows.set(rootId, { ...held, thread });
   return { ...log, rows };
+}
+
+// The patch on every held root that pick chooses: a read of many threads
+// at once. The same log when none changes.
+export function withThreadsOverlay(
+  log: ChannelLog,
+  pick: (root: Message) => boolean,
+  patch: ThreadOverlay,
+): ChannelLog {
+  let next = log;
+  for (const row of log.rows.values()) {
+    if (row.thread && pick(row)) next = withThreadOverlay(next, row.id, patch);
+  }
+  return next;
 }

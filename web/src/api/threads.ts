@@ -1,3 +1,4 @@
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   mutedOverlay,
@@ -5,16 +6,18 @@ import {
   type ReplyNote,
   readOverlay,
   viewerHalfAfter,
+  withNote,
 } from "../core/threadUnread";
 import type { GetMeResponse } from "../gen/stoop/auth/v1/auth_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type {
+  ActivityRead,
   ServerEvent,
   ThreadChanged,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useSidePanelStore } from "../stores/sidePanel";
 import { refetchActivity } from "./activity";
-import { applyEvent, patchThread, readRow } from "./channelLog";
+import { applyEvent, patchThread, patchThreads, readRow } from "./channelLog";
 import { chatClient } from "./clients";
 
 // A thread's summary as this person sees it: the shared half comes from
@@ -30,10 +33,12 @@ const noted = new Map<string, ReplyNote>();
 export function noteMentionInThread(
   queryClient: QueryClient,
   message: Message,
+  fromBlocked = false,
 ) {
   const me = queryClient.getQueryData<GetMeResponse>(["me"])?.user?.id;
-  const note = noteOf(message, me);
-  if (note) noted.set(message.threadRootId, note);
+  const note = noteOf(message, me, fromBlocked);
+  const rootId = message.threadRootId;
+  if (note) noted.set(rootId, withNote(noted.get(rootId), note));
 }
 
 // A new summary from ThreadChanged: the log takes the shared half at the
@@ -76,6 +81,39 @@ export function applyThreadMuted(
 
 export function applyThreadRead(channelId: string, rootId: string) {
   patchThread(channelId, rootId, readOverlay);
+}
+
+// Activity read, here or on another device. Its badges say what is still
+// unread: no For you alert means no conversation has an unread item, a
+// thread's in one included, and no Threads alert means no thread in a
+// space has a mention or reply left. Those lines are no longer at the
+// reader; the counts stay, as the thread markers did not move. A line it
+// cannot settle waits for the next page.
+export function applyActivityRead(read: ActivityRead) {
+  patchThreads(
+    (root) =>
+      !!root.thread?.atYou &&
+      (root.spaceId === "" ? !read.forYouAlert : !read.threadsAlert),
+    { atYou: false },
+  );
+}
+
+// A conversation read to marker reads every item at or before it, thread
+// replies included (MarkChannelActivityRead): a line in it whose newest
+// reply is no later than the marker is no longer at the reader. Nothing
+// when the marker's row is not held.
+export function applyConversationRead(channelId: string, markerId: string) {
+  const marker = readRow(channelId, markerId);
+  if (!marker?.createdAt) return;
+  const readTo = timestampMs(marker.createdAt);
+  patchThreads(
+    (root) =>
+      !!root.thread?.atYou &&
+      !!root.thread.lastReplyAt &&
+      timestampMs(root.thread.lastReplyAt) <= readTo,
+    { atYou: false },
+    channelId,
+  );
 }
 
 export async function setThreadMuted(

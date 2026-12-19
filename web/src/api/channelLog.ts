@@ -19,6 +19,7 @@ import {
   withOwnDelete,
   withPatch,
   withThreadOverlay,
+  withThreadsOverlay,
 } from "../core/channelLog";
 import type {
   ListMessagesRequest,
@@ -321,6 +322,21 @@ export function patchThread(
   patch: ThreadOverlay,
 ) {
   updateLog(channelId, (log) => withThreadOverlay(log, rootId, patch));
+}
+
+// The same for every held root pick chooses, in the one channel or in
+// every held log: a read of many threads at once.
+export function patchThreads(
+  pick: (root: Message) => boolean,
+  patch: ThreadOverlay,
+  channelId?: string,
+) {
+  const channelIds = channelId
+    ? [channelId]
+    : Object.keys(useChannelLogStore.getState().logs);
+  for (const id of channelIds) {
+    updateLog(id, (log) => withThreadsOverlay(log, pick, patch));
+  }
 }
 
 // The socket is back: every log owes a catch-up from where it stands, and

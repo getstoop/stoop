@@ -38,6 +38,7 @@ import {
   type ReplyNote,
   readOverlay,
   viewerHalfAfter,
+  withNote,
 } from "./threadUnread";
 
 // A channel screen's state over its log: the log itself (channelLog owns
@@ -369,10 +370,11 @@ export function screenReducer(
         payload.value.channelId === state.log.channelId
           ? noteOf(payload.value, header?.myUserId)
           : undefined;
-      const noted =
-        note && payload.case === "messageCreated"
-          ? { ...state.noted, [payload.value.threadRootId]: note }
-          : state.noted;
+      const rootId =
+        payload.case === "messageCreated" ? payload.value.threadRootId : "";
+      const noted = note
+        ? { ...state.noted, [rootId]: withNote(state.noted[rootId], note) }
+        : state.noted;
       if (log === state.log && next === header && noted === state.noted)
         return state;
       return { ...state, log, header: next, noted };

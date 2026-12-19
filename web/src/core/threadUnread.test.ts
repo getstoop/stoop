@@ -10,6 +10,7 @@ import {
   noteOf,
   readOverlay,
   viewerHalfAfter,
+  withNote,
 } from "./threadUnread";
 
 const root = (init: MessageInitShape<typeof MessageSchema> = {}) => {
@@ -198,6 +199,29 @@ describe("noteOf", () => {
     ).toBeUndefined();
     const named = { ...reply, mentionUserIds: ["me"] };
     expect(noteOf(create(MessageSchema, named), undefined)).toBeUndefined();
+  });
+});
+
+describe("withNote", () => {
+  it("keeps what either reply meant", () => {
+    const atMe = { named: false, atMe: true };
+    const named = { named: true, atMe: false };
+    expect(withNote(undefined, atMe)).toEqual(atMe);
+    expect(withNote(atMe, named)).toEqual({ named: true, atMe: true });
+  });
+});
+
+describe("noteOf, blocked", () => {
+  it("names me for a blocked author's reply but is not at me", () => {
+    const named = {
+      threadRootId: "root",
+      author: { id: "dee" },
+      mentionUserIds: ["me"],
+    };
+    expect(noteOf(create(MessageSchema, named), "me", true)).toEqual({
+      named: true,
+      atMe: false,
+    });
   });
 });
 

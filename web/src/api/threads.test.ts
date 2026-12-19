@@ -1,4 +1,5 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -7,7 +8,10 @@ import {
   type ThreadSummary,
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
-import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
+import {
+  ActivityReadSchema,
+  ServerEventSchema,
+} from "../gen/stoop/realtime/v1/realtime_pb";
 import { openChannel } from "./channelLog";
 import {
   CHANNEL,
@@ -17,6 +21,8 @@ import {
   server,
 } from "./channelLogTestServer";
 import {
+  applyActivityRead,
+  applyConversationRead,
   applyThreadChanged,
   applyThreadMuted,
   applyThreadRead,
@@ -191,5 +197,97 @@ describe("mute and read", () => {
     expect(read()?.unreadCount).toBe(0);
     applyThreadMuted(queryClient, CHANNEL, ROOT, true);
     expect(read()?.muted).toBe(true);
+  });
+});
+
+describe("at you, live", () => {
+  const mention = (from: string) =>
+    ({
+      threadRootId: ROOT,
+      author: { id: from },
+      mentionUserIds: [ME],
+      mentionsEntireChannel: false,
+      mentionsHere: false,
+    }) as unknown as Message;
+  const inThread = { participating: true, unreadCount: 1 };
+
+  it("turns on with a reply naming me, and a thread read clears it", async () => {
+    const { queryClient, read, change } = await setup({
+      thread: summary(inThread),
+    });
+    noteMentionInThread(queryClient, mention("bea"));
+    change({ replyCount: 2 });
+    expect(read()).toMatchObject({ unreadCount: 2, atYou: true });
+    applyThreadRead(CHANNEL, ROOT);
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
+  });
+
+  it("keeps a naming noted before an @here's note lands", async () => {
+    const { queryClient, read, change } = await setup({ thread: summary() });
+    noteMentionInThread(queryClient, mention("bea"));
+    noteMentionInThread(queryClient, {
+      ...mention("cy"),
+      mentionsHere: true,
+    } as unknown as Message);
+    change({ replyCount: 2 });
+    expect(read()).toMatchObject({ participating: true, atYou: true });
+  });
+
+  it("stays off for a blocked author's mention", async () => {
+    const { queryClient, read, change } = await setup({
+      thread: summary(inThread),
+    });
+    noteMentionInThread(queryClient, mention("bea"), true);
+    change({ replyCount: 2 });
+    expect(read()).toMatchObject({ unreadCount: 2, atYou: false });
+  });
+
+  it("clears when Activity says nothing in a space's threads is at me", async () => {
+    const { read } = await setup({
+      spaceId: "porch",
+      thread: summary({ ...inThread, atYou: true }),
+    });
+    const activityRead = (alerts: {
+      forYouAlert: boolean;
+      threadsAlert: boolean;
+    }) => applyActivityRead(create(ActivityReadSchema, alerts));
+    activityRead({ forYouAlert: false, threadsAlert: true });
+    expect(read()?.atYou).toBe(true);
+    activityRead({ forYouAlert: true, threadsAlert: false });
+    expect(read()).toMatchObject({ unreadCount: 1, atYou: false });
+  });
+
+  it("clears in a conversation on For you's alert, not the Threads one", async () => {
+    const { read } = await setup({
+      spaceId: "",
+      thread: summary({ ...inThread, atYou: true }),
+    });
+    applyActivityRead(
+      create(ActivityReadSchema, { forYouAlert: true, threadsAlert: false }),
+    );
+    expect(read()?.atYou).toBe(true);
+    applyActivityRead(
+      create(ActivityReadSchema, { forYouAlert: false, threadsAlert: true }),
+    );
+    expect(read()?.atYou).toBe(false);
+  });
+
+  it("clears when a conversation is read past its newest reply", async () => {
+    const at = (lastReplyMs: number) =>
+      setup({
+        spaceId: "",
+        createdAt: timestampFromMs(2000),
+        thread: summary({
+          ...inThread,
+          atYou: true,
+          lastReplyAt: timestampFromMs(lastReplyMs),
+        }),
+      });
+    const later = await at(3000);
+    applyConversationRead(CHANNEL, ROOT);
+    expect(later.read()?.atYou).toBe(true);
+    const before = await at(1000);
+    applyConversationRead(CHANNEL, ROOT);
+    expect(before.read()).toMatchObject({ unreadCount: 1, atYou: false });
   });
 });
