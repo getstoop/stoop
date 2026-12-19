@@ -67,10 +67,10 @@ export function DeleteAccountForm({
     <>
       <p className="hint">
         Your messages stay where they were, under your username with a
-        "(deleted)" mark. Your profile, avatar, bio and pronouns go, every
-        device is logged out, and your tokens stop working. Spaces you own pass
-        to their longest-serving admin. Your username stays held unless an admin
-        frees it.{" "}
+        "(deleted)" mark. Your profile, avatar, bio, pronouns and notes to self
+        go, every device is logged out, and your tokens stop working. Spaces you
+        own pass to their longest-serving admin. Your username stays held unless
+        an admin frees it.{" "}
         <span className="warning">
           This can't be undone, not even by an admin.
         </span>
