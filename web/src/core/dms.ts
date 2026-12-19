@@ -60,8 +60,13 @@ export function dmMatches(
 
 // Everyone in a conversation as the members a mention typed in it may
 // name: a conversation has no space, so its people are its participants.
-export function dmMembers(dm: DirectMessage): Member[] {
-  return dm.participants.map((p) =>
+// `addressable` leaves out a deactivated account, as a space's member
+// list does: someone to read old messages by, not to mention now.
+export function dmMembers(dm: DirectMessage, addressable = false): Member[] {
+  const people = addressable
+    ? dm.participants.filter((p) => !p.deactivated)
+    : dm.participants;
+  return people.map((p) =>
     create(MemberSchema, {
       userId: p.id,
       username: p.username,
@@ -72,16 +77,31 @@ export function dmMembers(dm: DirectMessage): Member[] {
   );
 }
 
-// The other person in a 1:1 DM when they deleted their account: the
-// conversation stays readable but takes no more messages. Undefined for a
-// group, my own notes, or someone still here.
-export function dmDeletedOther(
+// The other person in a 1:1 DM when they deleted their account or an
+// admin deactivated it: the conversation stays readable but takes no more
+// messages. Undefined for a group, my own notes, or someone still here.
+export function dmClosedOther(
   dm: DirectMessage | undefined,
   meId: string | undefined,
 ): MessageAuthor | undefined {
   if (!dm || dmIsGroup(dm) || dmIsNotes(dm)) return undefined;
   const other = dmOther(dm, meId);
-  return other?.deleted ? other : undefined;
+  return other?.deleted || other?.deactivated ? other : undefined;
+}
+
+// What a closed 1:1 (dmClosedOther) says where its composer would be:
+// why, the part drawn bold, then what is left to do.
+export function dmClosedNotice(other: MessageAuthor): {
+  why: string;
+  rest: string;
+} {
+  const name = personName(other);
+  return {
+    why: other.deleted
+      ? `${name} deleted their account.`
+      : `${name}'s account is deactivated.`,
+    rest: "You can still read this conversation.",
+  };
 }
 
 export function personName(p: MessageAuthor | undefined): string {

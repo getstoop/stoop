@@ -253,6 +253,59 @@ describe("member_updated", () => {
       false,
     );
   });
+
+  // Deactivating or reactivating someone takes them off or puts them back
+  // on every list of the space's people, and changes its counts.
+  it("refetches the space's lists and counts of people", () => {
+    const queryClient = new QueryClient();
+    const keys = [
+      ["members", "s1"],
+      ["channel-people", "c1"],
+      ["groups", "s1"],
+      ["all-channels", "s1"],
+      ["spaces", "admin"],
+      ["user-profile", "ada"],
+    ];
+    for (const key of keys) queryClient.setQueryData(key, []);
+    queryClient.setQueryData(["groups", "s2"], []);
+    queryClient.setQueryData(["spaces"], []);
+    receive(queryClient, {
+      case: "memberUpdated",
+      value: { spaceId: "s1", userId: "ada" },
+    });
+    for (const key of keys) {
+      expect(queryClient.getQueryState(key)?.isInvalidated, String(key)).toBe(
+        true,
+      );
+    }
+    expect(queryClient.getQueryState(["groups", "s2"])?.isInvalidated).toBe(
+      false,
+    );
+    expect(queryClient.getQueryState(["spaces"])?.isInvalidated).toBe(false);
+  });
+
+  // As a conversation partner who shares no space: no space's lists.
+  it("without a space refetches only the person and conversations", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["dms"], []);
+    queryClient.setQueryData(["user-profile", "ada"], null);
+    queryClient.setQueryData(["channel-people", "c1"], []);
+    queryClient.setQueryData(["groups", "s1"], []);
+    receive(queryClient, {
+      case: "memberUpdated",
+      value: { spaceId: "", userId: "ada" },
+    });
+    expect(queryClient.getQueryState(["dms"])?.isInvalidated).toBe(true);
+    expect(
+      queryClient.getQueryState(["user-profile", "ada"])?.isInvalidated,
+    ).toBe(true);
+    expect(
+      queryClient.getQueryState(["channel-people", "c1"])?.isInvalidated,
+    ).toBe(false);
+    expect(queryClient.getQueryState(["groups", "s1"])?.isInvalidated).toBe(
+      false,
+    );
+  });
 });
 
 describe("member_removed", () => {

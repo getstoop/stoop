@@ -37,7 +37,7 @@ import {
   readRow,
   reconnected,
 } from "./channelLog";
-import { channelPeopleKey } from "./channelPeople";
+import { allChannelsKey, channelPeopleKey } from "./channelPeople";
 import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
 import { CUSTOM_EMOJI_KEY } from "./customEmoji";
@@ -735,23 +735,45 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       break;
     case "memberUpdated":
-      // Profile change (avatar): refetch them wherever they're shown. The
-      // rows beside their messages read the members list (core/author.ts),
-      // so the messages themselves are not fetched again. An avatar is
-      // set by a job after the upload returns, so our own and a bot's go
-      // too.
-      queryClient.invalidateQueries({
-        queryKey: ["member", payload.value.spaceId, payload.value.userId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["members", payload.value.spaceId],
-      });
+      // A new avatar or name, or an admin deactivating or reactivating
+      // the account: refetch them wherever they're shown. Message rows
+      // read their author, and a mention its handle, from the members
+      // list, or for someone not on it (deactivated, left, deleted) from
+      // their profile (core/author.ts, api/authors.ts), so the messages
+      // themselves are not fetched again. An avatar is set by a job after
+      // the upload returns, so our own and a bot's go too.
+      if (payload.value.spaceId) {
+        queryClient.invalidateQueries({
+          queryKey: ["member", payload.value.spaceId, payload.value.userId],
+        });
+        queryClient.invalidateQueries({
+          queryKey: ["members", payload.value.spaceId],
+        });
+        // A deactivated account leaves the space's lists and counts of
+        // people, and a reactivated one comes back, with no event of
+        // their own: private channels' people, groups, and the counts
+        // Space settings and Server admin show.
+        queryClient.invalidateQueries({ queryKey: ["channel-people"] });
+        queryClient.invalidateQueries({
+          queryKey: groupsKey(payload.value.spaceId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: allChannelsKey(payload.value.spaceId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: ["spaces", "admin"],
+          exact: true,
+        });
+      }
+      // Without a space it reached us as their conversation partner (or
+      // on our own devices), and only what is not a space's changes here.
       queryClient.invalidateQueries({
         queryKey: ["user-profile", payload.value.userId],
       });
       queryClient.invalidateQueries({ queryKey: ["bots"] });
       // A conversation's rows read their author from its participants, as
-      // its header and its row in the list do.
+      // its header and its row in the list do; a one-to-one with a
+      // deactivated account turns read-only (ChannelView).
       queryClient.invalidateQueries({ queryKey: ["dms"] });
       if (payload.value.userId === useConnectionStore.getState().userId) {
         queryClient.invalidateQueries({ queryKey: ["me"] });

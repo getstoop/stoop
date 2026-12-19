@@ -44,10 +44,12 @@ export function useChannelRecord(
 
 // The people who can be mentioned, shown typing, or looked up by name in a
 // conversation: the space's members, or a DM's participants dressed as
-// members (no role, no join date).
+// members (no role, no join date). `addressable` is for a composer: a
+// deactivated participant is left out, as the space's list leaves them.
 export function usePeople(
   spaceId: string,
   channelId: string,
+  addressable = false,
 ): Member[] | undefined {
   const members = useMembers(spaceId);
   const dms = useDirectMessages(spaceId === "");
@@ -55,7 +57,10 @@ export function usePeople(
     ? undefined
     : dms.data?.find((d) => d.channel?.id === channelId);
   // The same array until the conversation's record changes.
-  const participants = useMemo(() => dm && dmMembers(dm), [dm]);
+  const participants = useMemo(
+    () => dm && dmMembers(dm, addressable),
+    [dm, addressable],
+  );
   return spaceId ? members.data : participants;
 }
 
