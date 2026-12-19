@@ -113,7 +113,13 @@ import a screen; the screens themselves live in `src/screens`, so
   one exception: it dispatches a plain stack `REPLACE` at the screen
   under its sheet, so the sheet closes onto the new server
   (`src/screens/ServerSwitcher/index.tsx`); a tapped notification for
-  another server swaps the same way (Notifications, below).
+  another server swaps the same way (Notifications, below). A sign-in
+  with a way back (`?back=`, from Delete account's Sign in again) is the
+  other: it replaces to that path with `withAnchor: true`, so the tabs
+  sit under it, and only to one under the server just signed in to
+  (`/s/<id>/…`, `src/screens/SignIn/landing.ts`). Sign in again opens
+  the sign-in over that same server's screens, so there is no other
+  server's `/s/<id>` under it for expo-router to stay inside.
 - Typed routes are off for now: Expo generates their types only while
   Metro runs, and `make mobile-typecheck` runs without it.
 - A server shows nothing of itself until its account has accepted the
