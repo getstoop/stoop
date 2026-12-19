@@ -1126,7 +1126,7 @@ either: no mention row and no item of any kind, whether @channel, a
 group, its own name, a reply, a thread, a conversation, a reminder, an
 event's line or a report. Nobody reads those while the account is off,
 so they would only pile up. The check is one place, `recipientCheck`
-(`internal/chat/activity_recipients.go`): the send resolves the authors
+(`internal/chat/deactivated_recipients.go`): the send resolves the authors
 and everyone it may tell in one directory call it makes anyway, and
 `writeActivity` and each `InsertMessageMentions` drop whoever that
 found deactivated, asking the directory again only for someone a write

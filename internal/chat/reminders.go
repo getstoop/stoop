@@ -329,7 +329,7 @@ func (s *Service) deliverReminder(ctx context.Context, due dbgen.ListDueReminder
 		text = checked
 	}
 	// One directory call for the people it may tell; a deactivated
-	// account among them is told nothing (activity_recipients.go).
+	// account among them is told nothing (deactivated_recipients.go).
 	known := mentions.userIDs
 	if isDM(channel) {
 		known = append(append([]string{}, known...), readers...)

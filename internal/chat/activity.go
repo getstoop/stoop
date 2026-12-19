@@ -122,11 +122,12 @@ func notTold(ids []string, told map[string]bool) []string {
 // author, anyone who can no longer read the channel (a quoted message's
 // author who left), anyone who muted the channel, its space or the
 // message's thread: a muted place is not in Activity at all, and its
-// items, never read, would never be swept. Last, a deactivated account,
-// through check (activity_recipients.go), for the same reason. All three are asked here,
+// items, never read, would never be swept. Those three are asked here,
 // next to the write and under the channel row, rather than before the
 // lock, where the wait for it would let a block, a leave or a mute land
-// unseen. Its query count does not grow with the recipients.
+// unseen. Its query count does not grow with the recipients. Last, check
+// leaves out deactivated accounts, for the same reason as a mute
+// (deactivated_recipients.go).
 func writeActivity(ctx context.Context, qtx *dbgen.Queries, check *recipientCheck, kind string, msg messageRow, channel dbgen.Channel, recipients []string) ([]dbgen.ActivityItem, error) {
 	recipients, err := withoutBlockers(ctx, qtx, msg.AuthorID, recipients)
 	if err != nil || len(recipients) == 0 {
