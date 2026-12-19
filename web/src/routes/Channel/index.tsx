@@ -13,13 +13,20 @@ import { PinnedMessages } from "../../components/PinnedMessages";
 import { SearchLauncher } from "../../components/SearchLauncher";
 import { VoiceStage } from "../../components/VoiceStage";
 import { useStageFullscreen } from "../../components/VoiceStage/useStageFullscreen";
-import { dmIsGroup, dmIsNotes, dmTitle } from "../../core/dms";
+import {
+  dmDeletedOther,
+  dmIsGroup,
+  dmIsNotes,
+  dmTitle,
+  personName,
+} from "../../core/dms";
 import { canPost, canStartThreads } from "../../core/permissions";
 import { ChannelKind } from "../../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useMarkChannelRead } from "../../hooks/useMarkChannelRead";
 import { tabFromSearch, tabSearch } from "../Activity/cards";
 import { DMTitle } from "../DirectMessages/DMTitle";
+import { AccountDeletedClosed } from "./AccountDeletedClosed";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { PostingClosed } from "./PostingClosed";
@@ -58,6 +65,8 @@ export function ChannelView() {
   // Named by a title, not one person's handle: a group, and the reader's
   // own notes ("Message Ada (you)", not "Message @Ada (you)").
   const isGroup = !!dm && (dmIsGroup(dm) || isNotes);
+  // A 1:1 with someone who deleted their account: read-only, no threads.
+  const deletedOther = dmDeletedOther(dm, me?.id);
   // Where the timeline lands: a linked message, and the "New messages"
   // line from the read marker as it was on opening.
   const landing = useLanding(channelId, channel);
@@ -180,9 +189,11 @@ export function ChannelView() {
             editingId={editingId}
             onEdit={setEditingId}
             onReply={setReplyTo}
-            threadsAllowed={canStartThreads(space, channel)}
+            threadsAllowed={!deletedOther && canStartThreads(space, channel)}
           />
-          {canPost(space, channel) ? (
+          {deletedOther ? (
+            <AccountDeletedClosed name={personName(deletedOther)} />
+          ) : canPost(space, channel) ? (
             <Composer
               channelId={channelId}
               channelName={title}

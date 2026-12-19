@@ -1,4 +1,4 @@
-import { expect, say, seed, signIn, test } from "./lib";
+import { acceptDialog, expect, reload, say, seed, signIn, test } from "./lib";
 
 // Deleting your own account (STOOP-222): what the page says, and what
 // everyone else sees afterwards. The rules themselves are
@@ -16,6 +16,14 @@ test("deleting your own account", async ({ browser }) => {
   await expect(
     A.locator(".message-content", { hasText: "remember me" }),
   ).toBeVisible();
+
+  // A conversation between them, to see it close afterwards.
+  const C = await (await browser.newContext()).newPage();
+  await signIn(C, tokens.ada);
+  await C.locator(".member-row", { hasText: bName }).click();
+  await C.locator(".user-card .message-button").click();
+  await expect(C).toHaveURL(/\/dm\//);
+  await say(C, "still there?");
 
   // The card says what stays and what goes before asking for anything.
   await B.goto("/profile?tab=security");
@@ -43,4 +51,37 @@ test("deleting your own account", async ({ browser }) => {
     A.locator(".member-row", { hasText: bName }),
     "and they are no longer a member",
   ).toHaveCount(0);
+
+  // Their one-to-one conversation stays readable but takes no more
+  // messages, and says why.
+  await reload(C);
+  await expect(
+    C.locator(".posting-closed"),
+    "the composer gives way to a closed bar",
+  ).toHaveText(
+    `${bName} deleted their account. You can still read this conversation.`,
+  );
+  await expect(C.locator(".composer")).toHaveCount(0);
+  await expect(
+    C.locator(".message-content", { hasText: "still there?" }),
+  ).toBeVisible();
+
+  // A server admin can free the username: the one thing the row offers.
+  await C.goto("/admin?tab=accounts");
+  const userRow = C.locator(".dt-row", { hasText: `@${bName}` });
+  await userRow.locator(`button[aria-label="Actions for @${bName}"]`).click();
+  await expect(
+    C.locator(".dots-menu button"),
+    "a deleted account offers Change username alone",
+  ).toHaveText(["Change username"]);
+  await C.locator(".dots-menu button", { hasText: "Change username" }).click();
+  const nameField = C.locator(".modal[data-dialog] input");
+  await expect(nameField).toHaveValue(/^deleted_[0-9a-f]{6}$/);
+  const freedAs = await nameField.inputValue();
+  await acceptDialog(C);
+  await expect(
+    C.locator(".dt-row", { hasText: `@${freedAs}` }),
+    "the account now goes by the offered name",
+  ).toHaveCount(1);
+  await expect(userRow, "and the old name is free").toHaveCount(0);
 });
