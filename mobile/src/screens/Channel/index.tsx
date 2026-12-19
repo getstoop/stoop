@@ -1077,8 +1077,9 @@ export default function Channel({
             onCopyFailed={actions.linkNotCopied}
             onThread={
               // As web's: where the reader may start one, and not on a reply
-              // also sent here, which is in a thread already.
-              canStartThreads(space, channel) && !menuMessage.threadRootId
+              // also sent here, which is in a thread already. None where
+              // nobody may post (a deleted partner, deletedPartner).
+              posting && canStartThreads(space, channel) && !menuMessage.threadRootId
                 ? () => {
                     threadAfterMenu.current = menuMessage.id;
                   }

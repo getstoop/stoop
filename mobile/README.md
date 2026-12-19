@@ -1496,7 +1496,10 @@ cases are web's alone.
   `botsGoing`), and the button waits until that list is in or has
   failed. "Delete my account…" asks again in a system alert ("Delete
   your account on NAME?", Keep my account or Delete, `confirmDelete.ts`)
-  and calls `DeleteAccount` (`api/deleteAccount.ts`). A sign-in too old
+  and calls `DeleteAccount` (`api/deleteAccount.ts`); while it is out the
+  screen can't be left (no back button or swipe, Android's back
+  ignored), and a delete the server took removes the server even if the
+  screen has gone. A sign-in too old
   for it (the server's `stoop-confirm` refusal, as at the email step)
   puts Sign in again in the button's place, and so does one that has
   ended; any other refusal (the server's owner, its last admin) is said
@@ -1558,8 +1561,8 @@ cases are web's alone.
   the same way: a card with a lock in the composer's place says "NAME
   deleted their account. You can still read this conversation."
   (`AccountDeleted.tsx`), and the menu has no Quote in reply or Edit
-  message. A group with a deleted account in it is unchanged, and so is
-  a thread's composer.
+  message, nor Reply in thread; a thread there has the same card in its
+  composer's place. A group with a deleted account in it is unchanged.
 - A root with replies has a line under it, as the server summarises the
   thread (`message.thread`; nothing is counted on the phone): the two
   who replied last, "N replies" in the accent, an "N new" badge while

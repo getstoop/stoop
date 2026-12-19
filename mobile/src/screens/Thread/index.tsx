@@ -23,6 +23,7 @@ import { usePushOnce } from "../../hooks/usePushOnce";
 import { useFocusedPlace } from "../../notifications/focus";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
+import AccountDeleted from "../Channel/AccountDeleted";
 import BlockedMessage from "../Channel/BlockedMessage";
 import CallPill, { useCallPill } from "../Channel/CallPill";
 import { olderFits } from "../Channel/channelEngine";
@@ -35,6 +36,7 @@ import MessageMenu from "../Channel/MessageMenu";
 import MessageRow from "../Channel/MessageRow";
 import ScreenHeader, { useHeaderClearance, useHeaderReach } from "../Channel/ScreenHeader";
 import SystemRow from "../Channel/SystemRow";
+import { deletedPartner } from "../Channel/deletedPartner";
 import { threadMute } from "../Channel/headerActions";
 import { useChannelLinks } from "../Channel/useChannelLinks";
 import Unavailable from "../Channel/Unavailable";
@@ -65,7 +67,9 @@ import { threadReadDue } from "./threadReadDue";
 // ringed for a moment (useFlash), when it is among the replies loaded.
 // The composer replies in the thread, and to the channel as well when
 // asked (Composer `inThread`); a deleted root or an announcement channel
-// takes no replies, and a line says so in its place, as on web (with no
+// takes no replies, and a line says so in its place, as on web (a
+// one-to-one conversation with a deleted account the channel's card,
+// AccountDeleted; with no
 // Quote in reply or Edit message in its menu, and a quote or an edit
 // begun dropped as it closes; web edits inline there, this screen not yet). A long
 // press on the root or a reply opens the channel's menu, with no Reply
@@ -222,6 +226,10 @@ export default function Thread({
   // Why the thread takes no replies, if it doesn't: then there is no
   // composer, and nothing to quote or edit into.
   const closed = header ? threadRepliesClosed(header.channel, root) : null;
+  // A one-to-one conversation with someone whose account is deleted takes
+  // no replies either: the channel's card stands in (AccountDeleted).
+  const gonePartner = header ? deletedPartner(header.dm, header.myUserId) : undefined;
+  const replying = !closed && !gonePartner;
   const actions = useMessageActions({
     scope: rootId,
     shown,
@@ -230,7 +238,7 @@ export default function Thread({
     opened,
     engine,
     focused,
-    composing: !closed,
+    composing: replying,
     list,
     items: rows,
   });
@@ -465,7 +473,9 @@ export default function Thread({
           </MessageContexts>
         )}
         composer={
-          closed ? (
+          header && gonePartner ? (
+            <AccountDeleted name={headerPlace(header)} />
+          ) : closed ? (
             <Text style={styles.closed}>{closed}</Text>
           ) : (
             <Composer
@@ -507,8 +517,8 @@ export default function Thread({
             link={threadMessageLink(server.origin, spaceId, menuMessage)}
             onReact={(emoji) => actions.reactTo(menuMessage, emoji)}
             onCopyFailed={actions.linkNotCopied}
-            onQuote={closed ? undefined : () => actions.quote(menuMessage)}
-            onEdit={closed ? undefined : () => actions.startEdit(menuMessage)}
+            onQuote={replying ? () => actions.quote(menuMessage) : undefined}
+            onEdit={replying ? () => actions.startEdit(menuMessage) : undefined}
             onDelete={() => actions.deleteMessage(menuMessage)}
             onDeleteThread={mayDeleteThread({ message: menuMessage, rootId, space }) ? deleteThread : undefined}
             onHide={isByBlocked(menuMessage, blocks.blocked) ? () => blocks.hide(menuMessage.id) : undefined}
