@@ -1,0 +1,47 @@
+/* ---- "Confirm it's you" (components/ConfirmBanner.tsx): heads a settings
+   tab while the session is too old for some of its changes. The reason,
+   and the one button that deals with it. ---- */
+
+.confirm-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.confirm-banner p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+/* The ask on its own line, what it means under it. */
+.confirm-banner strong {
+  display: block;
+}
+
+/* Right above a section that waits for it, the banner heads that section:
+   no rule between them. */
+.settings-content > .confirm-card + .needs-confirm {
+  padding-top: 0;
+  border-top: none;
+}
+
+/* A tab that is one section and the banner still has the title for a
+   heading; the section's own would repeat it (settings.css). */
+.settings-head + .confirm-card + .card:not(:has(~ section, ~ form)) > h3 {
+  display: none;
+}
+
+/* What waits for it (.needs-confirm, anywhere below the banner), headings
+   and text included, reads as waiting while the banner is up. */
+.confirm-card ~ .needs-confirm,
+.confirm-card ~ * .needs-confirm {
+  opacity: var(--disabled);
+}
+
+/* That dimming is the only one: a disabled control in it isn't faded a
+   second time. */
+.confirm-card ~ .needs-confirm :disabled,
+.confirm-card ~ * .needs-confirm :disabled {
+  opacity: 1;
+}

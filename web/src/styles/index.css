@@ -23,6 +23,7 @@
 @import "./app-shell.css";
 @import "./settings.css";
 @import "./admin.css";
+@import "./confirm-banner.css";
 @import "./lists.css";
 @import "./data-table.css";
 @import "./channel-sidebar.css";

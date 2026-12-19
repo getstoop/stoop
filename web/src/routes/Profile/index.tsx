@@ -2,6 +2,7 @@ import { Link, useSearch } from "@tanstack/react-router";
 import { isDesktop, shellDnd } from "../../api/platform";
 import { useInstanceStatus, useMe } from "../../api/queries";
 import { useThemeStore } from "../../api/theme";
+import { ConfirmBanner } from "../../components/ConfirmBanner";
 import { SettingsFrame } from "../../components/SettingsFrame";
 import { TERMS } from "../../core/terms";
 import { InstanceRole } from "../../gen/stoop/auth/v1/auth_pb";
@@ -9,7 +10,6 @@ import { PasswordSignIn } from "../../gen/stoop/instance/v1/instance_pb";
 import { AboutServerSection } from "./AboutServerSection";
 import { AppearanceSection } from "./AppearanceSection";
 import { BlockedSection } from "./BlockedSection";
-import { ConfirmBanner } from "./ConfirmBanner";
 import { DeleteAccountSection } from "./DeleteAccountSection";
 import { DoNotDisturbSection } from "./DoNotDisturbSection";
 import { EmailSection } from "./EmailSection";
@@ -155,7 +155,11 @@ export function ProfilePage() {
               banner, everything that waits for it, dimmed while it does. */}
           <SessionsSection />
           <BlockedSection />
-          <ConfirmBanner />
+          <ConfirmBanner
+            title="Confirm it's you to change the settings below."
+            body="You'll be asked to log in again before changing these security settings."
+            next="/profile?tab=security"
+          />
           {status?.emailEnabled && <EmailSection />}
           {passwordsAllowed && <PasswordForm hasPassword={me.hasPassword} />}
           <LinkedAccountsSection />
