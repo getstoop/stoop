@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { recentSignIn } from "./recentSignIn";
 
 // The hook's module reads the sessions query, whose client needs a page.
-vi.mock("./queries", () => ({ useSessions: () => ({}) }));
+vi.mock("./queries", () => ({
+  useSessions: () => ({}),
+  useServerClockOffset: () => 0,
+}));
 
 const until = 1_000_000;
 

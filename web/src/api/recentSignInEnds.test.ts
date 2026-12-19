@@ -5,7 +5,10 @@ import { SessionSchema } from "../gen/stoop/auth/v1/auth_pb";
 import { RECENT_SIGN_IN_MS, recentSignInEnds } from "./recentSignIn";
 
 // The hook's module reads the sessions query, whose client needs a page.
-vi.mock("./queries", () => ({ useSessions: () => ({}) }));
+vi.mock("./queries", () => ({
+  useSessions: () => ({}),
+  useServerClockOffset: () => 0,
+}));
 
 const signedIn = 1_000_000_000;
 const minutes = (n: number) => n * 60 * 1000;
