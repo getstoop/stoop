@@ -405,8 +405,8 @@ and `useViewStatus` for `loading` and `landOn`. The composer `holdRow`s
 the send's answer, or `jumpToLatest` when the view stops short of the
 newest row. `api/reactions.ts` and `api/pins.ts` `patchRow` before the
 server answers. `api/threads.ts` keeps the reader's half of a root's
-thread summary (`participating`, `muted`, `unreadCount`, which are not
-row facts and carry no seq) through `patchThread`, computing it from the
+thread summary (`participating`, `muted`, `unreadCount`, `atYou`, which
+are not row facts and carry no seq) through `patchThread`, computing it from the
 held root before the `thread_changed` event is applied and only when the
 log applied it, so a copy the catch-up already brought is never counted
 twice. A row's author is drawn through `core/author.ts`, which overlays
@@ -1487,11 +1487,16 @@ and closing it drops the thread's view and the rows only that view kept
 the last holder leaves.
 
 The summary under a root carries the reader's own half (`participating`,
-`muted`, `unreadCount`), which `ThreadChanged` never does, since every
-viewer gets the same event. `api/threads.ts` keeps it through
+`muted`, `unreadCount`, `atYou`), which `ThreadChanged` never does,
+since every viewer gets the same event. `api/threads.ts` keeps it through
 `patchThread`: a new summary keeps the held half and adds others'
 replies to the count of a thread the reader is in and hasn't muted, and
-a first reply works that out from the held root. `MessageUpdated` and
+a first reply works that out from the held root. A reply that mentions
+the reader (`@channel` and `@here` too) or replies to one of their
+messages (its `reply_to` author) turns `atYou` on in such a thread, as
+the server's `mention` and `reply` items do (`core/threadUnread.ts`
+`noteOf`); reading or muting the thread clears it. The line then draws
+Activity's chip (`components/NewChip.tsx`). `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the

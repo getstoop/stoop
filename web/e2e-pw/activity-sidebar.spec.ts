@@ -1,5 +1,13 @@
 import type { Page } from "@playwright/test";
-import { channelLink, expect, rowByText, seed, signIn, test } from "./lib";
+import {
+  channelLink,
+  expect,
+  reload,
+  rowByText,
+  seed,
+  signIn,
+  test,
+} from "./lib";
 
 // The Activity sidebar (STOOP-711): cards, not one row per message. A
 // conversation is one card; a thread is one card, with an @ when a reply
@@ -183,6 +191,49 @@ test("a thread is one card, with an @ when a reply names you", async ({
     "come get it",
   );
   await expect(A.locator(".activity-card.open")).toHaveCount(1);
+});
+
+// The line under the root agrees with the card (STOOP-725): its count
+// turns into the card's red "@ · N new" when a reply names you, live and
+// from the server, and says so to a screen reader.
+test("a thread's line is at you when its card is", async ({ browser }) => {
+  const { suffix, tokens, ids, channels } = await seed({
+    channels: ["general"],
+  });
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada);
+  await A.locator(".channel-view .composer .rich-editor-content").waitFor();
+  const { message: root } = await send(
+    tokens.ada,
+    channels.general,
+    "who has a ladder?",
+  );
+  await send(tokens.bea, channels.general, "I do", root.id);
+
+  const line = A.locator(".channel-view .thread-summary");
+  const count = line.locator(".thread-new");
+  await expect(count, "a plain reply").toHaveText(/1 new/i);
+  await expect(count, "is not at her").not.toHaveClass(/alert/);
+  await expect(line).toHaveAttribute(
+    "aria-label",
+    "1 reply, 1 new, open the thread",
+  );
+
+  await send(
+    tokens.bea,
+    channels.general,
+    `${mention(ids.ada, `ada${suffix}`)} come get it`,
+    root.id,
+  );
+  for (const how of ["live", "from the server"]) {
+    if (how === "from the server") await reload(A);
+    await expect(count, `@ and the count, ${how}`).toHaveText(/@\s*·\s*2 new/);
+    await expect(count, `red, ${how}`).toHaveClass(/alert/);
+    await expect(line).toHaveAttribute(
+      "aria-label",
+      "2 replies, 2 new, mentions you, open the thread",
+    );
+  }
 });
 
 test("two mentions from one person stack and expand", async ({ browser }) => {

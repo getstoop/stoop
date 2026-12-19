@@ -1247,7 +1247,7 @@ describe("a thread over the channel", () => {
     ).toBe(mine);
   });
 
-  it("counts the reader in when a reply names them", () => {
+  it("counts the reader in and turns the line to them when a reply names them", () => {
     const outside = run([
       opened(0, {
         rows: rows(0, 10).map((row) =>
@@ -1283,8 +1283,14 @@ describe("a thread over the channel", () => {
     expect(named.log.rows.get(root)?.thread).toMatchObject({
       participating: true,
       unreadCount: 1,
+      atYou: true,
     });
-    expect(named.namedIn).toEqual({});
+    expect(named.noted).toEqual({});
+    const read = screenReducer(named, { type: "threadRead", rootId: root });
+    expect(read.log.rows.get(root)?.thread).toMatchObject({
+      unreadCount: 0,
+      atYou: false,
+    });
   });
 
   it("counts nothing while muted, here or on another device, and stays muted through a reply of the reader's", () => {

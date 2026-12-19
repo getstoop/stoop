@@ -217,6 +217,31 @@ button.link {
   background: var(--danger-soft);
 }
 
+/* What is new in a pill (<NewChip>): "4 new", "@ · 4 new" when it is at
+   the reader, or an Activity stack's count. */
+.new-chip {
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* For the reader (a new conversation, a thread at you, new mentions):
+   the badges' red. */
+.new-chip.alert {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-accent);
+}
+
 /* The bot glyph after a name (BotMark): the size of the text it follows,
    quiet, never a badge. */
 /* "(deleted)" after the name of an account its owner deleted. */

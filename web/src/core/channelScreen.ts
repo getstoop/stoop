@@ -32,7 +32,13 @@ import {
   withPatch,
   withThreadOverlay,
 } from "./channelLog";
-import { mutedOverlay, namesMe, viewerHalfAfter } from "./threadUnread";
+import {
+  mutedOverlay,
+  noteOf,
+  type ReplyNote,
+  readOverlay,
+  viewerHalfAfter,
+} from "./threadUnread";
 
 // A channel screen's state over its log: the log itself (channelLog owns
 // every rule about the rows), the header beside it (channelHeader), and
@@ -86,9 +92,10 @@ export type ChannelScreen = {
   threads: Record<string, ThreadScreen>;
   // The last thread opening's epoch.
   threadEpoch: number;
-  // Threads a reply has named the reader in since its summary last moved
-  // (core/threadUnread namesMe): its ThreadChanged counts them in.
-  namedIn: Record<string, true>;
+  // What a reply meant for the reader since its thread's summary last
+  // moved (core/threadUnread noteOf), by root: its ThreadChanged counts
+  // them in or turns the line to them.
+  noted: Record<string, ReplyNote>;
 };
 
 export type ScreenAction =
@@ -232,7 +239,7 @@ export const emptyScreen = (channelId: string): ChannelScreen => ({
   landOn: null,
   threads: {},
   threadEpoch: 0,
-  namedIn: {},
+  noted: {},
 });
 
 export function screenReducer(
@@ -336,9 +343,11 @@ export function screenReducer(
       // Read on another device, or by this one's MarkThreadRead.
       if (payload.case === "threadRead") {
         if (payload.value.channelId !== state.log.channelId) return state;
-        const log = withThreadOverlay(state.log, payload.value.rootMessageId, {
-          unreadCount: 0,
-        });
+        const log = withThreadOverlay(
+          state.log,
+          payload.value.rootMessageId,
+          readOverlay,
+        );
         return log === state.log ? state : { ...state, log };
       }
       // Muted or unmuted on another device, or by this one's
@@ -355,15 +364,18 @@ export function screenReducer(
         return withThreadChanged(state, action.event, payload.value);
       const log = withEvent(state.log, action.event);
       const next = header ? withHeaderEvent(header, action.event) : header;
-      const named =
+      const note =
         payload.case === "messageCreated" &&
-        payload.value.channelId === state.log.channelId &&
-        namesMe(payload.value, header?.myUserId)
-          ? { ...state.namedIn, [payload.value.threadRootId]: true as const }
-          : state.namedIn;
-      if (log === state.log && next === header && named === state.namedIn)
+        payload.value.channelId === state.log.channelId
+          ? noteOf(payload.value, header?.myUserId)
+          : undefined;
+      const noted =
+        note && payload.case === "messageCreated"
+          ? { ...state.noted, [payload.value.threadRootId]: note }
+          : state.noted;
+      if (log === state.log && next === header && noted === state.noted)
         return state;
-      return { ...state, log, header: next, namedIn: named };
+      return { ...state, log, header: next, noted };
     }
     case "caughtUp":
       return { ...state, log: caughtUp(state.log, action.res) };
@@ -496,9 +508,7 @@ export function screenReducer(
       };
     }
     case "threadRead": {
-      const log = withThreadOverlay(state.log, action.rootId, {
-        unreadCount: 0,
-      });
+      const log = withThreadOverlay(state.log, action.rootId, readOverlay);
       return log === state.log ? state : { ...state, log };
     }
     case "threadMuted":
@@ -550,17 +560,12 @@ function withThreadChanged(
     log = withThreadOverlay(
       log,
       rootId,
-      viewerHalfAfter(
-        root,
-        next,
-        state.header?.myUserId,
-        !!state.namedIn[rootId],
-      ),
+      viewerHalfAfter(root, next, state.header?.myUserId, state.noted[rootId]),
     );
   }
-  const { [rootId]: _counted, ...namedIn } = state.namedIn;
-  if (log === state.log && !(rootId in state.namedIn)) return state;
-  return { ...state, log, namedIn };
+  const { [rootId]: _counted, ...noted } = state.noted;
+  if (log === state.log && !(rootId in state.noted)) return state;
+  return { ...state, log, noted };
 }
 
 // Whether the event means the reader can no longer see the channel. With
