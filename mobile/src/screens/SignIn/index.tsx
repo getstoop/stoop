@@ -120,7 +120,7 @@ export default function SignIn({ origin, invite, back }: { origin: string; invit
 
   const finish = async (token: string) => {
     if (!here.current) return;
-    await signedIn(origin, identity, token);
+    const serverId = await signedIn(origin, identity, token);
     if (invite) {
       // Signed in either way: an invite that fails now (used up since it
       // was checked) is said, and the person still lands on the server.
@@ -134,9 +134,11 @@ export default function SignIn({ origin, invite, back }: { origin: string; invit
     // Opened from a link, sign-in can be the only screen in the stack,
     // with nothing under it to dismiss. The start opens the server saved
     // last, this one (src/app/index.tsx says why not /s/<id>); a way back
-    // is a screen on it (landing.ts).
+    // is a screen on it (landing.ts). The server's stack may not be
+    // mounted yet (its gates load first), so the anchor puts the tabs
+    // under that screen, for its back button and the system's back.
     if (router.canDismiss()) router.dismissAll();
-    router.replace(landing(back) as Href);
+    router.replace(landing(back, serverId) as Href, { withAnchor: true });
   };
 
   const submitPassword = async (username: string, password: string) => {

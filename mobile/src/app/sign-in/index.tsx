@@ -1,6 +1,7 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { normalizeServerUrl } from "../../api/probe";
 import SignIn from "../../screens/SignIn";
+import { backParam } from "../../screens/SignIn/landing";
 
 // /sign-in?server=<origin>, from Add a server, with &invite=<code> from
 // Invite's "Sign in & join", or &back=<path> from a screen's Sign in
@@ -8,8 +9,8 @@ import SignIn from "../../screens/SignIn";
 // in to there is nothing here. The check lives in the route, not a
 // _layout: a layout's own params don't carry the ?query.
 export default function SignInRoute() {
-  const { server, invite, back } = useLocalSearchParams<{ server?: string; invite?: string; back?: string }>();
+  const { server, invite, back } = useLocalSearchParams<{ server?: string; invite?: string; back?: string | string[] }>();
   const origin = normalizeServerUrl(server ?? "");
   if (!origin) return <Redirect href="/" />;
-  return <SignIn origin={origin} invite={invite || undefined} back={back || undefined} />;
+  return <SignIn origin={origin} invite={invite || undefined} back={backParam(back)} />;
 }

@@ -1522,8 +1522,9 @@ cases are web's alone.
   to Delete account, now with the button: Sign in again carries the
   screen's path (`/sign-in?server=…&back=/s/<id>/delete-account`,
   `useSignInAgain`), and the sign-in replaces to it rather than to the
-  start, since a new session's screens mount afresh (`SignIn/landing.ts`,
-  which takes only a path inside the app). Every other sign-in lands on
+  start, with the tabs under it (`withAnchor`), since a new session's
+  screens mount afresh (`SignIn/landing.ts`, which takes only a path
+  on the server just signed in to). Every other sign-in lands on
   the start as before. Once deleted, the server
   comes off this phone as a sign-out takes it (`useLeaveServer`, drafts
   and all), and the route's guard leaves for the next server or the
