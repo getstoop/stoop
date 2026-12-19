@@ -35,6 +35,14 @@ class EditorLineRecord : Record {
   val line get() = EditorLine(block, depth, group, lang, runs.map { it.run })
 }
 
+// Who reads the field (RichField.tsx): their user ID, "" while unknown,
+// and whether @channel and @here are theirs to use where it is. As on
+// iOS (EditorRecords.swift).
+class EditorReaderRecord : Record {
+  @Field val userId: String = ""
+  @Field val channelAndHere: Boolean = false
+}
+
 // The text JS puts in the field from outside (a draft, an edit, a
 // refused send): loaded when its revision changes.
 class EditorDocumentRecord : Record {
@@ -49,6 +57,9 @@ class EditorStyleRecord : Record {
   @Field val mutedColor: Color? = null
   @Field val accentColor: Color? = null
   @Field val mentionFill: Color? = null
+  // The ring of a mention that reaches the reader (Mentions.fill).
+  @Field val mentionRing: Color? = null
+  @Field val mentionRingWidth: Double = 1.0
   @Field val raised: Color? = null
   @Field val border: Color? = null
   @Field val hatch: Color? = null

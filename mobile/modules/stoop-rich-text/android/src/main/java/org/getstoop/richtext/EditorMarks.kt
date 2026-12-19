@@ -161,5 +161,6 @@ internal data class CharLook(
   val spoiler: Boolean = false,
 ) {
   enum class Color { TEXT, MUTED, ACCENT }
-  enum class Fill { CODE, MENTION }
+  // A pill's fill, or its ring alone (Mentions.fill).
+  enum class Fill { CODE, MENTION, RING }
 }

@@ -104,6 +104,10 @@ export type EditorStyle = {
   mutedColor: string;
   accentColor: string;
   mentionFill: string;
+  // The ring of a mention that reaches the reader: their own, or @channel
+  // and @here.
+  mentionRing: string;
+  mentionRingWidth: number;
   raised: string;
   border: string;
   hatch: string;
@@ -153,6 +157,10 @@ export type RichEditorProps = ViewProps & {
   // The list could not be loaded: while `emoji` is null each emoji is
   // drawn as its :name:, still an emoji (its token kept).
   emojiFailed: boolean;
+  // Who reads the field: their user ID ("" while unknown), whose own
+  // mentions are ringed, and whether @channel and @here are theirs to use
+  // here, ringed then too. Left out, nothing is ringed.
+  reader?: { userId: string; channelAndHere: boolean };
   onEditorChange?: (event: NativeSyntheticEvent<EditorChange>) => void;
   onEditorSelection?: (event: NativeSyntheticEvent<EditorSelection>) => void;
   onEditorHeight?: (event: NativeSyntheticEvent<{ height: number }>) => void;

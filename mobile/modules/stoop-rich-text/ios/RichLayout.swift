@@ -188,6 +188,9 @@ extension NSAttributedString.Key {
 // container's indent) and on its last character.
 class RichLayoutManager: NSLayoutManager {
   var radius: CGFloat = 4
+  // The pad drawn past a box's last glyph too, over what follows, where
+  // no kerning made room for it (the composer's field, as on Android).
+  var padsPastEnd = false
 
   override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {
     super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
@@ -234,6 +237,7 @@ class RichLayoutManager: NSLayoutManager {
       // The box starts pad before its first glyph when it starts on this
       // line; its last character's kerning is already inside the bounds.
       if part.location == glyphs.location { bounds.origin.x -= pad; bounds.size.width += pad }
+      if self.padsPastEnd, NSMaxRange(part) == NSMaxRange(glyphs) { bounds.size.width += pad }
       bounds.origin.y = baseline - font.ascender
       bounds.size.height = font.ascender - font.descender
       rects.append(bounds)

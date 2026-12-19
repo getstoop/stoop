@@ -20,6 +20,9 @@ final class EditorLayoutManager: RichLayoutManager, NSLayoutManagerDelegate {
   override init() {
     super.init()
     delegate = self
+    // No kerning makes room for a pill's pad in the field: drawn over its
+    // neighbours on both sides, a ring clears the words it holds.
+    padsPastEnd = true
   }
 
   required init?(coder: NSCoder) { nil }

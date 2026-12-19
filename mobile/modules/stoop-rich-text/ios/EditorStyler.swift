@@ -8,6 +8,9 @@ struct EditorStyleRecord: Record {
   @Field var mutedColor: UIColor = .secondaryLabel
   @Field var accentColor: UIColor = .tintColor
   @Field var mentionFill: UIColor = .systemGray5
+  // The ring of a mention that reaches the reader (Mentions.fill).
+  @Field var mentionRing: UIColor = .tintColor
+  @Field var mentionRingWidth: Double = 1
   @Field var raised: UIColor = .systemGray5
   @Field var border: UIColor = .separator
   @Field var hatch: UIColor = .systemGray3
@@ -58,6 +61,9 @@ final class EditorStyler {
   var emoji: [String: String]?
   // The list could not be loaded: until it is, each is drawn as its words.
   var listFailed = false
+  // Who reads the field: their own mentions ringed, and @channel and @here
+  // where they are theirs to use (EditorReaderRecord).
+  var reader = EditorReaderRecord()
   private var hatchCache: (UIColor, UIColor, UIColor)?
 
   var bodyFont: UIFont { UIFont.systemFont(ofSize: CGFloat(style.fontSize)) }
@@ -110,9 +116,22 @@ final class EditorStyler {
         if block.block != .code {
           Marks(rawValue: (attrs[.editorMarks] as? Int) ?? 0).look(into: &look)
           if attrs[.editorHref] != nil { Links.look(into: &look) }
-          if let mention = mention { Mentions.look(mention, into: &look) }
+          if let mention = mention { Mentions.look(mention, reader: reader.userId, into: &look) }
         }
         text.addAttributes(attributes(for: look, mentionId: mention.map { ObjectIdentifier($0).hashValue }), range: part)
+      }
+      if block.block != .code && reader.channelAndHere {
+        for word in Mentions.everyone(text, in: content) {
+          // Each run of it keeps its marks' look; one box over the word.
+          text.enumerateAttributes(in: word) { attrs, part, _ in
+            var look = CharLook()
+            Blocks.look(block, into: &look)
+            Marks(rawValue: (attrs[.editorMarks] as? Int) ?? 0).look(into: &look)
+            if attrs[.editorHref] != nil { Links.look(into: &look) }
+            Mentions.everyoneLook(into: &look)
+            text.addAttributes(attributes(for: look, mentionId: -4 - word.location), range: part)
+          }
+        }
       }
       for emoji in Mentions.emoji(text, meeting: content) {
         let key = self.emoji.map { $0[emoji.box.mention.id] ?? "" } ?? (listFailed ? "" : nil)
@@ -158,6 +177,9 @@ final class EditorStyler {
     let pad = CGFloat(style.fillPad)
     switch look.fill {
     case .mention: attrs[.stoopFill] = FillBox(id: mentionId ?? -3, color: style.mentionFill, pad: pad)
+    case .ring:
+      attrs[.stoopFill] = FillBox(
+        id: mentionId ?? -3, color: .clear, pad: pad, border: style.mentionRing, borderWidth: CGFloat(style.mentionRingWidth))
     case .code: attrs[.stoopFill] = FillBox(id: -1, color: style.raised, pad: pad)
     case nil: break
     }

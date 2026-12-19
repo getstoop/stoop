@@ -103,13 +103,33 @@ export default forwardRef<
     onKey?: (key: string) => void;
     placeholder: string;
     label: string;
+    // Who reads the field, for the mentions that reach them to be ringed
+    // as a message rings them.
+    reader?: { userId: string; channelAndHere: boolean };
     testID?: string;
     autoFocus?: boolean;
     minHeight: number;
     maxHeight: number;
   }
 >(function RichField(
-  { value, loadKey, onChange, onTyped, onCaret, onBlur, onFocus, preparePaste, onKey, placeholder, label, testID, autoFocus, minHeight, maxHeight },
+  {
+    value,
+    loadKey,
+    onChange,
+    onTyped,
+    onCaret,
+    onBlur,
+    onFocus,
+    preparePaste,
+    onKey,
+    placeholder,
+    label,
+    reader,
+    testID,
+    autoFocus,
+    minHeight,
+    maxHeight,
+  },
   ref,
 ) {
   const theme = useTheme();
@@ -177,6 +197,7 @@ export default forwardRef<
       document={document}
       emoji={emoji}
       emojiFailed={emojiFailed}
+      reader={reader}
       onEditorChange={({ nativeEvent }) => {
         if (nativeEvent.revision !== document.revision) return;
         onChange(toMd(nativeEvent.lines));
@@ -225,6 +246,8 @@ function styleOf(theme: Theme): EditorStyle {
     mutedColor: theme[markdown.quoteColor],
     accentColor: theme.accent,
     mentionFill: theme[markdown.mentionBg],
+    mentionRing: theme[markdown.mentionMeBorder],
+    mentionRingWidth: markdown.mentionMeBorderWidth,
     raised: theme[markdown.codeBg],
     border: theme[markdown.preBorderColor],
     hatch: theme.scheme === "dark" ? "rgba(255, 255, 255, 0.07)" : "rgba(0, 0, 0, 0.07)",

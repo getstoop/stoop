@@ -26,9 +26,11 @@ internal class EditorDecorations {
   private var hatchKey: Pair<Int, Int>? = null
   private var hatchPaint: Paint? = null
 
-  fun draw(canvas: Canvas, text: Spanned, layout: Layout, look: EditorLook, width: Float, metrics: Paint.FontMetrics) {
+  // `reader` is the reader's user ID: their own mentions are ringed
+  // (Mentions.fill).
+  fun draw(canvas: Canvas, text: Spanned, layout: Layout, look: EditorLook, reader: String, width: Float, metrics: Paint.FontMetrics) {
     drawBlocks(canvas, text, layout, look, width)
-    drawFills(canvas, text, layout, look, metrics)
+    drawFills(canvas, text, layout, look, reader, metrics)
   }
 
   private data class Line(val start: Int, val end: Int, val info: BlockInfo)
@@ -79,8 +81,9 @@ internal class EditorDecorations {
   }
 
   // The rounded boxes behind words: spoilers (hatched) under, inline code
-  // and pills on top.
-  private fun drawFills(canvas: Canvas, text: Spanned, layout: Layout, look: EditorLook, metrics: Paint.FontMetrics) {
+  // and pills on top; the rings of the mentions that reach the reader,
+  // inside their pill's edge.
+  private fun drawFills(canvas: Canvas, text: Spanned, layout: Layout, look: EditorLook, reader: String, metrics: Paint.FontMetrics) {
     for (span in text.getSpans(0, text.length, MarksSpan::class.java)) {
       if (span.marks and Marks.SPOILER != 0) drawBox(canvas, layout, text.getSpanStart(span), text.getSpanEnd(span), hatch(look), look, metrics)
     }
@@ -92,16 +95,29 @@ internal class EditorDecorations {
       fillPaint.color = look.raised
       drawBox(canvas, layout, start, text.getSpanEnd(span), fillPaint, look, metrics)
     }
+    fillPaint.shader = null
+    fillPaint.color = look.mentionFill
+    strokePaint.color = look.mentionRing
+    strokePaint.strokeWidth = look.mentionRingWidthPx
+    val ring = look.mentionRingWidthPx / 2
     for (span in text.getSpans(0, text.length, MentionSpan::class.java)) {
       // A custom emoji's image is drawn in its place, with no pill.
       if (span.isEmoji) continue
-      fillPaint.shader = null
-      fillPaint.color = look.mentionFill
-      drawBox(canvas, layout, text.getSpanStart(span), text.getSpanEnd(span), fillPaint, look, metrics)
+      when (Mentions.fill(span.mention, reader)) {
+        CharLook.Fill.MENTION -> drawBox(canvas, layout, text.getSpanStart(span), text.getSpanEnd(span), fillPaint, look, metrics)
+        CharLook.Fill.RING -> drawBox(canvas, layout, text.getSpanStart(span), text.getSpanEnd(span), strokePaint, look, metrics, ring)
+        else -> {}
+      }
+    }
+    for (span in text.getSpans(0, text.length, LookRing::class.java)) {
+      drawBox(canvas, layout, text.getSpanStart(span), text.getSpanEnd(span), strokePaint, look, metrics, ring)
     }
   }
 
-  private fun drawBox(canvas: Canvas, layout: Layout, start: Int, end: Int, paint: Paint, look: EditorLook, metrics: Paint.FontMetrics) {
+  // `inset` draws a ring (a stroke `paint`) inside the box's edge.
+  private fun drawBox(
+    canvas: Canvas, layout: Layout, start: Int, end: Int, paint: Paint, look: EditorLook, metrics: Paint.FontMetrics, inset: Float = 0f,
+  ) {
     if (end <= start) return
     val first = layout.getLineForOffset(start)
     val last = layout.getLineForOffset(max(start, end - 1))
@@ -113,7 +129,8 @@ internal class EditorDecorations {
       val right = if (to >= layout.getLineEnd(line)) layout.getLineRight(line) else layout.getPrimaryHorizontal(to)
       val baseline = layout.getLineBaseline(line).toFloat()
       box.set(left - look.fillPadPx, baseline + metrics.ascent, right + look.fillPadPx, baseline + metrics.descent)
-      canvas.drawRoundRect(box, look.radiusPx, look.radiusPx, paint)
+      box.inset(inset, inset)
+      canvas.drawRoundRect(box, look.radiusPx - inset, look.radiusPx - inset, paint)
     }
   }
 

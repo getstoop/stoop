@@ -195,13 +195,60 @@ enum Mentions {
     }
   }
 
+  // MARK: @channel and @here
+
+  // Typed words, never pills (they name nobody, core/mentions.ts), drawn
+  // ringed where they are the reader's to use, as web's composer draws
+  // them: each one in a range that is plain words, not a pill, not code
+  // and not in a bare address (which the message reads as a link,
+  // mentioning nobody). As core's EVERYONE_WORD, with its \b spelled out so a letter
+  // past ASCII ends the word as it does there.
+  private static let everyoneWord = try! NSRegularExpression(
+    pattern: "(?<![a-z0-9_@])@(?:channel|here)(?![a-z0-9_])", options: [.caseInsensitive])
+
+  static func everyone(_ text: NSAttributedString, in range: NSRange) -> [NSRange] {
+    let addresses = Links.bareAddresses(text, in: range)
+    return everyoneWord.matches(in: text.string, range: range).map(\.range).filter { found in
+      if addresses.contains(where: { NSIntersectionRange($0, found).length > 0 }) { return false }
+      var plain = true
+      text.enumerateAttributes(in: found) { _, part, stop in
+        if at(text, part.location) != nil || Marks.at(text, part.location).contains(.code) {
+          plain = false
+          stop.pointee = true
+        }
+      }
+      return plain
+    }
+  }
+
   // MARK: Look
 
+  // As a message draws them (MessageBody/native.ts): a #channel link a
+  // filled pill; a mention that reaches the reader (their own, or
+  // @channel and @here) ringed, the ring inside the pill's edge so it
+  // takes no room; anyone else's the accent words alone. A group is
+  // never ringed: the message alone doesn't say the reader is in it,
+  // and the composer draws mentions as the message will. `reader` is
+  // the reader's user ID ("" while unknown).
+  static func fill(_ mention: EditorMention, reader: String) -> CharLook.Fill? {
+    switch mention.kind {
+    case "channel": return .mention
+    case "person" where !reader.isEmpty && mention.id == reader: return .ring
+    default: return nil
+    }
+  }
+
   // A custom emoji takes no pill's look: its image is drawn instead.
-  static func look(_ box: MentionBox, into look: inout CharLook) {
+  static func look(_ box: MentionBox, reader: String, into look: inout CharLook) {
     guard !box.isEmoji else { return }
     look.semibold = true
     look.color = .accent
-    look.fill = .mention
+    look.fill = fill(box.mention, reader: reader)
+  }
+
+  static func everyoneLook(into look: inout CharLook) {
+    look.semibold = true
+    look.color = .accent
+    look.fill = .ring
   }
 }

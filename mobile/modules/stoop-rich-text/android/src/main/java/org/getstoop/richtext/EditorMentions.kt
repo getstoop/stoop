@@ -126,9 +126,44 @@ internal object Mentions {
     for ((_, span) in emoji(text, 0, text.length)) if (span.mention.id !in known) text.removeSpan(span)
   }
 
+  // MARK: @channel and @here
+
+  // Typed words, never pills (they name nobody, core/mentions.ts), drawn
+  // ringed where they are the reader's to use, as web's composer draws
+  // them: each one in [start, end) that is plain words, not a pill, not
+  // code and not in a bare address (which the message reads as a link,
+  // mentioning nobody). As core's EVERYONE_WORD, with its \b spelled out so a letter
+  // past ASCII ends the word as it does there.
+  private val everyoneWord = Regex("(?<![a-z0-9_@])@(?:channel|here)(?![a-z0-9_])", RegexOption.IGNORE_CASE)
+
+  fun everyone(text: Spanned, start: Int, end: Int): List<IntRange> {
+    val addresses = Links.bareAddresses(text, start, end)
+    return everyoneWord.findAll(text.subSequence(start, end)).map { (start + it.range.first)..(start + it.range.last) }.filter { found ->
+      addresses.none { it.first <= found.last && found.first <= it.last } &&
+      Document.boundaries(text, found.first, found.last + 1).zipWithNext().none { (pieceStart, pieceEnd) ->
+        pieceStart < pieceEnd && (at(text, pieceStart, pieceEnd) != null || Marks.at(text, pieceStart, pieceEnd) and Marks.CODE != 0)
+      }
+    }.toList()
+  }
+
   // MARK: Look
 
+  // As a message draws them (MessageBody/native.ts): a #channel link a
+  // filled pill; a mention that reaches the reader (their own, or
+  // @channel and @here) ringed, the ring inside the pill's edge so it
+  // takes no room; anyone else's the accent words alone. A group is
+  // never ringed: the message alone doesn't say the reader is in it,
+  // and the composer draws mentions as the message will. `reader` is
+  // the reader's user ID ("" while unknown).
+  fun fill(mention: EditorMention, reader: String): CharLook.Fill? = when {
+    mention.kind == "channel" -> CharLook.Fill.MENTION
+    mention.kind == "person" && reader.isNotEmpty() && mention.id == reader -> CharLook.Fill.RING
+    else -> null
+  }
+
   // A custom emoji takes no pill's look: its image is drawn instead.
-  fun look(span: MentionSpan, look: CharLook): CharLook =
-    if (span.isEmoji) look else look.copy(semibold = true, color = CharLook.Color.ACCENT, fill = CharLook.Fill.MENTION)
+  fun look(span: MentionSpan, reader: String, look: CharLook): CharLook =
+    if (span.isEmoji) look else look.copy(semibold = true, color = CharLook.Color.ACCENT, fill = fill(span.mention, reader))
+
+  fun everyoneLook(look: CharLook): CharLook = look.copy(semibold = true, color = CharLook.Color.ACCENT, fill = CharLook.Fill.RING)
 }

@@ -219,6 +219,31 @@ class MentionsTests {
     Mentions.make(linked, 0, 4, ada)
     assertEquals(listOf(paragraph(mention(ada))), Document.lines(linked))
   }
+
+  @Test
+  fun drawnAsAMessageDrawsThem() {
+    assertEquals("the reader's own is ringed", CharLook.Fill.RING, Mentions.fill(ada, "u1"))
+    assertNull("anyone else's is the words alone", Mentions.fill(ada, "u2"))
+    assertNull("nobody is ringed before the reader is known", Mentions.fill(ada, ""))
+    assertNull(Mentions.fill(EditorMention("group", "u1", "crew"), "u1"))
+    assertEquals("a #channel link keeps its fill", CharLook.Fill.MENTION, Mentions.fill(EditorMention("channel", "c1", "garden"), "u1"))
+    assertEquals("a custom emoji takes no pill's look", CharLook(), Mentions.look(MentionSpan(party), "u1", CharLook()))
+  }
+
+  @Test
+  fun channelAndHereAsTyped() {
+    val typed = text(
+      listOf(
+        paragraph(
+          words("@channel @Here me@here @herex @here_ (@channel) "), words("@here", listOf("code")),
+          words(" "), mention(ada), words(" @here\u00E9"),
+        ),
+      ),
+    )
+    assertEquals(listOf(0..7, 9..13, 38..45, 59..63), Mentions.everyone(typed, 0, typed.length))
+    val address = plain("see https://x.example/@here and @here")
+    assertEquals("not in a bare address", listOf(32..36), Mentions.everyone(address, 0, address.length))
+  }
 }
 
 @RunWith(RobolectricTestRunner::class)

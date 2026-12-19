@@ -22,6 +22,8 @@ internal class EditorLook(record: EditorStyleRecord?, val density: Float) {
   val muted = color(record?.mutedColor, Color.GRAY)
   val accent = color(record?.accentColor, Color.BLUE)
   val mentionFill = color(record?.mentionFill, Color.LTGRAY)
+  val mentionRing = color(record?.mentionRing, Color.BLUE)
+  val mentionRingWidthPx = (record?.mentionRingWidth ?: 1.0).toFloat() * density
   val raised = color(record?.raised, Color.LTGRAY)
   val border = color(record?.border, Color.GRAY)
   val hatch = color(record?.hatch, Color.GRAY)
@@ -72,6 +74,10 @@ private class LookFace(private val bold: Boolean, private val italic: Boolean, p
 // kept, or while the list loads and there is no key).
 internal class LookEmoji(side: Float, key: String?) : EmojiSpan(side, key), Look
 
+// Over @channel or @here where it is drawn ringed (Mentions.everyone):
+// the view draws the ring (EditorDecorations).
+internal class LookRing : Look
+
 private class LookLineHeight(height: Int, ascent: Float, descent: Float) : Look, UpdateLayout,
   android.text.style.LineHeightSpan by FixedLineHeight(height, ascent, descent)
 
@@ -85,12 +91,12 @@ internal object EditorStyler {
   // The look of a meaning, for text not yet typed, as iOS's typing
   // attributes carry it (the Android view puts spans on after the fact,
   // so only the composition is shared).
-  fun look(block: BlockInfo, marks: Int, href: String?, mention: MentionSpan?): CharLook {
+  fun look(block: BlockInfo, marks: Int, href: String?, mention: MentionSpan?, reader: String): CharLook {
     var look = Blocks.look(block, CharLook())
     if (block.block == Block.CODE) return look
     look = Marks.look(marks, look)
     if (href != null) look = Links.look(look)
-    if (mention != null) look = Mentions.look(mention, look)
+    if (mention != null) look = Mentions.look(mention, reader, look)
     return look
   }
 
@@ -98,8 +104,13 @@ internal object EditorStyler {
   // custom emoji, by ID: the key of each one's image, or "" when its
   // image would not load (it is then drawn as its words); null until the
   // list has loaded, while each is held as an empty square, or drawn as
-  // its words when the list could not be loaded (`listFailed`).
-  fun restyle(text: Editable, from: Int, to: Int, look: EditorLook, paint: TextPaint, emoji: Map<String, String>?, listFailed: Boolean) {
+  // its words when the list could not be loaded (`listFailed`). `reader`
+  // is who reads the field: their own mentions ringed, and @channel and
+  // @here where they are theirs to use.
+  fun restyle(
+    text: Editable, from: Int, to: Int, look: EditorLook, paint: TextPaint, emoji: Map<String, String>?, listFailed: Boolean,
+    reader: EditorReaderRecord,
+  ) {
     if (text.isEmpty()) return
     var first = Document.lineStart(text, from)
     var last = Document.lineEnd(text, to.coerceIn(0, text.length))
@@ -120,7 +131,9 @@ internal object EditorStyler {
       text.setSpan(LookLineHeight(look.lineHeightPx, metrics.ascent, metrics.descent), start, spanEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       val indent = look.indentPx(info)
       if (indent > 0) text.setSpan(LookMargin(indent), start, spanEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-      val cuts = Document.boundaries(text, start, end)
+      val everyone = if (info.block != Block.CODE && reader.channelAndHere) Mentions.everyone(text, start, end) else emptyList()
+      // Each @channel or @here its own pieces, keeping its marks' look.
+      val cuts = (Document.boundaries(text, start, end) + everyone.flatMap { listOf(it.first, it.last + 1) }).distinct().sorted()
       for (i in 0 until cuts.size - 1) {
         val pieceStart = cuts[i]
         val pieceEnd = cuts[i + 1]
@@ -128,8 +141,11 @@ internal object EditorStyler {
         val marks = Marks.at(text, pieceStart, pieceEnd)
         val href = Links.at(text, pieceStart, pieceEnd)
         val mention = Mentions.at(text, pieceStart, pieceEnd)
-        styleRun(text, pieceStart, pieceEnd, look(info, marks, href, mention), look)
+        var charLook = look(info, marks, href, mention, reader.userId)
+        if (everyone.any { pieceStart in it }) charLook = Mentions.everyoneLook(charLook)
+        styleRun(text, pieceStart, pieceEnd, charLook, look)
       }
+      for (word in everyone) text.setSpan(LookRing(), word.first, word.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       for ((range, span) in Mentions.emoji(text, start, end)) {
         val key = if (emoji == null) (if (listFailed) "" else null) else emoji[span.mention.id] ?: ""
         if (key == "") continue

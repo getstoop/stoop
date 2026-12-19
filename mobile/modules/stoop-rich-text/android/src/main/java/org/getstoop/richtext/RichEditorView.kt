@@ -47,6 +47,9 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   private var emoji: Map<String, String>? = null
   // The list could not be loaded: until it is, each is drawn as its words.
   private var emojiFailed = false
+  // Who reads the field (EditorStyler.restyle).
+  internal var reader = EditorReaderRecord()
+    private set
   internal val input = EditorText(context, this)
   // The field's own edits, which the watcher leaves alone.
   private var applying = false
@@ -149,6 +152,18 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     restyleAll(text)
     applying = false
     changed()
+  }
+
+  // Who reads the field: the mentions that reach them drawn again.
+  fun setReader(reader: EditorReaderRecord) {
+    if (this.reader.userId == reader.userId && this.reader.channelAndHere == reader.channelAndHere) return
+    this.reader = reader
+    val text = text ?: return
+    applying = true
+    restyleAll(text)
+    applying = false
+    input.invalidate()
+    post { reportHeight() }
   }
 
   fun setEmojiFailed(failed: Boolean) {
@@ -258,7 +273,7 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
   private fun restyleAll(text: Editable) {
     emoji?.let { Mentions.dropRemovedEmoji(text, it.keys) }
     val touched = Document.settle(text, 0, text.length)
-    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji, emojiFailed)
+    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji, emojiFailed, reader)
   }
 
   private fun restartInput() {
@@ -301,7 +316,7 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
       if (text.subSequence(from, to).contains('\n')) caretMarks = null
     }
     val touched = Document.settle(text, from, to)
-    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji, emojiFailed)
+    EditorStyler.restyle(text, touched.first, touched.last, look, input.paint, emoji, emojiFailed, reader)
     // The last line of a block emptied (a backspace, or a keyboard taking
     // a word out to put it back changed) keeps its block through a
     // holder; a holder left beside words comes out. The keyboard is not
