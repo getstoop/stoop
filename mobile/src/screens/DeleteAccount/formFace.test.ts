@@ -29,6 +29,10 @@ describe("formFace", () => {
     expect(face.signInFirst).toBe(true);
   });
 
+  it("keeps the Delete button, waiting, when the window closes while a delete is out", () => {
+    expect(formFace(null, "old", true, false)).toEqual({ line: null, signInFirst: false, waiting: true });
+  });
+
   it("says an ended session rather than a too-old one", () => {
     expect(formFace({ kind: "ended" }, "old", false, false)).toEqual({
       line: { kind: "ended" },

@@ -20,7 +20,8 @@ export type Face = {
 };
 
 export function formFace(line: Line | null, recent: RecentSignIn, busy: boolean, botsAsked: boolean): Face {
-  const shown = recent === "old" && line?.kind !== "ended" ? { kind: "confirm" as const } : line;
+  // A window that closes while the delete is out waits for its answer.
+  const shown = recent === "old" && !busy && line?.kind !== "ended" ? { kind: "confirm" as const } : line;
   return {
     line: shown,
     signInFirst: shown?.kind === "confirm" || shown?.kind === "ended",
