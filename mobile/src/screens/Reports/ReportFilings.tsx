@@ -11,14 +11,11 @@ export type Filing = { reporter?: MessageAuthor; reason: ReportReason; note: str
 
 // Who reported a message or a person and why, oldest first, as web's
 // ReportFilings: each reporter's name, their reason as a badge and their
-// note. A case whose reporters all deleted their accounts has no filings
-// left and says so.
+// note. A reporter who deleted their account stays, marked deleted, so a
+// case always has at least one.
 export default function ReportFilings({ filings }: { filings: readonly Filing[] }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
-  if (filings.length === 0) {
-    return <Text style={styles.none}>Whoever reported this has since deleted their account.</Text>;
-  }
   return (
     <View style={styles.list}>
       {filings.map((filing, index) => {
@@ -68,11 +65,6 @@ function makeStyles(theme: Theme) {
     },
     note: {
       flexShrink: 1,
-      color: theme.textMuted,
-      fontSize: tokens.textUi,
-      lineHeight: tokens.textUi * tokens.leadingUi,
-    },
-    none: {
       color: theme.textMuted,
       fontSize: tokens.textUi,
       lineHeight: tokens.textUi * tokens.leadingUi,

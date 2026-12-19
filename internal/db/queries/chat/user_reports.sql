@@ -109,19 +109,6 @@ SELECT * FROM user_report_filings
 WHERE report_id = ANY(sqlc.arg(report_ids)::uuid[])
 ORDER BY created_at, reporter_id;
 
--- DeleteUserReportFilingsBy removes every report of a person a deleted
--- account filed, and returns whom each was about. The cases stay.
--- name: DeleteUserReportFilingsBy :many
-WITH gone AS (
-    DELETE FROM user_report_filings WHERE reporter_id = $1 RETURNING report_id
-)
-SELECT r.subject_id FROM user_reports r JOIN gone ON gone.report_id = r.id;
-
--- DeleteUserReportsAbout removes every case about a deleted account, open
--- or closed, with their filings by cascade.
--- name: DeleteUserReportsAbout :execrows
-DELETE FROM user_reports WHERE subject_id = $1;
-
 -- DeleteClosedUserReportsBefore removes the cases closed before the
 -- cutoff, with their filings by cascade. An open case has no closed_at
 -- and is never removed.

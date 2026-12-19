@@ -3061,8 +3061,8 @@ Closed cases are shown on web alone.
   nothing. Deleting a channel takes its cases by cascade and publishes
   it when open ones went, so the count is asked again. Clients refetch
   their spaces for the count and the list if it is on screen.
-- **Account deletion** deletes the reports a person filed; the cases
-  stay, and one left with no filings still shows, with no reporter. A
+- **Account deletion** changes nothing here: the reports a person filed
+  stay, their reporter shown as a deleted account. A
   kick, a ban or leaving changes nothing: a filing and an author
   outlive membership, as authorship does. Deleting the channel or the
   space takes its cases by cascade.
@@ -3164,7 +3164,8 @@ differences:
   refreshes an unread item under the same id with no event, and
   `CloseUserReport` deletes the items in the statement that closes the
   case (dismissed or deactivated). The foreign key takes them when the
-  case goes (the retention sweep, the account deleted). Blocks leave it,
+  case goes (the retention sweep); the account's deletion leaves the
+  case and its items for an admin to close. Blocks leave it,
   and it is never muted.
 - **Only an admin is pushed it.** What push asks
   (`GetPendingActivityItem`) admits a person report item only while its
@@ -3248,13 +3249,16 @@ not list it. No web or mobile screen to report or review yet.
 - **Realtime.** `UserReportsChanged` carries nothing, to the own topic
   of each active server admin (`ServerAdmins.ActiveAdminIDs`, less the
   people the cases concerned are about) when a case opens, gains a
-  filing or closes, and when account deletion takes cases or filings
-  with it
+  filing or closes, and when an account is deleted, since a case about
+  it now reads differently
   ([realtime.md](realtime.md#serverevent)). Published after the commit,
   never for a call that changed nothing. Hooks never hear it.
-- **Account deletion** deletes the filings the person made (their cases
-  stay, perhaps with no filing left) and every case about them, open or
-  closed (`RemovePerson`). A deleted account is never reported.
+- **Account deletion** deletes nothing here. The filings the person
+  made stay, their reporter shown as a deleted account. The cases about
+  them stay too, open ones in the queue: `subject.deleted` says the
+  account is gone (it is deactivated with it, for good), and an admin
+  closes the case either way. A deleted account is never reported
+  anew.
 
 ### Report retention
 
@@ -3493,6 +3497,16 @@ just stopping new ones. An item left behind would be a feed entry, and a count o
 Activity pill, pointing at a conversation that is no longer in the list —
 nothing to open and no way to clear it. Unblocking restores the
 conversation and all its messages; it does not bring the alerts back.
+
+**A one-to-one conversation with a deleted account is read-only.** Once
+the other person deletes their account, `writableChannel` refuses
+everything it gates for the person left (send, a reply in a thread
+included, edit, react, a poll, a reminder) with `FailedPrecondition`: nobody is left to read it. What was
+said stays readable, and each person still deletes their own messages.
+No new conversation is opened with a deleted account either:
+`OpenDirectMessage` answers as for an unknown id (`dmTargets`). A group is unaffected, since the others still read it. A
+deleted person's own notes are deleted with the account
+([identity.md](identity.md#deleting-your-account)).
 
 **Closing is list grooming, nothing more.** `SetDirectMessageClosed` sets `closed_at` on the caller's own `dm_members` row, and only theirs: the
 list hides it, the badge stops counting it, and a link to it still

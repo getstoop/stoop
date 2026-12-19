@@ -55,7 +55,7 @@ or a token — unless it is listed as public below.
 | `ChangePassword` | Sets the first password or changes it. Needs a recent sign-in, not the current password (see [identity.md](identity.md#confirm-its-you)). |
 | `Reauthenticate` | "Confirm it's you" with the password: replaces the calling session with a new one, which counts as a recent sign-in. Session only; under the sign-in lockout and per-IP limiter. Provider confirmation is `/auth/oidc/{provider}/start?reauth=1`. |
 | `ListIdentities` / `UnlinkIdentity` | Linked OIDC accounts. Unlinking needs a recent sign-in. |
-| `DeleteAccount` | The caller's own account, when the server allows it. Needs a recent sign-in. See [identity.md](identity.md#deleting-your-account). |
+| `DeleteAccount` | The caller's own account. Needs a recent sign-in. See [identity.md](identity.md#deleting-your-account). |
 | `ListSessions` / `SignOutEverywhere` | Where the caller is signed in, and signing out of every session, this one included, and revoking every personal token. Need a session (`account.security`); only the caller's own. |
 | `CreatePersonalToken` / `ListPersonalTokens` / `RevokePersonalToken` | The caller's personal tokens. Need a session (`account.security`); making one needs a recent sign-in, and the token is returned once, by `CreatePersonalToken`. |
 
@@ -118,7 +118,7 @@ people who joined.
 | --------- | ----- |
 | `GetInstanceStatus` | **Public.** What the setup and login screens need before anyone has an account: `needs_setup`, the registration and space-creation policies, the public URL invite links are built from, the login-provider summaries, whether the password form is offered, the server's name, description and icon file id, and the effective upload caps (so a client refuses an oversized file before sending it). |
 | `ListInstanceAdmins` | Any signed-in person, never public; a bot is refused. The people who run the server: active person accounts with the instance admin role, the owner first, then by display name. Each row is `user_id`, `username`, `display_name`, `avatar_file_id` and `owner`, and nothing the admin page alone shows (no email, no dates). Backed by the `UserAdmin` port into auth. A member reaches any of them with `OpenDirectMessage` ([messaging.md](messaging.md#direct-messages)). |
-| `UpdateSettings` | Admins. Registration policy, space-creation policy, upload limit, storage quota, password sign-in, personal tokens, session lifetime, instance name and description, self-deletion, message and attachment retention, the webhook switches. |
+| `UpdateSettings` | Admins. Registration policy, space-creation policy, upload limit, storage quota, password sign-in, personal tokens, session lifetime, instance name and description, message and attachment retention, the webhook switches. |
 | `PreviewRetention` | Admins. How many messages or attachments a retention setting would delete, before it is saved. |
 | `ListUsers`, `SetUserRole`, `SetUserActive`, `ResetUserPassword`, `RenameUser`, `SetUsernameFrozen`, `ClearUserProfile` | Admins. The user administration tab; each is backed by the `UserAdmin` port into auth. Each user carries its `kind`, whether it is the `owner`, and its `last_active_at`; a password reset or a username freeze on a bot is refused, and demoting, deactivating or resetting the owner is refused. `RenameUser` and `ClearUserProfile` need the caller to outrank the account: the owner over admins, admins over members. |
 | `TransferOwnership` | The owner only, to an active admin. See [identity.md](identity.md#the-server-owner). |

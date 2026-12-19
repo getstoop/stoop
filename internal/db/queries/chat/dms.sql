@@ -12,6 +12,12 @@ VALUES ($1, NULL, '', 3, $2)
 ON CONFLICT (dm_key) DO UPDATE SET dm_key = EXCLUDED.dm_key
 RETURNING *;
 
+-- DeleteNotesChannel deletes a person's own notes: the conversation whose
+-- key is their id alone, with its messages by cascade. For an account
+-- being deleted.
+-- name: DeleteNotesChannel :exec
+DELETE FROM channels WHERE kind = 3 AND dm_key = sqlc.arg(user_id)::text;
+
 -- name: AddDMMember :exec
 INSERT INTO dm_members (channel_id, user_id) VALUES ($1, $2)
 ON CONFLICT DO NOTHING;

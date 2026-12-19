@@ -261,9 +261,8 @@ func TestResolveMessageReportConcurrentRemoves(t *testing.T) {
 	}
 }
 
-// Deleting an account removes the reports it filed; a case left with no
-// filing still shows, with no reporter.
-func TestDeletedAccountsFilingsGo(t *testing.T) {
+// Deleting an account keeps the reports it filed.
+func TestDeletedAccountsFilingsStay(t *testing.T) {
 	fixture := newReportsFixture(t)
 	messageID := fixture.send(fixture.bea, "hello", "")
 	fixture.mustReport(fixture.ada, messageID)
@@ -271,7 +270,7 @@ func TestDeletedAccountsFilingsGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	open := fixture.list(fixture.owner, false)
-	if len(open) != 1 || len(open[0].Filings) != 0 {
+	if len(open) != 1 || len(open[0].Filings) != 1 || open[0].Filings[0].Reporter.GetUsername() != "ada" {
 		t.Fatalf("after the reporter's account went: %+v", open)
 	}
 }

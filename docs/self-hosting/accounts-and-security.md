@@ -186,15 +186,23 @@ typing their password again. Their messages stay in the channels and
 conversations they were in, under their username marked "(deleted)";
 their profile, avatar and bio go, every device is signed out, their tokens
 stop working, and any space they owned passes to its longest-serving
-admin, or to yours when it had none. The username stays taken, so nobody
-can register it and be mistaken for them. There is no undo, and an admin
+admin, or to yours when it had none. Their own notes are deleted, and
+a one-to-one conversation with them can still be read by the other
+person but no longer written in. Reports they filed, and reports about
+them, stay for the admins. There is no undo, and an admin
 cannot reactivate the account. If they were a server admin, the
 [bots](webhooks-and-diagnostics.md#bots) they own are deactivated for
 good too, and cannot be brought back.
 
-To turn this off, untick **People can delete their own accounts** under
-**Server admin → Accounts**. The account page then says to ask an admin,
-and deactivating from that tab is what an admin does instead.
+There is no setting to turn this off: everyone but the server's owner
+and its last admin can always delete their own account.
+
+The username stays taken, so nobody can register it and be mistaken for
+them, unless an admin renames the deleted account. Renaming it frees the
+old username, and the old name no longer shows on their messages. That
+is how someone who deleted their account comes back under their old
+name: an admin renames the deleted account, and the person registers
+again.
 
 ## Forgotten passwords
 

@@ -132,9 +132,8 @@ rather than by what the provider happens to expose, and it stays small.
 | `auth` | `PasswordPolicy` | instance | Whether the password form is open to this account. |
 | `auth` | `TokenPolicy` | instance | Who may use personal tokens. |
 | `auth` | `SessionPolicy` | instance | How long a sign-in lasts. |
-| `auth` | `DeletionPolicy` | instance | Whether people may delete their own accounts. |
 | `auth` | `EmailRequirement` | instance | Whether the server requires an email address (`require_email`). |
-| `auth` | `AccountDeparture` | chat | Hand on the spaces a deleted account owns, and take it out of every space. |
+| `auth` | `AccountDeparture` | chat | Hand on the spaces a deleted account owns, take it out of every space, and delete its own notes. |
 | `auth` | `SpaceMembership` | chat | Whether an account is a member of a space: a bot reads the profile only of a member of its token's space. |
 | `auth` | `VoiceEviction` | chat | Take a deactivated account, and the bots a deactivated, demoted or deleted person created, out of the voice rooms of every space they are in, and a bot whose token was revoked out of that token's space's. Best-effort. |
 | `instance` | `UserAdmin` | auth | List, promote, deactivate, rename, reset — the admin page's user tab. Also the active admins, for `ListInstanceAdmins`. |

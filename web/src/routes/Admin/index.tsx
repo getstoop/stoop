@@ -26,7 +26,6 @@ import { PersonalTokensSetting } from "./PersonalTokensSetting";
 import { ReachabilitySection } from "./ReachabilitySection";
 import { RequireEmailSetting } from "./RequireEmailSetting";
 import { RetentionSection } from "./RetentionSection";
-import { SelfDeletionSetting } from "./SelfDeletionSetting";
 import { ServerSection } from "./ServerSection";
 import { SessionLifetimeSetting } from "./SessionLifetimeSetting";
 import { SpacesSection } from "./SpacesSection";
@@ -154,7 +153,6 @@ export function AdminPage() {
         (status || statusFailed ? (
           <>
             <PersonalTokensSetting />
-            <SelfDeletionSetting />
             <RequireEmailSetting />
             <UsersSection meId={me.id} />
           </>

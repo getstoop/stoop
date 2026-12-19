@@ -109,10 +109,6 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 	if err != nil {
 		return nil, err
 	}
-	selfDeletion, err := s.SelfDeletion(ctx)
-	if err != nil {
-		return nil, err
-	}
 	requireEmail, err := s.RequireEmail(ctx)
 	if err != nil {
 		return nil, err
@@ -160,11 +156,11 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 		UploadPartBytes:    s.uploadPartBytes,
 		PersonalTokens:     personalTokenSettings.toProto(TokenSetting(tokens)),
 		WebhooksAvailable:  s.webhooksEnv, WebhooksOutgoing: outgoing,
-		WebhooksAllowPrivateTargets: private, SelfDeletion: selfDeletion,
-		SessionLifetimeDays:  int32(sessionDays),
-		LinkPreviews:         previews,
-		LinkPreviewHtmlMb:    int32(previewMB),
-		MessageRetentionDays: int32(messageDays), AttachmentRetentionDays: int32(attachmentDays),
+		WebhooksAllowPrivateTargets: private,
+		SessionLifetimeDays:         int32(sessionDays),
+		LinkPreviews:                previews,
+		LinkPreviewHtmlMb:           int32(previewMB),
+		MessageRetentionDays:        int32(messageDays), AttachmentRetentionDays: int32(attachmentDays),
 		VoiceAvailable: s.VoiceAvailable(),
 		EmailEnabled:   smtp.on(),
 		// Reset links are built on the public URL.
@@ -213,7 +209,7 @@ func (s *Service) SaveSettings(ctx context.Context, msg *instancev1.UpdateSettin
 		stageSessionLifetime, stageRetention, stageInstanceName, stageInstanceDescription,
 		stageRegistrationPolicy,
 		stageSpaceCreation, stageEmojiCreation, s.stageStorageLimits, s.stagePasswordSignIn, stagePersonalTokens,
-		stageWebhooks, stageSelfDeletion, s.stageRequireEmail, stageLinkPreviews,
+		stageWebhooks, s.stageRequireEmail, stageLinkPreviews,
 	} {
 		if err := stage(ctx, msg, save); err != nil {
 			return err

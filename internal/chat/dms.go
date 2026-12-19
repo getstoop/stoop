@@ -213,6 +213,11 @@ func (s *Service) dmTargets(ctx context.Context, me string, ids []string) ([]str
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("user not found"))
 	}
 	for _, user := range users {
+		// A deleted account reads nothing: no conversation is opened with
+		// one, and it answers as an unknown id does.
+		if user.Deleted {
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("user not found"))
+		}
 		if user.Kind == authctx.KindBot {
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("bots can't be messaged directly"))
 		}
