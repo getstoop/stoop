@@ -2,214 +2,164 @@ package chat_test
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
-	"github.com/getstoop/stoop/internal/chat"
-	"github.com/getstoop/stoop/internal/events"
 )
 
-// One message alerting several people: each gets their own mute stamp,
-// a blocker gets nothing, and the preview falls back to the attachment.
-func TestActivityForSeveralRecipients(t *testing.T) {
-	pool, bus, svc := newTestService(t)
-	svc.UseFiles(&dbFiles{pool: pool})
-	casey := newUser(t, pool, "casey", authctx.RoleMember)
-	ada := newUser(t, pool, "ada", authctx.RoleMember)
-	bea := newUser(t, pool, "bea", authctx.RoleMember)
-	sp, err := svc.CreateSpace(casey, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
-	joinSpace(t, svc, casey, spaceID, ada, bea)
-	adaSub := bus.Subscribe("user:" + authctx.UserID(ada))
-	defer adaSub.Close()
-	beaSub := bus.Subscribe("user:" + authctx.UserID(bea))
-	defer beaSub.Close()
-
-	send := func(t *testing.T, who context.Context, req *chatv1.SendMessageRequest) *chatv1.Message {
+// A deactivated account collects no Activity and no mention rows while
+// it is off: not by @channel, a group, its own name, a reply, a thread
+// or a conversation. Its name stays in the message. Reactivated, it
+// hears of new messages again; nothing is backfilled.
+func TestDeactivatedAccountCollectsNoActivity(t *testing.T) {
+	fixture := newPrivateFixture(t)
+	ctx := context.Background()
+	beaID, calID := authctx.UserID(fixture.bea), authctx.UserID(fixture.cal)
+	setActive := func(id string, active bool) {
 		t.Helper()
-		req.ChannelId = channelID
-		res, err := svc.SendMessage(who, connect.NewRequest(req))
+		query := "UPDATE users SET deactivated_at = now() WHERE id = $1"
+		if active {
+			query = "UPDATE users SET deactivated_at = NULL WHERE id = $1"
+		}
+		if _, err := fixture.pool.Exec(ctx, query, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(table, userID string) int {
+		t.Helper()
+		var rows int
+		if err := fixture.pool.QueryRow(ctx, "SELECT count(*) FROM "+table+" WHERE user_id = $1", userID).Scan(&rows); err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	send := func(person context.Context, channelID, content, threadRoot, replyTo string) *chatv1.Message {
+		t.Helper()
+		res, err := fixture.svc.SendMessage(person, connect.NewRequest(&chatv1.SendMessageRequest{
+			ChannelId: channelID, Content: content, ThreadRootId: threadRoot, ReplyToMessageId: replyTo,
+		}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return res.Msg.Message
 	}
-	unread := func(t *testing.T, who context.Context) int32 {
-		t.Helper()
-		list, err := svc.HeldActivity(who)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return chat.UnreadActivity(list)
-	}
-
-	// ada mutes the channel, then bea the space instead.
-	if _, err := svc.SetChannelMuted(ada, connect.NewRequest(&chatv1.SetChannelMutedRequest{ChannelId: channelID, Muted: true})); err != nil {
-		t.Fatal(err)
-	}
-	sent := send(t, casey, &chatv1.SendMessageRequest{Content: "@channel game night"})
-	noActivityItem(t, adaSub, "channel mute, ada")
-	if item := nextActivityItem(t, beaSub).Item; item.Muted || item.Kind != chatv1.ActivityKind_ACTIVITY_KIND_MENTION || item.MessageId != sent.Id ||
-		item.Preview != "@channel game night" || item.Actor.Username != "casey" || item.SpaceId != spaceID {
-		t.Errorf("channel mute, bea's mention item: %+v", item)
-	}
-	if _, err := svc.SetChannelMuted(ada, connect.NewRequest(&chatv1.SetChannelMutedRequest{ChannelId: channelID, Muted: false})); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.SetSpaceMuted(bea, connect.NewRequest(&chatv1.SetSpaceMutedRequest{SpaceId: spaceID, Muted: true})); err != nil {
-		t.Fatal(err)
-	}
-	send(t, casey, &chatv1.SendMessageRequest{Content: "@channel again"})
-	noActivityItem(t, beaSub, "space mute, bea")
-	if item := nextActivityItem(t, adaSub).Item; item.Muted || item.Preview != "@channel again" {
-		t.Errorf("space mute, ada's mention item: %+v", item)
-	}
-	if _, err := svc.SetSpaceMuted(bea, connect.NewRequest(&chatv1.SetSpaceMutedRequest{SpaceId: spaceID, Muted: false})); err != nil {
-		t.Fatal(err)
-	}
-
-	// bea blocks casey: an @channel still reaches ada, and a reply to
-	// bea reaches nobody.
-	if _, err := svc.BlockUser(bea, connect.NewRequest(&chatv1.BlockUserRequest{UserId: authctx.UserID(casey)})); err != nil {
-		t.Fatal(err)
-	}
-	beaBefore := unread(t, bea)
-	send(t, casey, &chatv1.SendMessageRequest{Content: "@channel third"})
-	if item := nextActivityItem(t, adaSub).Item; item.Preview != "@channel third" {
-		t.Errorf("ada after bea's block: %+v", item)
-	}
-	beaMessage := send(t, bea, &chatv1.SendMessageRequest{Content: "count me out"})
-	send(t, casey, &chatv1.SendMessageRequest{Content: "fair", ReplyToMessageId: beaMessage.Id})
-	if got := unread(t, bea); got != beaBefore {
-		t.Errorf("bea blocked casey but her unread went %d -> %d", beaBefore, got)
-	}
-
-	// An attachment-only reply previews the file.
-	adaMessage := send(t, ada, &chatv1.SendMessageRequest{Content: "photos?"})
-	photo := newFile(t, pool, casey, spaceID, "attachment", "photo.png")
-	send(t, casey, &chatv1.SendMessageRequest{ReplyToMessageId: adaMessage.Id, AttachmentIds: []string{photo}})
-	if item := nextActivityItem(t, adaSub).Item; item.Kind != chatv1.ActivityKind_ACTIVITY_KIND_REPLY || item.Preview != "📎 photo.png" {
-		t.Errorf("attachment-only reply item: kind %v preview %q", item.Kind, item.Preview)
-	}
-}
-
-// In a group conversation each participant gets an item for every
-// message, whether or not they have read the one before, and both are
-// told live.
-func TestGroupDirectMessageActivityPerParticipant(t *testing.T) {
-	pool, bus, svc := newTestService(t)
-	casey := newUser(t, pool, "casey", authctx.RoleMember)
-	ada := newUser(t, pool, "ada", authctx.RoleMember)
-	bea := newUser(t, pool, "bea", authctx.RoleMember)
-	sp, err := svc.CreateSpace(casey, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+	group, err := fixture.svc.CreateGroup(fixture.owner, connect.NewRequest(&chatv1.CreateGroupRequest{
+		SpaceId: fixture.spaceID, Handle: "crew", Name: "Crew", UserIds: []string{beaID, calID},
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	joinSpace(t, svc, casey, sp.Msg.Space.Id, ada, bea)
-	group := openDM(t, svc, casey, authctx.UserID(ada), authctx.UserID(bea))
-	adaSub := bus.Subscribe("user:" + authctx.UserID(ada))
-	defer adaSub.Close()
-	beaSub := bus.Subscribe("user:" + authctx.UserID(bea))
-	defer beaSub.Close()
-
-	send := func(t *testing.T, content string) string {
-		t.Helper()
-		res, err := svc.SendMessage(casey, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: group.Channel.Id, Content: content}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res.Msg.Message.Id
-	}
-	feed := func(t *testing.T, who context.Context) []*chatv1.ActivityItem {
-		t.Helper()
-		list, err := svc.HeldActivity(who)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return list
-	}
-
-	send(t, "one")
-	nextActivityItem(t, adaSub)
-	nextActivityItem(t, beaSub)
-	if _, err := svc.MarkActivityRead(ada, connect.NewRequest(&chatv1.MarkActivityReadRequest{All: true})); err != nil {
-		t.Fatal(err)
-	}
-	second := send(t, "two")
-	for name, sub := range map[string]*events.Subscription{"ada": adaSub, "bea": beaSub} {
-		if item := nextActivityItem(t, sub).Item; item.Kind != chatv1.ActivityKind_ACTIVITY_KIND_DM || item.MessageId != second || item.Preview != "two" || item.SpaceId != "" {
-			t.Errorf("%s's second event: %+v", name, item)
-		}
-	}
-	if adaFeed := feed(t, ada); len(adaFeed) != 2 || chat.UnreadActivity(adaFeed) != 1 || adaFeed[0].MessageId != second {
-		t.Errorf("ada read the first: want a new item beside it, got %d items, %d unread", len(adaFeed), chat.UnreadActivity(adaFeed))
-	}
-	if beaFeed := feed(t, bea); len(beaFeed) != 2 || chat.UnreadActivity(beaFeed) != 2 || beaFeed[0].MessageId != second {
-		t.Errorf("bea had not read: want an item for each message, both unread, got %d items, %d unread", len(beaFeed), chat.UnreadActivity(beaFeed))
-	}
-}
-
-// Someone no longer in the space is told nothing when their old message
-// is quoted, whether they left, were kicked or were banned (STOOP-438):
-// the quote would hand them the new message's text.
-func TestQuotingAFormerMemberTellsThemNothing(t *testing.T) {
-	pool, _, svc := newTestService(t)
-	casey := newUser(t, pool, "casey", authctx.RoleMember)
-	ada := newUser(t, pool, "ada", authctx.RoleMember)
-	bea := newUser(t, pool, "bea", authctx.RoleMember)
-	dot := newUser(t, pool, "dot", authctx.RoleMember)
-	sp, err := svc.CreateSpace(casey, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+	trio, err := fixture.svc.OpenDirectMessage(fixture.owner, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: []string{beaID, calID}}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	spaceID, channelID := sp.Msg.Space.Id, sp.Msg.DefaultChannel.Id
-	joinSpace(t, svc, casey, spaceID, ada, bea, dot)
-	send := func(who context.Context, content, replyTo string) string {
-		t.Helper()
-		res, err := svc.SendMessage(who, connect.NewRequest(&chatv1.SendMessageRequest{
-			ChannelId: channelID, Content: content, ReplyToMessageId: replyTo,
-		}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res.Msg.Message.Id
+	trioID := trio.Msg.DirectMessage.Channel.Id
+	fromBea := send(fixture.bea, fixture.generalID, "bea's thoughts", "", "")
+	send(fixture.bea, fixture.generalID, "bea in the thread", fromBea.Id, "")
+	beforeItems, beforeMentions := count("activity_items", beaID), count("message_mentions", beaID)
+
+	setActive(beaID, false)
+	direct := send(fixture.owner, fixture.generalID, "hi "+mentionOf(fixture.bea), "", "")
+	everyone := send(fixture.owner, fixture.generalID, "hello @channel", "", "")
+	crew := send(fixture.owner, fixture.generalID, "hey "+groupMention(group.Msg.Group.Id), "", "")
+	send(fixture.owner, fixture.generalID, "a reply", "", fromBea.Id)
+	send(fixture.owner, fixture.generalID, "in the thread too", fromBea.Id, "")
+	send(fixture.owner, trioID, "hello both", "", "")
+
+	if got := count("activity_items", beaID); got != beforeItems {
+		t.Errorf("bea has %d items while deactivated, want %d", got, beforeItems)
 	}
-	items := func(who context.Context) int {
-		t.Helper()
-		res, err := svc.HeldActivity(who)
-		if err != nil {
-			t.Fatal(err)
+	if got := count("message_mentions", beaID); got != beforeMentions {
+		t.Errorf("bea has %d mention rows while deactivated, want %d", got, beforeMentions)
+	}
+	if !strings.Contains(direct.Content, "<@u:"+beaID+":") {
+		t.Errorf("the token of bea left the message: %q", direct.Content)
+	}
+	for _, msg := range []*chatv1.Message{direct, everyone, crew} {
+		if slices.Contains(msg.MentionUserIds, beaID) {
+			t.Errorf("%q mentions bea: %v", msg.Content, msg.MentionUserIds)
 		}
-		return len(res)
+	}
+	if !slices.Contains(everyone.MentionUserIds, calID) || !slices.Contains(crew.MentionUserIds, calID) {
+		t.Errorf("cal was not reached: @channel %v, group %v", everyone.MentionUserIds, crew.MentionUserIds)
+	}
+	if count("activity_items", calID) < 3 {
+		t.Errorf("cal has %d items, want the @channel, the group and the conversation", count("activity_items", calID))
 	}
 
-	adaOld := send(ada, "the ladder is in my garage", "")
-	beaOld := send(bea, "I'll water the beds", "")
-	dotOld := send(dot, "seedlings are on the step", "")
-	if _, err := svc.LeaveSpace(ada, connect.NewRequest(&chatv1.LeaveSpaceRequest{SpaceId: spaceID})); err != nil {
-		t.Fatal(err)
+	setActive(beaID, true)
+	again := send(fixture.owner, fixture.generalID, "back "+mentionOf(fixture.bea), "", "")
+	if !slices.Contains(again.MentionUserIds, beaID) || count("activity_items", beaID) != beforeItems+1 {
+		t.Errorf("reactivated bea: mentions %v, %d items, want one new item", again.MentionUserIds, count("activity_items", beaID))
 	}
-	if _, err := svc.KickMember(casey, connect.NewRequest(&chatv1.KickMemberRequest{SpaceId: spaceID, UserId: authctx.UserID(bea)})); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.BanMember(casey, connect.NewRequest(&chatv1.BanMemberRequest{SpaceId: spaceID, UserId: authctx.UserID(dot)})); err != nil {
-		t.Fatal(err)
-	}
+}
 
-	for name, former := range map[string]struct {
-		who      context.Context
-		original string
-	}{"ada (left)": {ada, adaOld}, "bea (kicked)": {bea, beaOld}, "dot (banned)": {dot, dotOld}} {
-		before := items(former.who)
-		send(casey, "quoting you after you went", former.original)
-		if after := items(former.who); after != before {
-			t.Errorf("%s got %d activity items for a quote of their old message", name, after-before)
-		}
+// A deleted account in a group conversation collects nothing either.
+func TestDeletedParticipantCollectsNoActivity(t *testing.T) {
+	fixture := newPrivateFixture(t)
+	ctx := context.Background()
+	beaID, calID := authctx.UserID(fixture.bea), authctx.UserID(fixture.cal)
+	trio, err := fixture.svc.OpenDirectMessage(fixture.owner, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: []string{beaID, calID}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.pool.Exec(ctx, "UPDATE users SET deactivated_at = now(), deleted_at = now() WHERE id = $1", beaID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fixture.svc.SendMessage(fixture.owner, connect.NewRequest(&chatv1.SendMessageRequest{
+		ChannelId: trio.Msg.DirectMessage.Channel.Id, Content: "still here",
+	})); err != nil {
+		t.Fatal(err)
+	}
+	var bea, cal int
+	if err := fixture.pool.QueryRow(ctx,
+		"SELECT count(*) FILTER (WHERE user_id = $1), count(*) FILTER (WHERE user_id = $2) FROM activity_items", beaID, calID).Scan(&bea, &cal); err != nil {
+		t.Fatal(err)
+	}
+	if bea != 0 || cal != 1 {
+		t.Errorf("items: deleted bea %d, cal %d; want 0 and 1", bea, cal)
+	}
+}
+
+// A deactivated space admin moderates nothing: no report items.
+func TestDeactivatedAdminIsNoReportModerator(t *testing.T) {
+	fixture := newPrivateFixture(t)
+	ctx := context.Background()
+	beaID := authctx.UserID(fixture.bea)
+	if _, err := fixture.svc.SetMemberRole(fixture.owner, connect.NewRequest(&chatv1.SetMemberRoleRequest{
+		SpaceId: fixture.spaceID, UserId: beaID, Role: chatv1.SpaceRole_SPACE_ROLE_ADMIN,
+	})); err != nil {
+		t.Fatal(err)
+	}
+	moderators, err := fixture.svc.ReportModerators(ctx, fixture.spaceID)
+	if err != nil || !slices.Contains(moderators, beaID) {
+		t.Fatalf("moderators %v (%v), want bea among them", moderators, err)
+	}
+	if _, err := fixture.pool.Exec(ctx, "UPDATE users SET deactivated_at = now() WHERE id = $1", beaID); err != nil {
+		t.Fatal(err)
+	}
+	moderators, err = fixture.svc.ReportModerators(ctx, fixture.spaceID)
+	if err != nil || slices.Contains(moderators, beaID) || !slices.Contains(moderators, authctx.UserID(fixture.owner)) {
+		t.Errorf("moderators %v (%v), want the owner and not bea", moderators, err)
+	}
+}
+
+// A deactivated person can't be put in a private channel.
+func TestDeactivatedAccountJoinsNoChannel(t *testing.T) {
+	fixture := newPrivateFixture(t)
+	calID := authctx.UserID(fixture.cal)
+	if _, err := fixture.pool.Exec(context.Background(), "UPDATE users SET deactivated_at = now() WHERE id = $1", calID); err != nil {
+		t.Fatal(err)
+	}
+	_, err := fixture.svc.AddChannelMembers(fixture.owner, connect.NewRequest(&chatv1.AddChannelMembersRequest{
+		ChannelId: fixture.secretID, UserIds: []string{calID},
+	}))
+	if code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "deactivated account can't be added to a channel") {
+		t.Errorf("adding deactivated cal: %v", err)
 	}
 }

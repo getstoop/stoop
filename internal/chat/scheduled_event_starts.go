@@ -152,6 +152,10 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		if err != nil {
 			return fmt.Errorf("list people going: %w", err)
 		}
+		check := s.newRecipientCheck(nil)
+		if goers, err = check.active(ctx, goers); err != nil {
+			return err
+		}
 		// The times as they stand, so a client can tell whether the event
 		// is still happening without the card.
 		startsAt := stored.StartsAt.UTC()
@@ -170,7 +174,7 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		}
 		// Everyone going is alerted as a mention alerts them, the creator
 		// among them, less whoever blocked the creator.
-		if items, err = recordMentions(ctx, qtx, row, channel, goers); err != nil {
+		if items, err = recordMentions(ctx, qtx, check, row, channel, goers); err != nil {
 			return err
 		}
 		outcome = eventStartDelivered

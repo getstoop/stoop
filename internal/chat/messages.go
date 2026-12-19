@@ -55,6 +55,10 @@ func refuseNul(content string) error {
 	return nil
 }
 
+// lastID sorts after every row id, for a query that takes the replies
+// before one not yet written.
+const lastID = "ffffffff-ffff-ffff-ffff-ffffffffffff"
+
 func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.SendMessageRequest]) (*connect.Response[chatv1.SendMessageResponse], error) {
 	userID := authctx.UserID(ctx)
 	content := normaliseLineEndings(req.Msg.Content)
@@ -133,8 +137,33 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	if alsoSend {
 		authorIDs = append(authorIDs, threadRoot.AuthorID)
 	}
-	authors, err := s.resolveAuthors(ctx, authorIDs)
+	// One directory call for the authors and everyone this message may
+	// tell, so the recipient check rarely needs another.
+	known := append(append([]string{}, authorIDs...), mentioned...)
+	if isDM(channel) {
+		known = append(known, participants...)
+	}
+	if threadRoot != nil {
+		inThread, err := s.q.ThreadParticipants(ctx, dbgen.ThreadParticipantsParams{RootID: threadRoot.ID, ReplyID: lastID})
+		if err != nil {
+			return nil, fmt.Errorf("thread participants: %w", err)
+		}
+		known = append(known, inThread...)
+	}
+	users, err := s.usersByID(ctx, known)
 	if err != nil {
+		return nil, fmt.Errorf("resolve authors: %w", err)
+	}
+	authors := make(map[string]*chatv1.MessageAuthor, len(authorIDs))
+	for _, id := range authorIDs {
+		if user, ok := users[id]; ok {
+			authors[id] = authorOf(user)
+		}
+	}
+	check := s.newRecipientCheck(users)
+	// A deactivated account named in the message keeps its token, which
+	// renders as any mention does, and is told nothing.
+	if mentioned, err = check.active(ctx, mentioned); err != nil {
 		return nil, err
 	}
 
@@ -218,7 +247,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 		}
 		// Last: at the most people this is the longest part of the
 		// transaction.
-		items, err = recordActivity(ctx, qtx, row, channel, participants, parent, mentioned)
+		items, err = recordActivity(ctx, qtx, check, row, channel, participants, parent, mentioned)
 		return err
 	})
 	if err != nil {

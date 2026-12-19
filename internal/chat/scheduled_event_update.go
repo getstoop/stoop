@@ -215,7 +215,7 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[chatv1.U
 		if edit.placeChanged {
 			change.Place = draft.place
 		}
-		posted, err := postEventChange(ctx, qtx, channel, userID, change)
+		posted, err := postEventChange(ctx, qtx, s.newRecipientCheck(nil), channel, userID, change)
 		notice = &posted
 		return err
 	})

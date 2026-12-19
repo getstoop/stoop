@@ -1021,7 +1021,7 @@ a live connection right now. It is the only place chat consults the
 gateway.
 
 **Recipients are materialised** into `message_mentions` at send time, even
-for `@channel`. Activity delivery then has one shape regardless of how
+for `@channel`, less deactivated accounts ([Activity](#activity)). Activity delivery then has one shape regardless of how
 the mention was written, and a later membership change doesn't retroactively
 rewrite who was addressed.
 
@@ -1119,7 +1119,26 @@ mentions and replies ([Alert counts](#alert-counts)).
 One setting filters the feed: a mute. Nothing is written for a person
 about a message in a channel, space or thread they have muted, whatever
 its kind ([Mutes](#mutes)), and unmuting brings back nothing that
-arrived meanwhile. Everything else addressed to them is there. The pill
+arrived meanwhile. Everything else addressed to them is there.
+
+A deactivated account, a deleted one included, is written nothing
+either: no mention row and no item of any kind, whether @channel, a
+group, its own name, a reply, a thread, a conversation, a reminder, an
+event's line or a report. Nobody reads those while the account is off,
+so they would only pile up. The check is one place, `recipientCheck`
+(`internal/chat/activity_recipients.go`): the send resolves the authors
+and everyone it may tell in one directory call it makes anyway, and
+`writeActivity` and each `InsertMessageMentions` drop whoever that
+found deactivated, asking the directory again only for someone a write
+meets that the send had not seen. A mention token of a deactivated
+person stays in the message and renders as any mention does; it is just
+not in `mention_user_ids`. What was written before stays, and nothing
+is backfilled on reactivation: from then on the person hears of new
+messages again. Their read markers did not move meanwhile, so channels
+and conversations that moved while they were away show unread, with no
+red count for the time away. A space's report items go only to
+moderators who are not deactivated (`ReportModerators`), and a person
+report's to active server admins, as before. The pill
 on the rail shows a dot, red or white, rather than a count. It is read
 from the three badge flags `ListActivityCards` and `MarkActivityRead`
 answer with ([below](#one-item-per-message)), not from a count of cards
@@ -3086,7 +3105,7 @@ as the fifth kind, `report` (`report_activity.go`,
 `ActivityKind.REPORT`), and so through the activity dot and push.
 
 - **What the item is.** One `activity_items` row per open case per
-  moderator, pointing at the case (`report_id`) and the space. It
+  moderator (a deactivated one is not a moderator), pointing at the case (`report_id`) and the space. It
   carries the reporter as its actor and a 140-character preview made
   from the case's copy of the message (its text, else its first file's
   name), so an edit since does not show and a moderator outside a

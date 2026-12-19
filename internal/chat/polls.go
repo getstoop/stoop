@@ -363,7 +363,7 @@ func (s *Service) CreatePoll(ctx context.Context, req *connect.Request[chatv1.Cr
 		}
 		// With no mention, quote or thread, the conversation step is all
 		// this runs: in a channel a poll only marks unread.
-		items, err = recordActivity(ctx, qtx, row, channel, participants, nil, nil)
+		items, err = recordActivity(ctx, qtx, s.newRecipientCheck(nil), row, channel, participants, nil, nil)
 		return err
 	})
 	if err != nil {

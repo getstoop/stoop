@@ -295,30 +295,36 @@ func closeReportsOfDeleted(ctx context.Context, qtx *dbgen.Queries, messageIDs [
 // them: its admins, its owner and any member who is a server admin,
 // without the ids in except. A bot is never one, whatever its
 // credential carries. A server admin who has not joined is not among
-// them, as with every other event of a space.
+// them, as with every other event of a space, and nor is a deactivated
+// account, which would only pile up items nobody reads.
 func (s *Service) ReportModerators(ctx context.Context, spaceID string, except ...string) ([]string, error) {
 	members, err := s.q.ListSpaceMembers(ctx, spaceID)
 	if err != nil {
 		return nil, fmt.Errorf("list members: %w", err)
 	}
-	var moderators, plain []string
+	var candidates []dbgen.SpaceMember
+	ids := make([]string, 0, len(members))
 	for _, member := range members {
-		switch {
-		case slices.Contains(except, member.UserID):
-		case Role(member.Role) == RoleAdmin, Role(member.Role) == RoleOwner:
-			moderators = append(moderators, member.UserID)
-		case Role(member.Role) == RoleMember:
-			plain = append(plain, member.UserID)
+		if slices.Contains(except, member.UserID) || Role(member.Role) == RoleBot {
+			continue
 		}
+		candidates = append(candidates, member)
+		ids = append(ids, member.UserID)
 	}
-	// A server admin holds admin in a space they joined as a member.
-	users, err := s.usersByID(ctx, plain)
+	users, err := s.usersByID(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("resolve members: %w", err)
 	}
-	for _, id := range plain {
-		if users[id].InstanceAdmin {
-			moderators = append(moderators, id)
+	var moderators []string
+	for _, member := range candidates {
+		user := users[member.UserID]
+		switch {
+		case user.Deactivated:
+		case Role(member.Role) == RoleAdmin, Role(member.Role) == RoleOwner:
+			moderators = append(moderators, member.UserID)
+		// A server admin holds admin in a space they joined as a member.
+		case Role(member.Role) == RoleMember && user.InstanceAdmin:
+			moderators = append(moderators, member.UserID)
 		}
 	}
 	return moderators, nil

@@ -55,6 +55,13 @@ them ([messaging.md](messaging.md#direct-messages)). Server admin →
 Accounts lists every account, deactivated or not, so admins can find
 one to reactivate or rename.
 
+A deactivated account also collects nothing while it is off: no
+Activity item and no mention row, for any message, reminder, event or
+report ([messaging.md](messaging.md#activity)). What it had stays, and
+nothing is backfilled when it comes back. Nor can it be put in a
+private channel (`AddChannelMembers` refuses with `FailedPrecondition`
+on `user_ids`) or a group.
+
 Deactivating and reactivating are announced once the write commits,
 through auth's `MemberAnnouncer` port, which chat implements
 (`AnnounceMemberUpdated`, the same call a rename makes): `member_updated`

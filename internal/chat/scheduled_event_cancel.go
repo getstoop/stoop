@@ -94,7 +94,7 @@ func (s *Service) CancelEvent(ctx context.Context, req *connect.Request[chatv1.C
 		if seq, err = stampMessage(ctx, qtx, channel.ID, msg.ID); err != nil {
 			return err
 		}
-		notice, err = postEventChange(ctx, qtx, channel, userID, eventChanged{EventID: msg.ID, Title: live.Content, Cancelled: true})
+		notice, err = postEventChange(ctx, qtx, s.newRecipientCheck(nil), channel, userID, eventChanged{EventID: msg.ID, Title: live.Content, Cancelled: true})
 		return err
 	})
 	if err != nil {

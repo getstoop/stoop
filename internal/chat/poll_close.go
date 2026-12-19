@@ -139,7 +139,7 @@ func (s *Service) ClosePoll(ctx context.Context, req *connect.Request[chatv1.Clo
 			return err
 		}
 		// In a channel a closing row only marks unread, as a poll does.
-		items, err = recordActivity(ctx, qtx, closing, channel, participants, nil, nil)
+		items, err = recordActivity(ctx, qtx, s.newRecipientCheck(nil), closing, channel, participants, nil, nil)
 		return err
 	})
 	if err != nil {

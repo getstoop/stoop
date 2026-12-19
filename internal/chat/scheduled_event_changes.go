@@ -80,8 +80,8 @@ type eventNotice struct {
 // that holds the channel row, with everyone going but the actor as its
 // mentions and an activity item for each, and moves the actor's read
 // marker to it (a session's alone). The goers are read here, under the lock, from the people
-// who may read the channel now.
-func postEventChange(ctx context.Context, qtx *dbgen.Queries, channel dbgen.Channel, actorID string, change eventChanged) (eventNotice, error) {
+// who may read the channel now; check leaves out deactivated accounts.
+func postEventChange(ctx context.Context, qtx *dbgen.Queries, check *recipientCheck, channel dbgen.Channel, actorID string, change eventChanged) (eventNotice, error) {
 	line, err := recordEvent(ctx, qtx, channel, actorID, change)
 	if err != nil {
 		return eventNotice{}, err
@@ -89,6 +89,9 @@ func postEventChange(ctx context.Context, qtx *dbgen.Queries, channel dbgen.Chan
 	goers, err := qtx.ListEventGoers(ctx, dbgen.ListEventGoersParams{MessageID: change.EventID, ExceptUserID: &actorID})
 	if err != nil {
 		return eventNotice{}, fmt.Errorf("list who is going: %w", err)
+	}
+	if goers, err = check.active(ctx, goers); err != nil {
+		return eventNotice{}, err
 	}
 	if len(goers) > 0 {
 		if err := qtx.InsertMessageMentions(ctx, dbgen.InsertMessageMentionsParams{MessageID: line.ID, UserIds: goers}); err != nil {
@@ -100,7 +103,7 @@ func postEventChange(ctx context.Context, qtx *dbgen.Queries, channel dbgen.Chan
 	if err != nil {
 		return eventNotice{}, err
 	}
-	items, err := recordMentions(ctx, qtx, line, channel, goers)
+	items, err := recordMentions(ctx, qtx, check, line, channel, goers)
 	if err != nil {
 		return eventNotice{}, err
 	}
