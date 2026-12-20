@@ -28,5 +28,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "../mobile/src/**/*.test.ts"],
+    // The app's User-Agent needs Expo and React Native (mobile/src/testSetup.ts).
+    setupFiles: ["../mobile/src/testSetup.ts"],
   },
 });
