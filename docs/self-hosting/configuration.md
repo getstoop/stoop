@@ -78,7 +78,7 @@ page or with `stoop admin setting`.
 | `STOOP_OIDC_CLIENT_SECRET` | (empty)                     | The provider's client secret |
 | `STOOP_OIDC_NAME`          | `Continue with single sign-on` | The sign-in button's entire text |
 | `STOOP_OIDC_ID`            | `sso`                       | The provider's stable id; part of the callback URL, and identities link under it |
-| `STOOP_SESSION_LIFETIME_DAYS` | `30`                    | How long a sign-in lasts, 1-365 days. The admin page's saved value overrides it; a change applies to sign-ins from then on |
+| `STOOP_SESSION_LIFETIME_DAYS` | `30`                    | How long a browser sign-in lasts, 1-365 days. The admin page's saved value overrides it; a change applies to sign-ins from then on. The desktop and mobile apps' sign-ins don't use it: they last 90 days from their last use |
 | `STOOP_PASSWORD_SIGN_IN`   | `everyone`                  | Who may use the username/password form: `everyone`, `admins`, or `off` (sign in through login providers instead); admins are always honoured as a fallback |
 | `STOOP_SMTP_HOST`          | (empty)                     | The SMTP server Stoop sends email through, a hostname or IP; needs `STOOP_SMTP_FROM` |
 | `STOOP_SMTP_PORT`          | (by security)               | `587` for `starttls`, `465` for `tls`, `25` for `none` |

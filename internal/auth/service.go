@@ -79,6 +79,9 @@ type Service struct {
 	oidcCache oidcCache
 	// desktop holds in-flight desktop sign-in attempts (desktopauth.go).
 	desktop *desktopStore
+	// renewals is which app sessions' cookies were sent again today
+	// (cookie_renewal.go).
+	renewals cookieRenewals
 	// emailJobs queues send_email jobs and emailEnabled says whether the
 	// instance can send at all (account_email.go).
 	emailJobs     EmailJobs

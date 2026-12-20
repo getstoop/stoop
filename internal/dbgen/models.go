@@ -71,19 +71,20 @@ type ChannelReader struct {
 }
 
 type Credential struct {
-	ID          string
-	HolderID    string
-	Kind        string
-	TokenHash   []byte
-	Name        string
-	Grants      []string
-	CreatedBy   *string
-	CreatedAt   time.Time
-	ExpiresAt   *time.Time
-	LastUsedAt  *time.Time
-	Hint        string
-	UserAgent   string
-	RecentUntil *time.Time
+	ID           string
+	HolderID     string
+	Kind         string
+	TokenHash    []byte
+	Name         string
+	Grants       []string
+	CreatedBy    *string
+	CreatedAt    time.Time
+	ExpiresAt    *time.Time
+	LastUsedAt   *time.Time
+	Hint         string
+	UserAgent    string
+	RecentUntil  *time.Time
+	ExtendsOnUse bool
 }
 
 type CredentialBound struct {

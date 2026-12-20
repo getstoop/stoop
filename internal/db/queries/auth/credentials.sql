@@ -19,9 +19,9 @@ WITH first AS (
   WHERE users.id = sqlc.arg(holder_id)::uuid AND first_session_pending AND kind = 'person'
   RETURNING created_at
 )
-INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent, recent_until)
+INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent, extends_on_use, recent_until)
 SELECT sqlc.arg(id)::uuid, u.id, 'session', sqlc.arg(token_hash)::bytea, sqlc.arg(expires_at)::timestamptz,
-       sqlc.arg(user_agent)::text,
+       sqlc.arg(user_agent)::text, sqlc.arg(extends_on_use)::boolean,
        CASE WHEN EXISTS (SELECT 1 FROM first WHERE first.created_at > sqlc.arg(first_account_after)::timestamptz) THEN sqlc.arg(first_recent_until)::timestamptz END
 FROM users u
 WHERE u.id = sqlc.arg(holder_id)::uuid AND u.kind = 'person'
@@ -35,7 +35,7 @@ RETURNING id;
 -- has one: not deactivated, and for a bot neither is its creator
 -- (running_accounts).
 -- name: GetCredentialByTokenHash :one
-SELECT c.id, c.holder_id, c.kind, c.grants, c.last_used_at,
+SELECT c.id, c.holder_id, c.kind, c.grants, c.last_used_at, c.extends_on_use,
        u.role AS holder_role, u.kind AS holder_kind,
        (u.email IS NOT NULL)::boolean AS holder_has_email,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
@@ -79,10 +79,15 @@ RETURNING id, holder_id;
 
 -- TouchCredential records a token's use. The caller throttles it. A
 -- session's use is the person's too, so it stamps their last_active_at;
--- a personal or bot token's is not.
+-- a personal or bot token's is not. A session marked extends_on_use
+-- also expires at extended_until from now on; no other expiry moves.
+-- Neither created_at nor recent_until changes, so a use is never a
+-- recent sign-in.
 -- name: TouchCredential :exec
 WITH touched AS (
-    UPDATE credentials SET last_used_at = now() WHERE credentials.id = $1
+    UPDATE credentials SET last_used_at = now(),
+        expires_at = CASE WHEN extends_on_use THEN sqlc.arg(extended_until)::timestamptz ELSE expires_at END
+    WHERE credentials.id = sqlc.arg(id)::uuid
     RETURNING holder_id, kind
 )
 UPDATE users SET last_active_at = now()

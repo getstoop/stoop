@@ -27,7 +27,25 @@ const (
 	defaultSessionLifetime = 30 * 24 * time.Hour
 	// maxUserAgent bounds what is kept of a sign-in's User-Agent.
 	maxUserAgent = 512
+	// appSessionLifetime is how long an app's session lasts after its last
+	// recorded use.
+	appSessionLifetime = 90 * 24 * time.Hour
 )
+
+// appUserAgents mark a sign-in by the desktop or mobile app; self-declared
+// (identity.md → Sessions).
+var appUserAgents = []string{"Stoop-Desktop/", "Stoop-Mobile/"}
+
+// signsInAnApp says whether a sign-in with this User-Agent gets a session
+// that extends on use.
+func signsInAnApp(userAgent string) bool {
+	for _, app := range appUserAgents {
+		if strings.Contains(userAgent, app) {
+			return true
+		}
+	}
+	return false
+}
 
 // SessionPolicy is auth's port for how long a sign-in lasts; backed by
 // instance.
@@ -134,21 +152,28 @@ func (s *Service) Logout(ctx context.Context, _ *connect.Request[authv1.LogoutRe
 // verification path shared by the Connect interceptor and the WebSocket
 // upgrade handler.
 func (s *Service) VerifyToken(ctx context.Context, token string) (authctx.Identity, error) {
+	id, _, err := s.verifyToken(ctx, token)
+	return id, err
+}
+
+// verifyToken is VerifyToken, also saying whether the credential is a
+// session that extends on use, for the interceptor's cookie renewal.
+func (s *Service) verifyToken(ctx context.Context, token string) (authctx.Identity, bool, error) {
 	if token == "" {
-		return authctx.Identity{}, refuseSession("missing token")
+		return authctx.Identity{}, false, refuseSession("missing token")
 	}
 	c, err := s.q.GetCredentialByTokenHash(ctx, hashToken(token))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return authctx.Identity{}, refuseSession("invalid or expired session")
+		return authctx.Identity{}, false, refuseSession("invalid or expired session")
 	}
 	if err != nil {
-		return authctx.Identity{}, fmt.Errorf("look up credential: %w", err)
+		return authctx.Identity{}, false, fmt.Errorf("look up credential: %w", err)
 	}
 	// A bot token works in exactly one space. One without (its
 	// membership ended, or its space was deleted) authenticates nothing
 	// until the sweep revokes it.
 	if c.Kind == string(authctx.CredentialBotToken) && len(c.BoundSpaces) != 1 {
-		return authctx.Identity{}, refuseSession("this bot token names no space")
+		return authctx.Identity{}, false, refuseSession("this bot token names no space")
 	}
 	id := authctx.Identity{
 		UserID: c.HolderID, Role: authctx.Role(c.HolderRole), Kind: authctx.IdentityKind(c.HolderKind),
@@ -165,7 +190,7 @@ func (s *Service) VerifyToken(ctx context.Context, token string) (authctx.Identi
 	// be held costs a settings read.
 	if !c.HolderHasEmail {
 		if id.Held, err = s.heldUnlessAddressed(ctx, id.Role, id.Kind); err != nil {
-			return authctx.Identity{}, fmt.Errorf("email requirement: %w", err)
+			return authctx.Identity{}, false, fmt.Errorf("email requirement: %w", err)
 		}
 	}
 	// The server's personal-token setting is checked at every use, so
@@ -173,22 +198,25 @@ func (s *Service) VerifyToken(ctx context.Context, token string) (authctx.Identi
 	if id.Credential.Kind == authctx.CredentialPersonalToken {
 		reason, err := s.tokenBlock(ctx, id.Role)
 		if err != nil {
-			return authctx.Identity{}, fmt.Errorf("personal token policy: %w", err)
+			return authctx.Identity{}, false, fmt.Errorf("personal token policy: %w", err)
 		}
 		if reason != "" {
-			return authctx.Identity{}, refuseSession(reason)
+			return authctx.Identity{}, false, refuseSession(reason)
 		}
 	}
 	// At most once a minute, so a busy client doesn't make every read a write.
 	// A session's use also stamps the person's last activity; a token's
-	// doesn't (TouchCredential). Not cancelled with the request: a browser dropping a request it no
+	// doesn't, and an app's session expires appSessionLifetime from now
+	// (TouchCredential). Not cancelled with the request: a browser dropping a request it no
 	// longer needs would otherwise abort the write and log it.
 	if c.LastUsedAt == nil || time.Since(*c.LastUsedAt) > time.Minute {
-		if err := s.q.TouchCredential(context.WithoutCancel(ctx), c.ID); err != nil {
+		if err := s.q.TouchCredential(context.WithoutCancel(ctx), dbgen.TouchCredentialParams{
+			ID: c.ID, ExtendedUntil: time.Now().Add(appSessionLifetime),
+		}); err != nil {
 			slog.Default().Warn("record credential use", "err", err)
 		}
 	}
-	return id, nil
+	return id, c.ExtendsOnUse, nil
 }
 
 // refuseSession is an answer about the caller, not a failed check.
@@ -208,17 +236,22 @@ func toActions(grants []string) []authctx.Action {
 	return out
 }
 
-// createSession mints a session for the lifetime in force now, and returns
-// that lifetime for the cookie.
+// createSession mints a session, and returns its lifetime for the cookie.
+// An app's session lasts appSessionLifetime and extends on use (VerifyToken);
+// any other lasts the lifetime in force now, from sign-in.
 func (s *Service) createSession(ctx context.Context, userID, userAgent string) (string, time.Duration, error) {
 	return s.createSessionIn(ctx, s.q, userID, userAgent)
 }
 
 // createSessionIn is createSession inside a caller's transaction.
 func (s *Service) createSessionIn(ctx context.Context, queries *dbgen.Queries, userID, userAgent string) (string, time.Duration, error) {
-	ttl, err := s.sessionLifetime(ctx)
-	if err != nil {
-		return "", 0, err
+	extends := signsInAnApp(userAgent)
+	ttl := appSessionLifetime
+	if !extends {
+		var err error
+		if ttl, err = s.sessionLifetime(ctx); err != nil {
+			return "", 0, err
+		}
 	}
 	token, hash := newToken("")
 
@@ -226,12 +259,13 @@ func (s *Service) createSessionIn(ctx context.Context, queries *dbgen.Queries, u
 	if len(userAgent) > maxUserAgent {
 		userAgent = strings.ToValidUTF8(userAgent[:maxUserAgent], "")
 	}
-	_, err = queries.CreateSession(ctx, dbgen.CreateSessionParams{
-		ID:        id,
-		HolderID:  userID,
-		TokenHash: hash,
-		ExpiresAt: time.Now().Add(ttl),
-		UserAgent: userAgent,
+	_, err := queries.CreateSession(ctx, dbgen.CreateSessionParams{
+		ID:           id,
+		HolderID:     userID,
+		TokenHash:    hash,
+		ExpiresAt:    time.Now().Add(ttl),
+		UserAgent:    userAgent,
+		ExtendsOnUse: extends,
 		// Used only for the first account's first session, and only while
 		// that account is itself that new (reauth.go).
 		FirstRecentUntil:  time.Now().Add(firstSessionRecent),
