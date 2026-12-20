@@ -340,7 +340,9 @@ follow.
 
 The shell sends a standard Chrome user agent with `Stoop-Desktop/<version>`
 appended, so a server log can tell the two apart and identity providers
-see a browser they accept. The web app does not read it.
+see a browser they accept. The web app does not read it. The server does,
+at sign-in: the shell's session lasts 90 days from its last use, not the
+browser lifetime ([identity.md](identity.md#sessions)).
 
 ## Two repositories
 

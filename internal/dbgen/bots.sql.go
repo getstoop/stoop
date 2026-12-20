@@ -107,7 +107,7 @@ SELECT $1::uuid, u.id, 'bot_token', $2::bytea,
 FROM users u
 WHERE u.id = $7::uuid AND u.kind = 'bot' AND u.deactivated_at IS NULL
 FOR SHARE OF u
-RETURNING id, holder_id, kind, token_hash, name, grants, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until
+RETURNING id, holder_id, kind, token_hash, name, grants, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until, extends_on_use
 `
 
 type CreateBotCredentialParams struct {
@@ -150,6 +150,7 @@ func (q *Queries) CreateBotCredential(ctx context.Context, arg CreateBotCredenti
 		&i.Hint,
 		&i.UserAgent,
 		&i.RecentUntil,
+		&i.ExtendsOnUse,
 	)
 	return i, err
 }

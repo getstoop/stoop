@@ -49,7 +49,7 @@ WHERE EXISTS (
   WHERE s.id = $8::uuid AND s.kind = 'session'
   FOR SHARE
 )
-RETURNING id, holder_id, kind, token_hash, name, grants, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until
+RETURNING id, holder_id, kind, token_hash, name, grants, created_by, created_at, expires_at, last_used_at, hint, user_agent, recent_until, extends_on_use
 `
 
 type CreatePersonalTokenParams struct {
@@ -92,6 +92,7 @@ func (q *Queries) CreatePersonalToken(ctx context.Context, arg CreatePersonalTok
 		&i.Hint,
 		&i.UserAgent,
 		&i.RecentUntil,
+		&i.ExtendsOnUse,
 	)
 	return i, err
 }
@@ -100,15 +101,15 @@ const createSession = `-- name: CreateSession :one
 
 WITH first AS (
   UPDATE users SET first_session_pending = false
-  WHERE users.id = $7::uuid AND first_session_pending AND kind = 'person'
+  WHERE users.id = $8::uuid AND first_session_pending AND kind = 'person'
   RETURNING created_at
 )
-INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent, recent_until)
+INSERT INTO credentials (id, holder_id, kind, token_hash, expires_at, user_agent, extends_on_use, recent_until)
 SELECT $1::uuid, u.id, 'session', $2::bytea, $3::timestamptz,
-       $4::text,
-       CASE WHEN EXISTS (SELECT 1 FROM first WHERE first.created_at > $5::timestamptz) THEN $6::timestamptz END
+       $4::text, $5::boolean,
+       CASE WHEN EXISTS (SELECT 1 FROM first WHERE first.created_at > $6::timestamptz) THEN $7::timestamptz END
 FROM users u
-WHERE u.id = $7::uuid AND u.kind = 'person'
+WHERE u.id = $8::uuid AND u.kind = 'person'
 RETURNING id
 `
 
@@ -117,6 +118,7 @@ type CreateSessionParams struct {
 	TokenHash         []byte
 	ExpiresAt         time.Time
 	UserAgent         string
+	ExtendsOnUse      bool
 	FirstAccountAfter time.Time
 	FirstRecentUntil  time.Time
 	HolderID          string
@@ -142,6 +144,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (s
 		arg.TokenHash,
 		arg.ExpiresAt,
 		arg.UserAgent,
+		arg.ExtendsOnUse,
 		arg.FirstAccountAfter,
 		arg.FirstRecentUntil,
 		arg.HolderID,
@@ -350,7 +353,7 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, holderID string) ([]De
 }
 
 const getCredentialByTokenHash = `-- name: GetCredentialByTokenHash :one
-SELECT c.id, c.holder_id, c.kind, c.grants, c.last_used_at,
+SELECT c.id, c.holder_id, c.kind, c.grants, c.last_used_at, c.extends_on_use,
        u.role AS holder_role, u.kind AS holder_kind,
        (u.email IS NOT NULL)::boolean AS holder_has_email,
        coalesce(array_agg(b.space_id) FILTER (WHERE b.space_id IS NOT NULL AND b.member_id = c.holder_id), '{}')::uuid[] AS bound_spaces
@@ -369,6 +372,7 @@ type GetCredentialByTokenHashRow struct {
 	Kind           string
 	Grants         []string
 	LastUsedAt     *time.Time
+	ExtendsOnUse   bool
 	HolderRole     string
 	HolderKind     string
 	HolderHasEmail bool
@@ -391,6 +395,7 @@ func (q *Queries) GetCredentialByTokenHash(ctx context.Context, tokenHash []byte
 		&i.Kind,
 		&i.Grants,
 		&i.LastUsedAt,
+		&i.ExtendsOnUse,
 		&i.HolderRole,
 		&i.HolderKind,
 		&i.HolderHasEmail,
@@ -580,7 +585,9 @@ func (q *Queries) SweepCredentials(ctx context.Context, expiredBefore time.Time)
 
 const touchCredential = `-- name: TouchCredential :exec
 WITH touched AS (
-    UPDATE credentials SET last_used_at = now() WHERE credentials.id = $1
+    UPDATE credentials SET last_used_at = now(),
+        expires_at = CASE WHEN extends_on_use THEN $1::timestamptz ELSE expires_at END
+    WHERE credentials.id = $2::uuid
     RETURNING holder_id, kind
 )
 UPDATE users SET last_active_at = now()
@@ -588,10 +595,18 @@ FROM touched
 WHERE users.id = touched.holder_id AND touched.kind = 'session'
 `
 
+type TouchCredentialParams struct {
+	ExtendedUntil time.Time
+	ID            string
+}
+
 // TouchCredential records a token's use. The caller throttles it. A
 // session's use is the person's too, so it stamps their last_active_at;
-// a personal or bot token's is not.
-func (q *Queries) TouchCredential(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, touchCredential, id)
+// a personal or bot token's is not. A session marked extends_on_use
+// also expires at extended_until from now on; no other expiry moves.
+// Neither created_at nor recent_until changes, so a use is never a
+// recent sign-in.
+func (q *Queries) TouchCredential(ctx context.Context, arg TouchCredentialParams) error {
+	_, err := q.db.Exec(ctx, touchCredential, arg.ExtendedUntil, arg.ID)
 	return err
 }

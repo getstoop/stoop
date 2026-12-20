@@ -578,7 +578,7 @@ is a single process that already has a database open.
 Delivery is both:
 
 - An `HttpOnly`, `SameSite=Lax` cookie (`stoop_session`, lasting as long
-  as the session) — which is what browsers use, and what the WebSocket upgrade carries.
+  as the session, renewed for an app's) — which is what browsers use, and what the WebSocket upgrade carries.
 - The token in the `Login` response body, for bearer clients.
   `TokenFromHeader` prefers `Authorization: Bearer …` and falls back to the
   cookie, so both work everywhere without a second code path.
@@ -596,11 +596,38 @@ table personal tokens and bot tokens share (see
 [Personal tokens](#personal-tokens)), and only a person can
 hold one: the insert refuses a bot.
 
-**A session lasts a fixed time from sign-in**: `session_lifetime_days`
-(1-365), else `STOOP_SESSION_LIFETIME_DAYS`, else 30. It is read when the
-session is made, through auth's `SessionPolicy` port, so changing it
-applies to sign-ins from then on and never extends or cuts short one that
-exists. Use doesn't extend it.
+**A browser's session lasts a fixed time from sign-in**:
+`session_lifetime_days` (1-365), else `STOOP_SESSION_LIFETIME_DAYS`, else
+30. It is read when the session is made, through auth's `SessionPolicy`
+port, so changing it applies to sign-ins from then on and never extends
+or cuts short one that exists. Use doesn't extend it.
+
+**An app's session lasts 90 days from its last use**, so an app in use
+never signs out. A sign-in whose User-Agent names the desktop app
+(`Stoop-Desktop/`, which the shell appends, [desktop.md](desktop.md#the-user-agent))
+or the mobile app (`Stoop-Mobile/`) makes a session marked
+`credentials.extends_on_use`, expiring `appSessionLifetime` (90 days, a
+constant, not the admin's setting) from then. The mark is chosen at
+sign-in and never changes; a session made before it existed keeps its
+fixed expiry until the app signs in again. Each recorded use (at most
+once a minute, `TouchCredential`) moves a marked session's expiry to 90
+days from then, on the same row with the same token: nothing is minted or
+rotated. The User-Agent is self-declared and nothing checks it; claiming
+an app only keeps your own session longer. Use never makes a session a
+recent sign-in: `created_at` and `recent_until` don't move, so Confirm
+it's you asks an app's old session like any other. Confirming from an app
+makes another app session.
+
+The desktop app holds its session in the cookie, which would still lapse
+90 days after sign-in however much it is used. So the interceptor sends
+the same token again in `stoop_session` with a fresh 90-day `Max-Age`, at
+most once a day per session (`internal/auth/cookie_renewal.go`), on a
+Connect call that carried a marked session in the cookie. It is only the
+interceptor because every app makes Connect calls, whatever request
+happened to record the use (a socket upgrade, a file); a response that
+sets the cookie itself (signing in or out, confirming) is left alone. A
+bearer client keeps its own token and a browser's session never extends,
+so neither is sent one.
 
 **A person manages their own.** `ListSessions` shows each session's
 sign-in time, last use (recorded at most once a minute, like a token's),
