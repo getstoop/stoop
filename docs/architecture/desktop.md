@@ -192,8 +192,10 @@ app does not special-case them:
 
 One Electron session partition per server (`persist:server-<id>`), so
 cookies, storage and permission grants never cross servers. The session
-cookie in it behaves as in a browser: 30 days, renewed on use. Switching
-servers never prompts for a password.
+cookie in it lasts 90 days from the session's last use: the server
+extends the session and sends the cookie again about once a day
+([identity.md](identity.md#sessions)). Switching servers never prompts
+for a password.
 
 ## Deep links
 
