@@ -6,7 +6,8 @@ import { useInstanceStatus } from "../../api/queries";
 import { NumberInput } from "../../components/NumberInput";
 import { SettingRow } from "../../components/SettingRow";
 
-// How long a sign-in lasts. On the Login tab, beside the ways in.
+// How long a browser sign-in lasts (an app's slides instead). On the Login
+// tab, beside the ways in.
 export function SessionLifetimeSetting() {
   const queryClient = useQueryClient();
   const { data: status } = useInstanceStatus();
@@ -43,7 +44,7 @@ export function SessionLifetimeSetting() {
       <SettingRow
         id="session-lifetime"
         title="Stay signed in for"
-        description="How long a sign-in lasts before asking again, 1 to 365 days. Applies to sign-ins from now on; nobody is signed out by changing it."
+        description="How long a sign-in in a web browser lasts before asking again, 1 to 365 days. The desktop and mobile apps stay signed in while they are used. Applies to sign-ins from now on; nobody is signed out by changing it."
         error={error}
       >
         <NumberInput
