@@ -199,6 +199,37 @@ func (q *Queries) JoinSpaceMember(ctx context.Context, arg JoinSpaceMemberParams
 	return result.RowsAffected(), nil
 }
 
+const listAllSpaceMemberIDs = `-- name: ListAllSpaceMemberIDs :many
+SELECT space_id, user_id FROM space_members
+`
+
+type ListAllSpaceMemberIDsRow struct {
+	SpaceID string
+	UserID  string
+}
+
+// ListAllSpaceMemberIDs is every membership on the server, for the
+// server admin's member counts.
+func (q *Queries) ListAllSpaceMemberIDs(ctx context.Context) ([]ListAllSpaceMemberIDsRow, error) {
+	rows, err := q.db.Query(ctx, listAllSpaceMemberIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllSpaceMemberIDsRow
+	for rows.Next() {
+		var i ListAllSpaceMemberIDsRow
+		if err := rows.Scan(&i.SpaceID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOwnedSpaceIDs = `-- name: ListOwnedSpaceIDs :many
 SELECT id FROM spaces WHERE owner_id = $1
 `
@@ -291,6 +322,31 @@ func (q *Queries) ListSpaceIDsByUser(ctx context.Context, userID string) ([]stri
 			return nil, err
 		}
 		items = append(items, space_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSpaceMemberIDs = `-- name: ListSpaceMemberIDs :many
+SELECT user_id FROM space_members WHERE space_id = $1
+`
+
+// ListSpaceMemberIDs is a space's members, for its invite preview's count.
+func (q *Queries) ListSpaceMemberIDs(ctx context.Context, spaceID string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listSpaceMemberIDs, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var user_id string
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

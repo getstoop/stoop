@@ -24,8 +24,8 @@ const saveIdentity = (p: Page) => saveServer(p, "#instance-name");
 const saveAccess = (p: Page) => saveServer(p, "#registration-policy");
 
 // Who may create an account (invite, open, closed), who may create
-// spaces, and the admin's account list — deactivate, reactivate, and the
-// row that is the admin's own.
+// spaces, and the admin's account list — deactivate, rename while
+// deactivated, reactivate, and the row that is the admin's own.
 // Ported from web/e2e/registration.mjs (STOOP-238). Deliberately unseeded:
 // the registration policy is the subject, and the wizard below is the
 // only way an empty instance gets its admin.
@@ -199,12 +199,35 @@ test("registration policy, invites and accounts", async ({ browser }) => {
     calRow,
     "admin list marks the account deactivated",
   ).toContainText("deactivated");
+  // A deactivated person can be renamed, which frees their username; the
+  // field starts on the name they have.
   await calMenu.scrollIntoViewIfNeeded();
   await calMenu.click();
+  await expect(
+    A.locator(".dots-menu button"),
+    "a deactivated person offers Reactivate and Change username",
+  ).toHaveText(["Reactivate", "Change username"]);
+  await A.getByRole("menuitem", { name: "Change username" }).click();
+  await expect(
+    A.locator(".modal[data-dialog] input"),
+    "the rename starts on their username",
+  ).toHaveValue(`cal${suffix}`);
+  await acceptDialog(A, `cam${suffix}`);
+  const camMenu = A.locator(`button[aria-label="Actions for @cam${suffix}"]`);
+  const camRow = A.locator(".dt-row", { hasText: `@cam${suffix}` });
+  await expect(camRow, "renamed and still deactivated").toContainText(
+    "deactivated",
+  );
+  await camMenu.scrollIntoViewIfNeeded();
+  await camMenu.click();
   await A.getByRole("menuitem", { name: "Reactivate" }).click();
-  await expect(calRow).not.toContainText("deactivated");
+  await expect(camRow).not.toContainText("deactivated");
+  await C.locator('input[autocomplete="username"]').fill(`cam${suffix}`);
   await C.locator('button[type="submit"]').click();
-  await expect(C, "reactivated user can log in").not.toHaveURL(/\/login/);
+  await expect(
+    C,
+    "reactivated user logs in with the new username",
+  ).not.toHaveURL(/\/login/);
 
   // An admin's own row offers no actions.
   await expect(

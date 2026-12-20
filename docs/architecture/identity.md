@@ -40,7 +40,10 @@ suggestions built on it), `ListChannelMembers`, each group's people in
 `ListGroups`, the new-message picker (`ListDirectMessageCandidates`)
 and the member counts: a space's on the server admin's Spaces page and
 on an invite's preview, and a private channel's on Space settings →
-Channels. A bot deactivated is left out the same way; one that is only
+Channels. Chat reads no `users` column for any of this: it resolves the
+member ids through its `UserDirectory` port, once per request, and
+counts in Go; only the new-message picker's query, which has a limit,
+filters on `users.deactivated_at` itself. A bot deactivated is left out the same way; one that is only
 stopped with its creator is not deactivated and stays listed.
 `GetMember` and `GetUserProfile` still answer for the account (a
 profile card opened from an old message), and its old messages keep
@@ -52,6 +55,13 @@ them ([messaging.md](messaging.md#direct-messages)). Server admin →
 Accounts lists every account, deactivated or not, so admins can find
 one to reactivate or rename.
 
+A deactivated account also collects nothing while it is off: no
+Activity item and no mention row, for any message, reminder, event or
+report ([messaging.md](messaging.md#activity)). What it had stays, and
+nothing is backfilled when it comes back. Nor can it be put in a
+private channel (`AddChannelMembers` refuses with `FailedPrecondition`
+on `user_ids`) or a group.
+
 Deactivating and reactivating are announced once the write commits,
 through auth's `MemberAnnouncer` port, which chat implements
 (`AnnounceMemberUpdated`, the same call a rename makes): `member_updated`
@@ -60,6 +70,12 @@ people in a conversation with them who share no space with them, and
 open clients refetch the person and the lists that show them. The bots
 a demotion or a deletion deactivates for good are announced the same
 way. `member_removed` is not used: the account has not left anything.
+
+An admin can rename a deactivated person from the Accounts page to free
+their username for someone else (`RenameAccount`, as for any rename).
+Unlike a [deleted account](#deleting-your-account), the display name does
+not follow the username, because the person may come back: if they are
+reactivated, they sign in with the new username.
 
 An admin deactivates an account from the Accounts page
 (`InstanceService.SetUserActive`) or by closing a

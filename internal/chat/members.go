@@ -450,6 +450,38 @@ func (s *Service) withoutDeactivated(ctx context.Context, ids []string) ([]strin
 	return kept, nil
 }
 
+// membership is one person in one space or channel, for listedCounts.
+type membership struct{ in, userID string }
+
+// listedCounts counts the people in each space or channel as its lists
+// show them: deactivated accounts are left out. Every id is resolved in
+// one directory call.
+func (s *Service) listedCounts(ctx context.Context, memberships []membership) (map[string]int, error) {
+	ids := make([]string, 0, len(memberships))
+	seen := make(map[string]bool, len(memberships))
+	for _, entry := range memberships {
+		if !seen[entry.userID] {
+			seen[entry.userID] = true
+			ids = append(ids, entry.userID)
+		}
+	}
+	listed, err := s.withoutDeactivated(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	shown := make(map[string]bool, len(listed))
+	for _, id := range listed {
+		shown[id] = true
+	}
+	counts := map[string]int{}
+	for _, entry := range memberships {
+		if shown[entry.userID] {
+			counts[entry.in]++
+		}
+	}
+	return counts, nil
+}
+
 func memberIDs(rows []dbgen.SpaceMember) []string {
 	ids := make([]string, len(rows))
 	for i, r := range rows {
