@@ -158,6 +158,23 @@ export function useAccountActions(
       },
     });
   };
+  // A deactivated person may come back, so only the username changes:
+  // their display name stays theirs. They still have their spaces, so the
+  // server's rename announcement reaches everyone as for any rename.
+  const renameDeactivated = async (u: InstanceUser) => {
+    await prompt({
+      title: `Change @${u.username}'s username`,
+      body: `This account is deactivated. Renaming it frees @${u.username} for someone else. If it's reactivated, they sign in with the new username.`,
+      label: "Username",
+      initial: u.username,
+      action: "Rename",
+      submit: async (username) => {
+        if (username === u.username) return;
+        await instanceClient.renameUser({ userId: u.id, username });
+        await queryClient.invalidateQueries({ queryKey: ["instance-users"] });
+      },
+    });
+  };
   const renameDisplay = async (u: InstanceUser) => {
     await prompt({
       title: `Change ${u.displayName || u.username}'s display name`,
@@ -233,9 +250,9 @@ export function useAccountActions(
   };
 
   // A deleted account never comes back; all an admin can do is free its
-  // username. A deactivated account can only be reactivated; everything
-  // else waits until it is. A deactivated bot never comes back, so it
-  // offers nothing. A bot has no password to reset, no username to freeze and is
+  // username. A deactivated person can be reactivated, or renamed to free
+  // their username; everything else waits until they are back. A
+  // deactivated bot never comes back, so it offers nothing. A bot has no password to reset, no username to freeze and is
   // never a server admin, and its spaces, tokens and webhooks are managed
   // under Integrations; the server refuses those actions for a bot too.
   const actionsFor = (u: InstanceUser): MenuItem[] => {
@@ -261,7 +278,15 @@ export function useAccountActions(
     if (u.deactivatedAt) {
       return isBot(u.kind)
         ? []
-        : [{ label: "Reactivate", onSelect: () => toggleActive(u) }];
+        : [
+            { label: "Reactivate", onSelect: () => toggleActive(u) },
+            {
+              label: "Change username",
+              onSelect: () => renameDeactivated(u),
+              title: "Change their @username",
+              ...outranked,
+            },
+          ];
     }
     const admin = u.role === InstanceRole.ADMIN;
     const bot = isBot(u.kind);

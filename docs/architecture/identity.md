@@ -32,6 +32,12 @@ A deactivated person can be reactivated; a deactivated bot never is
 ([A bot's creator](#a-bots-creator)). While a person is deactivated the
 bots they created are stopped, and leave voice with them.
 
+An admin can rename a deactivated person from the Accounts page to free
+their username for someone else (`RenameAccount`, as for any rename).
+Unlike a [deleted account](#deleting-your-account), the display name does
+not follow the username, because the person may come back: if they are
+reactivated, they sign in with the new username.
+
 An admin deactivates an account from the Accounts page
 (`InstanceService.SetUserActive`) or by closing a
 [report of the person](messaging.md#person-reports) with deactivate
