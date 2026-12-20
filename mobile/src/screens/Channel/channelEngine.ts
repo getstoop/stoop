@@ -53,6 +53,7 @@ import { sessionToken } from "../../api/servers";
 import type { Subscribe } from "../../realtime/RealtimeProvider";
 import type { SavedServer } from "../../servers";
 import { sessionKey } from "../../servers/sessionKey";
+import { changesConversationPeople } from "./conversationPeople";
 
 // A channel's log while a screen shows it: the channel screen, and a
 // thread screen pushed over it, share one, so a reply, an edit or a read
@@ -520,7 +521,11 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
           event.payload.value.userId === header.myUserId)
       )
         void refreshHeader();
-      else if (!state.outcome && changesMentionNames(event, spaceId, channelId, header?.channel.private ?? true)) {
+      else if (
+        !state.outcome &&
+        (changesMentionNames(event, spaceId, channelId, header?.channel.private ?? true) ||
+          changesConversationPeople(event, spaceId, header))
+      ) {
         // Before the first header, the open out may have read the server
         // before this; it asks again once it lands.
         if (header) void reloadNames();

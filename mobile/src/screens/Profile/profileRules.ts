@@ -5,6 +5,7 @@ import {
   botState,
   botStateNotice,
 } from "@stoop/core/botAccess";
+import { isBot } from "@stoop/core/identity";
 import { presenceLabel } from "@stoop/core/presence";
 import type { SharedSpace } from "@stoop/core/profile";
 import { InstanceRole, type PublicProfile, type User } from "@stoop/gen/stoop/auth/v1/auth_pb";
@@ -59,6 +60,14 @@ export function staleAfter(payload: ServerEvent["payload"], userId: string, myUs
     default:
       return false;
   }
+}
+
+// Whether the profile offers Message (Your notes on the reader's own): a
+// bot can't be messaged, and nobody can start a conversation with an
+// account an admin deactivated (the server refuses), which says nothing
+// more about it here.
+export function offersMessage(profile: PublicProfile, self: boolean): boolean {
+  return self || (!isBot(profile.kind) && !profile.deactivated);
 }
 
 // Operating the server is told through a membership; the reader knows

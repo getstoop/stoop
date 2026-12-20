@@ -23,7 +23,7 @@ import { usePushOnce } from "../../hooks/usePushOnce";
 import { useFocusedPlace } from "../../notifications/focus";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
-import AccountDeleted from "../Channel/AccountDeleted";
+import AccountClosed from "../Channel/AccountClosed";
 import BlockedMessage from "../Channel/BlockedMessage";
 import CallPill, { useCallPill } from "../Channel/CallPill";
 import { olderFits } from "../Channel/channelEngine";
@@ -36,7 +36,7 @@ import MessageMenu from "../Channel/MessageMenu";
 import MessageRow from "../Channel/MessageRow";
 import ScreenHeader, { useHeaderClearance, useHeaderReach } from "../Channel/ScreenHeader";
 import SystemRow from "../Channel/SystemRow";
-import { deletedPartner } from "../Channel/deletedPartner";
+import { readOnlyPartner } from "../Channel/readOnlyPartner";
 import { threadMute } from "../Channel/headerActions";
 import { useChannelLinks } from "../Channel/useChannelLinks";
 import Unavailable from "../Channel/Unavailable";
@@ -68,8 +68,8 @@ import { threadReadDue } from "./threadReadDue";
 // The composer replies in the thread, and to the channel as well when
 // asked (Composer `inThread`); a deleted root or an announcement channel
 // takes no replies, and a line says so in its place, as on web (a
-// one-to-one conversation with a deleted account the channel's card,
-// AccountDeleted; with no
+// one-to-one conversation with a deleted or deactivated account the
+// channel's card, AccountClosed; with no
 // Quote in reply or Edit message in its menu, and a quote or an edit
 // begun dropped as it closes; web edits inline there, this screen not yet). A long
 // press on the root or a reply opens the channel's menu, with no Reply
@@ -226,10 +226,10 @@ export default function Thread({
   // Why the thread takes no replies, if it doesn't: then there is no
   // composer, and nothing to quote or edit into.
   const closed = header ? threadRepliesClosed(header.channel, root) : null;
-  // A one-to-one conversation with someone whose account is deleted takes
-  // no replies either, nor reactions: the channel's card stands in
-  // (AccountDeleted).
-  const gonePartner = header ? deletedPartner(header.dm, header.myUserId) : undefined;
+  // A one-to-one conversation with someone whose account is deleted or
+  // deactivated takes no replies either, nor reactions: the channel's
+  // card stands in (AccountClosed).
+  const gonePartner = header ? readOnlyPartner(header.dm, header.myUserId) : undefined;
   const replying = !closed && !gonePartner;
   const actions = useMessageActions({
     scope: rootId,
@@ -475,7 +475,7 @@ export default function Thread({
         )}
         composer={
           header && gonePartner ? (
-            <AccountDeleted name={headerPlace(header)} />
+            <AccountClosed name={headerPlace(header)} deleted={gonePartner.deleted} />
           ) : closed ? (
             <Text style={styles.closed}>{closed}</Text>
           ) : (

@@ -4,12 +4,12 @@ import { MessagesIcon, MoreIcon, PencilIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // Message, or on the reader's own profile Edit profile and Your notes,
-// beside the button that opens the rest (ProfileMenu). A bot can't be
-// messaged.
+// beside the button that opens the rest (ProfileMenu). Message only where
+// the profile offers it (profileRules offersMessage).
 export default function ProfileActions({
   name,
   self,
-  bot,
+  message,
   busy,
   onMessage,
   onEdit,
@@ -17,7 +17,7 @@ export default function ProfileActions({
 }: {
   name: string;
   self: boolean;
-  bot: boolean;
+  message: boolean;
   busy: boolean;
   onMessage: () => void;
   onEdit: () => void;
@@ -36,7 +36,7 @@ export default function ProfileActions({
           testID="profile-edit"
         />
       )}
-      {(self || !bot) && (
+      {message && (
         <Action
           words={self ? "Your notes" : "Message"}
           icon={<MessagesIcon color={self ? theme.text : theme.onAccent} size={16} />}

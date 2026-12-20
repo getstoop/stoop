@@ -5,16 +5,20 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import Surface from "./Surface";
 
 // Where the composer would be, in a one-to-one conversation with someone
-// who has deleted their account (deletedPartner): it stays to read. On
-// the composer's surface, as PostingClosed.
-export default function AccountDeleted({ name }: { name: string }) {
+// who has deleted their account or whose account an admin deactivated
+// (readOnlyPartner): it stays to read. On the composer's surface, as
+// PostingClosed.
+export default function AccountClosed({ name, deleted }: { name: string; deleted: boolean }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   return (
     <Surface glass={Platform.OS === "ios" && isLiquidGlassAvailable()} style={styles.card}>
       <LockIcon color={theme.textMuted} />
-      <Text style={styles.words} testID="account-deleted">
-        <Text style={styles.strong}>{name} deleted their account.</Text> You can still read this conversation.
+      <Text style={styles.words} testID={deleted ? "account-deleted" : "account-deactivated"}>
+        <Text style={styles.strong}>
+          {deleted ? `${name} deleted their account.` : `${name}'s account is deactivated.`}
+        </Text>{" "}
+        You can still read this conversation.
       </Text>
     </Surface>
   );

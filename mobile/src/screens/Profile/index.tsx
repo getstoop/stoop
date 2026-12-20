@@ -20,7 +20,7 @@ import ProfileNotice from "./ProfileNotice";
 import ProfileReportSheet from "./ProfileReportSheet";
 import ProfileSkeleton from "./ProfileSkeleton";
 import ProfileTitle from "./ProfileTitle";
-import { botView, isServerAdmin } from "./profileRules";
+import { botView, isServerAdmin, offersMessage } from "./profileRules";
 import SharedSpaces from "./SharedSpaces";
 import Tenure from "./Tenure";
 import { useProfile } from "./useProfile";
@@ -107,7 +107,7 @@ export default function Profile({
           <ProfileActions
             name={profile.displayName || profile.username}
             self={self}
-            bot={bot}
+            message={offersMessage(profile, self)}
             busy={actions.busy}
             onMessage={actions.message}
             onEdit={actions.edit}
