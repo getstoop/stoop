@@ -290,6 +290,9 @@ message PublicProfile {
   // for a deleted account. A client words it roughly ("Active 3 days
   // ago") and shows presence instead while they are online.
   google.protobuf.Timestamp last_active_at = 12;
+  // An admin deactivated the account; it may be reactivated. Unset for a
+  // deleted account, which has deleted instead.
+  bool deactivated = 13;
 }
 
 message GetUserProfileRequest {

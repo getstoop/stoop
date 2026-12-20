@@ -32,6 +32,45 @@ A deactivated person can be reactivated; a deactivated bot never is
 ([A bot's creator](#a-bots-creator)). While a person is deactivated the
 bots they created are stopped, and leave voice with them.
 
+**A deactivated account leaves other people's lists of people.** Its
+`space_members`, `channel_members`, group and conversation rows all
+stay, so reactivating restores everything, but chat leaves it out of
+`ListMembers` (the member list, online and offline, and the @mention
+suggestions built on it), `ListChannelMembers`, each group's people in
+`ListGroups`, the new-message picker (`ListDirectMessageCandidates`)
+and the member counts: a space's on the server admin's Spaces page and
+on an invite's preview, and a private channel's on Space settings →
+Channels. Chat reads no `users` column for any of this: it resolves the
+member ids through its `UserDirectory` port, once per request, and
+counts in Go; only the new-message picker's query, which has a limit,
+filters on `users.deactivated_at` itself. A bot deactivated is left out the same way; one that is only
+stopped with its creator is not deactivated and stays listed.
+`GetMember` and `GetUserProfile` still answer for the account (a
+profile card opened from an old message), and its old messages keep
+their author. `MessageAuthor.deactivated` and `PublicProfile.deactivated`
+say an admin deactivated it; neither is set for a deleted account, which
+has `deleted`. A one-to-one conversation with a deactivated person is
+read-only until they are reactivated, and no new one is started with
+them ([messaging.md](messaging.md#direct-messages)). Server admin →
+Accounts lists every account, deactivated or not, so admins can find
+one to reactivate or rename.
+
+A deactivated account also collects nothing while it is off: no
+Activity item and no mention row, for any message, reminder, event or
+report ([messaging.md](messaging.md#activity)). What it had stays, and
+nothing is backfilled when it comes back. Nor can it be put in a
+private channel (`AddChannelMembers` refuses with `FailedPrecondition`
+on `user_ids`) or a group.
+
+Deactivating and reactivating are announced once the write commits,
+through auth's `MemberAnnouncer` port, which chat implements
+(`AnnounceMemberUpdated`, the same call a rename makes): `member_updated`
+goes to each of the person's spaces, to their own devices, and to the
+people in a conversation with them who share no space with them, and
+open clients refetch the person and the lists that show them. The bots
+a demotion or a deletion deactivates for good are announced the same
+way. `member_removed` is not used: the account has not left anything.
+
 An admin can rename a deactivated person from the Accounts page to free
 their username for someone else (`RenameAccount`, as for any rename).
 Unlike a [deleted account](#deleting-your-account), the display name does

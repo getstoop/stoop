@@ -59,7 +59,6 @@ func (q *Queries) IsPrivateChannelMember(ctx context.Context, arg IsPrivateChann
 
 const listAllChannelsBySpace = `-- name: ListAllChannelsBySpace :many
 SELECT c.id, c.space_id, c.name, c.kind, c.position, c.created_at, c.last_message_id, c.dm_key, c.topic, c.post_policy, c.private, c.seq,
-    (SELECT count(*) FROM channel_members pm WHERE pm.channel_id = c.id)::int AS member_count,
     (NOT c.private OR EXISTS (SELECT 1 FROM channel_members pm
                               WHERE pm.channel_id = c.id AND pm.user_id = $1))::bool AS joined
 FROM channels c
@@ -73,14 +72,13 @@ type ListAllChannelsBySpaceParams struct {
 }
 
 type ListAllChannelsBySpaceRow struct {
-	Channel     Channel
-	MemberCount int32
-	Joined      bool
+	Channel Channel
+	Joined  bool
 }
 
 // ListAllChannelsBySpace is every channel in the space for Space
-// settings: how many people a private one holds, and whether the caller
-// is in it.
+// settings, and whether the caller is in it. How many people a private
+// one holds is counted from ListPrivateChannelMembersInSpace.
 func (q *Queries) ListAllChannelsBySpace(ctx context.Context, arg ListAllChannelsBySpaceParams) ([]ListAllChannelsBySpaceRow, error) {
 	rows, err := q.db.Query(ctx, listAllChannelsBySpace, arg.UserID, arg.SpaceID)
 	if err != nil {
@@ -103,7 +101,6 @@ func (q *Queries) ListAllChannelsBySpace(ctx context.Context, arg ListAllChannel
 			&i.Channel.PostPolicy,
 			&i.Channel.Private,
 			&i.Channel.Seq,
-			&i.MemberCount,
 			&i.Joined,
 		); err != nil {
 			return nil, err
@@ -133,6 +130,37 @@ func (q *Queries) ListPrivateChannelMemberIDs(ctx context.Context, channelID str
 			return nil, err
 		}
 		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPrivateChannelMembersInSpace = `-- name: ListPrivateChannelMembersInSpace :many
+SELECT channel_id, user_id FROM channel_members WHERE space_id = $1
+`
+
+type ListPrivateChannelMembersInSpaceRow struct {
+	ChannelID string
+	UserID    string
+}
+
+// ListPrivateChannelMembersInSpace is who is in each private channel of
+// the space, for Space settings' counts.
+func (q *Queries) ListPrivateChannelMembersInSpace(ctx context.Context, spaceID string) ([]ListPrivateChannelMembersInSpaceRow, error) {
+	rows, err := q.db.Query(ctx, listPrivateChannelMembersInSpace, spaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPrivateChannelMembersInSpaceRow
+	for rows.Next() {
+		var i ListPrivateChannelMembersInSpaceRow
+		if err := rows.Scan(&i.ChannelID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

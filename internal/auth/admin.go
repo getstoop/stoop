@@ -137,6 +137,8 @@ func (s *Service) SetAccountRole(ctx context.Context, userID string, role authct
 // reactivated.
 // A person's bots stop while the person is deactivated and run again
 // once they are reactivated: nothing of the bots' is written either way.
+// Either direction is announced, so other people's lists of people drop
+// the account or show it again.
 func (s *Service) SetAccountActive(ctx context.Context, userID string, active bool) (AccountSummary, error) {
 	if err := rowid.Require(userID, "user"); err != nil {
 		return AccountSummary{}, err
@@ -164,6 +166,7 @@ func (s *Service) SetAccountActive(ctx context.Context, userID string, active bo
 		if err != nil {
 			return AccountSummary{}, apierr.NotFoundOr(err, "user")
 		}
+		s.announceMember(ctx, userID)
 		return toSummary(reactivated), nil
 	}
 	deactivated, err := s.deactivate(ctx, userID, func(qtx *dbgen.Queries) (dbgen.User, error) {
@@ -200,6 +203,8 @@ func (s *Service) deactivate(ctx context.Context, userID string, write func(qtx 
 	if err != nil {
 		return dbgen.User{}, err
 	}
+	// Committed: other people's lists drop the account now.
+	s.announceMember(ctx, userID)
 	// The account is deactivated from here on, so the person leaves their
 	// calls, and the bots they created with them, whether or not revoking
 	// the credentials below succeeds. The media room is the SFU's:

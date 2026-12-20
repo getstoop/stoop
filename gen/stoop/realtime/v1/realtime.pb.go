@@ -2723,8 +2723,14 @@ func (x *MemberRoleChanged) GetRole() v1.SpaceRole {
 	return v1.SpaceRole(0)
 }
 
-// MemberUpdated is broadcast to each of a user's spaces when their profile
-// (today: the avatar) changes; clients refetch the member.
+// MemberUpdated says something about a user changed, and clients refetch
+// them wherever they are shown: their avatar, a rename, and an admin
+// deactivating or reactivating the account, which takes them off other
+// people's lists of people or brings them back. It goes to each of the
+// user's spaces (space_id set) and to their own devices (space_id
+// empty). A rename, a deactivation and a reactivation also reach, by
+// their own topic and with space_id empty, the people in a direct
+// message with the user who share no space with them.
 type MemberUpdated struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`

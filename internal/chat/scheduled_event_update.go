@@ -149,6 +149,11 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[chatv1.U
 	}
 	var seq int64
 	var notice *eventNotice
+	// Who is going, resolved before the transaction (deactivated_recipients.go).
+	known, err := s.eventRecipients(ctx, msg.ID, &userID)
+	if err != nil {
+		return nil, err
+	}
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel rows first, in id order, then the stamp (seq.go).
 		if err := lockEventChannels(ctx, qtx, channel.ID, edit.draft.place.VoiceChannelID); err != nil {
@@ -215,7 +220,7 @@ func (s *Service) UpdateEvent(ctx context.Context, req *connect.Request[chatv1.U
 		if edit.placeChanged {
 			change.Place = draft.place
 		}
-		posted, err := postEventChange(ctx, qtx, channel, userID, change)
+		posted, err := postEventChange(ctx, qtx, known, channel, userID, change)
 		notice = &posted
 		return err
 	})

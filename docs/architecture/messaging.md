@@ -1021,14 +1021,18 @@ a live connection right now. It is the only place chat consults the
 gateway.
 
 **Recipients are materialised** into `message_mentions` at send time, even
-for `@channel`. Activity delivery then has one shape regardless of how
+for `@channel`, less deactivated accounts ([Activity](#activity)). Activity delivery then has one shape regardless of how
 the mention was written, and a later membership change doesn't retroactively
 rewrite who was addressed.
 
 Open tabs refetch messages when a group changes (`groups_changed`) and
-when a username does: auth calls chat's `AnnounceRename` for a rename
-on the profile page, by an admin or of a bot, and chat sends
-`member_updated` to each of the person's spaces and their own devices.
+when a username does: auth calls chat's `AnnounceMemberUpdated` (its
+`MemberAnnouncer` port) for a rename on the profile page, by an admin
+or of a bot, and chat sends `member_updated` to each of the person's
+spaces, their own devices, and, by their own topic, the people in a
+conversation with them who share no space with them. Deactivating and
+reactivating an account go through the same port
+([identity.md](identity.md#accounts)).
 
 **The phone's list** (`mobile/src/screens/Channel/MentionList.tsx`,
 `useMentionQuery.tsx`) is web's picker over the composer's card: it
@@ -1055,6 +1059,14 @@ A group is a set of a space's members with a name ("Garden crew") and a
 handle, made by those with `members.manage`. A handle is unique only
 within its space, may match a username, and `channel` and `here` are
 refused.
+
+A deactivated account stays in its groups but `ListGroups` leaves it
+out of each group's `user_ids`, as `ListMembers` leaves it out of the
+members. Saving a group (`UpdateGroup`) keeps a deactivated person who
+is in it already, whatever `user_ids` says, so a client that sends back
+the people it was shown does not drop them; a deactivated person is
+never added anew (`FailedPrecondition` on `user_ids`). The 100-person
+limit counts the people sent, so it is the people the group shows.
 
 A group works in public channels only. In a private channel or a DM a
 group token is saved as text and reaches nobody. Every member of the
@@ -1107,7 +1119,33 @@ mentions and replies ([Alert counts](#alert-counts)).
 One setting filters the feed: a mute. Nothing is written for a person
 about a message in a channel, space or thread they have muted, whatever
 its kind ([Mutes](#mutes)), and unmuting brings back nothing that
-arrived meanwhile. Everything else addressed to them is there. The pill
+arrived meanwhile. Everything else addressed to them is there.
+
+A deactivated account, a deleted one included, is written nothing
+either: no mention row and no item of any kind, whether @channel, a
+group, its own name, a reply, a thread, a conversation, a reminder, an
+event's line or a report. Nobody reads those while the account is off,
+so they would only pile up. The check is one place, `resolvedRecipients`
+(`internal/chat/deactivated_recipients.go`). Every path resolves the
+people it may tell in one directory call **before** its transaction
+opens: a send with its authors, the people it mentions, a
+conversation's participants and a thread's people as they stand; a
+reminder with the people it mentions and a conversation's; a poll and
+its closing row with a conversation's people; an event's start and
+change lines with the people going. Inside the transaction
+`writeActivity` and each `InsertMessageMentions` only read that answer:
+nobody is looked up under the channel row, since the directory's read
+takes a second pool connection. Someone the write meets that was not
+resolved beforehand (they joined the thread in between) is kept, so at
+worst a person deactivated in that instant gets one item. A mention token of a deactivated
+person stays in the message and renders as any mention does; it is just
+not in `mention_user_ids`. What was written before stays, and nothing
+is backfilled on reactivation: from then on the person hears of new
+messages again. Their read markers did not move meanwhile, so channels
+and conversations that moved while they were away show unread, with no
+red count for the time away. A space's report items go only to
+moderators who are not deactivated (`ReportModerators`), and a person
+report's to active server admins, as before. The pill
 on the rail shows a dot, red or white, rather than a count. It is read
 from the three badge flags `ListActivityCards` and `MarkActivityRead`
 answer with ([below](#one-item-per-message)), not from a count of cards
@@ -3074,7 +3112,7 @@ as the fifth kind, `report` (`report_activity.go`,
 `ActivityKind.REPORT`), and so through the activity dot and push.
 
 - **What the item is.** One `activity_items` row per open case per
-  moderator, pointing at the case (`report_id`) and the space. It
+  moderator (a deactivated one is not a moderator), pointing at the case (`report_id`) and the space. It
   carries the reporter as its actor and a 140-character preview made
   from the case's copy of the message (its text, else its first file's
   name), so an edit since does not show and a moderator outside a
@@ -3472,8 +3510,8 @@ somebody who shares one with each; that is what an introduction is.
 Nothing else about instance admins reaches into DMs — see
 [permissions.md](permissions.md) for the boundary and its honest limits.
 `ListDirectMessageCandidates` is the shared-space part of that rule as a
-list, for the picker; the admins anyone may write to are
-`ListInstanceAdmins` ([permissions.md](permissions.md)).
+list, for the picker, without bots and deactivated accounts; the admins
+anyone may write to are `ListInstanceAdmins` ([permissions.md](permissions.md)).
 
 **Blocks are the whole safety story**, since nothing can be left. One rule,
 two people or ten: a conversation holding somebody you blocked cannot be
@@ -3507,6 +3545,15 @@ No new conversation is opened with a deleted account either:
 `OpenDirectMessage` answers as for an unknown id (`dmTargets`). A group is unaffected, since the others still read it. A
 deleted person's own notes are deleted with the account
 ([identity.md](identity.md#deleting-your-account)).
+
+**So is one with a deactivated account, while it is.** The same check
+(`refuseInactivePair`) refuses with its own sentence, "this account is
+deactivated, so the conversation is read-only", and the conversation is
+writable again the moment the account is reactivated. `OpenDirectMessage`
+still opens a conversation with a deactivated person that exists, so it
+can be read, and refuses a new one with `FailedPrecondition` ("you can't
+start a conversation with a deactivated account"). A client tells the
+case from `MessageAuthor.deactivated` on the participant.
 
 **Closing is list grooming, nothing more.** `SetDirectMessageClosed` sets `closed_at` on the caller's own `dm_members` row, and only theirs: the
 list hides it, the badge stops counting it, and a link to it still

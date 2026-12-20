@@ -64,7 +64,7 @@ func TestE2EDeleteAccount(t *testing.T) {
 	// Kept: the message, under a name that says the account is deleted.
 	m := h.message(bea, sharedGeneral, "I was here")
 	author := m["author"].(map[string]any)
-	if author["deleted"] != true || author["username"] != "ada" || author["displayName"] != "ada" {
+	if author["deleted"] != true || author["deactivated"] != nil || author["username"] != "ada" || author["displayName"] != "ada" {
 		t.Errorf("author after deletion = %v", author)
 	}
 	// The private channel records that ada left, by a deleted account.
@@ -81,7 +81,8 @@ func TestE2EDeleteAccount(t *testing.T) {
 		t.Errorf("left row's author after deletion = %v, want ada, deleted", author)
 	}
 	profile := h.rpc(bea, "stoop.auth.v1.AuthService/GetUserProfile", map[string]any{"userId": adaID}).expect(t, "ok")
-	if !strings.Contains(profile.raw, `"deleted":true`) || strings.Contains(profile.raw, `"bio":`) || strings.Contains(profile.raw, `"createdAt":`) {
+	if !strings.Contains(profile.raw, `"deleted":true`) || strings.Contains(profile.raw, `"bio":`) || strings.Contains(profile.raw, `"createdAt":`) ||
+		strings.Contains(profile.raw, `"deactivated":`) {
 		t.Errorf("profile after deletion = %s", profile.raw)
 	}
 

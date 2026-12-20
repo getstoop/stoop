@@ -179,7 +179,9 @@ func (s *Service) reopenDM(ctx context.Context, channel dbgen.Channel) {
 // own id adds nobody, and nobody else at all is the conversation with
 // only them in it: their notes. Each id is read as the UUID it spells,
 // so the same person in another letter case is still the same person,
-// and the key made from these names one conversation.
+// and the key made from these names one conversation. A deactivated
+// account opens only a conversation that already exists, so it can be
+// read; no new one is started with it.
 func (s *Service) dmTargets(ctx context.Context, me string, ids []string) ([]string, error) {
 	seen := map[string]bool{me: true}
 	out := make([]string, 0, len(ids))
@@ -212,6 +214,7 @@ func (s *Service) dmTargets(ctx context.Context, me string, ids []string) ([]str
 	if len(users) != len(out) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("user not found"))
 	}
+	deactivated := false
 	for _, user := range users {
 		// A deleted account reads nothing: no conversation is opened with
 		// one, and it answers as an unknown id does.
@@ -221,6 +224,7 @@ func (s *Service) dmTargets(ctx context.Context, me string, ids []string) ([]str
 		if user.Kind == authctx.KindBot {
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("bots can't be messaged directly"))
 		}
+		deactivated = deactivated || user.Deactivated
 	}
 	// Eligibility before existence: someone you don't share a space with
 	// is "not reachable" whether or not the id is real. An active instance
@@ -241,8 +245,22 @@ func (s *Service) dmTargets(ctx context.Context, me string, ids []string) ([]str
 				errors.New("you can only message people you share a space with"))
 		}
 	}
+	if deactivated {
+		exists, err := s.q.DMChannelExists(ctx, dbgen.DMChannelExistsParams{UserID: me, DmKey: dmKey(append([]string{me}, out...))})
+		if err != nil {
+			return nil, fmt.Errorf("look up conversation: %w", err)
+		}
+		if !exists {
+			return nil, errNewDMDeactivated
+		}
+	}
 	return out, nil
 }
+
+// errNewDMDeactivated refuses starting a conversation with someone whose
+// account is deactivated.
+var errNewDMDeactivated = connect.NewError(connect.CodeFailedPrecondition,
+	errors.New("you can't start a conversation with a deactivated account"))
 
 // blockRefusal picks the wording for a conversation of this size: "this
 // person" only means something when there is exactly one other.

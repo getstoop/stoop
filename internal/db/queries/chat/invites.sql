@@ -42,14 +42,14 @@ WHERE code = $1
 RETURNING *;
 
 -- LookupInviteByCode backs the public invite preview: the code with its
--- space's public face and size, so a stranger can see what they are being
--- asked to join. The space's welcome text is deliberately not selected.
+-- space's public face, so a stranger can see what they are being asked
+-- to join; its size is counted from the space's members. The space's
+-- welcome text is deliberately not selected.
 -- name: LookupInviteByCode :one
 SELECT sqlc.embed(i),
     s.name AS space_name,
     s.description AS space_description,
-    s.icon_file_id AS space_icon_file_id,
-    (SELECT count(*) FROM space_members m WHERE m.space_id = s.id) AS member_count
+    s.icon_file_id AS space_icon_file_id
 FROM invites i
 JOIN spaces s ON s.id = i.space_id
 WHERE i.code = $1;

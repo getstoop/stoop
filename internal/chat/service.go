@@ -288,6 +288,7 @@ func authorOf(user UserRecord) *chatv1.MessageAuthor {
 	return &chatv1.MessageAuthor{
 		Id: user.ID, Username: user.Username, DisplayName: user.DisplayName, AvatarFileId: user.AvatarFileID,
 		Kind: accesswire.KindToProto(user.Kind), Deleted: user.Deleted,
+		Deactivated: user.Deactivated && !user.Deleted,
 	}
 }
 
@@ -307,6 +308,9 @@ func unknownAuthor(id string) *chatv1.MessageAuthor {
 // usersByID looks users up through the directory; an id it does not know
 // is absent from the map.
 func (s *Service) usersByID(ctx context.Context, ids []string) (map[string]UserRecord, error) {
+	if len(ids) == 0 {
+		return map[string]UserRecord{}, nil
+	}
 	records, err := s.users.GetUsers(ctx, ids)
 	if err != nil {
 		return nil, err

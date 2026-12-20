@@ -65,10 +65,22 @@ func (s *Service) ListAllChannels(ctx context.Context, req *connect.Request[chat
 	if err != nil {
 		return nil, err
 	}
+	pairs, err := s.q.ListPrivateChannelMembersInSpace(ctx, req.Msg.SpaceId)
+	if err != nil {
+		return nil, fmt.Errorf("list channel members: %w", err)
+	}
+	memberships := make([]membership, len(pairs))
+	for i, pair := range pairs {
+		memberships[i] = membership{in: pair.ChannelID, userID: pair.UserID}
+	}
+	counts, err := s.listedCounts(ctx, memberships)
+	if err != nil {
+		return nil, err
+	}
 	channels := make([]*chatv1.ManagedChannel, len(rows))
 	for index, row := range rows {
 		channels[index] = &chatv1.ManagedChannel{
-			Channel: toProtoChannel(row.Channel), MemberCount: row.MemberCount, Joined: row.Joined,
+			Channel: toProtoChannel(row.Channel), MemberCount: int32(counts[row.Channel.ID]), Joined: row.Joined, //nolint:gosec // a count of rows
 		}
 	}
 	return connect.NewResponse(&chatv1.ListAllChannelsResponse{Channels: channels}), nil
@@ -76,6 +88,7 @@ func (s *Service) ListAllChannels(ctx context.Context, req *connect.Request[chat
 
 // ListChannelMembers answers someone in the private channel, or someone
 // who manages the space's channels. Anyone else is told it is not found.
+// Deactivated accounts are left out, as ListMembers leaves them out.
 func (s *Service) ListChannelMembers(ctx context.Context, req *connect.Request[chatv1.ListChannelMembersRequest]) (*connect.Response[chatv1.ListChannelMembersResponse], error) {
 	channel, err := s.q.GetChannel(ctx, req.Msg.ChannelId)
 	if err != nil {
@@ -94,6 +107,9 @@ func (s *Service) ListChannelMembers(ctx context.Context, req *connect.Request[c
 	ids, err := s.q.ListPrivateChannelMemberIDs(ctx, channel.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list channel members: %w", err)
+	}
+	if ids, err = s.withoutDeactivated(ctx, ids); err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&chatv1.ListChannelMembersResponse{UserIds: ids}), nil
 }
@@ -136,6 +152,16 @@ func (s *Service) AddChannelMembers(ctx context.Context, req *connect.Request[ch
 		if !member {
 			return nil, apierr.Field(connect.CodeFailedPrecondition, "user_ids",
 				errors.New("only members of the space can be added"))
+		}
+	}
+	users, err := s.usersByID(ctx, req.Msg.UserIds)
+	if err != nil {
+		return nil, fmt.Errorf("look up people: %w", err)
+	}
+	for _, user := range users {
+		if user.Deactivated {
+			return nil, apierr.Field(connect.CodeFailedPrecondition, "user_ids",
+				errors.New("a deactivated account can't be added to a channel"))
 		}
 	}
 	if _, err := s.addMembers(ctx, channel, req.Msg.UserIds, authctx.UserID(ctx)); err != nil {

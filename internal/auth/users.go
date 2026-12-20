@@ -75,10 +75,12 @@ func (s *Service) GetUserProfile(ctx context.Context, req *connect.Request[authv
 		Id: row.ID, Username: row.Username, DisplayName: row.DisplayName,
 		AvatarFileId: deref(row.AvatarFileID),
 		Pronouns:     row.Pronouns, Bio: row.Bio,
-		Kind:     accesswire.KindToProto(authctx.IdentityKind(row.Kind)),
-		Dnd:      dnd,
-		Deleted:  row.DeletedAt != nil,
-		TimeZone: shownTimeZone(row),
+		Kind:    accesswire.KindToProto(authctx.IdentityKind(row.Kind)),
+		Dnd:     dnd,
+		Deleted: row.DeletedAt != nil,
+		// A deleted account says so by deleted alone.
+		Deactivated: row.DeactivatedAt != nil && row.DeletedAt == nil,
+		TimeZone:    shownTimeZone(row),
 		// Only a session stamps it, so a bot never has one, and deleting
 		// the account clears it.
 		LastActiveAt: pbtime.OrNil(row.LastActiveAt),

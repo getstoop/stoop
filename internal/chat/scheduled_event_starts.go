@@ -103,7 +103,12 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 	var participants []string
 	var row messageRow
 	var items []dbgen.ActivityItem
-	err := s.inTxWith(ctx, func(tx pgx.Tx, qtx *dbgen.Queries) error {
+	// Who is going, resolved before the transaction (deactivated_recipients.go).
+	known, err := s.eventRecipients(ctx, due.MessageID, nil)
+	if err != nil {
+		return eventStartGone, err
+	}
+	err = s.inTxWith(ctx, func(tx pgx.Tx, qtx *dbgen.Queries) error {
 		if _, err := qtx.LockChannel(ctx, due.ChannelID); errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		} else if err != nil {
@@ -152,6 +157,7 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		if err != nil {
 			return fmt.Errorf("list people going: %w", err)
 		}
+		goers = known.active(goers)
 		// The times as they stand, so a client can tell whether the event
 		// is still happening without the card.
 		startsAt := stored.StartsAt.UTC()
@@ -170,7 +176,7 @@ func (s *Service) deliverEventStart(ctx context.Context, due dbgen.ListDueEventS
 		}
 		// Everyone going is alerted as a mention alerts them, the creator
 		// among them, less whoever blocked the creator.
-		if items, err = recordMentions(ctx, qtx, row, channel, goers); err != nil {
+		if items, err = recordMentions(ctx, qtx, known, row, channel, goers); err != nil {
 			return err
 		}
 		outcome = eventStartDelivered

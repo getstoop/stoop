@@ -58,11 +58,15 @@ func retireBotsOf(ctx context.Context, qtx *dbgen.Queries, creatorID string) (re
 	return retired, nil
 }
 
-// announceRetired tells the gateway about the revoked credentials and
-// puts the bots out of voice. Called after the commit.
+// announceRetired tells the gateway about the revoked credentials,
+// takes the bots off other people's lists and puts them out of voice.
+// Called after the commit.
 func (s *Service) announceRetired(ctx context.Context, retired retiredBots) {
 	for _, row := range retired.revoked {
 		s.announceRevoked(row.ID, row.HolderID)
+	}
+	for _, botID := range retired.botIDs {
+		s.announceMember(ctx, botID)
 	}
 	if s.voice == nil {
 		return

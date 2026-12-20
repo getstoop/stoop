@@ -37,6 +37,9 @@ func (s *Service) GetMember(ctx context.Context, req *connect.Request[chatv1.Get
 	return connect.NewResponse(&chatv1.GetMemberResponse{Member: members[0]}), nil
 }
 
+// ListMembers leaves deactivated accounts out: they keep their
+// membership, so reactivating puts them back, but they are off other
+// people's lists meanwhile. GetMember still answers for them.
 func (s *Service) ListMembers(ctx context.Context, req *connect.Request[chatv1.ListMembersRequest]) (*connect.Response[chatv1.ListMembersResponse], error) {
 	if err := s.requireSpaceMember(ctx, req.Msg.SpaceId); err != nil {
 		return nil, err
@@ -45,9 +48,15 @@ func (s *Service) ListMembers(ctx context.Context, req *connect.Request[chatv1.L
 	if err != nil {
 		return nil, fmt.Errorf("list members: %w", err)
 	}
-	members, err := s.toProtoMembers(ctx, rows)
+	users, err := s.usersByID(ctx, memberIDs(rows))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("resolve members: %w", err)
+	}
+	members := make([]*chatv1.Member, 0, len(rows))
+	for _, row := range rows {
+		if user := users[row.UserID]; !user.Deactivated {
+			members = append(members, toProtoMember(row, user))
+		}
 	}
 	return connect.NewResponse(&chatv1.ListMembersResponse{Members: members}), nil
 }
@@ -395,18 +404,26 @@ func (s *Service) publishMemberRemoved(spaceID, userID string, kicked bool) {
 	}))
 }
 
-// AnnounceRename is auth's port for a username change: each of the
-// person's spaces and their own devices refetch them and the messages
-// that mention them.
-func (s *Service) AnnounceRename(ctx context.Context, userID string) {
+// AnnounceMemberUpdated is auth's port for a rename, a deactivation and
+// a reactivation: each of the person's spaces, their own devices and the
+// people in a conversation with them who share no space with them
+// refetch the person, and the lists and messages that show them.
+func (s *Service) AnnounceMemberUpdated(ctx context.Context, userID string) {
 	spaceIDs, err := s.q.ListSpaceIDsByUser(ctx, userID)
 	if err != nil {
-		slog.Default().Warn("rename: spaces not notified", "user_id", userID, "err", err)
+		slog.Default().Warn("member updated: spaces not notified", "user_id", userID, "err", err)
 	}
 	for _, spaceID := range spaceIDs {
 		s.publishMemberUpdated(events.SpaceTopic(spaceID), spaceID, userID)
 	}
 	s.publishMemberUpdated(events.UserTopic(userID), "", userID)
+	partners, err := s.q.ListDMPartnersOutsideSpaces(ctx, userID)
+	if err != nil {
+		slog.Default().Warn("member updated: conversations not notified", "user_id", userID, "err", err)
+	}
+	for _, partner := range partners {
+		s.publishMemberUpdated(events.UserTopic(partner), "", userID)
+	}
 }
 
 func (s *Service) publishMemberUpdated(topic, spaceID, userID string) {
@@ -417,13 +434,65 @@ func (s *Service) publishMemberUpdated(topic, spaceID, userID string) {
 	}))
 }
 
-// toProtoMembers resolves identities through the directory port in one call.
-func (s *Service) toProtoMembers(ctx context.Context, rows []dbgen.SpaceMember) ([]*chatv1.Member, error) {
+// withoutDeactivated drops the ids of deactivated accounts, for a list of
+// people that leaves them out; an id the directory does not know stays.
+func (s *Service) withoutDeactivated(ctx context.Context, ids []string) ([]string, error) {
+	users, err := s.usersByID(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("resolve people: %w", err)
+	}
+	kept := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if !users[id].Deactivated {
+			kept = append(kept, id)
+		}
+	}
+	return kept, nil
+}
+
+// membership is one person in one space or channel, for listedCounts.
+type membership struct{ in, userID string }
+
+// listedCounts counts the people in each space or channel as its lists
+// show them: deactivated accounts are left out. Every id is resolved in
+// one directory call.
+func (s *Service) listedCounts(ctx context.Context, memberships []membership) (map[string]int, error) {
+	ids := make([]string, 0, len(memberships))
+	seen := make(map[string]bool, len(memberships))
+	for _, entry := range memberships {
+		if !seen[entry.userID] {
+			seen[entry.userID] = true
+			ids = append(ids, entry.userID)
+		}
+	}
+	listed, err := s.withoutDeactivated(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	shown := make(map[string]bool, len(listed))
+	for _, id := range listed {
+		shown[id] = true
+	}
+	counts := map[string]int{}
+	for _, entry := range memberships {
+		if shown[entry.userID] {
+			counts[entry.in]++
+		}
+	}
+	return counts, nil
+}
+
+func memberIDs(rows []dbgen.SpaceMember) []string {
 	ids := make([]string, len(rows))
 	for i, r := range rows {
 		ids[i] = r.UserID
 	}
-	users, err := s.usersByID(ctx, ids)
+	return ids
+}
+
+// toProtoMembers resolves identities through the directory port in one call.
+func (s *Service) toProtoMembers(ctx context.Context, rows []dbgen.SpaceMember) ([]*chatv1.Member, error) {
+	users, err := s.usersByID(ctx, memberIDs(rows))
 	if err != nil {
 		return nil, fmt.Errorf("resolve members: %w", err)
 	}

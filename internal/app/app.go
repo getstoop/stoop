@@ -149,7 +149,7 @@ func newModules(ctx context.Context, cfg config.Config, log *slog.Logger, newBus
 	authSvc.UseAccountDeparture(chatSvc)
 	authSvc.UseEmailRequirement(instanceSvc)
 	authSvc.UseVoiceEviction(chatSvc)
-	authSvc.UseRenameAnnouncer(chatSvc)
+	authSvc.UseMemberAnnouncer(chatSvc)
 	authSvc.UseSpaceMembership(chatSvc)
 	authSvc.UseBus(bus)
 	instanceSvc.UseSessionLifetimeEnv(cfg.SessionLifetimeDays)
