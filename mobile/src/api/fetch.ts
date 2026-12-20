@@ -1,12 +1,14 @@
 import { USER_AGENT } from "./userAgent";
 
-// Every request the app makes goes through here. React Native's fetch
+// Every API and sign-in request the app makes goes through here. React Native's fetch
 // keeps cookies by default, and the server sets its browser session
 // cookie on sign-in: kept, that would be a second copy of the session in
 // the app's cookie store, outside the keychain and backed up with the
 // phone. The app's only credential is the bearer token (api/servers.ts),
 // so no request stores or sends a cookie. Each one names the app in its
-// User-Agent (api/userAgent.ts).
+// User-Agent (api/userAgent.ts), which the server reads where it makes a
+// session; file transfers, images and the realtime socket go out without
+// it.
 export function fetchWithoutCookies(input: RequestInfo | URL, init?: RequestInit) {
   const headers = new Headers(init?.headers);
   headers.set("User-Agent", USER_AGENT);

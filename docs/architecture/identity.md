@@ -998,10 +998,13 @@ answers with the token, which the app keeps in the keychain as its bearer
 credential. Its `target` is not used yet. The server named in the link
 must be the origin the person added, as in the shell.
 
-The app names itself on every request it makes to a server, these
+The app names itself on its API and sign-in requests, everything that
+goes through `fetchWithoutCookies` (`mobile/src/api/fetch.ts`), these
 routes and `Login` among them, with the User-Agent
 `Stoop-Mobile/<version> (ios|android)` (`mobile/src/api/userAgent.ts`),
-as the shell sends `Stoop-Desktop/<version>`.
+as the shell sends `Stoop-Desktop/<version>`. Those are where a session
+is made. File uploads and downloads, image loads and the realtime socket
+do not carry it.
 
 Password sign-in on the phone is `Login`, whose response carries the
 token for bearer clients; a new account is `Register` and then `Login`,
