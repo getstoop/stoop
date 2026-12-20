@@ -341,7 +341,7 @@ func (s *Service) CreatePoll(ctx context.Context, req *connect.Request[chatv1.Cr
 	}
 	// Read before anything is written: the activity needs the author
 	// whether or not the saved row reads back.
-	authors, err := s.resolveAuthors(ctx, []string{userID})
+	authors, known, err := s.authorAndRecipients(ctx, userID, channel, participants)
 	if err != nil {
 		return nil, err
 	}
@@ -363,7 +363,7 @@ func (s *Service) CreatePoll(ctx context.Context, req *connect.Request[chatv1.Cr
 		}
 		// With no mention, quote or thread, the conversation step is all
 		// this runs: in a channel a poll only marks unread.
-		items, err = recordActivity(ctx, qtx, row, channel, participants, nil, nil)
+		items, err = recordActivity(ctx, qtx, known, row, channel, participants, nil, nil)
 		return err
 	})
 	if err != nil {

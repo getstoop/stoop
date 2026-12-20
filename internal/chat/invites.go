@@ -282,11 +282,19 @@ func (s *Service) LookupInvite(ctx context.Context, req *connect.Request[chatv1.
 	if err != nil {
 		return nil, err
 	}
+	memberIDs, err := s.q.ListSpaceMemberIDs(ctx, row.Invite.SpaceID)
+	if err != nil {
+		return nil, fmt.Errorf("list members: %w", err)
+	}
+	listed, err := s.withoutDeactivated(ctx, memberIDs)
+	if err != nil {
+		return nil, err
+	}
 	preview := &chatv1.InvitePreview{
 		SpaceId:          row.Invite.SpaceID,
 		SpaceName:        row.SpaceName,
 		SpaceDescription: row.SpaceDescription,
-		MemberCount:      int32(min(row.MemberCount, math.MaxInt32)),
+		MemberCount:      int32(min(len(listed), math.MaxInt32)), //nolint:gosec // capped above
 		Role:             toProtoRole(granted),
 	}
 	if row.SpaceIconFileID != nil {

@@ -163,8 +163,6 @@ func (q *Queries) ListAllSpaces(ctx context.Context) ([]Space, error) {
 
 const listAllSpacesForAdmin = `-- name: ListAllSpacesForAdmin :many
 SELECT s.id, s.name, s.owner_id, s.created_at, s.members_can_invite, s.icon_file_id, s.description, s.welcome, s.default_channel_id, s.voice_enabled, s.welcome_new_members,
-    (SELECT count(*) FROM space_members m JOIN users u ON u.id = m.user_id
-     WHERE m.space_id = s.id AND u.deactivated_at IS NULL) AS member_count,
     EXISTS (
         SELECT 1 FROM space_members m
         WHERE m.space_id = s.id AND m.user_id = $1
@@ -175,14 +173,13 @@ ORDER BY s.name, s.id
 
 type ListAllSpacesForAdminRow struct {
 	Space          Space
-	MemberCount    int64
 	ViewerIsMember bool
 }
 
-// Every space with the numbers the server admin's list shows, and whether
-// the caller holds a membership row: instance admins inherit admin
-// without one, so their role cannot answer it. A deactivated account is
-// not counted.
+// Every space for the server admin's list, and whether the caller holds
+// a membership row: instance admins inherit admin without one, so their
+// role cannot answer it. The member counts come from
+// ListAllSpaceMemberIDs, less deactivated accounts.
 func (q *Queries) ListAllSpacesForAdmin(ctx context.Context, userID string) ([]ListAllSpacesForAdminRow, error) {
 	rows, err := q.db.Query(ctx, listAllSpacesForAdmin, userID)
 	if err != nil {
@@ -204,7 +201,6 @@ func (q *Queries) ListAllSpacesForAdmin(ctx context.Context, userID string) ([]L
 			&i.Space.DefaultChannelID,
 			&i.Space.VoiceEnabled,
 			&i.Space.WelcomeNewMembers,
-			&i.MemberCount,
 			&i.ViewerIsMember,
 		); err != nil {
 			return nil, err

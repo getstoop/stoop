@@ -55,6 +55,10 @@ func refuseNul(content string) error {
 	return nil
 }
 
+// lastID sorts after every row id, for a query that takes the replies
+// before one not yet written.
+const lastID = "ffffffff-ffff-ffff-ffff-ffffffffffff"
+
 func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.SendMessageRequest]) (*connect.Response[chatv1.SendMessageResponse], error) {
 	userID := authctx.UserID(ctx)
 	content := normaliseLineEndings(req.Msg.Content)
@@ -133,10 +137,33 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	if alsoSend {
 		authorIDs = append(authorIDs, threadRoot.AuthorID)
 	}
-	authors, err := s.resolveAuthors(ctx, authorIDs)
-	if err != nil {
-		return nil, err
+	// One directory call, before the transaction, for the authors and
+	// everyone this message may tell (deactivated_recipients.go).
+	lookup := append(append([]string{}, authorIDs...), mentioned...)
+	if isDM(channel) {
+		lookup = append(lookup, participants...)
 	}
+	if threadRoot != nil {
+		inThread, err := s.q.ThreadParticipants(ctx, dbgen.ThreadParticipantsParams{RootID: threadRoot.ID, ReplyID: lastID})
+		if err != nil {
+			return nil, fmt.Errorf("thread participants: %w", err)
+		}
+		lookup = append(lookup, inThread...)
+	}
+	users, err := s.usersByID(ctx, lookup)
+	if err != nil {
+		return nil, fmt.Errorf("resolve authors: %w", err)
+	}
+	authors := make(map[string]*chatv1.MessageAuthor, len(authorIDs))
+	for _, id := range authorIDs {
+		if user, ok := users[id]; ok {
+			authors[id] = authorOf(user)
+		}
+	}
+	known := recipientsFrom(users)
+	// A deactivated account named in the message keeps its token, which
+	// renders as any mention does, and is told nothing.
+	mentioned = known.active(mentioned)
 
 	// Everything that belongs to the message lands together: a claim that
 	// fails (file already used) must not leave a bare message behind.
@@ -218,7 +245,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 		}
 		// Last: at the most people this is the longest part of the
 		// transaction.
-		items, err = recordActivity(ctx, qtx, row, channel, participants, parent, mentioned)
+		items, err = recordActivity(ctx, qtx, known, row, channel, participants, parent, mentioned)
 		return err
 	})
 	if err != nil {
