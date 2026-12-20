@@ -503,7 +503,8 @@ export function Composer({
     setReminderSet(null);
     setEmojiOver(null);
   }, [channelId]);
-  const members = usePeople(spaceId, channelId);
+  // Who may be mentioned now: not a deactivated participant of a group.
+  const members = usePeople(spaceId, channelId, true);
   const { data: spaces } = useSpaces();
   const space = spaces?.find((s) => s.id === spaceId);
   const channelAndHere = !!space && canMentionEntireChannel(space);

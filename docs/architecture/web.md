@@ -413,10 +413,19 @@ twice. A row's author is drawn through `core/author.ts`, which overlays
 the member from the members list the sidebar already holds on the row's
 embedded author, so `member_updated` and `groups_changed` refetch the
 members and groups and never the messages; someone no longer a member
-is shown from their profile (`GetUserProfile`, `api/authors.ts`, one
-request per departed author held for the session and asked again on
-`member_updated` and `member_removed`), which is what carries the mark
-that the account was deleted.
+(left, deactivated, deleted) is shown from their profile
+(`GetUserProfile`, `api/authors.ts`, one request per departed author
+held for the session and asked again on `member_updated` and
+`member_removed`), which is what carries the mark that the account was
+deleted. A mention of such a person (`MessageBody`) and their name in a
+reaction's tooltip (`ReactionBar`) come from the same profile, so an old
+mention of someone an admin deactivated still opens their card under
+their current handle; a deleted account's mention stays its saved
+handle as text. A one-to-one conversation whose other person deleted
+their account or is deactivated (`dmClosedOther` in `core/dms.ts`) shows
+a notice where the composer would be and takes no threads, and turns
+writable again when a reactivation's `member_updated` refetches the
+conversations.
 
 ## The api/ layer
 

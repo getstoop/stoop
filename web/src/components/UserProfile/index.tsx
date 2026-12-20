@@ -32,7 +32,8 @@ import { Tenure } from "./Tenure";
 // spaces the reader shares with them. Who they are comes from
 // GetUserProfile, as on the card (components/UserCard.tsx), and the
 // actions are the card's own (hooks/useUserActions.ts). An account its
-// owner deleted keeps its name and nothing else. `own` makes it the
+// owner deleted keeps its name and nothing else; a deactivated one has
+// no Message, since nobody can start a conversation with it. `own` makes it the
 // reader's own page, as others see it: Edit profile and Your notes take
 // Message's place (routes/Profile/OwnProfile.tsx). A bot's page tells a
 // space's admins and owner who made it, whether it runs and what it may
@@ -178,7 +179,7 @@ export function UserProfile({
                   Your notes
                 </button>
               )}
-              {!own && !bot && (
+              {!own && !bot && !profile.deactivated && (
                 <button
                   type="button"
                   className="primary message-button"

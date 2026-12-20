@@ -35,11 +35,11 @@ import { SidePanelUnavailable } from "../../components/SidePanel/SidePanelUnavai
 import { Tooltip } from "../../components/Tooltip";
 import { isShown } from "../../core/channelLog";
 import {
-  dmDeletedOther,
+  dmClosedNotice,
+  dmClosedOther,
   dmIsGroup,
   dmIsNotes,
   dmTitle,
-  personName,
 } from "../../core/dms";
 import { canDeleteAnyMessage } from "../../core/permissions";
 import { threadRepliesClosed } from "../../core/threadReplies";
@@ -125,9 +125,10 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
     );
   }
 
-  const deletedOther = dmDeletedOther(dm, me?.id);
-  const closedNote = deletedOther
-    ? `${personName(deletedOther)} deleted their account. You can still read this conversation.`
+  const closedOther = dmClosedOther(dm, me?.id);
+  const closedNotice = closedOther && dmClosedNotice(closedOther);
+  const closedNote = closedNotice
+    ? `${closedNotice.why} ${closedNotice.rest}`
     : threadRepliesClosed(channel, rootMessage);
   const canModerate = !isDM && !!space && canDeleteAnyMessage(space);
   const deleteThread = async () => {
@@ -296,7 +297,7 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
           onEdit={setEditingId}
           onReply={setReplyTo}
           threadRoot={rootMessage}
-          readOnly={!!deletedOther}
+          readOnly={!!closedOther}
         />
       )}
     </SidePanelFrame>

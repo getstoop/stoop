@@ -22,7 +22,8 @@ import { ProfileLink } from "./ProfileLink";
 // date) comes from the membership, which a DM (spaceId "") has none of.
 // Message is the one most people came for, so it is the button; on your
 // own card it opens your notes, the conversation with only you in it, and
-// sits quietly beside Edit profile. View profile, and the face and name
+// sits quietly beside Edit profile. Nobody can start a conversation with
+// a deactivated account, so its card has no Message. View profile, and the face and name
 // at the top, lead to their profile page. The rest (copy a mention,
 // manage, block) wait in a ⋮ menu beside them (hooks/useUserActions.ts).
 export function UserCard({
@@ -128,7 +129,7 @@ export function UserCard({
             </div>
           )}
           <div className="user-card-actions">
-            {!isSelf && spaceId && !bot && (
+            {!isSelf && spaceId && !bot && !profile.deactivated && (
               <button
                 type="button"
                 className="primary message-button"
