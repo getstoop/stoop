@@ -1,9 +1,11 @@
 // A session's User-Agent as a person would name it: "Firefox on macOS",
-// "Stoop desktop on Windows". Only the family is read, never the version.
+// "Stoop desktop on Windows", "Stoop mobile on iOS". Only the family is
+// read, never the version.
 
 const BROWSERS: [RegExp, string][] = [
   // Order matters: Edge and Opera also say Chrome, and Chrome says Safari.
   [/Stoop-Desktop\//, "Stoop desktop"],
+  [/Stoop-Mobile\//, "Stoop mobile"],
   [/Edg(A|iOS)?\//, "Edge"],
   [/OPR\/|Opera/, "Opera"],
   [/Firefox\/|FxiOS\//, "Firefox"],
@@ -12,6 +14,10 @@ const BROWSERS: [RegExp, string][] = [
 ];
 
 const SYSTEMS: [RegExp, string][] = [
+  // The mobile app names its platform in lower case:
+  // Stoop-Mobile/<version> (ios|android).
+  [/Stoop-Mobile\/\S* \(ios\)/, "iOS"],
+  [/Stoop-Mobile\/\S* \(android\)/, "Android"],
   [/iPhone|iPad|iPod/, "iOS"],
   [/Android/, "Android"],
   [/CrOS/, "ChromeOS"],
@@ -36,7 +42,7 @@ export type SessionKind = "desktop" | "mobile" | "web" | "unknown";
 // The desktop app first: it says Chrome too.
 export function sessionKind(ua: string): SessionKind {
   if (/Stoop-Desktop\//.test(ua)) return "desktop";
-  if (/iPhone|iPad|iPod|Android/.test(ua)) return "mobile";
+  if (/Stoop-Mobile\/|iPhone|iPad|iPod|Android/.test(ua)) return "mobile";
   if (BROWSERS.some(([re]) => re.test(ua))) return "web";
   return "unknown";
 }
