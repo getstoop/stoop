@@ -27,15 +27,13 @@ const (
 	defaultSessionLifetime = 30 * 24 * time.Hour
 	// maxUserAgent bounds what is kept of a sign-in's User-Agent.
 	maxUserAgent = 512
-	// appSessionLifetime is how long a session the desktop app or the
-	// mobile app signed in for lasts after its last recorded use. It is
-	// not the admin's setting, which is about browsers.
+	// appSessionLifetime is how long an app's session lasts after its last
+	// recorded use.
 	appSessionLifetime = 90 * 24 * time.Hour
 )
 
-// appUserAgents are what the desktop shell appends to its User-Agent and
-// what the mobile app sends as its own. Either is self-declared, and that
-// is fine: claiming one only keeps your own session longer.
+// appUserAgents mark a sign-in by the desktop or mobile app; self-declared
+// (identity.md → Sessions).
 var appUserAgents = []string{"Stoop-Desktop/", "Stoop-Mobile/"}
 
 // signsInAnApp says whether a sign-in with this User-Agent gets a session

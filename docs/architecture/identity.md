@@ -624,7 +624,9 @@ the same token again in `stoop_session` with a fresh 90-day `Max-Age`, at
 most once a day per session (`internal/auth/cookie_renewal.go`), on a
 Connect call that carried a marked session in the cookie. It is only the
 interceptor because every app makes Connect calls, whatever request
-happened to record the use (a socket upgrade, a file); a response that
+happened to record the use: an app left open for months, whose socket
+reconnects and then re-reads, records most uses on the socket upgrade,
+which can't set a cookie (nor can a file route). A response that
 sets the cookie itself (signing in or out, confirming) is left alone. A
 bearer client keeps its own token and a browser's session never extends,
 so neither is sent one.

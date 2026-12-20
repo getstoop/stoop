@@ -8,19 +8,8 @@ import (
 	"time"
 )
 
-// Cookie renewal: the desktop app holds its session in the session cookie,
-// which is set at sign-in to last appSessionLifetime. The session itself
-// extends on use (VerifyToken), but the cookie would still lapse that long
-// after sign-in, so the interceptor sends the same token again with a fresh
-// lifetime, about once a day per session. A bearer client (the mobile app)
-// keeps its token itself and is never sent one; a browser's session never
-// extends, so its cookie is never renewed.
-//
-// Only the Connect interceptor renews. It sees every call an app makes,
-// whichever request happened to record the session's use, so an app in use
-// (even one left open for months, whose socket reconnects and re-reads)
-// can't keep missing it. A plain-HTTP route (the socket upgrade, a file)
-// renews nothing.
+// Cookie renewal: the interceptor sends an app session's cookie again, same
+// token, at most once a day. See docs/architecture/identity.md → Sessions.
 
 // cookieRenewEvery is how often a session's cookie is sent again, at most.
 const cookieRenewEvery = 24 * time.Hour
