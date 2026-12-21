@@ -34,9 +34,9 @@ import {
   withThreadOverlay,
 } from "./channelLog";
 import {
-  countedByRead,
   mutedOverlay,
   namesMe,
+  readCovering,
   viewerHalfAfter,
   withThreadRead,
 } from "./threadUnread";
@@ -575,7 +575,7 @@ function withThreadChanged(
         next,
         state.header?.myUserId,
         !!state.namedIn[rootId],
-        countedByRead(state.log, rootId, change.seq),
+        readCovering(state.log, rootId, change.seq),
       ),
     );
   }

@@ -2,9 +2,9 @@ import type { QueryClient } from "@tanstack/react-query";
 import { refreshed } from "../core/channelLog";
 import {
   asksAtYou,
-  countedByRead,
   mutedOverlay,
   namesMe,
+  readCovering,
   viewerHalfAfter,
   withThreadRead,
 } from "../core/threadUnread";
@@ -69,7 +69,7 @@ export function applyThreadChanged(
   const root = readRow(channelId, rootId);
   const held = logOf(channelId);
   // A ThreadRead that came first may have counted this change already.
-  const counted = !!held && countedByRead(held, rootId, change.seq);
+  const covering = held && readCovering(held, rootId, change.seq);
   applyEvent(event);
   const after = readRow(channelId, rootId);
   const applied = !!root && !!after && after !== root;
@@ -78,7 +78,7 @@ export function applyThreadChanged(
     return;
   }
   const me = queryClient.getQueryData<GetMeResponse>(["me"])?.user?.id;
-  const half = viewerHalfAfter(root, next, me, namedIn.has(rootId), counted);
+  const half = viewerHalfAfter(root, next, me, namedIn.has(rootId), covering);
   namedIn.delete(rootId);
   patchThread(channelId, rootId, half);
   // A lookup out may have been answered before the replies changed.

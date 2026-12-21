@@ -988,7 +988,12 @@ describe("a thread over the channel", () => {
 
   // The ThreadRead the server publishes, with the reader's half after it.
   const readOf = (
-    half: { unreadCount: number; atYou?: boolean; rootSeq?: bigint },
+    half: {
+      unreadCount: number;
+      atYou?: boolean;
+      rootSeq?: bigint;
+      lastReadMessageId?: string;
+    },
     channelId = CHANNEL,
   ) =>
     event({
@@ -1338,6 +1343,30 @@ describe("a thread over the channel", () => {
   // ThreadChanged after the read counts on from the read's count, and one
   // before it is in the read's.
   // The events cross when the server publishes them: root_seq says which.
+  it("ends at the newer of two reads at one seq, in either order", () => {
+    const seq = ready.log.rows.get(root)?.seq ?? 0n;
+    const older = readOf({
+      unreadCount: 1,
+      rootSeq: seq,
+      lastReadMessageId: "r1",
+    });
+    const newer = readOf({
+      unreadCount: 0,
+      rootSeq: seq,
+      lastReadMessageId: "r2",
+    });
+    for (const order of [
+      [older, newer],
+      [newer, older],
+    ]) {
+      const state = run(
+        order.map((read) => ({ type: "event" as const, event: read })),
+        ready,
+      );
+      expect(state.log.rows.get(root)?.thread?.unreadCount).toBe(0);
+    }
+  });
+
   it("counts a reply once when a read that counted it comes first", () => {
     const state = run(
       [
