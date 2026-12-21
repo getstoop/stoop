@@ -992,7 +992,9 @@ func (x *VoiceState) GetScreenSharing() bool {
 	return false
 }
 
-// VoiceParticipant is one user in one voice channel.
+// VoiceParticipant is one user in one voice channel. How they are in the
+// call (muted, deafened, camera, screen_sharing) is told only to the people
+// in the same call and to themself; for anyone else all four are false.
 type VoiceParticipant struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
@@ -1087,7 +1089,9 @@ func (x *VoiceParticipant) GetScreenSharing() bool {
 
 // VoiceStateChanged is broadcast to the space when someone joins, leaves,
 // or changes mute state. joined=true is an upsert (the participant's current
-// state); joined=false removes them from the channel.
+// state); joined=false removes them from the channel. When the receiver joins
+// or leaves a call, the others in it are sent again as joined=true, with or
+// without how they are in it.
 type VoiceStateChanged struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Participant   *VoiceParticipant      `protobuf:"bytes,1,opt,name=participant,proto3" json:"participant,omitempty"`

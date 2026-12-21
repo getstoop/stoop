@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -367,14 +368,15 @@ func TestVoiceState(t *testing.T) {
 	bob.next(time.Second)
 	alice.waitFor(func(e *realtimev1.ServerEvent) bool { return e.GetPresenceChanged() != nil })
 
-	// bob joins v1: alice sees him arrive, with his mute state.
+	// bob joins v1: alice sees him arrive. How he is in the call is not
+	// hers to see (voice_seen_test.go).
 	bob.send(voiceEvent("v1", true))
 	ev := alice.waitFor(voiceChange("bob", true))
 	if ev == nil {
 		t.Fatal("alice never saw bob join voice")
 	}
-	if p := ev.GetVoiceStateChanged().Participant; p.SpaceId != "s1" || p.ChannelId != "v1" || !p.Muted {
-		t.Errorf("participant = %+v", p)
+	if participant := ev.GetVoiceStateChanged().Participant; participant.SpaceId != "s1" || participant.ChannelId != "v1" {
+		t.Errorf("participant = %+v", participant)
 	}
 
 	// Late joiner's Ready carries the snapshot.
@@ -388,8 +390,8 @@ func TestVoiceState(t *testing.T) {
 	// Unmute is an upsert; a text/unknown channel and a channel in a space
 	// bob isn't in are ignored.
 	bob.send(voiceEvent("v1", false))
-	if ev := alice.waitFor(voiceChange("bob", true)); ev == nil || ev.GetVoiceStateChanged().Participant.Muted {
-		t.Fatalf("unmute not relayed: %v", ev)
+	if ev := alice.waitFor(voiceChange("bob", true)); ev == nil {
+		t.Fatal("unmute not relayed")
 	}
 	bob.send(voiceEvent("text", false))
 	if ev := alice.next(300 * time.Millisecond); ev != nil {
@@ -592,12 +594,19 @@ func TestVoiceVideoFlags(t *testing.T) {
 	alice.next(time.Second) // Ready
 	bob := dial(t, srv, "bob")
 	bob.next(time.Second)
-	alice.next(time.Second) // bob's presence
+	alice.next(time.Second)           // bob's presence
+	bob.send(voiceEvent("v1", false)) // only the call sees flags
+	alice.waitFor(func(ev *realtimev1.ServerEvent) bool { return ev.GetVoiceStateChanged() != nil })
 
 	alice.send(&realtimev1.ClientEvent{Payload: &realtimev1.ClientEvent_VoiceState{
 		VoiceState: &realtimev1.VoiceState{ChannelId: "v1", Camera: true, ScreenSharing: true},
 	}})
-	ev := bob.waitFor(func(ev *realtimev1.ServerEvent) bool { return ev.GetVoiceStateChanged() != nil })
+	aliceInVoice := func(participant *realtimev1.VoiceParticipant) bool {
+		return participant.GetUserId() == "alice"
+	}
+	ev := bob.waitFor(func(ev *realtimev1.ServerEvent) bool {
+		return aliceInVoice(ev.GetVoiceStateChanged().GetParticipant())
+	})
 	if ev == nil {
 		t.Fatal("bob never heard alice join voice")
 	}
@@ -605,10 +614,11 @@ func TestVoiceVideoFlags(t *testing.T) {
 	if !p.Camera || !p.ScreenSharing {
 		t.Errorf("flags not carried: %+v", p)
 	}
-	// A late joiner's Ready snapshot carries them too.
+	// The Ready snapshot of bob's next connection carries them too.
 	carol := dial(t, srv, "bob")
 	r := carol.next(time.Second).GetReady()
-	if r == nil || len(r.VoiceParticipants) != 1 || !r.VoiceParticipants[0].ScreenSharing {
+	inReady := slices.IndexFunc(r.GetVoiceParticipants(), aliceInVoice)
+	if inReady < 0 || !r.VoiceParticipants[inReady].ScreenSharing {
 		t.Errorf("Ready voice participants = %+v", r.GetVoiceParticipants())
 	}
 }

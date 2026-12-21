@@ -240,19 +240,10 @@
 
 /* Muted reads on the tile rather than the sidebar (VoiceChannel): it
    belongs next to the face you are looking at. */
-.tile-muted,
-.tile-flag {
+.tile-muted {
   flex: 0 0 auto;
   display: inline-flex;
-}
-
-.tile-muted {
   color: var(--on-video-danger);
-}
-
-/* Before joining, the sidebar's marks too: deafened, camera, screen. */
-.tile-flag.live {
-  color: var(--on-video-ok);
 }
 
 /* Chat hidden: the stage is the pane. */

@@ -199,21 +199,23 @@ func (v *voiceState) participantsIn(spaceIDs []string) (public []*realtimev1.Voi
 	return public, private
 }
 
-// participantsInChannel lists everyone in one voice channel.
-func (v *voiceState) participantsInChannel(channelID string) []*realtimev1.VoiceParticipant {
+// participantsInChannel lists everyone in one voice channel, and whether
+// that channel is private; false when nobody is in it.
+func (v *voiceState) participantsInChannel(channelID string) (participants []*realtimev1.VoiceParticipant, private bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	var out []*realtimev1.VoiceParticipant
 	for id, entry := range v.users {
 		if entry.channel == channelID {
-			out = append(out, entry.participant(id))
+			participants = append(participants, entry.participant(id))
+			private = entry.private
 		}
 	}
-	return out
+	return participants, private
 }
 
-// voiceRoster is who userID may see in voice in the given spaces. A
-// private channel's people are looked up only when someone is in it.
+// voiceRoster is who userID may see in voice in the given spaces, as they
+// may see them (seenBy). A private channel's people are looked up only
+// when someone is in it.
 func (g *Gateway) voiceRoster(ctx context.Context, userID string, spaceIDs []string) []*realtimev1.VoiceParticipant {
 	roster, private := g.voice.participantsIn(spaceIDs)
 	for channelID, participants := range private {
@@ -221,7 +223,92 @@ func (g *Gateway) voiceRoster(ctx context.Context, userID string, spaceIDs []str
 			roster = append(roster, participants...)
 		}
 	}
-	return roster
+	return g.allSeenBy(userID, roster)
+}
+
+// allSeenBy is participants with each as viewer may see them (seenBy).
+func (g *Gateway) allSeenBy(viewer string, participants []*realtimev1.VoiceParticipant) []*realtimev1.VoiceParticipant {
+	for i, participant := range participants {
+		participants[i] = g.seenBy(viewer, participant)
+	}
+	return participants
+}
+
+// seenBy is participant as viewer may see them. Who is in a call is for
+// everyone who may see the channel, but how they are in it (muted,
+// deafened, camera, screen) is only for the people in the same call, and
+// for the participant themself. Anyone else gets a copy with all of that
+// off; participant itself is never changed, as one event goes to many
+// connections.
+func (g *Gateway) seenBy(viewer string, participant *realtimev1.VoiceParticipant) *realtimev1.VoiceParticipant {
+	if participant.UserId == viewer {
+		return participant
+	}
+	if entry := g.voice.entryOf(viewer); entry != nil && entry.channel == participant.ChannelId {
+		return participant
+	}
+	return &realtimev1.VoiceParticipant{
+		SpaceId: participant.SpaceId, ChannelId: participant.ChannelId, UserId: participant.UserId,
+	}
+}
+
+// voiceSeenBy is a VoiceStateChanged event as viewer may see it (seenBy);
+// any other event as it is.
+func (g *Gateway) voiceSeenBy(viewer string, event *realtimev1.ServerEvent) *realtimev1.ServerEvent {
+	change := event.GetVoiceStateChanged()
+	if change == nil {
+		return event
+	}
+	seen := g.seenBy(viewer, change.Participant)
+	if seen == change.Participant {
+		return event
+	}
+	return &realtimev1.ServerEvent{
+		EventId: event.EventId, Ts: event.Ts,
+		Payload: &realtimev1.ServerEvent_VoiceStateChanged{
+			VoiceStateChanged: &realtimev1.VoiceStateChanged{Participant: seen, Joined: change.Joined},
+		},
+	}
+}
+
+// callFor lists the others in the call that event says the connection's own
+// person joined or left, as that person may see them now, for the
+// connection to be sent again: with their state on joining, without it on
+// leaving. ownCall is the channel the connection last heard its person was
+// in, and is updated; a change within the same call lists nobody. Nor does
+// a call in a space the connection no longer hears or in a private channel
+// the person was taken out of.
+func (g *Gateway) callFor(ctx context.Context, userID string, sub *events.Subscription, ownCall *string, event *realtimev1.ServerEvent) []*realtimev1.VoiceParticipant {
+	change := event.GetVoiceStateChanged()
+	if change == nil || change.Participant.UserId != userID {
+		return nil
+	}
+	channelID := change.Participant.ChannelId
+	if change.Joined && channelID == *ownCall {
+		return nil
+	}
+	*ownCall = ""
+	if change.Joined {
+		*ownCall = channelID
+	}
+	if !sub.Has(events.SpaceTopic(change.Participant.SpaceId)) {
+		return nil
+	}
+	participants, private := g.voice.participantsInChannel(channelID)
+	others := slices.DeleteFunc(participants, func(participant *realtimev1.VoiceParticipant) bool {
+		return participant.UserId == userID
+	})
+	if len(others) == 0 {
+		return nil
+	}
+	if private {
+		ctx, cancel := context.WithTimeout(ctx, g.lookupTimeout)
+		defer cancel()
+		if !g.isChannelPerson(ctx, channelID, userID) {
+			return nil
+		}
+	}
+	return g.allSeenBy(userID, others)
 }
 
 // isChannelPerson reports whether userID is one of a private channel's people;
