@@ -1334,7 +1334,7 @@ is exact already and ignores it. It is optional for now, and without it
 a read takes whatever is unread when the request arrives; a value that
 is not an id is refused.
 
-The phone's Activity screen sends it on every read but one by `ids` (a
+The mobile app's Activity screen sends it on every read but one by `ids` (a
 tapped notification): Mark all read and a section's button name the
 newest item the tab's list on screen holds, and a card read as it is
 opened or swiped the newest that card holds; a list that holds no items
@@ -1349,13 +1349,17 @@ items, up to the newest message among the card's items
 (`MarkChannelRead`'s `message_id`, `MarkThreadRead`'s `reply_id`), so
 what came after the card was drawn stays unread.
 
-
-Neither tab reads the other's items: Mark all read on For you leaves
-every thread's, a conversation's included, and on Threads leaves every
-conversation's timeline. So five unread in a conversation's timeline
-(`dm` items) and three in one of its threads (`thread_reply`, `mention`
-or `reply` items) show 8 on Messages; Mark all read on For you leaves
-3, and on Threads none. A `dm` item about a reply also sent to a group,
+Neither tab's read takes the other's items as such: Mark all read on
+For you reads no thread's card, and on Threads no conversation's
+timeline. But a For you read moves each conversation's marker, and that
+marker reads what it passes, as every move of it does: an item on a
+thread's card about a reply also sent to the conversation, with the
+thread's marker carried across the replies the timeline showed (below).
+So five unread in a conversation's timeline (`dm` items) and three in
+one of its threads kept there (`thread_reply`, `mention` or `reply`
+items) show 8 on Messages; Mark all read on For you leaves 3, fewer
+when some of those replies were also sent to the conversation, and on
+Threads none. A `dm` item about a reply also sent to a group,
 written for a member outside the thread, is the conversation's, on For
 you.
 

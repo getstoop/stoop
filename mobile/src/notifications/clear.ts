@@ -3,24 +3,32 @@ import type { NotificationData } from "./content";
 import type { FocusedPlace } from "./focus";
 
 // Which notifications a read takes out of the system's list: one stays
-// only while what it points at is unread, as the server keeps it
+// only while what it points at is unread, as far as its data can say
 // (docs/architecture/messaging.md → Reads and unreads). Always one
 // server's. A channel's read, a conversation's too (its screen in front,
 // a swipe in Activity, or its marker moved, here or on another device),
-// clears what is about its timeline: a message there, or a `dm` item,
-// which is always about one, even for a reply also sent there from a
-// thread. It leaves its threads' replies, which only the thread's read
-// clears. A conversation's marker reads too the items about replies also
-// sent to it, but the data can't tell such a reply from one kept in its
-// thread: the server moves the thread's marker across them and says so
-// with ThreadRead, which clears them (a thread's notification is its
-// newest reply's, so one left behind past a reply kept in the thread
-// stands for that unread reply until the thread is read). Marking
-// activity read clears those items, or one Activity tab's or section's
-// (inTab, below); and everything goes when the server is forgotten or
-// its session ends. A channel or a conversation that has gone for the
-// reader (left; closed, or its person blocked: `goneChannelId`) takes
-// everything in it, its threads' replies too.
+// clears what is about its timeline (aboutTimeline). A thread's read
+// clears that thread's other notifications; a `dm` item's is the
+// conversation's entry, standing for its newest message (one per
+// conversation, each replacing the last), so a thread's read leaves it
+// for the conversation's read, though the server read that item too.
+// Marking activity read clears those items, or one Activity tab's or
+// section's (inTab, below); and everything goes when the server is
+// forgotten or its session ends. A channel or a conversation that has
+// gone for the reader (left; closed, or its person blocked:
+// `goneChannelId`) takes everything in it, its threads' replies too.
+//
+// A known limit: the data can't tell a reply also sent to its channel
+// from one kept in its thread. In a conversation the server reads a
+// `mention`, `reply` or `thread_reply` item about an also-sent reply as
+// the conversation's marker passes it, and moves the thread's marker
+// across the run of shown replies, publishing ThreadRead, which clears
+// it. When an unread reply kept in the thread sits before it, the marker
+// stops there: the item is read on the server, but no ThreadRead covers
+// it, and its notification stays, for a message the reader has seen,
+// until the thread is read. For `thread_reply` the list holds one entry
+// per thread, showing the newest reply's words, which then stands in
+// for the older unread one; a tap opens the thread at that reply.
 //
 // A read that stops somewhere says where, and clears nothing past it: a
 // marker moved (a channel's or a thread's) up to `upToMessageId`, the
@@ -41,8 +49,9 @@ export type Read = { serverId: string } & (
 );
 
 // Whether a notification is about a timeline rather than a thread: no
-// thread root, or a `dm` item, which a conversation tells about a reply
-// also sent to it to the members outside its thread.
+// thread root, or a `dm` item, which a group conversation tells the
+// members outside a thread about a reply also sent to it, and which sits
+// on the conversation's card (For you).
 const aboutTimeline = (data: NotificationData) => !data.threadRootId || data.kind === ActivityKind.DM;
 
 export function clears(read: Read, data: NotificationData): boolean {
@@ -52,7 +61,7 @@ export function clears(read: Read, data: NotificationData): boolean {
   if ("activityTab" in read) return data.itemId <= read.upToItemId && inTab(read.activityTab, read.section, data);
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
   if (data.messageId > read.upToMessageId) return false;
-  if ("threadRootId" in read) return data.threadRootId === read.threadRootId;
+  if ("threadRootId" in read) return data.threadRootId === read.threadRootId && data.kind !== ActivityKind.DM;
   return aboutTimeline(data) && data.channelId === read.channelId;
 }
 

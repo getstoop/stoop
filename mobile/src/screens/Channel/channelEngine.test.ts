@@ -590,11 +590,13 @@ describe("the lookup of a thread line", () => {
 
   // A channel whose rows hold the root LINE with a summary, and a way to
   // say events to it.
-  async function openWithLine(thread = summary({ replyCount: 2, unreadCount: 1, participating: true })) {
+  async function openWithLine(
+    thread: ReturnType<typeof summary> | null = summary({ replyCount: 2, unreadCount: 1, participating: true }),
+  ) {
     vi.mocked(loadChannel).mockResolvedValue({
       header,
       page: page(
-        rows(10, 20).map((row) => (row.id === LINE ? { ...row, thread } : row)),
+        rows(10, 20).map((row) => (row.id === LINE && thread ? { ...row, thread } : row)),
         { hasOlder: true, channelSeq: 20 },
       ),
       found: false,
@@ -712,5 +714,68 @@ describe("the lookup of a thread line", () => {
     say({ case: "activityItemCreated", value: { item: { channelId: CHANNEL, spaceId: "" } } });
     await flush();
     expect(asked(loadAround)).toBe(0);
+  });
+
+  // A pair's first reply: the item's lookup is out when a ThreadRead
+  // behind the read already taken arrives, which the log drops.
+  it("keeps a lookup's answer through a read the log dropped as behind", async () => {
+    const { engine, say } = await openWithLine(summary({ replyCount: 2 }));
+    say({ case: "threadRead", value: { channelId: CHANNEL, rootMessageId: LINE, lastReadMessageId: "r5", rootSeq: 6n } });
+    const reply = deferAround();
+    say(changed(3, 21));
+    say({ case: "activityItemCreated", value: { item: { channelId: CHANNEL, spaceId: "", threadRootId: LINE } } });
+    await flush();
+    say({ case: "threadRead", value: { channelId: CHANNEL, rootMessageId: LINE, lastReadMessageId: "r4", rootSeq: 6n } });
+    reply(answer(21, { replyCount: 3, unreadCount: 1, atYou: true }));
+    await flush();
+    expect(lineOf(engine)).toMatchObject({ unreadCount: 1, atYou: true });
+    expect(asked(loadAround)).toBe(1);
+  });
+
+  it("asks once the thread is there when its item came first", async () => {
+    const { engine, say } = await openWithLine(null);
+    const reply = deferAround();
+    say({ case: "activityItemCreated", value: { item: { channelId: CHANNEL, spaceId: "", threadRootId: LINE } } });
+    await flush();
+    expect(asked(loadAround)).toBe(0);
+    say(changed(1, 21));
+    say(changed(2, 22));
+    await flush();
+    expect(asked(loadAround)).toBe(1);
+    reply(answer(22, { replyCount: 2, unreadCount: 2, atYou: true }));
+    await flush();
+    expect(lineOf(engine)).toMatchObject({ participating: true, unreadCount: 2, atYou: true });
+  });
+
+  it("drops the answer when the thread is muted meanwhile", async () => {
+    const { engine, say } = await openWithLine();
+    const reply = deferAround();
+    say(changed(3, 21));
+    say(threadRead(0, 6));
+    await flush();
+    say({ case: "threadMuted", value: { channelId: CHANNEL, rootMessageId: LINE, muted: true } });
+    reply(answer(21, { replyCount: 3, unreadCount: 1 }));
+    await flush();
+    expect(lineOf(engine)).toMatchObject({ muted: true, unreadCount: 0 });
+  });
+
+  it("leaves the line as held when the lookup fails, and asks again on Ready", async () => {
+    const { engine, say } = await openWithLine();
+    vi.mocked(loadAround).mockRejectedValue(new Error("offline"));
+    say(changed(3, 21));
+    say(threadRead(0, 6));
+    await flush();
+    expect(asked(loadAround)).toBe(1);
+    expect(lineOf(engine)?.unreadCount).toBe(2);
+    expect(engine.current().threadRechecks).toEqual({ [LINE]: true });
+    await flush();
+    expect(asked(loadAround)).toBe(1);
+    const reply = deferAround();
+    say({ case: "ready", value: {} });
+    await flush();
+    expect(vi.mocked(loadAround).mock.calls.filter((call) => call[3] === LINE).length).toBe(2);
+    reply(answer(21, { replyCount: 3, unreadCount: 1 }));
+    await flush();
+    expect(lineOf(engine)?.unreadCount).toBe(1);
   });
 });

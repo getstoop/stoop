@@ -121,11 +121,24 @@ describe("what a read clears", () => {
       expect(clears(dms, { ...dm, kind: ActivityKind.MENTION })).toBe(true);
     });
 
-    it("clears its thread's notifications, the dm item's too, on the thread's read", () => {
+    // A group member outside the thread: the dm item's notification is the
+    // conversation's entry, standing for its newest message.
+    it("clears its thread's notifications on the thread's read, not the conversation's dm entry", () => {
       const read = { serverId: "a", threadRootId: "root", upToMessageId: "m5" };
       expect(clears(read, threadOnly)).toBe(true);
-      expect(clears(read, { ...dm, threadRootId: "root", messageId: "m3" })).toBe(true);
+      expect(clears(read, { ...dm, threadRootId: "root", messageId: "m3" })).toBe(false);
       expect(clears(read, dm)).toBe(false);
+    });
+
+    // The known limit: the server read this mention as the conversation's
+    // marker passed it, but stopped the thread's marker before an unread
+    // reply kept in the thread, so no ThreadRead reaches it.
+    it("leaves an also-sent reply's mention past an unread thread-only reply until the thread is read", () => {
+      const mention = { ...alsoSent, kind: ActivityKind.MENTION };
+      expect(clears(conversationRead, mention)).toBe(false);
+      const threadRead = { serverId: "a", threadRootId: "root", upToMessageId: "m1" };
+      expect(clears(threadRead, mention)).toBe(false);
+      expect(clears({ serverId: "a", threadRootId: "root", upToMessageId: "m5" }, mention)).toBe(true);
     });
   });
 

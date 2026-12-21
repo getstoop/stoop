@@ -16,7 +16,13 @@ import {
   threadItems,
   viewOf,
 } from "@stoop/core/channelLog";
-import { emptyScreen, type Outcome, type ScreenAction, screenReducer } from "@stoop/core/channelScreen";
+import {
+  type ChannelScreen,
+  emptyScreen,
+  type Outcome,
+  type ScreenAction,
+  screenReducer,
+} from "@stoop/core/channelScreen";
 import { toggledReactions } from "@stoop/core/reactions";
 import type { ListMessagesResponse } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { EventResponse, Message } from "@stoop/gen/stoop/chat/v1/message_pb";
@@ -244,6 +250,9 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
   // reply or an item changed the line since it was asked, so it asks
   // once more when it lands.
   const lookups = new Map<string, { outdated: boolean; again: boolean }>();
+  // Roots an item asked about before the log held their thread (its
+  // ThreadChanged, or the row, not here yet): asked about once it does.
+  const awaitingThread = new Set<string>();
 
   // The state's latest value is readable as soon as an action is
   // dispatched, not only after React renders it. A root that goes on
@@ -260,6 +269,14 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
         if (!lookups.has(rootId)) lookUpLine(rootId);
       }
     }
+    if (awaitingThread.size > 0 && next.log.rows !== before.log.rows) {
+      for (const rootId of awaitingThread) {
+        if (next.log.rows.get(rootId)?.thread) {
+          awaitingThread.delete(rootId);
+          lookUpLine(rootId);
+        }
+      }
+    }
   };
 
   // Asks the server for a held root's line, the reader's half of its
@@ -273,14 +290,19 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
   // per root at a time; a trigger meanwhile asks once more when it lands.
   // A read or a mute applied meanwhile wins over its answer. A failure
   // leaves the line as held, for the next trigger or the socket's Ready
-  // (which asks again for every root still on threadRechecks).
-  function lookUpLine(rootId: string) {
+  // (which asks again for every root still on threadRechecks). An item's
+  // ask (`untilThread`) for a root the log holds no thread for yet waits
+  // for it, whatever order the events come in.
+  function lookUpLine(rootId: string, untilThread = false) {
     const out = lookups.get(rootId);
     if (out) {
       out.again = true;
       return;
     }
-    if (!state.log.rows.get(rootId)?.thread) return;
+    if (!state.log.rows.get(rootId)?.thread) {
+      if (untilThread) awaitingThread.add(rootId);
+      return;
+    }
     const mine = life;
     const lookup = { outdated: false, again: false };
     lookups.set(rootId, lookup);
@@ -303,18 +325,23 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     })();
   }
 
-  // What an event says to a lookup of a root's line that is out, or asks
-  // one for.
-  function noteForLookups(event: ServerEvent) {
+  // What an event, just dispatched over `before`, says to a lookup of a
+  // root's line that is out, or asks one for.
+  function noteForLookups(event: ServerEvent, before: ChannelScreen) {
     const payload = event.payload;
     switch (payload.case) {
-      // A read the log took (one older than the line held goes on
-      // threadRechecks instead, and the answer out settles it), or a mute.
-      case "threadRead":
-      case "threadMuted": {
+      // A read the log took: the read it remembers for the root moved. One
+      // older than the line held goes on threadRechecks, and one behind
+      // the read already taken is dropped; the answer out settles both.
+      case "threadRead": {
         const rootId = payload.value.rootMessageId;
         const out = payload.value.channelId === channelId && lookups.get(rootId);
-        if (out && (payload.case === "threadMuted" || !(rootId in state.threadRechecks))) out.outdated = true;
+        if (out && state.log.threadReads[rootId] !== before.log.threadReads[rootId]) out.outdated = true;
+        return;
+      }
+      case "threadMuted": {
+        const out = payload.value.channelId === channelId && lookups.get(payload.value.rootMessageId);
+        if (out) out.outdated = true;
         return;
       }
       case "threadChanged": {
@@ -325,7 +352,7 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       case "activityItemCreated": {
         const item = payload.value.item;
         if (item && item.channelId === channelId && item.spaceId === "" && item.threadRootId) {
-          lookUpLine(item.threadRootId);
+          lookUpLine(item.threadRootId, true);
         }
         return;
       }
@@ -582,9 +609,10 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       return;
     }
     if (event.payload.case !== "ready") {
+      const screen = state;
       const before = state.header;
       dispatch({ type: "event", event });
-      noteForLookups(event);
+      noteForLookups(event, screen);
       if (before && state.header !== before) life.headerChanges++;
       if (before && state.header && state.header.channel.muted !== before.channel.muted) life.muteChanges++;
       if (state.log.needsCatchUp) void catchUp();
@@ -679,6 +707,7 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     for (const watcher of watchers) watcher();
     life = newLifetime();
     lookups.clear();
+    awaitingThread.clear();
     unlisten = subscribe(server.id, onEvent);
     void open();
   }

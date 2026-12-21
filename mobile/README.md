@@ -1945,9 +1945,10 @@ less the muted and closed ones, as web's DM pill counts them (`core/dms`
 `dmUnreadTotal`). A conversation's count is the server's: the reader's
 unread activity items there, its threads' included, so a reply kept in
 one of its threads raises it, opening the conversation lowers it by
-its timeline's items only, opening the thread by the thread's, Mark
-all read on For you leaves the threads' items and on Threads clears
-them. Nothing is added up in the app: every change is a reload. A server's total, for the app's
+its timeline's items (and a thread's item about a reply also sent
+there), opening the thread by the thread's, Mark all read on For you
+leaves the threads' items but those about replies also sent to the
+conversation, and on Threads clears them. Nothing is added up in the app: every change is a reload. A server's total, for the app's
 icon, is `core/alerts` `alertingTotal`: the spaces' counts plus one
 per conversation with unread messages, so one busy conversation counts
 once there. A store at the root of the app (`src/alerts`) holds the
@@ -2656,10 +2657,15 @@ push (below), in a build with a relay set.
   the channel). In a space the thread's read clears it. In a
   conversation the server reads it as the conversation's marker passes
   it, and moves the thread's marker across the run of shown replies,
-  publishing ThreadRead, which clears it; past a reply kept in the
-  thread the marker stops, and the thread's notification, its newest
-  reply's, stays for that unread reply until the thread is read. Also
-  not cleared: a notification still
+  publishing ThreadRead, which clears it. A known limit: when an unread
+  reply kept in the thread sits before it, the marker stops there, so a
+  `mention` or `reply` notification about the also-sent reply stays in
+  the list, for a message the reader has seen, until the thread is
+  read. For `thread_reply` the list holds one entry per thread, showing
+  the newest reply's words, which then stands in for the older unread
+  one; a tap opens the thread at that reply. A thread's read leaves a
+  `dm` item's notification, the conversation's entry for its newest
+  message, to the conversation's read. Also not cleared: a notification still
   waiting for its names when the read lands, which then shows. The
   person's own message sent from another device clears what it read:
   the server sends its ChannelRead or ThreadRead too.
