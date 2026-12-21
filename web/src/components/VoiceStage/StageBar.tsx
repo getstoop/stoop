@@ -10,7 +10,8 @@ import { useChatMark } from "./useChatMark";
 // devices), plus the two that belong to the stage itself: chat and full
 // screen. It is not a convenience — the sidebar goes away in full
 // screen, and with it went every way to mute or leave. Not in it: Join
-// voice and the stage's own two, nothing else.
+// voice and the stage's own two, nothing else, and the bar sits in the
+// middle of the stage (VoiceStage), where Join can't be missed.
 //
 // In the room it sits on the video, so it fades once you stop moving and
 // comes back on the next pointer move or when something in it takes
@@ -25,6 +26,7 @@ export function StageBar({
   channelId,
   stageRef,
   joined,
+  connecting,
   onJoin,
   chatHidden,
   onToggleChat,
@@ -34,6 +36,8 @@ export function StageBar({
   channelId: string;
   stageRef: React.RefObject<HTMLElement | null>;
   joined: boolean;
+  // Join pressed and the call not up yet: Join says so in its place.
+  connecting: boolean;
   onJoin: () => void;
   chatHidden: boolean;
   onToggleChat: () => void;
@@ -111,14 +115,21 @@ export function StageBar({
   return (
     <div
       ref={barRef}
-      className={`stage-bar ${joined && !visible ? "idle" : ""}`}
+      className={`stage-bar ${joined ? (visible ? "" : "idle") : "centred"}`}
     >
       {joined ? (
         <VoiceActions layout="row" extras={extras} />
       ) : (
         <div className="voice-actions row">
-          <button type="button" className="primary stage-join" onClick={onJoin}>
-            Join voice
+          {/* aria-disabled, not disabled: a disabled button drops the
+              focus the press left on it. */}
+          <button
+            type="button"
+            className="primary stage-join"
+            aria-disabled={connecting}
+            onClick={connecting ? undefined : onJoin}
+          >
+            {connecting ? "Connecting…" : "Join voice"}
           </button>
           {extras}
         </div>

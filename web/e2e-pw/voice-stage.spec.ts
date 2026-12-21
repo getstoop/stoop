@@ -15,10 +15,11 @@ import {
 
 // A voice room's page before joining (STOOP-723): its row opens the room
 // and joins nothing; the stage shows who is in it from Stoop's own
-// roster, never their video, with Join voice; an empty room says so;
-// hanging up or reloading mid-call comes back to that stage; and a link
-// to a message in the room's chat lands on it in the side panel. Voice
-// rooms need a running LiveKit, so the spec skips itself without one.
+// roster, never their video, with the bar and its Join voice floating
+// over them; an empty room says so; hanging up or reloading mid-call
+// comes back to that stage; and a link to a message in the room's chat
+// lands on it in the side panel. Voice rooms need a running LiveKit, so
+// the spec skips itself without one.
 
 declare global {
   interface Window {
@@ -134,6 +135,10 @@ test("a room's row opens its stage without joining", async ({
     "…never the pane",
   ).toHaveCount(0);
   await expect(A.locator(".channel-header .join-voice")).toHaveCount(0);
+  await expect(
+    stage.locator(".stage-bar.centred"),
+    "the bar holds the middle of the stage, not its floor",
+  ).toBeVisible();
   expect(await barLabels(A), "the bar: Join voice, chat, full screen").toEqual([
     "Join voice",
     "Hide chat",
@@ -150,7 +155,7 @@ test("a room's row opens its stage without joining", async ({
   expect(await captures(A), "no device opened").toBe(0);
 
   // Join voice joins.
-  await A.locator(".stage-bar .stage-join").click();
+  await stage.locator(".stage-join").click();
   await expect(A.locator(".voice-bar strong")).toHaveText("Voice connected", {
     timeout: 15_000,
   });
@@ -166,7 +171,7 @@ test("a room's row opens its stage without joining", async ({
   await expect(stageB.locator(".stage-tile")).toHaveCount(1);
   const tile = stageB.locator(".stage-tile");
   await expect(tile.locator(".tile-label")).toHaveText(ada);
-  await expect(stageB.locator(".stage-bar .stage-join")).toBeVisible();
+  await expect(stageB.locator(".stage-bar.centred .stage-join")).toBeVisible();
 
   // B, not in the call, sees who is in it and not how: nothing says that
   // A is muted, deafened or has the camera on, on the tile or in the
