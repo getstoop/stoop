@@ -3,9 +3,10 @@
 // both, so a notification goes exactly when its message is read. The
 // newest row drawn (core/unreads newestToRead for a channel, the newest reply
 // for a thread) once the rows are drawn, and only while the list follows
-// its newest end (`following`, core/unreads isFollowing): scrolled up,
-// not landed yet, or short of the newest end (opened by a jump, newer
-// rows unloaded), nothing is marked, so nothing clears. "" for nothing.
+// its newest end (`following`, core/unreads isFollowing): scrolled up
+// (Channel/newestEdge.ts), or short of the newest end (opened by a jump,
+// newer rows unloaded), nothing is marked, so nothing clears. "" for
+// nothing.
 export function markable(newestId: string, drawn: boolean, following: boolean): string {
   return drawn && following ? newestId : "";
 }

@@ -6,7 +6,7 @@ import { canDeleteAnyMessage, canReportMessage } from "@stoop/core/permissions";
 import { threadRepliesClosed } from "@stoop/core/threadReplies";
 import { isFollowing, newestToRead } from "@stoop/core/unreads";
 import { useIsFocused, useRouter } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../api/errors";
 import { useServerStatus } from "../../api/instance";
@@ -28,8 +28,7 @@ import AccountClosed from "../Channel/AccountClosed";
 import BlockedMessage from "../Channel/BlockedMessage";
 import CallPill, { useCallPill } from "../Channel/CallPill";
 import { olderFits } from "../Channel/channelEngine";
-import { AT_LATEST, atNewestEdge, markable } from "../Channel/markable";
-import { fitsAtEdge, type Opening, openingAfter } from "../Channel/openingEdge";
+import { AT_LATEST, markable } from "../Channel/markable";
 import ChannelOutcome from "../Channel/ChannelOutcome";
 import PageRetry from "../Channel/PageRetry";
 import Composer from "../Channel/Composer";
@@ -48,6 +47,7 @@ import { useFlash } from "../Channel/useFlash";
 import { useFollowSend } from "../Channel/useFollowSend";
 import { useMentionNames } from "../Channel/useMentionNames";
 import { useMessageActions } from "../Channel/useMessageActions";
+import { useNewestEdge } from "../Channel/useNewestEdge";
 import { useRowPlacement } from "../Channel/useRowPlacement";
 import { useScrollRetry } from "../Channel/useScrollRetry";
 import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
@@ -142,20 +142,8 @@ export default function Thread({
   const view = log.threads[rootId];
   const active = useAppActive();
   const list = useRef<FlatList<GroupedRow>>(null);
-  const follow = useFollowSend(list);
+  const followSend = useFollowSend(list);
   const landed = useRef(false);
-  // Whether the list is scrolled up from its newest reply, and whether
-  // its opening has landed where that edge is in view (openingEdge.ts):
-  // nothing is read before, nor while scrolled up.
-  const [away, setAway] = useState(false);
-  const [opening, tellOpening] = useReducer(openingAfter, "deciding" as Opening);
-  const decideOpening = useRef(() => {});
-  const composerClearance = useRef(0);
-  // Back to the newest reply after the reader's own: they took the list.
-  const followSend = useCallback(() => {
-    tellOpening({ type: "taken" });
-    follow();
-  }, [follow]);
   const { flashId, flash } = useFlash();
 
   const held = log.rows.get(rootId);
@@ -194,10 +182,14 @@ export default function Thread({
   // by then. Another thread shown in place starts afresh.
   const unread = root?.thread?.unreadCount ?? 0;
   const newestReply = useMemo(() => newestToRead(replies), [replies]);
+  // Whether the list is scrolled up from its newest reply, where one
+  // arriving is not brought into view (Channel/newestEdge.ts). Opening
+  // reads up to the newest reply wherever the list lands
+  // (STOOPMOBIL-167).
+  const { away, scrolledTo } = useNewestEdge(rootId);
   // What the read names, and what the thread's notifications clear to:
-  // the same id (markable.ts), nothing while the list is not following
-  // its newest reply.
-  const markTo = markable(newestReply, decided, isFollowing(view, !away && opening === "free"));
+  // the same id (markable.ts), nothing while the list is not following.
+  const markTo = markable(newestReply, decided, isFollowing(view, !away));
   // A reply arriving here while it is being read rings nothing, and one
   // in the system's list goes as the read reaches it.
   useFocusedPlace({ serverId: server.id, channelId, threadRootId: rootId, drawnTo: markTo }, focused && active);
@@ -239,7 +231,6 @@ export default function Thread({
   const latestRows = useRef(rows);
   latestRows.current = rows;
   const placement = useRowPlacement(headerHeight + 12, () => {
-    decideOpening.current();
     const key = landingKey.current;
     if (key === null || !placement.laidOut(key)) return;
     landingKey.current = null;
@@ -249,36 +240,18 @@ export default function Thread({
   const retryScroll = useScrollRetry(list, rows, placement.placementOf);
 
   // Opening lands on the reply it was opened on, ringed for a moment, or
-  // else the "New" line, once, decided by the rows as the list lays them
-  // out (openingEdge.ts): when the newest through that row fit between
-  // the composer and the header the list stays at its newest edge, and
-  // is read; otherwise it is scrolled to the row, and nothing is read
-  // until the reader is back at the edge. Asked again as each row is laid
-  // out until it can tell. A scroll to a row the list has not drawn
-  // fails, and its retry brings the list near enough to draw it.
+  // else the "New" line, once. The list has laid nothing out by then, so
+  // a scroll to a row past the first fails, and its retry brings the list
+  // near enough to draw the row.
   const focusIndex = focusId ? rows.findIndex((row) => "message" in row && row.message.id === focusId) : -1;
   const landIndex = focusIndex >= 0 ? focusIndex : rows.findIndex((row) => row.kind === "new");
-  decideOpening.current = () => {
+  useEffect(() => {
     if (landed.current || rows.length === 0) return;
-    const room = placement.viewport() - (12 + composerClearance.current) - headerHeight;
-    const fits =
-      landIndex < 0
-        ? true
-        : fitsAtEdge(
-            rows.slice(0, landIndex + 1).map((row) => placement.heightOf(row.key)),
-            room,
-          );
-    if (fits === undefined) return;
     landed.current = true;
-    tellOpening({ type: "measured", fits });
-    if (!fits) {
-      landingKey.current = rows[landIndex].key;
-      list.current?.scrollToIndex({ index: landIndex, viewPosition: 0.5, animated: false });
-    }
+    if (landIndex >= 0) landingKey.current = rows[landIndex].key;
+    if (landIndex > 0) list.current?.scrollToIndex({ index: landIndex, viewPosition: 0.5, animated: false });
     if (focusId && focusIndex >= 0) flash(focusId);
-  };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: decideOpening reads the render's rows
-  useEffect(() => decideOpening.current(), [rows, landIndex]);
+  }, [rows, landIndex, focusId, focusIndex, flash]);
 
   const shown = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
   // Why the thread takes no replies, if it doesn't: then there is no
@@ -453,9 +426,7 @@ export default function Thread({
     <Screen title={title}>
       <ComposerDock
         notice={actions.notice}
-        list={(clearance) => {
-          composerClearance.current = clearance;
-          return (
+        list={(clearance) => (
           <MessageContexts links={links} previews={previews} view={viewer.open} audio={audio} cells={placement.cells}>
             <FlatList
               ref={list}
@@ -499,12 +470,7 @@ export default function Thread({
               onScrollToIndexFailed={retryScroll}
               // Every frame, as the channel's: the last event, back at the
               // edge, must get here.
-              onScroll={(event) => {
-                const offset = event.nativeEvent.contentOffset.y;
-                setAway(!atNewestEdge(offset));
-                tellOpening({ type: "scrolled", offset });
-              }}
-              onScrollBeginDrag={() => tellOpening({ type: "taken" })}
+              onScroll={(event) => scrolledTo(event.nativeEvent.contentOffset.y)}
               scrollEventThrottle={16}
               // As the channel's: scrolling leaves the keyboard in place.
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
@@ -534,8 +500,7 @@ export default function Thread({
               }
             />
           </MessageContexts>
-          );
-        }}
+        )}
         composer={
           header && gonePartner ? (
             <AccountClosed name={headerPlace(header)} deleted={gonePartner.deleted} />

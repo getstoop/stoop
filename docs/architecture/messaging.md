@@ -1493,20 +1493,18 @@ whether the realtime client shows it read as it lands, and whether
 `useMarkChannelRead` and `useMarkThreadRead` send (`isFollowing`,
 `web/src/core/unreads.ts`; [web.md](web.md#the-message-list)).
 
-The mobile app keeps the same rule. Its lists are drawn upside down, so
+The mobile app keeps the same rule for what arrives after a screen
+opens; opening still reads up to the newest row the screen draws,
+wherever its list lands (its New messages line, a focused reply), which
+is to change under STOOPMOBIL-167. Its lists are drawn upside down, so
 the bottom is a scroll offset within 80 points of the newest edge, the
 distance from which the list follows a new row and past which the jump
-back shows (`AT_LATEST`, `mobile/src/screens/Channel/markable.ts`).
-Its channel screen marks the newest row `newestToRead`
-(`web/src/core/unreads.ts`) names while the list follows: at that edge,
-its opening landed there, no jump's landing owed, and its range
-reaching the channel's newest (`mobile/src/screens/Channel/readPass.ts`).
-An opening at the New messages line (a thread's too, or its focused
-reply) is decided from the rows as the list lays them out
-(`mobile/src/screens/Channel/openingEdge.ts`): when the newest through
-the line fit between the composer and the header the list stays at its
-newest edge and reads; otherwise it is scrolled to the line and reads
-nothing until the reader is back at the edge. Its thread screen sends
+back shows (`AT_LATEST`, `mobile/src/screens/Channel/markable.ts`), by
+the list's last scroll event and at it before any
+(`mobile/src/screens/Channel/newestEdge.ts`). Its channel screen marks
+the newest row `newestToRead` (`web/src/core/unreads.ts`) names while
+the list follows: at that edge, and its range reaching the channel's
+newest (`mobile/src/screens/Channel/readPass.ts`). Its thread screen sends
 `MarkThreadRead` with `reply_id`, the newest reply it draws, again for
 each newer one drawn, while it is on screen with the app open and its
 list follows, and again, naming the same
