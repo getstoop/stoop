@@ -46,10 +46,11 @@ import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
 import { CUSTOM_EMOJI_KEY } from "./customEmoji";
 import {
+  holdCount,
   refetchConversationCounts,
-  refetchConversationCountsNow,
   refetchDirectMessages,
   refetchIfPreviewShows,
+  releaseCount,
 } from "./dms";
 import { isSignedOut } from "./errors";
 import { groupsKey } from "./groups";
@@ -364,9 +365,14 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // open and being looked at. Our own reply from the app moved that
       // marker, and its ThreadRead came first.
       if (m.threadRootId && !m.inChannel) {
+        const readingThread = readAsItLands(m);
+        // A conversation's count holds until the read lands (api/dms.ts).
+        if (readingThread && m.spaceId === "") {
+          holdCount(queryClient, m.channelId);
+        }
         if (
           addressesMe(m, userId) &&
-          !readAsItLands(m) &&
+          !readingThread &&
           !fromBlocked(queryClient, m)
         ) {
           noteAlert(queryClient, m.spaceId, m.channelId, m.threadRootId);
@@ -403,6 +409,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         // server (useMarkChannelRead), and the ChannelRead that answers is
         // what reads the activity and the alert the message may be.
         noteReadOnArrival(m.channelId, m.id);
+        // A conversation's count holds until the read lands (api/dms.ts).
+        if (m.spaceId === "") holdCount(queryClient, m.channelId);
       } else {
         const muted = isMuted(queryClient, m.spaceId, m.channelId);
         if (muted === undefined) {
@@ -458,7 +466,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         patchChannel(queryClient, "", read.channelId, {
           lastReadMessageId: read.lastReadMessageId,
         });
-        refetchConversationCountsNow(queryClient);
+        releaseCount(queryClient, read.channelId);
       } else {
         let behind = false;
         patchChannel(queryClient, read.spaceId, read.channelId, (c) => {
@@ -560,7 +568,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       applyThreadRead(t);
       refetchActivityAfterRead(queryClient, t.channelId);
       // A thread in a conversation: its items are in the count.
-      if (t.spaceId === "") refetchConversationCountsNow(queryClient);
+      if (t.spaceId === "") releaseCount(queryClient, t.channelId);
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;
     }
@@ -694,16 +702,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       const item = payload.value.item;
       if (item) {
         refetchActivity(queryClient);
-        // A conversation's count is its unread items. Not for a message
-        // read as it lands, the same test its messageCreated took: the
-        // list could answer from before the read and count it, and the
-        // read's ChannelRead or ThreadRead asks instead.
-        const shown = readRow(item.channelId, item.messageId);
-        if (
-          item.spaceId === "" &&
-          item.channelId !== "" &&
-          !(shown && readAsItLands(shown))
-        ) {
+        // A conversation's count is its unread items; one read as it
+        // lands keeps its count until the read does (api/dms.ts).
+        if (item.spaceId === "" && item.channelId !== "") {
           refetchConversationCounts(queryClient);
         }
         // A mention of us or reply to us in a thread: its line may be red.

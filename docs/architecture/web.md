@@ -472,12 +472,15 @@ are testable and reusable:
   only its marker (`markerOnArrival`) and the list is asked again
   (`refetchConversationCounts`, `api/dms.ts`;
   [messaging.md](messaging.md#direct-messages)): at once on a read's
-  `ChannelRead` or `ThreadRead`, debounced on the rest. An item about a
-  message read as it lands asks for nothing, by the same test
-  `messageCreated` takes (`readAsItLands`, `api/landsRead.ts`): the list
-  could answer before the read and count it. The read's event asks
-  instead, and a read that fails or is never sent asks from its hook
-  (`useMarkChannelRead`, `useMarkThreadRead`). A message landing in the channel
+  `ChannelRead` or `ThreadRead`, debounced on the rest. While a message
+  is read as it lands in a conversation (`readAsItLands`,
+  `api/landsRead.ts`), no answer of the list moves that conversation's
+  count until the server has the read (`holdCount`, `api/dms.ts`): any
+  answer meanwhile, from an item's event or a component mounting the
+  list, may predate the read and count the arrival. The read's
+  `ChannelRead` or `ThreadRead` lets go and asks at once; so does a read
+  that fails or is never sent (`useMarkChannelRead`,
+  `useMarkThreadRead`), and the hold ends by itself after 5 s. A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
