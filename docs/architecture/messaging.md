@@ -1559,8 +1559,9 @@ following new messages.** The apps use the one signal the list already
 uses to bring a new message into view, so the two cannot disagree: a
 message the app did not bring into view is not marked read. At the
 bottom, an arrival scrolls into view and is read. Scrolled up, with
-every row loaded, it arrives off screen and stays unread (the channel
-bold, a mention badged, its Activity item unread) until the reader is
+every row loaded, it arrives off screen and stays unread (a space's
+channel bold, a mention badged, a conversation's count up, its
+Activity item unread) until the reader is
 back at the bottom, by scrolling, the jump to the latest or their own
 send; reaching the bottom reads everything up to the newest message,
 with no tracking of which messages passed through the view. While newer
