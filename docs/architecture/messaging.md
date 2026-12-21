@@ -1504,7 +1504,8 @@ the list's last scroll event and at it before any
 (`mobile/src/screens/Channel/newestEdge.ts`). Its channel screen marks
 the newest row `newestToRead` (`web/src/core/unreads.ts`) names while
 the list follows: at that edge, and its range reaching the channel's
-newest (`mobile/src/screens/Channel/readPass.ts`). Its thread screen sends
+newest (`markable` over `isFollowing`); when to send is
+`mobile/src/screens/Channel/readPass.ts`. Its thread screen sends
 `MarkThreadRead` with `reply_id`, the newest reply it draws, again for
 each newer one drawn, while it is on screen with the app open and its
 list follows, and again, naming the same

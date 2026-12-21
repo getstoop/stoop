@@ -142,7 +142,14 @@ export default function Thread({
   const view = log.threads[rootId];
   const active = useAppActive();
   const list = useRef<FlatList<GroupedRow>>(null);
-  const followSend = useFollowSend(list);
+  // Whether the list is scrolled up from its newest reply, where one
+  // arriving is not brought into view (Channel/newestEdge.ts). Opening
+  // reads up to the newest reply wherever the list lands
+  // (STOOPMOBIL-167). By `rootId`: a thread's range replaced in place
+  // keeps its list, and the list keeps its offset.
+  const edge = useNewestEdge(rootId);
+  const { away } = edge;
+  const followSend = useFollowSend(list, edge.atEdge);
   const landed = useRef(false);
   const { flashId, flash } = useFlash();
 
@@ -182,11 +189,6 @@ export default function Thread({
   // by then. Another thread shown in place starts afresh.
   const unread = root?.thread?.unreadCount ?? 0;
   const newestReply = useMemo(() => newestToRead(replies), [replies]);
-  // Whether the list is scrolled up from its newest reply, where one
-  // arriving is not brought into view (Channel/newestEdge.ts). Opening
-  // reads up to the newest reply wherever the list lands
-  // (STOOPMOBIL-167).
-  const { away, scrolledTo } = useNewestEdge(rootId);
   // What the read names, and what the thread's notifications clear to:
   // the same id (markable.ts), nothing while the list is not following.
   const markTo = markable(newestReply, decided, isFollowing(view, !away));
@@ -470,7 +472,9 @@ export default function Thread({
               onScrollToIndexFailed={retryScroll}
               // Every frame, as the channel's: the last event, back at the
               // edge, must get here.
-              onScroll={(event) => scrolledTo(event.nativeEvent.contentOffset.y)}
+              onScroll={edge.events.onScroll}
+              onScrollEndDrag={edge.events.onScrollEndDrag}
+              onMomentumScrollEnd={edge.events.onMomentumScrollEnd}
               scrollEventThrottle={16}
               // As the channel's: scrolling leaves the keyboard in place.
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}

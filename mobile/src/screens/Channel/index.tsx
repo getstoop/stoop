@@ -252,8 +252,9 @@ export default function Channel({
   // jump back to it and the reads (markable.ts): by the list's last
   // scroll event (newestEdge.ts). A replaced range is a list of its own.
   const mount = `${channelId}/${log.channel.generation}`;
-  const { away, scrolledTo } = useNewestEdge(mount);
-  const followSend = useFollowSend(list);
+  const edge = useNewestEdge(mount);
+  const { away } = edge;
+  const followSend = useFollowSend(list, edge.atEdge);
   // What this screen remembers about the channel shown: the marker it
   // moved, whether it has landed, and the message it jumped to on which
   // log. Another channel starts afresh.
@@ -433,7 +434,7 @@ export default function Channel({
   // Where the log says to land, once this screen is the one on top: at
   // the bottom (the newest page back), or on a row, placed and ringed for
   // a moment (useLanding). A replaced range is a list of its own (`mount`).
-  const landedBottom = useCallback(() => scrolledTo(0), [scrolledTo]);
+  const landedBottom = edge.atEdge;
   const landing = useLanding({
     list,
     rows: items,
@@ -928,9 +929,11 @@ export default function Channel({
               // Every frame: Android drops a throttled event for good, and the
               // last one, back at the edge after a row arrives, must get here.
               onScroll={(event) => {
-                scrolledTo(event.nativeEvent.contentOffset.y);
+                edge.events.onScroll(event);
                 landing.onScrolled();
               }}
+              onScrollEndDrag={edge.events.onScrollEndDrag}
+              onMomentumScrollEnd={edge.events.onMomentumScrollEnd}
               scrollEventThrottle={16}
               // Scrolling leaves the keyboard, and so the composer's card, in
               // place. On iOS a drag down into the keyboard puts it away,
@@ -982,7 +985,10 @@ export default function Channel({
             shown={away || hasNewer}
             onPress={() => {
               if (hasNewer) void engine.jumpToLatest();
-              else list.current?.scrollToOffset({ offset: 0, animated: true });
+              else {
+                list.current?.scrollToOffset({ offset: 0, animated: true });
+                edge.atEdge();
+              }
             }}
           />
         }

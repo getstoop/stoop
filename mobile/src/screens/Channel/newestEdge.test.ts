@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clears, readOfPlace } from "../../notifications/clear";
 import type { NotificationData } from "../../notifications/content";
 import { AT_LATEST, markable } from "./markable";
-import { edgeAt, isAway } from "./newestEdge";
+import { edgeAt, edgeEvents, isAway } from "./newestEdge";
 
 const mention = (messageId: string): NotificationData => ({
   serverId: "a",
@@ -52,5 +52,21 @@ describe("reads after opening", () => {
     const markTo = pass(20, "m9");
     expect(markTo).toBe("m9");
     expect(clears(readOfPlace({ ...place, drawnTo: markTo }), mention("m9"))).toBe(true);
+  });
+});
+
+describe("the list's scroll callbacks", () => {
+  const at = (y: number) => ({ nativeEvent: { contentOffset: { y } } });
+
+  // The frame back at the edge dropped: where the drag or the fling came
+  // to rest still says so.
+  it("report every frame and where the list comes to rest", () => {
+    const offsets: number[] = [];
+    const events = edgeEvents((offset) => offsets.push(offset));
+    events.onScroll(at(120));
+    events.onScrollEndDrag(at(40));
+    events.onMomentumScrollEnd(at(0));
+    expect(offsets).toEqual([120, 40, 0]);
+    expect(isAway(edgeAt("c/1", offsets[offsets.length - 1]), "c/1")).toBe(false);
   });
 });
