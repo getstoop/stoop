@@ -34,11 +34,13 @@ export async function loadActivityCards(origin: string, token: string, tab: Acti
 // What to read: the given items; every unread item of the named cards
 // (by ActivityCard.key), however many more than it holds; or everything
 // in one tab (Mark all read) or one section of For you (its heading's
-// button).
+// button). Cards, a tab and a section are read up to `upToItemId`, the
+// newest item the list on screen held (MarkActivityRead's up_to_item_id),
+// so nothing that came after it is read unseen.
 export type ActivityRead =
   | { ids: string[] }
-  | { cardKeys: string[] }
-  | { tab: ActivityTab; section?: ActivitySection };
+  | { cardKeys: string[]; upToItemId: string }
+  | { tab: ActivityTab; section?: ActivitySection; upToItemId: string };
 
 // Reads the given items, whole cards, or one tab's or section's. Says
 // what the badges show now and, for items or cards, the ids it read.
@@ -49,9 +51,9 @@ export async function readActivity(
 ): Promise<{ flags: ActivityFlags; readIds: string[] }> {
   const res = await chatClient(origin, token).markActivityRead(
     "tab" in what
-      ? { all: true, tab: what.tab, section: what.section }
+      ? { all: true, tab: what.tab, section: what.section, upToItemId: what.upToItemId }
       : "cardKeys" in what
-        ? { cardKeys: what.cardKeys }
+        ? { cardKeys: what.cardKeys, upToItemId: what.upToItemId }
         : { ids: what.ids },
     { timeoutMs: TIMEOUT_MS },
   );

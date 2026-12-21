@@ -2602,17 +2602,25 @@ push (below), in a build with a relay set.
 - A notification stays in the list only while what it points at is
   unread (`clear.ts` for which, `dismiss.ts` for the taking out, by the
   data each presented notification carries). A channel or a
-  conversation coming on screen clears what landed in it, not its
-  threads' replies; a thread's screen clears that thread's; the same
-  when ChannelRead or ThreadRead arrives on the server's socket, so
-  reading on another device clears them here. Coming back to the app
-  on one of those screens puts it on screen again, and clears the same.
-  Reading activity clears what was read (`ActivityProvider`'s
-  `markRead`, rules in `clear.ts`): items and whole cards by the ids the
-  server says it read; Mark all read a tab's notifications, For you's
-  direct messages included, or a section's (Direct messages, or
-  Mentions and replies); and a conversation read whole by a swipe all of
-  it, its threads' replies too. A session ending (CredentialRevoked,
+  conversation on screen clears what landed in it up to what its read
+  marks (`Channel/markable.ts`: the newest message drawn, nothing while
+  the view stops short of its newest end), not its threads' replies; a
+  thread's screen clears that thread's up to the newest reply it reads;
+  each clears more as it reads more, so one opened before its catch-up,
+  or by a jump, keeps the notification of what it has not read. When
+  ChannelRead or ThreadRead arrives on the server's socket, so reading
+  on another device clears them here, only those at or before the
+  marker it carries go: a read can stop short of what came after.
+  Coming back to the app on one of those screens puts it on screen
+  again, and clears the same. Reading activity clears what was read
+  (`ActivityProvider`'s `markRead`, rules in `clear.ts`), never past
+  where the read stopped: items and whole cards by the ids the server
+  says it read; Mark all read a tab's notifications, For you's direct
+  messages included, or a section's (Direct messages, or Mentions and
+  replies), whose item is no newer than the cutoff it sent; a thread
+  swiped read its notifications up to the reply named; and a
+  conversation swiped read its own up to the message named, its
+  threads' replies too. A session ending (CredentialRevoked,
   or a request the server refuses), signing in again and forgetting the
   server clear all of that server's. Both systems take a tapped
   notification out themselves. Not cleared: a thread's reply also sent

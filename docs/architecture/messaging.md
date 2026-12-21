@@ -1334,6 +1334,22 @@ is exact already and ignores it. It is optional for now, and without it
 a read takes whatever is unread when the request arrives; a value that
 is not an id is refused.
 
+The phone's Activity screen sends it on every read but one by `ids` (a
+tapped notification): Mark all read and a section's button name the
+newest item the tab's list on screen holds, and a card read as it is
+opened or swiped the newest that card holds; a list that holds no items
+reads nothing. Mark all read and the sections' buttons show only over
+the tab's current list, cards from a load that landed since the tab was
+shown and since the app last came back from the background, never over
+the spinner, the notice that the server couldn't be reached, or the
+copy held from before while the tab loads again
+(`mobile/src/activity/feed.ts` `showsCurrentList`). A swipe on a
+conversation's or a thread's card moves its marker rather than reading
+items, up to the newest message among the card's items
+(`MarkChannelRead`'s `message_id`, `MarkThreadRead`'s `reply_id`), so
+what came after the card was drawn stays unread.
+
+
 Neither tab reads the other's items: Mark all read on For you leaves
 every thread's, a conversation's included, and on Threads leaves every
 conversation's timeline. So five unread in a conversation's timeline
@@ -1541,9 +1557,24 @@ before the rows (a wake from sleep, a reconnect) never decides it, so a
 mention that landed meanwhile stays unread, and badged, until its row is
 drawn. A row by someone the reader blocked counts as drawn: its
 placeholder holds its place. A deleted reply is not drawn, and is not
-counted either. The mobile app's channel screen keeps the same rule
-(`newestToRead`, `web/src/core/unreads.ts`); its threads and Activity
-still read without a bound.
+counted either.
+
+**The phone keeps the same rule.** Its channel screen marks the newest
+row `newestToRead` (`web/src/core/unreads.ts`) names, while its range
+reaches the channel's newest (`mobile/src/screens/Channel/readPass.ts`).
+Its thread screen sends `MarkThreadRead` with `reply_id`, the newest
+reply it draws, again for each newer one drawn, while it is on screen
+with the app open, and again, naming the same reply, when the root's
+unread count is above nothing once more (a page read on the server
+before the read landed after it); the count after a read comes with the
+`ThreadRead` that follows (`mobile/src/screens/Thread/threadReadDue.ts`).
+Both take the id from `mobile/src/screens/Channel/markable.ts`, which is
+also how far a place on screen clears its notifications, so nothing is
+marked or cleared while a view stops short of its newest row. So coming
+back to the app on a thread whose socket closed meanwhile, or a read
+retried after a failure before the catch-up lands, reads only what was
+on screen, and a mention among the replies still to come stays unread.
+Its Activity screen sends `up_to_item_id` ([Activity](#activity)).
 
 ### Alert counts
 

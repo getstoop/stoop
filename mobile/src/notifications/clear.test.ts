@@ -16,7 +16,7 @@ const inThread = { ...inChannel, itemId: "two", threadRootId: "root" };
 
 describe("what a read clears", () => {
   it("is the channel's own notifications for a channel, not its threads'", () => {
-    const read = { serverId: "a", channelId: "general" };
+    const read = { serverId: "a", channelId: "general", upToMessageId: "m5" };
     expect(clears(read, inChannel)).toBe(true);
     expect(clears(read, inThread)).toBe(false);
     expect(clears(read, { ...inChannel, channelId: "other" })).toBe(false);
@@ -34,13 +34,13 @@ describe("what a read clears", () => {
 
   it("leaves a direct message's thread notification when its conversation is read", () => {
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
-    const read = { serverId: "a", channelId: "d1" };
+    const read = { serverId: "a", channelId: "d1", upToMessageId: "m5" };
     expect(clears(read, dm)).toBe(true);
     expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(false);
   });
 
   it("is the thread's notifications for a thread", () => {
-    const read = { serverId: "a", threadRootId: "root" };
+    const read = { serverId: "a", threadRootId: "root", upToMessageId: "m5" };
     expect(clears(read, inThread)).toBe(true);
     expect(clears(read, inChannel)).toBe(false);
     expect(clears(read, { ...inThread, threadRootId: "another" })).toBe(false);
@@ -53,8 +53,8 @@ describe("what a read clears", () => {
   });
 
   it("is one Activity tab's, or one section of For you's", () => {
-    const forYou = { serverId: "a", activityTab: ActivityTab.FOR_YOU };
-    const threads = { serverId: "a", activityTab: ActivityTab.THREADS };
+    const forYou = { serverId: "a", activityTab: ActivityTab.FOR_YOU, upToItemId: "zz" };
+    const threads = { serverId: "a", activityTab: ActivityTab.THREADS, upToItemId: "zz" };
     const dms = { ...forYou, section: ActivitySection.DIRECT_MESSAGES };
     const mentions = { ...forYou, section: ActivitySection.MENTIONS };
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "" };
@@ -76,7 +76,7 @@ describe("what a read clears", () => {
 
   it("is everything in a conversation read whole, its threads' replies too", () => {
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
-    const read = { serverId: "a", conversationId: "d1" };
+    const read = { serverId: "a", conversationId: "d1", upToMessageId: "m5" };
     expect(clears(read, dm)).toBe(true);
     expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(true);
     expect(clears(read, { ...dm, channelId: "d2" })).toBe(false);
@@ -89,22 +89,99 @@ describe("what a read clears", () => {
 
   it("is never another server's", () => {
     expect(clears({ serverId: "b", all: true }, inChannel)).toBe(false);
-    expect(clears({ serverId: "b", channelId: "general" }, inChannel)).toBe(false);
-    expect(clears({ serverId: "b", threadRootId: "root" }, inThread)).toBe(false);
+    expect(clears({ serverId: "b", channelId: "general", upToMessageId: "m5" }, inChannel)).toBe(false);
+    expect(clears({ serverId: "b", threadRootId: "root", upToMessageId: "m5" }, inThread)).toBe(false);
     expect(clears({ serverId: "b", itemIds: ["one"] }, inChannel)).toBe(false);
   });
 });
 
 describe("what a place on screen reads", () => {
-  it("is the thread on a thread's screen, the channel on a channel's", () => {
-    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: "root" })).toEqual({
+  it("is the thread on a thread's screen, the channel on a channel's, up to what it drew", () => {
+    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: "root", drawnTo: "r4" })).toEqual({
       serverId: "a",
       threadRootId: "root",
+      upToMessageId: "r4",
     });
-    expect(readOfPlace({ serverId: "a", channelId: "general" })).toEqual({ serverId: "a", channelId: "general" });
-    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: undefined })).toEqual({
-      serverId: "a",
-      channelId: "general",
-    });
+    const channel = { serverId: "a", channelId: "general", upToMessageId: "m3" };
+    expect(readOfPlace({ serverId: "a", channelId: "general", drawnTo: "m3" })).toEqual(channel);
+    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: undefined, drawnTo: "m3" })).toEqual(channel);
+  });
+
+  // Opened before the catch-up: reply 6 is not drawn yet, reply 4 is.
+  it("keeps a thread's notification for a reply not yet drawn, and clears it once drawn", () => {
+    const place = { serverId: "a", channelId: "general", threadRootId: "root" };
+    const undrawn = { ...inThread, messageId: "r6" };
+    expect(clears(readOfPlace({ ...place, drawnTo: "" }), undrawn)).toBe(false);
+    expect(clears(readOfPlace({ ...place, drawnTo: "r4" }), undrawn)).toBe(false);
+    expect(clears(readOfPlace({ ...place, drawnTo: "r4" }), { ...inThread, messageId: "r4" })).toBe(true);
+    expect(clears(readOfPlace({ ...place, drawnTo: "r6" }), undrawn)).toBe(true);
+    expect(clears(readOfPlace({ ...place, drawnTo: "r6" }), { ...inChannel, messageId: "m1" })).toBe(false);
+  });
+
+  // Scrolled up, the newer rows unloaded: the newest shown is m3.
+  it("keeps a channel's notification past the range shown", () => {
+    const read = readOfPlace({ serverId: "a", channelId: "general", drawnTo: "m3" });
+    expect(clears(read, { ...inChannel, messageId: "m2" })).toBe(true);
+    expect(clears(read, { ...inChannel, messageId: "m9" })).toBe(false);
+    expect(clears(read, { ...inThread, messageId: "m2" })).toBe(false);
+  });
+});
+
+// A read that stops short clears nothing past where it stopped: what
+// came after is still unread on the server.
+describe("what a bounded read clears", () => {
+  const reply = (messageId: string, itemId = `i-${messageId}`) => ({ ...inThread, messageId, itemId });
+
+  it("leaves a thread's notification newer than the reply named", () => {
+    const read = { serverId: "a", threadRootId: "root", upToMessageId: "r09" };
+    expect(clears(read, reply("r08"))).toBe(true);
+    expect(clears(read, reply("r09"))).toBe(true);
+    expect(clears(read, reply("r10"))).toBe(false);
+    expect(clears(read, { ...reply("r08"), threadRootId: "another" })).toBe(false);
+  });
+
+  it("leaves a channel's notification newer than the marker", () => {
+    const read = { serverId: "a", channelId: "general", upToMessageId: "m3" };
+    expect(clears(read, { ...inChannel, messageId: "m3" })).toBe(true);
+    expect(clears(read, { ...inChannel, messageId: "m4" })).toBe(false);
+    expect(clears(read, { ...inChannel, channelId: "other", messageId: "m2" })).toBe(false);
+  });
+
+  it("leaves a conversation's notification newer than the message named, its threads' too", () => {
+    const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
+    const read = { serverId: "a", conversationId: "d1", upToMessageId: "m3" };
+    expect(clears(read, { ...dm, messageId: "m2" })).toBe(true);
+    expect(clears(read, { ...dm, messageId: "m4" })).toBe(false);
+    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root", messageId: "m4" })).toBe(false);
+    expect(clears(read, { ...dm, channelId: "d2", messageId: "m2" })).toBe(false);
+  });
+
+  it("leaves a tab's or section's notification whose item is newer than the cutoff", () => {
+    const read = { serverId: "a", activityTab: ActivityTab.THREADS, upToItemId: "i05" };
+    expect(clears(read, reply("r1", "i05"))).toBe(true);
+    expect(clears(read, reply("r2", "i06"))).toBe(false);
+    expect(clears(read, { ...inChannel, itemId: "i01" })).toBe(false);
+    const dms = { serverId: "a", activityTab: ActivityTab.FOR_YOU, section: ActivitySection.DIRECT_MESSAGES, upToItemId: "i05" };
+    const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
+    expect(clears(dms, { ...dm, itemId: "i04" })).toBe(true);
+    expect(clears(dms, { ...dm, itemId: "i07" })).toBe(false);
+    expect(clears(dms, { ...inChannel, itemId: "i04" })).toBe(false);
+  });
+
+  // The Threads card showed reply 9; reply 10 came, a mention with its
+  // notification; Read is swiped before the refetch lands.
+  it("keeps the notification of a reply that came after the swiped card", () => {
+    const swiped = { serverId: "a", threadRootId: "root", upToMessageId: "r09" };
+    const mention = { ...reply("r10"), kind: ActivityKind.MENTION };
+    expect(clears(swiped, reply("r09"))).toBe(true);
+    expect(clears(swiped, mention)).toBe(false);
+  });
+
+  // One phone reads up to the older reply it drew; the ThreadRead the
+  // other phone hears carries that marker.
+  it("keeps the notification of a newer mention when a ThreadRead's marker is short of it", () => {
+    const event = { serverId: "a", threadRootId: "root", upToMessageId: "r05" };
+    expect(clears(event, reply("r04"))).toBe(true);
+    expect(clears(event, { ...reply("r07"), kind: ActivityKind.MENTION })).toBe(false);
   });
 });

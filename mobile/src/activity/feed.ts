@@ -6,12 +6,42 @@ import {
   ActivityTab,
 } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
-import type { ActivityFlags, ActivityRead } from "../api/activity";
+import type { ActivityFlags, ActivityRead, Reader } from "../api/activity";
 
 // The store's rules (ActivityProvider) that draw nothing: which events
 // ask for the cards again, and what a read the server took does to the
 // cards held until that refetch lands. Nothing else is merged on the
 // phone: every change is a refetch of the open tab and the badges.
+
+// One server's Activity as the store holds it (ActivityProvider).
+export type Feed =
+  | { state: "loading" }
+  | {
+      state: "ready";
+      token: string;
+      reader: Reader;
+      // Each tab's cards as last loaded; a tab not yet loaded has none.
+      cards: Partial<Record<ActivityTab, ActivityCard[]>>;
+      flags: ActivityFlags;
+      // A tab whose first load failed, so it has no cards to show.
+      failed?: ActivityTab;
+      // The tab whose cards came from a load that landed since it was
+      // shown and since the app last came back from the background;
+      // none while that load is still out.
+      current?: ActivityTab;
+    }
+  // Only the server saying the session is over counts as signed out; it
+  // stays so until this server's stack mounts again.
+  | { state: "ended" }
+  // Never loaded; a later load that fails keeps what was held.
+  | { state: "failed" };
+
+// Whether the tab's current list is on screen: what Mark all read and
+// the sections' read buttons wait for, so they never read from an old
+// copy shown while the tab loads again, nor from a spinner or a notice.
+export function showsCurrentList(feed: Feed, tab: ActivityTab): boolean {
+  return feed.state === "ready" && feed.current === tab && !!feed.cards[tab];
+}
 
 // Events come in bursts (a live conversation, a reconnect), so the
 // refetch they ask for waits until they stop.
@@ -142,12 +172,15 @@ export function activityReadFlags(event: ServerEvent): ActivityFlags | null {
 
 // Which notifications a read the server took clears: for items or whole
 // cards, the ids it says it read (every unread item of a card, not only
-// the five the card holds); for a tab or a section, its notifications.
+// the five the card holds); for a tab or a section, its notifications
+// no newer than the item the read stopped at.
 export function notificationsRead(
   what: ActivityRead,
   readIds: string[],
-): { itemIds: string[] } | { activityTab: ActivityTab; section?: ActivitySection } {
-  return "tab" in what ? { activityTab: what.tab, section: what.section } : { itemIds: readIds };
+): { itemIds: string[] } | { activityTab: ActivityTab; section?: ActivitySection; upToItemId: string } {
+  return "tab" in what
+    ? { activityTab: what.tab, section: what.section, upToItemId: what.upToItemId }
+    : { itemIds: readIds };
 }
 
 // What a screen reader hears for something marked with a dot: its name,

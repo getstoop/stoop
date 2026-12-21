@@ -787,11 +787,11 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       if (threadHolders.has(rootId)) void openThread(rootId);
     },
 
-    // The reader's marker in the thread moved to its newest reply; the
-    // ThreadRead event that follows sets the count. A failure is the
-    // caller's, which asks again later.
-    async readThread(rootId: string) {
-      await markThreadRead(server.origin, await token(), rootId);
+    // The reader's marker in the thread moved up to the reply named (the
+    // newest the screen draws); the ThreadRead event that follows sets
+    // the count. A failure is the caller's, which asks again later.
+    async readThread(rootId: string, replyId: string) {
+      await markThreadRead(server.origin, await token(), rootId, replyId);
     },
 
     // The reader's own mute of the channel (a conversation's too), or its
