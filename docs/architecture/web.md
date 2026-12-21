@@ -893,28 +893,31 @@ window" is what the view's range holds.
   the list rendered at — raises no scroll event, the rows were measured
   before it, and no scroll up from the top raises one either, so nothing
   else would ask for the older page or offer the pill.
-- **Following, the pill and the reads are one answer.** The list is at
-  its bottom while it is within `NEAR_BOTTOM` (120px) of its end, read
-  from the element on every scroll and right after each landing's scroll
-  command, and held on the view's status (`atBottom`, `setAtBottom` in
-  `api/channelLogStore.ts`): undefined until the first landing, so
-  nothing is read while a list that renders at its top has yet to land,
-  and again once the list has gone. It follows while it is at its bottom,
-  no jump is waiting to land, and the view reaches its newest row
-  (`followsNewest` in `api/channelLogStore.ts`, by `isFollowing` in
-  `core/unreads.ts`). Only the list that last set the reading clears it
-  as it goes, so a list leaving after another of the same view has
-  landed (a voice room's chat moving between the panel and the page)
-  leaves the new one's. Then an arrival
-  (the window extended by one at its end, `newestChange`) is scrolled
-  into view and read; otherwise it counts on the "Jump to latest" pill
-  and stays unread until the reader is back at the bottom, by scrolling,
-  the pill, the keyboard or their own send (which always follows), when
-  the read names the newest row drawn. A list that fits without
-  scrolling is at its bottom. A row re-measured while the list is there
-  (an image arriving) keeps it there, and the scroll that does so reads
-  the bottom again, so growth at the end does not leave the list
-  thinking it has left.
+- **Following ends at the bottom, and the reads wait for it**
+  (`MessageList/bottom.ts`). Following is the list's intent: it starts on
+  reaching the bottom (within `NEAR_BOTTOM`, 120px, of the end, with the
+  foot row drawn) or on being sent there (a landing at the bottom, the
+  pill, the reader's own send), and ends only when the reader moves away
+  (the scroll position up and the end further off than at the last
+  reading, whether its scroll event has come yet or not). While it
+  follows and is not at the bottom (rows arrived, a catch-up's several at
+  once, a tall row, a preview or an image growing one) the list scrolls
+  on to the end, again after each measurement, until it is there; the
+  bottom is read on every scroll, after every commit and on every change
+  of the list's or its rows' size (a `ResizeObserver`), never from row
+  estimates alone. A message taller than the view is followed to its end
+  like any other, so the reader stays at the bottom and later arrivals
+  are followed and read. Whether the list is at the bottom is held on the
+  view's status (`atBottom`, `setAtBottom` in `api/channelLogStore.ts`)
+  from the first landing on; the reads go by it as it stands when they
+  are sent (`followsNewest` in `api/channelLogStore.ts`, by `isFollowing`
+  in `core/unreads.ts`), so nothing is read while a follow is still under
+  way, and the read goes out once the list arrives. Not following, an
+  arrival counts on the "Jump to latest" pill and stays unread until the
+  reader is back at the bottom. Only the list that last set the reading
+  clears it as it goes, so a list leaving after another of the same view
+  has landed (a voice room's chat moving between the panel and the page)
+  leaves the new one's. Each message is read once (`api/readSender.ts`).
 - **What the window holds is on the list element:** `data-rows` and
   `data-oldest`. A browser spec reads those rather than counting
   `.message` elements, which are only the rows near the viewport.

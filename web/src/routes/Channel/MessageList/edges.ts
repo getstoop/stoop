@@ -41,10 +41,11 @@ export function anchorMoved(anchor: Anchor, messages: Message[]): boolean {
 }
 
 // How the window's newest message changed since `seen`: "first" when no
-// window was seen before, "arrival" when one message was added at the
-// end, "same" when the newest is as it was (a page prepended, an edit),
-// "replaced" when the window was swapped or pruned under it. Only the
-// first two may move the view.
+// window was seen before, "arrival" when messages were added after it at
+// the end (one, or several a catch-up brings at once), "same" when the
+// newest is as it was (a page prepended, an edit), "replaced" when the
+// window was swapped or pruned under it. Only the first two may move the
+// view.
 export function newestChange(
   seen: string | undefined,
   messages: Message[],
@@ -52,5 +53,12 @@ export function newestChange(
   if (seen === undefined) return "first";
   const newest = messages[messages.length - 1]?.id;
   if (newest === seen) return "same";
-  return messages[messages.length - 2]?.id === seen ? "arrival" : "replaced";
+  return arrived(seen, messages).length > 0 ? "arrival" : "replaced";
+}
+
+// The messages after `seen` at the window's end, oldest first; none when
+// the window no longer holds it.
+export function arrived(seen: string, messages: Message[]): Message[] {
+  const at = messages.findIndex((message) => message.id === seen);
+  return at < 0 ? [] : messages.slice(at + 1);
 }

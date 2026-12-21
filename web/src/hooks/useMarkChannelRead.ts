@@ -1,9 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useBlockedLoaded } from "../api/blocks";
-import { useAtBottom, useChannelItems, useView } from "../api/channelLog";
+import {
+  followsNewest,
+  useAtBottom,
+  useChannelItems,
+  useView,
+} from "../api/channelLog";
 import { useChannelRecord } from "../api/dms";
 import { hasAttention } from "../api/notifications";
+import { readSender } from "../api/readSender";
 import { markChannelRead, readOnArrivalTarget } from "../api/unreads";
 import { channelReadTarget } from "../core/unreads";
 import { useConnectionStore } from "../stores/connection";
@@ -53,14 +59,27 @@ export function useMarkChannelRead(
     return () => setActiveChannel(null);
   }, [channelId, onScreen, setActiveChannel]);
 
+  // Each message read once (api/readSender.ts): the list coming back to
+  // its bottom, or a reload's settling, sends no second read for it.
+  const space = useRef(spaceId);
+  space.current = spaceId;
+  const [send] = useState(() =>
+    readSender((channel, id) =>
+      markChannelRead(queryClient, space.current, channel, id),
+    ),
+  );
   useEffect(() => {
     if (!target || !onScreen) return;
     let done = false;
     const run = () => {
-      if (done || !hasAttention()) return;
+      // Where the list is now, not as this render saw it: rows that
+      // arrived since may have taken it off the bottom (MessageList).
+      if (done || !hasAttention() || !followsNewest({ channelId })) return;
+      const out = send(channelId, target);
+      if (!out) return;
       done = true;
-      markChannelRead(queryClient, spaceId, channelId, target).catch(() => {
-        done = false;
+      void out.then((took) => {
+        if (!took) done = false;
       });
     };
     run();
@@ -70,5 +89,5 @@ export function useMarkChannelRead(
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
     };
-  }, [target, onScreen, channelId, spaceId, queryClient]);
+  }, [target, onScreen, channelId, send]);
 }

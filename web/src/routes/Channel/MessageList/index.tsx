@@ -59,11 +59,20 @@ import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
 import { MessageRow } from "../MessageRow";
 import { ReportMessageModal } from "../ReportMessageModal";
 import { BlockedRow } from "./BlockedRow";
+import {
+  type Bottom,
+  bottomAfter,
+  type Cause,
+  isNear,
+  owesFollow,
+  type Reading,
+} from "./bottom";
 import { EventLineRow } from "./EventLineRow";
 import { EventRow } from "./EventRow";
 import {
   type Anchor,
   anchorMoved,
+  arrived,
   type Edges,
   edgesReached,
   newestChange,
@@ -91,10 +100,6 @@ const OVERSCAN = 8;
 const UNDER_COMPOSER = 12;
 // Within this many rows of the view's end, the next page is asked for.
 const EDGE_LEAD = 4;
-// Within this of the bottom counts as at it: arrivals follow, the pill
-// hides, a row growing (an image arriving) keeps the view at the end, and
-// the view is read (setAtBottom, core/unreads isFollowing).
-const NEAR_BOTTOM = 120;
 const NO_MESSAGES: Message[] = [];
 
 // A view's rows, virtualised: only the rows near the viewport are in the
@@ -260,13 +265,15 @@ export function MessageList({
   const liveRef = useRef(live);
   liveRef.current = live;
 
-  // Whether the view is within NEAR_BOTTOM of the window's end, as the
-  // view's status holds it for the reads (channelLogStore setAtBottom):
-  // undefined until the first landing. While it isn't at the end — or
-  // the window isn't live — arrivals don't move the view; they count up
-  // on the "Jump to latest" pill instead, and nothing is read. Read on
-  // every scroll, and once a landing has put the view somewhere.
-  const atBottom = status.atBottom;
+  // Whether the list follows its end, and whether it is there (bottom.ts):
+  // following, arrivals and rows growing at the end are scrolled to and
+  // the pill hides; while it doesn't — or the window isn't live — arrivals
+  // count up on the "Jump to latest" pill instead. Whether it is at the
+  // bottom is what the reads go by, held on the view's status
+  // (channelLogStore setAtBottom) from the first landing on. Read on every
+  // scroll, every commit, every change of the list's or its rows' size,
+  // and once a landing has put the view somewhere.
+  const [following, setFollowing] = useState(true);
   const [unseen, setUnseen] = useState(0);
   // The system rows whose list of people is unfolded, by message id. Held
   // here, not in the row: a row unmounts when it leaves the window, and
@@ -282,27 +289,68 @@ export function MessageList({
       return next;
     });
   }, []);
-  // The same, at once, for the layout effects; true before the first
+  // The same, at once, for the layout effects; following before the first
   // landing, which follows the first rows wherever it lands.
-  const atBottomRef = useRef(true);
+  const bottom = useRef<Bottom>({ following: true, gap: 0, top: 0 });
   // This list, as the one that last said where the view is.
   const [thisList] = useState(() => ({}));
-  const noteBottom = useCallback(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const near =
-      list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM;
-    atBottomRef.current = near;
-    // Not before the first landing: the list renders at its top first.
-    if (landedOnce.current) setAtBottom(view, near, thisList);
-    if (near) setUnseen(0);
-  }, [view, thisList]);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // What this list last told the view's status.
+  const told = useRef<boolean | undefined>(undefined);
+  const noteBottom = useCallback(
+    (cause: Cause) => {
+      const list = listRef.current;
+      if (!list) return;
+      const read = (): Reading => ({
+        gap: list.scrollHeight - list.scrollTop - list.clientHeight,
+        top: list.scrollTop,
+        footShown: !!bodyRef.current?.querySelector(".message-list-foot"),
+      });
+      const reading = read();
+      const next = bottomAfter(bottom.current, reading, cause);
+      bottom.current = next;
+      // Not before the first landing (the list renders at its top first),
+      // nor while a landing or a page's anchor is to put the view
+      // somewhere, nor short of the newest row: then on to the end, which
+      // reads again when its scroll arrives, so a catch-up's rows or a
+      // tall one are followed all the way, whatever their estimates were.
+      const settled =
+        landedOnce.current && !readStatus(view).landOn && !anchor.current;
+      if (settled && liveRef.current && owesFollow(next, reading)) {
+        list.scrollTop = list.scrollHeight;
+        const moved = read();
+        bottom.current = { ...next, gap: moved.gap, top: moved.top };
+      }
+      // Told only when it changes: this runs after every commit, and two
+      // lists of one view (a voice room's chat between the panel and the
+      // page) would otherwise take turns telling it.
+      const near = isNear(reading);
+      if (landedOnce.current && told.current !== near) {
+        told.current = near;
+        setAtBottom(view, near, thisList);
+      }
+      setFollowing(next.following);
+      if (next.following) setUnseen(0);
+    },
+    [view, thisList],
+  );
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
-    list.addEventListener("scroll", noteBottom, { passive: true });
-    return () => list.removeEventListener("scroll", noteBottom);
+    const scrolled = () => noteBottom("seen");
+    list.addEventListener("scroll", scrolled, { passive: true });
+    // The list's height (the window, the composer) and the rows' (an
+    // image or a preview arriving) change with no scroll event.
+    const resized = new ResizeObserver(() => noteBottom("seen"));
+    resized.observe(list);
+    if (bodyRef.current) resized.observe(bodyRef.current);
+    return () => {
+      list.removeEventListener("scroll", scrolled);
+      resized.disconnect();
+    };
   }, [noteBottom]);
+  // And after every commit: rows arrive, mount and measure with no scroll.
+  useLayoutEffect(() => noteBottom("seen"));
   // A list that goes no longer says where the view is, unless another
   // list of the view has said since: this cleanup runs after the effects
   // of a list mounted in the same commit, which may have landed already.
@@ -464,7 +512,7 @@ export function MessageList({
       return (
         item.start < offset || item.index < (settling.current?.index ?? -1)
       );
-    if (liveRef.current && atBottomRef.current) return true;
+    if (liveRef.current && bottom.current.following) return true;
     if (item.index === 0 && delta < 0) return offset > 0;
     return (
       item.end <= offset &&
@@ -478,19 +526,22 @@ export function MessageList({
   // line, the window's first row, at the top the list rendered at: no
   // scroll event, and the rows were measured before the landing — and no
   // scroll up from the top raises one either.
-  const landedAt = useCallback(() => {
-    landedOnce.current = true;
-    noteBottom();
-    checkEdges(virtualizer);
-  }, [virtualizer, noteBottom, checkEdges]);
+  const landedAt = useCallback(
+    (cause: Cause) => {
+      landedOnce.current = true;
+      noteBottom(cause);
+      checkEdges(virtualizer);
+    },
+    [virtualizer, noteBottom, checkEdges],
+  );
   const scrollToBottom = useCallback(() => {
     virtualizer.scrollToEnd();
-    landedAt();
+    landedAt("toEnd");
   }, [virtualizer, landedAt]);
   const scrollToItem = useCallback(
     (index: number) => {
       virtualizer.scrollToIndex(index, { align: "center" });
-      landedAt();
+      landedAt("toRow");
     },
     [virtualizer, landedAt],
   );
@@ -704,7 +755,8 @@ export function MessageList({
       seenNewest.current = undefined;
       return;
     }
-    const change = newestChange(seenNewest.current, messages);
+    const seen = seenNewest.current;
+    const change = newestChange(seen, messages);
     seenNewest.current = newestId;
     if (change !== "first" && change !== "arrival") return;
     const first = change === "first";
@@ -716,18 +768,19 @@ export function MessageList({
     if (
       newLine >= 0 &&
       !scrolledToDivider.current &&
-      (first || atBottomRef.current)
+      (first || bottom.current.following)
     ) {
       scrolledToDivider.current = true;
       onDividerLanded?.();
       scrollToItem(newLine);
       return;
     }
-    if (first || atBottomRef.current || newestMine) {
+    if (first || bottom.current.following || newestMine) {
       scrollToBottom();
-    } else if (!newest?.quiet) {
+    } else if (seen !== undefined) {
       // A quiet row is nothing new to read, so the pill doesn't count it.
-      setUnseen((count) => count + 1);
+      const fresh = arrived(seen, messages).filter((row) => !row.quiet);
+      if (fresh.length > 0) setUnseen((count) => count + fresh.length);
     }
   }, [newestId, firstNewId]);
 
@@ -830,6 +883,7 @@ export function MessageList({
           data-oldest={messages[0]?.id}
         >
           <div
+            ref={bodyRef}
             className="message-list-body"
             style={{ height: virtualizer.getTotalSize() }}
           >
@@ -1092,7 +1146,7 @@ export function MessageList({
               }
             })}
           </div>
-          {(atBottom === false || !live) && (
+          {(!following || !live) && (
             <button
               type="button"
               className={`jump-latest ${newCount > 0 ? "unseen" : ""}`}

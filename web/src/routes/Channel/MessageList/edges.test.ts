@@ -4,7 +4,7 @@ import {
   type Message,
   MessageSchema,
 } from "../../../gen/stoop/chat/v1/message_pb";
-import { anchorMoved, edgesReached, newestChange } from "./edges";
+import { anchorMoved, arrived, edgesReached, newestChange } from "./edges";
 
 const message = (id: string): Message =>
   create(MessageSchema, { id, channelId: "c1" });
@@ -89,8 +89,11 @@ describe("newestChange", () => {
     expect(newestChange(undefined, [a, b])).toBe("first");
   });
 
-  it("is an arrival when one message extends the end", () => {
+  it("is an arrival when messages extend the end", () => {
     expect(newestChange("b", [a, b, c])).toBe("arrival");
+    // A catch-up after a reconnect brings several at once.
+    expect(newestChange("a", [a, b, c])).toBe("arrival");
+    expect(arrived("a", [a, b, c]).map((row) => row.id)).toEqual(["b", "c"]);
   });
 
   it("is the same when the newest stays, whatever happened above it", () => {
@@ -101,7 +104,7 @@ describe("newestChange", () => {
   it("is replaced when the window was swapped or pruned past the newest", () => {
     expect(newestChange("a", [b, c])).toBe("replaced");
     expect(newestChange("a", [])).toBe("replaced");
-    expect(newestChange("a", [a, b, c])).toBe("replaced");
+    expect(arrived("a", [b, c])).toEqual([]);
   });
 
   it("after the window emptied, the list forgets the newest: the next is first", () => {

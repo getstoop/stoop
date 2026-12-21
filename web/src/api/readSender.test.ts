@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { threadReadSender } from "./threadReadSender";
+import { readSender } from "./readSender";
 
-describe("threadReadSender", () => {
+describe("readSender", () => {
   it("sends a reply once, and a newer one again", async () => {
     const send = vi.fn().mockResolvedValue(undefined);
-    const read = threadReadSender(send);
+    const read = readSender(send);
     expect(await read("t", "r5")).toBe(true);
     expect(read("t", "r5")).toBeUndefined();
     expect(read("t", "r4")).toBeUndefined();
@@ -27,7 +27,7 @@ describe("threadReadSender", () => {
           }),
       )
       .mockResolvedValue(undefined);
-    const read = threadReadSender(send);
+    const read = readSender(send);
     const first = read("t", "r5");
     expect(read("t", "r5")).toBeUndefined();
     fail(new Error("offline"));
@@ -47,7 +47,7 @@ describe("threadReadSender", () => {
           }),
       )
       .mockResolvedValue(undefined);
-    const read = threadReadSender(send);
+    const read = readSender(send);
     const first = read("t", "r5");
     expect(await read("t", "r6")).toBe(true);
     fail(new Error("offline"));
