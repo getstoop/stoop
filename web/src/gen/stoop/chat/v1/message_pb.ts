@@ -1117,8 +1117,8 @@ export type ThreadSummary = Message$1<"stoop.chat.v1.ThreadSummary"> & {
 
   /**
    * Those unread replies hold an unread mention of the caller or reply to
-   * one of their messages, or in a direct message any unread item, as an
-   * Activity thread card's at_you says.
+   * one of their messages, or in a direct message any unread item on the
+   * thread's Activity card, as that card's at_you says.
    * False unless unread_count is set.
    *
    * @generated from field: bool at_you = 7;

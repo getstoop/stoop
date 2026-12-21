@@ -1261,14 +1261,18 @@ does not.
 **`ListActivityCards` does the grouping**, one query per tab
 (`activity_cards.sql`). An item's card is its place:
 
-- When its message is in a thread, the thread: a `thread` card, whatever
-  the item's kind, in a space or a direct message alike. A `mention` or
+- When its message is in a thread, the thread: a `thread` card, for a
+  `mention`, `reply` or `thread_reply` item, in a space or a direct
+  message alike. A `dm` item is never a thread's: it is written only
+  for someone outside the thread, about a reply also sent to the
+  conversation, which to them is a message of the conversation's, so it
+  is on the conversation's card. A `mention` or
   `reply` item among its unread ones sets the card's `at_you`, and in a
   direct message any unread item does, since everything there is
   addressed to the reader. `first_unread_message_id` is the oldest unread
   reply, by message id, where the thread opens.
 - Else in a direct message, the conversation: a `dm` card for its
-  timeline, a mention there included.
+  timeline, a mention there and every `dm` item included.
 - Else the channel and the person who wrote: a `mentions` card, with
   unread and read items on separate cards, so a new mention from someone
   never revives their read one.

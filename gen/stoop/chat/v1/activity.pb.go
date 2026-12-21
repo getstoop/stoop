@@ -103,7 +103,7 @@ type ActivityTab int32
 
 const (
 	ActivityTab_ACTIVITY_TAB_UNSPECIFIED ActivityTab = 0
-	// Direct messages' timelines, and mentions and replies in channels.
+	// Direct messages' cards, and mentions and replies in channels.
 	ActivityTab_ACTIVITY_TAB_FOR_YOU ActivityTab = 1
 	// Threads, in channels and direct messages.
 	ActivityTab_ACTIVITY_TAB_THREADS ActivityTab = 2
@@ -208,7 +208,9 @@ type ActivityCardKind int32
 const (
 	ActivityCardKind_ACTIVITY_CARD_KIND_UNSPECIFIED ActivityCardKind = 0
 	// One direct-message conversation, group DMs included: every item from
-	// its timeline, a mention there too. A thread there is its own card.
+	// its timeline, a mention there too, and every dm item, which is told
+	// to someone outside a thread about a reply also sent to the
+	// conversation. A thread there is otherwise its own card.
 	ActivityCardKind_ACTIVITY_CARD_KIND_DM ActivityCardKind = 1
 	// One thread, in a space's channel or a direct message.
 	ActivityCardKind_ACTIVITY_CARD_KIND_THREAD ActivityCardKind = 2
@@ -437,7 +439,7 @@ type ActivityCard struct {
 	// Unread items on the card: "4 new".
 	NewCount int32 `protobuf:"varint,8,opt,name=new_count,json=newCount,proto3" json:"new_count,omitempty"`
 	// A thread card: an unread mention of, or reply to, the caller inside
-	// it, or in a direct message any unread item.
+	// it, or in a direct message any unread item on it.
 	AtYou bool `protobuf:"varint,9,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
 	// When items[0] was made.
 	LatestAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`

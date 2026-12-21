@@ -158,8 +158,10 @@ func TestSpaceChannelMarkerLeavesAShownReply(t *testing.T) {
 }
 
 // In a group, someone not in the thread hears of a reply also sent to
-// the conversation as a dm item, read when they read the conversation,
-// and of a reply kept in the thread not at all.
+// the conversation as a dm item, a message of the conversation's to
+// them: it is on the conversation's card, Threads has no card for it,
+// and the thread's line asks nothing of them. Reading the conversation
+// reads it. Of a reply kept in the thread they hear nothing.
 func TestGroupReaderOutsideTheThread(t *testing.T) {
 	fixture := newCardsFixture(t)
 	group := openDM(t, fixture.svc, fixture.bea, fixture.adaID, fixture.caseyID).Channel.Id
@@ -172,6 +174,14 @@ func TestGroupReaderOutsideTheThread(t *testing.T) {
 	if got := toldAbout(t, fixture.pool, shown.Id); !strings.Contains(got, "ada:dm") {
 		t.Errorf("told about a reply also sent = %q, want ada's dm item", got)
 	}
+	if card := fixture.expect(forYou, "dm:"+group)[0]; !card.Unread || messageIDs(card) != idsOf(shown, root) {
+		t.Errorf("ada's conversation card = %+v, want it to hold the shown reply and the root", card)
+	}
+	fixture.expect(threads)
+	if line := fixture.threadLine(group, root.Id); line.Participating || line.UnreadCount != 0 || line.AtYou {
+		t.Errorf("ada's thread line = %+v, want her outside it, nothing counted", line)
+	}
+	fixture.alerts(true, false, false)
 	if _, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: group})); err != nil {
 		t.Fatal(err)
 	}
@@ -179,6 +189,27 @@ func TestGroupReaderOutsideTheThread(t *testing.T) {
 		t.Error("the shown reply's item is unread")
 	}
 	fixture.alerts(false, false, false)
+}
+
+// In the same group, someone in the thread hears of a reply also sent to
+// the conversation as a thread_reply: the thread's card on Threads is
+// red, and so is its line.
+func TestGroupReaderInTheThread(t *testing.T) {
+	fixture := newCardsFixture(t)
+	group := openDM(t, fixture.svc, fixture.bea, fixture.adaID, fixture.caseyID).Channel.Id
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: group, Content: "dinner?"})
+	fixture.send(fixture.casey, &chatv1.SendMessageRequest{ChannelId: group, Content: "maybe", ThreadRootId: root.Id})
+	shown := fixture.send(fixture.casey, &chatv1.SendMessageRequest{ChannelId: group, Content: "yes", ThreadRootId: root.Id, AlsoSendToChannel: true})
+	if got := toldAbout(t, fixture.pool, shown.Id); !strings.Contains(got, "ada:thread_reply") || !strings.Contains(got, "bea:dm") {
+		t.Errorf("told about a reply also sent = %q, want ada's thread_reply and bea's dm", got)
+	}
+	fixture.expect(forYou)
+	card := fixture.expect(threads, "thread:"+root.Id)[0]
+	line := fixture.threadLine(group, root.Id)
+	if !card.AtYou || !line.Participating || line.UnreadCount != 2 || !line.AtYou {
+		t.Errorf("card at_you %v, line %+v; want both at you, the line counting 2", card.AtYou, line)
+	}
+	fixture.alerts(false, true, true)
 }
 
 // openTo moves ada's marker in a conversation to a message.

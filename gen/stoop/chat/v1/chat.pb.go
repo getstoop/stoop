@@ -1135,8 +1135,8 @@ type MarkActivityReadResponse struct {
 	// The items this call read by ids and card_keys: the ones that were
 	// unread, so a client can clear what it shows for each. A read with
 	// all, which a client clears by tab or section, names only the items
-	// outside that tab that a conversation's moved marker read: one about a
-	// reply in a thread also sent to the conversation.
+	// outside that tab that a conversation's moved marker read: ones on a
+	// thread's card about replies the conversation's timeline showed.
 	ReadIds       []string `protobuf:"bytes,5,rep,name=read_ids,json=readIds,proto3" json:"read_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

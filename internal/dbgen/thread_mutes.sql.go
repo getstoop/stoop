@@ -316,7 +316,7 @@ SELECT r.id AS root_id,
                            '00000000-0000-0000-0000-000000000000'::uuid))::int AS unread_count,
     EXISTS (SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
             WHERE a.user_id = $1::uuid AND a.read_at IS NULL
-              AND (a.kind IN ('mention', 'reply') OR a.space_id IS NULL) AND m.thread_root_id = r.id)::bool AS at_you
+              AND (a.kind IN ('mention', 'reply') OR (a.space_id IS NULL AND a.kind <> 'dm')) AND m.thread_root_id = r.id)::bool AS at_you
 FROM messages r
 WHERE r.id = ANY($2::uuid[])
 `
@@ -341,7 +341,8 @@ type ThreadViewerStatesRow struct {
 // replies by others came after their read marker. A deleted reply is a
 // tombstone and counts for nothing here. at_you is an Activity thread
 // card's (ListActivityCards): an unread mention or reply item of theirs
-// in the thread, or in a direct message (no space) any unread item.
+// in the thread, or in a direct message (no space) any unread item but
+// a dm item, which is the conversation's card's (ListActivityCards).
 func (q *Queries) ThreadViewerStates(ctx context.Context, arg ThreadViewerStatesParams) ([]ThreadViewerStatesRow, error) {
 	rows, err := q.db.Query(ctx, threadViewerStates, arg.UserID, arg.RootIds)
 	if err != nil {

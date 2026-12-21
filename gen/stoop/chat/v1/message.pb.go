@@ -2058,8 +2058,8 @@ type ThreadSummary struct {
 	// participating and not muted.
 	UnreadCount int32 `protobuf:"varint,6,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
 	// Those unread replies hold an unread mention of the caller or reply to
-	// one of their messages, or in a direct message any unread item, as an
-	// Activity thread card's at_you says.
+	// one of their messages, or in a direct message any unread item on the
+	// thread's Activity card, as that card's at_you says.
 	// False unless unread_count is set.
 	AtYou         bool `protobuf:"varint,7,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
 	unknownFields protoimpl.UnknownFields

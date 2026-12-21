@@ -185,7 +185,7 @@ export type ActivityCard = Message<"stoop.chat.v1.ActivityCard"> & {
 
   /**
    * A thread card: an unread mention of, or reply to, the caller inside
-   * it, or in a direct message any unread item.
+   * it, or in a direct message any unread item on it.
    *
    * @generated from field: bool at_you = 9;
    */
@@ -388,7 +388,7 @@ export enum ActivityTab {
   UNSPECIFIED = 0,
 
   /**
-   * Direct messages' timelines, and mentions and replies in channels.
+   * Direct messages' cards, and mentions and replies in channels.
    *
    * @generated from enum value: ACTIVITY_TAB_FOR_YOU = 1;
    */
@@ -453,7 +453,9 @@ export enum ActivityCardKind {
 
   /**
    * One direct-message conversation, group DMs included: every item from
-   * its timeline, a mention there too. A thread there is its own card.
+   * its timeline, a mention there too, and every dm item, which is told
+   * to someone outside a thread about a reply also sent to the
+   * conversation. A thread there is otherwise its own card.
    *
    * @generated from enum value: ACTIVITY_CARD_KIND_DM = 1;
    */

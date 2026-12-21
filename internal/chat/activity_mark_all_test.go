@@ -262,7 +262,9 @@ func TestMarkActivityReadSkipsAMutedThreadInTheTimeline(t *testing.T) {
 func TestMarkActivityReadReadsWhatTheMarkerPassed(t *testing.T) {
 	fixture := newCardsFixture(t)
 	group := openDM(t, fixture.svc, fixture.bea, fixture.adaID, fixture.caseyID).Channel.Id
-	root := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: group, Content: "dinner?"})
+	// ada starts the thread, so she is in it: the reply also sent is a
+	// thread_reply on its card, which For you leaves.
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: group, Content: "dinner?"})
 	alsoSent := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: group, Content: "at eight", ThreadRootId: root.Id, AlsoSendToChannel: true})
 	timeline := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: group, Content: "anyone?"})
 	other := fixture.send(fixture.casey, &chatv1.SendMessageRequest{ChannelId: group, Content: "thoughts?"})

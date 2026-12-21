@@ -376,8 +376,8 @@ message ThreadSummary {
   // participating and not muted.
   int32 unread_count = 6;
   // Those unread replies hold an unread mention of the caller or reply to
-  // one of their messages, or in a direct message any unread item, as an
-  // Activity thread card's at_you says.
+  // one of their messages, or in a direct message any unread item on the
+  // thread's Activity card, as that card's at_you says.
   // False unless unread_count is set.
   bool at_you = 7;
 }
