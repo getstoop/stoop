@@ -24,6 +24,7 @@ import {
   takesAnswers,
 } from "@stoop/core/scheduledEvents";
 import type { TimePollRequest } from "@stoop/core/timePollForm";
+import { newestToRead } from "@stoop/core/unreads";
 import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
@@ -82,7 +83,7 @@ import { readOnlyPartner } from "./readOnlyPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
-import { newestToRead, readShown } from "./readPass";
+import { readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
@@ -325,7 +326,7 @@ export default function Channel({
   // Moving it reads the activity it passes, on the server, and its
   // channelRead event is what reloads the badges (src/alerts, the
   // space's screen). It follows the newest row that is not quiet: a
-  // system message marks nothing unread (readPass newestToRead).
+  // system message marks nothing unread (core/unreads newestToRead).
   // The channel's last message stands in when the rows after it are all
   // quiet, and only within what the log holds: a header that answered
   // before the rows names a message not on screen yet.

@@ -1443,6 +1443,25 @@ feed itself. Clients learn of it from the `ChannelRead` or `ThreadRead`
 event, and refetch the feed when it holds an unread item there or the
 server counts unread items past the cached page.
 
+**A read names what the screen drew.** The web app never leaves the
+server to fill in "the newest that exists": each read names the newest
+thing its screen drew, and the marker goes no further. The channel's
+timeline sends `MarkChannelRead` with the newest row its view draws that
+is not quiet, or the channel's last message when every row after it is
+quiet and the log holds them; the open thread sends `MarkThreadRead`
+with `reply_id`, the newest reply its panel draws; Activity sends
+`up_to_item_id`, the newest item of the cards being read as they are
+drawn. Nothing is sent while a view stops short of its newest row
+(opened around an older message, or newer rows not loaded) or draws
+nothing to read. A channel record or a root's summary that answered
+before the rows (a wake from sleep, a reconnect) never decides it, so a
+mention that landed meanwhile stays unread, and badged, until its row is
+drawn. A row by someone the reader blocked counts as drawn: its
+placeholder holds its place. A deleted reply is not drawn, and is not
+counted either. The phone's channel screen keeps the same rule
+(`newestToRead`, `web/src/core/unreads.ts`); its threads and Activity
+still read without a bound.
+
 ### Alert counts
 
 The badge on a channel row, and the one on a space pill, show

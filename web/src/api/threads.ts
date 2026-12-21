@@ -219,8 +219,14 @@ export async function setThreadMuted(
   applyThreadMuted(queryClient, channelId, rootId, muted);
 }
 
-export async function markThreadRead(channelId: string, rootId: string) {
-  await chatClient.markThreadRead({ messageId: rootId });
+// Reads a thread up to replyId, the newest reply its panel draws; the
+// server's marker never moves back.
+export async function markThreadRead(
+  channelId: string,
+  rootId: string,
+  replyId: string,
+) {
+  await chatClient.markThreadRead({ messageId: rootId, replyId });
   applyThreadRead(channelId, rootId);
 }
 

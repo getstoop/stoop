@@ -181,6 +181,19 @@ export function cardsReadByOpening(
   return opened.id === card.items[0]?.id ? [card.key] : [];
 }
 
+// The bound a read of these cards sends (MarkActivityRead
+// up_to_item_id): the newest item they hold on screen, so one that
+// arrived after they were drawn stays unread. Only new cards carry unread
+// items; "" when they hold none, and there is nothing to read.
+export function newestUnreadItemId(cards: ActivityCard[]): string {
+  let newest = "";
+  for (const card of cards) {
+    if (!card.unread) continue;
+    for (const item of card.items) if (item.id > newest) newest = item.id;
+  }
+  return newest;
+}
+
 // A stack's identity across a read: a mention card's key names whether
 // it is new, and the card moving to Seen must not fold the stack open in
 // front of the reader.

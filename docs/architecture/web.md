@@ -463,7 +463,13 @@ are testable and reusable:
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
   moment between a navigation and its render is never read by a channel
-  nobody is looking at.
+  nobody is looking at. A message is judged being read only while the
+  channel's view reaches its newest row (`isLive`), and the same for a
+  reply in the open thread: past a range that stops short it is not
+  drawn, so it counts unread. The hook names the newest row the
+  timeline draws, from the channel's log, never the channel record,
+  which can answer before the log catches up (`channelReadTarget`,
+  `core/unreads.ts`; [messaging.md](messaging.md#reads-and-unreads)).
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client
@@ -1522,9 +1528,13 @@ the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the
 window has attention (`useMarkThreadRead`), as the channel does
-(`useMarkChannelRead`); the server reads the activity each marker
-passes, which takes the alerts with it, so neither reads feed items
-itself.
+(`useMarkChannelRead`): up to the newest reply its list draws
+(`reply_id`, `threadReadTarget` in `core/unreads.ts`), once for each
+newer one, and not at all while the thread was opened around an older
+reply with newer ones not loaded. The root's summary has no say, so its
+refresh landing before the replies' page reads nothing new. The server
+reads the activity each marker passes, which takes the alerts with it,
+so neither reads feed items itself.
 
 A reply also sent to the channel is one message in both timelines: one
 row in the log, listed by the channel's view and the thread's
