@@ -137,6 +137,7 @@ SELECT
 -- message and is left alone. Items from a muted place are read with the
 -- rest: nothing lists them. It returns the messages of the direct
 -- messages' items it read, for the markers chat.MarkActivityRead moves.
+-- With up_to_id it reads only the items at or before it.
 -- name: MarkActivityTabRead :many
 WITH done AS (
     UPDATE activity_items a SET read_at = now()
@@ -145,6 +146,7 @@ WITH done AS (
       AND m.id = a.message_id
       AND (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = sqlc.arg(threads)::bool
       AND (sqlc.narg(direct_messages)::bool IS NULL OR (a.space_id IS NULL) = sqlc.narg(direct_messages)::bool)
+      AND (sqlc.narg(up_to_id)::uuid IS NULL OR a.id <= sqlc.narg(up_to_id)::uuid)
     RETURNING a.message_id, a.space_id
 )
 SELECT done.message_id::uuid FROM done WHERE done.space_id IS NULL;
@@ -211,7 +213,8 @@ FROM moved JOIN messages root ON root.id = moved.root_message_id;
 -- thread's by its root, and a person's mentions and replies in a channel
 -- by the pair (mention_channel_ids and mention_actor_ids go together,
 -- one of each per card). A card carries only its newest items, so this
--- is how a client reads the rest. It returns the items it read.
+-- is how a client reads the rest. With up_to_id it reads only the items
+-- at or before it. It returns the items it read.
 -- name: MarkActivityCardsRead :many
 UPDATE activity_items a SET read_at = now()
 FROM messages m
@@ -221,4 +224,5 @@ WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
            WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id = ANY(sqlc.arg(thread_root_ids)::uuid[])
            ELSE (a.channel_id, a.actor_id) IN (SELECT unnest(sqlc.arg(mention_channel_ids)::uuid[]), unnest(sqlc.arg(mention_actor_ids)::uuid[]))
       END
+  AND (sqlc.narg(up_to_id)::uuid IS NULL OR a.id <= sqlc.narg(up_to_id)::uuid)
 RETURNING a.id;

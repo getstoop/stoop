@@ -471,6 +471,12 @@ message MarkActivityReadRequest {
   // for a card that holds more unread items than it carries. A key that
   // names no card of the caller's reads nothing. Read together with ids.
   repeated string card_keys = 5;
+  // With all, or with card_keys: the id of the newest activity item the
+  // client's list held. Only unread items at or before it are read, so one
+  // that arrived after the list was drawn stays unread; item ids are
+  // UUIDv7, so the bound is a time. Empty reads whatever is unread when the
+  // request arrives. Ids are read whatever it says.
+  string up_to_item_id = 6;
 }
 
 message MarkActivityReadResponse {

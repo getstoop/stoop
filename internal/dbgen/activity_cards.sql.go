@@ -425,6 +425,7 @@ WHERE a.user_id = $1::uuid AND a.read_at IS NULL
            WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id = ANY($3::uuid[])
            ELSE (a.channel_id, a.actor_id) IN (SELECT unnest($4::uuid[]), unnest($5::uuid[]))
       END
+  AND ($6::uuid IS NULL OR a.id <= $6::uuid)
 RETURNING a.id
 `
 
@@ -434,6 +435,7 @@ type MarkActivityCardsReadParams struct {
 	ThreadRootIds     []string
 	MentionChannelIds []string
 	MentionActorIds   []string
+	UpToID            *string
 }
 
 // MarkActivityCardsRead reads every unread item on the named cards, as
@@ -441,7 +443,8 @@ type MarkActivityCardsReadParams struct {
 // thread's by its root, and a person's mentions and replies in a channel
 // by the pair (mention_channel_ids and mention_actor_ids go together,
 // one of each per card). A card carries only its newest items, so this
-// is how a client reads the rest. It returns the items it read.
+// is how a client reads the rest. With up_to_id it reads only the items
+// at or before it. It returns the items it read.
 func (q *Queries) MarkActivityCardsRead(ctx context.Context, arg MarkActivityCardsReadParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, markActivityCardsRead,
 		arg.UserID,
@@ -449,6 +452,7 @@ func (q *Queries) MarkActivityCardsRead(ctx context.Context, arg MarkActivityCar
 		arg.ThreadRootIds,
 		arg.MentionChannelIds,
 		arg.MentionActorIds,
+		arg.UpToID,
 	)
 	if err != nil {
 		return nil, err
@@ -476,6 +480,7 @@ WITH done AS (
       AND m.id = a.message_id
       AND (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = $2::bool
       AND ($3::bool IS NULL OR (a.space_id IS NULL) = $3::bool)
+      AND ($4::uuid IS NULL OR a.id <= $4::uuid)
     RETURNING a.message_id, a.space_id
 )
 SELECT done.message_id::uuid FROM done WHERE done.space_id IS NULL
@@ -485,6 +490,7 @@ type MarkActivityTabReadParams struct {
 	UserID         string
 	Threads        bool
 	DirectMessages *bool
+	UpToID         *string
 }
 
 // MarkActivityTabRead is Mark all read for one tab: the unread items
@@ -495,8 +501,14 @@ type MarkActivityTabReadParams struct {
 // message and is left alone. Items from a muted place are read with the
 // rest: nothing lists them. It returns the messages of the direct
 // messages' items it read, for the markers chat.MarkActivityRead moves.
+// With up_to_id it reads only the items at or before it.
 func (q *Queries) MarkActivityTabRead(ctx context.Context, arg MarkActivityTabReadParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, markActivityTabRead, arg.UserID, arg.Threads, arg.DirectMessages)
+	rows, err := q.db.Query(ctx, markActivityTabRead,
+		arg.UserID,
+		arg.Threads,
+		arg.DirectMessages,
+		arg.UpToID,
+	)
 	if err != nil {
 		return nil, err
 	}

@@ -30,16 +30,20 @@ type conversationReads struct {
 // and never back. Only conversations with an unread item Activity lists
 // move; a muted one, or a muted thread, stays as it is. MarkActivityRead
 // is the app's alone, as every read is.
-func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab chatv1.ActivityTab, section chatv1.ActivitySection) (conversationReads, error) {
+//
+// With upToID it reads only the items at or before it, the newest the
+// client's list held; the markers follow, since they move only to
+// messages whose items it read.
+func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab chatv1.ActivityTab, section chatv1.ActivitySection, upToID *string) (conversationReads, error) {
 	read := func(qtx *dbgen.Queries) ([]string, error) {
 		if tab == chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED {
-			messageIDs, err := qtx.MarkAllActivityRead(ctx, userID)
+			messageIDs, err := qtx.MarkAllActivityRead(ctx, dbgen.MarkAllActivityReadParams{UserID: userID, UpToID: upToID})
 			if err != nil {
 				return nil, fmt.Errorf("mark all read: %w", err)
 			}
 			return messageIDs, nil
 		}
-		params := dbgen.MarkActivityTabReadParams{UserID: userID, Threads: tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS}
+		params := dbgen.MarkActivityTabReadParams{UserID: userID, Threads: tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS, UpToID: upToID}
 		// A section is a part of For you.
 		if !params.Threads && section != chatv1.ActivitySection_ACTIVITY_SECTION_UNSPECIFIED {
 			directMessages := section == chatv1.ActivitySection_ACTIVITY_SECTION_DIRECT_MESSAGES
