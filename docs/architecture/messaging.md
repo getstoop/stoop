@@ -1339,19 +1339,19 @@ holding the conversations' channel rows in id order against their
 other writers and readers (`LockChannelNoKey`, `seq.go`), so a send or
 a `MarkChannelRead` there waits for it, each conversation with an
 unread item Activity lists moves its marker to the newest message of its timeline whose item the request
-read. A thread's marker stays where it is, as in a space: it moves when
-the thread is read. A moved marker reads what it passed, as every
-channel marker does (`MarkChannelActivityRead`, in the same
-transaction), so a For you read can also read a `dm`, `mention` or
-`reply` item on a thread's card about a reply also sent to the
-conversation: the reader was shown it in the timeline. Those items'
-ids come back in `read_ids`. No newest message is looked up, so a
-message that arrives after the request stays unread, and with
-`up_to_item_id` so does one whose item came after the client's list:
-the marker follows the items read. A marker never moves back, a muted
-conversation keeps its marker, a reply from a muted thread moves none,
-and the moved markers go out as `ChannelRead` on the person's topic
-after the commit.
+read. A moved marker reads what it passed, as every move of a
+conversation's marker does (`readBehindChannelMarker`, in the same
+transaction, [below](#reads-and-unreads)), so a For you read can also
+read an item on a thread's card about a reply also sent to the
+conversation, and move that thread's marker across it: the reader was
+shown it in the timeline. Those items' ids come back in `read_ids`. No
+newest message is looked up, so a message that arrives after the
+request stays unread, and with `up_to_item_id` so does one whose item
+came after the client's list: the marker follows the items read. A
+marker never moves back, a muted conversation keeps its marker, a
+reply from a muted thread moves none, and the moved markers go out as
+`ChannelRead`, and `ThreadRead` for each thread that moved with one, on
+the person's topic after the commit.
 
 **A card is read by its key.** A card carries five items, so reading
 it by their ids would leave the rest: `MarkActivityRead` with
@@ -1428,20 +1428,39 @@ messages at or before the stored marker in that timeline:
 | Kind | Channel marker clears it | Thread marker clears it |
 | --- | --- | --- |
 | `mention`, `reply`, `dm` | when its message is in the timeline (`in_channel`: top-level, or a reply also sent there) | when its message is a reply in the thread |
-| `thread_reply` | never | when the reply it points at is passed |
+| `thread_reply` | in a space never; in a direct message when the reply is in the timeline | when the reply it points at is passed |
 
 The channel's marker moves with `MarkChannelRead`, with Mark all read on
 the direct messages ([Activity](#activity)), and with the author's own
 post from the app: a message, a poll, a poll's close, an event, an
 event's change or cancel (`MarkChannelActivityRead`); a thread's with
-`MarkThreadRead` and the author's own reply
-(`MarkThreadActivityRead`). A `thread_reply` item is about a reply, read
-in its thread, so only the thread's marker reads it, even when the reply
-was also sent to the channel. An item of any other kind about a reply
+`MarkThreadRead`, the author's own reply, and in a direct message the
+conversation's marker (below) (`MarkThreadActivityRead`). In a space a
+`thread_reply` item is about a reply, read in its thread, so only the
+thread's marker reads it, even when the reply was also sent to the
+channel. An item of any other kind about a reply
 kept in its thread waits for the thread's marker too: the timeline never
-showed it. A direct message follows the same rules as a space's
-channel, so opening a conversation, or sending there, leaves a mention
-in one of its threads unread until the thread is read.
+showed it. So opening a conversation, or sending there, leaves a
+mention in one of its threads unread until the thread is read.
+
+**In a direct message, seeing a reply in the timeline reads it.** There
+the conversation's marker also reads a `thread_reply` about a reply
+also sent to the conversation, and moves each thread's marker across
+the replies it showed (`AdvanceShownThreadReads`, then
+`MarkThreadActivityRead`, published as `ThreadRead`): to the newest
+reply passed in the timeline, as long as every reply between the
+thread's marker and it was shown there too. The thread's marker crosses
+that leading run and stops before the first reply sent only to the
+thread, so it never reads a reply nobody showed; past that reply the
+items about shown replies are read and the line still counts them
+until the thread is read. A tombstone and the reader's own reply do not
+break the run, since the line's count leaves them out. Every move of a
+conversation's marker does this (`readBehindChannelMarker`): opening it,
+the reader's own post, and Mark all read. A space differs because a
+`thread_reply` there is for someone who follows the thread among many
+other readers of the channel, and is read in the thread; in a
+conversation every reply is addressed to the reader, and the timeline
+is where they saw it.
 
 The stored marker is the bound, not the request's target: the marker
 only moves forward. A read and a message's posting take turns on the
@@ -3434,7 +3453,10 @@ in the root's thread and not in the channel's timeline
   ([One item per message](#one-item-per-message)), grouped by thread
   root when Activity is listed, a conversation's thread as a space's:
   its card is on Threads, and its items are read by its own marker, not
-  the conversation's. A thread mute stops them, and a mention
+  the conversation's, except that in a conversation a reply also sent to
+  the timeline is read by seeing it there, and the thread's marker
+  crosses a leading run of such replies ([Reads and
+  unreads](#reads-and-unreads)). A thread mute stops them, and a mention
   or a quote-reply in the muted thread with them, as a channel's mute
   does. It counts on the Activity pill and in the summary's "new"
   count but no red badge on the channel or space, whose `alert_count`

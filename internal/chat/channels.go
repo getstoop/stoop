@@ -518,7 +518,7 @@ func (s *Service) MarkChannelRead(ctx context.Context, req *connect.Request[chat
 		return connect.NewResponse(&chatv1.MarkChannelReadResponse{}), nil // nothing to read yet
 	}
 	userID := authctx.UserID(ctx)
-	var marker string
+	var marker channelRead
 	if err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel row first, as a send and a thread's deletion take it
 		// (seq.go): both write this marker or its activity too, and in
@@ -526,13 +526,13 @@ func (s *Service) MarkChannelRead(ctx context.Context, req *connect.Request[chat
 		if _, err := qtx.ShareChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("share channel: %w", err)
 		}
-		marker, err = markChannelRead(ctx, qtx, userID, channel.ID, target)
+		marker, err = markChannelRead(ctx, qtx, userID, channel, target)
 		return err
 	}); err != nil {
 		return nil, err
 	}
 	s.publishChannelRead(userID, channel, marker)
-	return connect.NewResponse(&chatv1.MarkChannelReadResponse{LastReadMessageId: marker}), nil
+	return connect.NewResponse(&chatv1.MarkChannelReadResponse{LastReadMessageId: marker.marker}), nil
 }
 
 // errReadingNeedsTheApp is the refusal of a token asking to read: to move
@@ -543,39 +543,85 @@ const errReadingNeedsTheApp = "marking read needs the app, not a token"
 // messageID and marks read their activity about what it has passed, so a
 // mention far down the feed clears as soon as its message is read. It
 // clears against the stored marker, not messageID, which may be behind it,
-// and returns that marker. Only a session reads (messaging.md → Reads and
-// unreads): for a token, as when a token posts, nothing moves and it
-// returns "".
-func markChannelRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, messageID string) (string, error) {
+// and returns that marker, with the thread markers it moved in a direct
+// message (readBehindChannelMarker). Only a session reads (messaging.md →
+// Reads and unreads): for a token, as when a token posts, nothing moves
+// and it returns an empty channelRead.
+func markChannelRead(ctx context.Context, qtx *dbgen.Queries, userID string, channel dbgen.Channel, messageID string) (channelRead, error) {
 	if !fromSession(ctx) {
-		return "", nil
+		return channelRead{}, nil
 	}
-	marker, err := qtx.UpsertChannelRead(ctx, dbgen.UpsertChannelReadParams{
-		UserID: userID, ChannelID: channelID, LastReadMessageID: messageID,
+	row, err := qtx.UpsertChannelRead(ctx, dbgen.UpsertChannelReadParams{
+		UserID: userID, ChannelID: channel.ID, LastReadMessageID: messageID,
 	})
 	if err != nil {
-		return "", fmt.Errorf("mark read: %w", err)
+		return channelRead{}, fmt.Errorf("mark read: %w", err)
 	}
-	if _, err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{
+	threads, _, err := readBehindChannelMarker(ctx, qtx, userID, channel.ID, isDM(channel), row.PreviousMessageID, row.LastReadMessageID)
+	if err != nil {
+		return channelRead{}, err
+	}
+	return channelRead{marker: row.LastReadMessageID, threads: threads}, nil
+}
+
+// channelRead is where a channel marker move left the marker ("" when
+// nothing moved, for a token) and the thread markers it moved with it.
+type channelRead struct {
+	marker  string
+	threads []dbgen.AdvanceShownThreadReadsRow
+}
+
+// readBehindChannelMarker is what every move of a channel marker does
+// after it, from since to until, in the move's transaction: it reads the
+// activity the marker passed (MarkChannelActivityRead), and in a direct
+// message it moves each thread's marker across the replies the timeline
+// showed (AdvanceShownThreadReads) and reads what those passed. It
+// returns the thread markers it moved and every item it read.
+func readBehindChannelMarker(ctx context.Context, qtx *dbgen.Queries, userID, channelID string, conversation bool, since, until string) ([]dbgen.AdvanceShownThreadReadsRow, []string, error) {
+	read, err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{
 		UserID: userID, ChannelID: channelID,
-	}); err != nil {
-		return "", fmt.Errorf("mark channel activity read: %w", err)
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("mark channel activity read: %w", err)
 	}
-	return marker, nil
+	if !conversation || since >= until {
+		return nil, read, nil
+	}
+	threads, err := qtx.AdvanceShownThreadReads(ctx, dbgen.AdvanceShownThreadReadsParams{
+		UserID: userID, ChannelID: channelID, Since: since, Until: until,
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("advance shown thread reads: %w", err)
+	}
+	for _, thread := range threads {
+		inThread, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
+			UserID: userID, ChannelID: channelID, RootID: thread.RootMessageID,
+		})
+		if err != nil {
+			return nil, nil, fmt.Errorf("mark thread activity read: %w", err)
+		}
+		read = append(read, inThread...)
+	}
+	return threads, read, nil
 }
 
 // publishChannelRead tells the person's tabs and devices that their
-// marker in a channel moved, when it did: marker is "" when it did not.
-// A post publishes it before its message, so a device hears the marker
-// first and shows its own post read.
-func (s *Service) publishChannelRead(userID string, channel dbgen.Channel, marker string) {
-	if marker == "" {
+// marker in a channel moved, when it did, and then each thread marker
+// that moved with it. A post publishes it before its message, so a
+// device hears the marker first and shows its own post read.
+func (s *Service) publishChannelRead(userID string, channel dbgen.Channel, read channelRead) {
+	if read.marker == "" {
 		return
 	}
+	defer func() {
+		for _, thread := range read.threads {
+			s.publishThreadRead(userID, channel, thread.RootMessageID, thread.LastReadMessageID)
+		}
+	}()
 	s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
 		Payload: &realtimev1.ServerEvent_ChannelRead{
 			ChannelRead: &realtimev1.ChannelRead{
-				SpaceId: spaceOf(channel), ChannelId: channel.ID, LastReadMessageId: marker,
+				SpaceId: spaceOf(channel), ChannelId: channel.ID, LastReadMessageId: read.marker,
 			},
 		},
 	}))

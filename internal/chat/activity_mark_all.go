@@ -5,14 +5,18 @@ import (
 	"fmt"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
-	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
 	"github.com/getstoop/stoop/internal/dbgen"
-	"github.com/getstoop/stoop/internal/events"
 )
 
 // conversationReads is the read markers Mark all read moved in direct
-// messages, for the person's other tabs and devices.
-type conversationReads []dbgen.AdvanceConversationReadsRow
+// messages, each conversation's with the thread markers that moved with
+// it, for the person's other tabs and devices.
+type conversationReads []conversationRead
+
+type conversationRead struct {
+	channelID string
+	read      channelRead
+}
 
 // markActivityTabRead is Mark all read: every unread item when tab is
 // unspecified, else one tab's, or one For you section's. When what it
@@ -23,9 +27,10 @@ type conversationReads []dbgen.AdvanceConversationReadsRow
 //
 // A conversation's marker moves to the newest message its timeline shows
 // among those whose items this request read: never to a message that
-// arrived after, and never back. A thread's marker stays where it is: a
-// thread in a conversation is on Threads, as one in a space is, and its
-// marker moves when the thread is read. Only conversations with an
+// arrived after, and never back. A thread in a conversation is on
+// Threads, as one in a space is: its marker moves only across replies
+// the conversation's move passed in the timeline, as every move of a
+// conversation's marker moves it (readBehindChannelMarker). Only conversations with an
 // unread item Activity lists move; a muted one, or a reply in a muted
 // thread, stays as it is. MarkActivityRead is the app's alone, as every
 // read is.
@@ -35,7 +40,7 @@ type conversationReads []dbgen.AdvanceConversationReadsRow
 // messages whose items it read.
 //
 // A moved marker reads what it passed as every channel marker move does
-// (MarkChannelActivityRead), in the same transaction: an item on a
+// (readBehindChannelMarker), in the same transaction: an item on a
 // thread's card about a reply also sent to the conversation is in the
 // timeline the marker passed, so it is read too, though the tab left it.
 // Those items' ids come back, for the answer.
@@ -88,16 +93,20 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 		if err != nil || len(channelIDs) == 0 || len(messageIDs) == 0 {
 			return err
 		}
-		if moved, err = qtx.AdvanceConversationReads(ctx, dbgen.AdvanceConversationReadsParams{
+		rows, err := qtx.AdvanceConversationReads(ctx, dbgen.AdvanceConversationReadsParams{
 			UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("advance conversation reads: %w", err)
 		}
-		for _, row := range moved {
-			read, err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{UserID: userID, ChannelID: row.ChannelID})
+		for _, row := range rows {
+			threads, read, err := readBehindChannelMarker(ctx, qtx, userID, row.ChannelID, true, row.PreviousMessageID, row.LastReadMessageID)
 			if err != nil {
-				return fmt.Errorf("mark channel activity read: %w", err)
+				return err
 			}
+			moved = append(moved, conversationRead{
+				channelID: row.ChannelID, read: channelRead{marker: row.LastReadMessageID, threads: threads},
+			})
 			passed = append(passed, read...)
 		}
 		return nil
@@ -108,11 +117,9 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 // publishConversationReads tells the person's other tabs and devices
 // about each marker Mark all read moved, as MarkChannelRead does.
 func (s *Service) publishConversationReads(userID string, moved conversationReads) {
-	for _, row := range moved {
-		s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
-			Payload: &realtimev1.ServerEvent_ChannelRead{
-				ChannelRead: &realtimev1.ChannelRead{ChannelId: row.ChannelID, LastReadMessageId: row.LastReadMessageID},
-			},
-		}))
+	for _, conversation := range moved {
+		// A conversation has no space, and publishChannelRead needs only
+		// the channel's id and space.
+		s.publishChannelRead(userID, dbgen.Channel{ID: conversation.channelID}, conversation.read)
 	}
 }

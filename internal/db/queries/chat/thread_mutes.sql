@@ -46,6 +46,42 @@ SET last_read_message_id = GREATEST(thread_reads.last_read_message_id, EXCLUDED.
     updated_at = now()
 RETURNING last_read_message_id;
 
+-- AdvanceShownThreadReads moves a person's thread markers in a direct
+-- message across what its timeline showed them, after their marker
+-- there moved from since (the nil id: it had none) to until. A thread's marker
+-- moves to its newest reply r that is in the timeline, at or before
+-- until and after since, when every reply between the thread's marker
+-- (its root, with none) and r was shown in the timeline too: the marker
+-- crosses a leading run of shown replies and stops before the first
+-- reply sent only to the thread, so it never reads a reply nobody
+-- showed. A tombstone and the person's own reply do not break the run,
+-- as ThreadViewerStates' unread count leaves them out: the line counts
+-- nothing once the run covers what it counts. Only replies the move
+-- passed are candidates (the timeline index over (since, until]), so
+-- its cost follows the move, not the conversation's length. A marker
+-- only moves forward; a muted thread moves as MarkThreadRead moves it.
+-- Each moved marker comes back.
+-- name: AdvanceShownThreadReads :many
+INSERT INTO thread_reads AS tr (user_id, root_message_id, last_read_message_id)
+SELECT DISTINCT ON (r.thread_root_id) sqlc.arg(user_id)::uuid, r.thread_root_id, r.id
+FROM messages r
+LEFT JOIN thread_reads mark ON mark.user_id = sqlc.arg(user_id)::uuid AND mark.root_message_id = r.thread_root_id
+WHERE r.channel_id = sqlc.arg(channel_id)::uuid AND r.in_channel AND r.thread_root_id IS NOT NULL
+  AND r.id > sqlc.arg(since)::uuid
+  AND r.id <= sqlc.arg(until)::uuid
+  AND r.id > COALESCE(mark.last_read_message_id, r.thread_root_id)
+  AND NOT EXISTS (
+    SELECT 1 FROM messages hidden
+    WHERE hidden.thread_root_id = r.thread_root_id
+      AND hidden.id > COALESCE(mark.last_read_message_id, r.thread_root_id) AND hidden.id < r.id
+      AND NOT hidden.in_channel AND hidden.deleted_at IS NULL
+      AND hidden.author_id <> sqlc.arg(user_id)::uuid)
+ORDER BY r.thread_root_id, r.id DESC
+ON CONFLICT (user_id, root_message_id) DO UPDATE
+SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
+WHERE tr.last_read_message_id < EXCLUDED.last_read_message_id
+RETURNING tr.root_message_id, tr.last_read_message_id;
+
 -- ThreadViewerStates is one person's view of each root: whether they are
 -- in its thread (started it, replied, or were @mentioned by name in it;
 -- @channel and @here don't count; in a conversation of two, both are in

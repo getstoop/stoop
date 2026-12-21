@@ -37,12 +37,14 @@ WHERE done.space_id IS NULL AND done.message_id IS NOT NULL;
 -- a channel's timeline at or before their stored channel read marker:
 -- passing a message there is seeing it. An item about a reply that is
 -- only in its thread, of any kind, waits for the thread's marker
--- (MarkThreadActivityRead), and so does a thread_reply item, even when
--- its reply was also sent to the channel: it is about a reply, which is
--- read in the thread. A direct message follows the same rule as a
--- space's channel. Every move of a channel marker runs this after it
--- (chat.markChannelRead, chat.markActivityTabRead), so an item a marker
--- has passed is read. It returns the items it read.
+-- (MarkThreadActivityRead). The one difference between a space and a
+-- direct message is a thread_reply about a reply also sent to the
+-- timeline: in a space it waits for the thread's marker too (it is
+-- about a thread the person follows, read in the thread), and in a
+-- direct message (no space) the conversation's marker reads it, since
+-- the reply was seen there. Every move of a channel marker runs this
+-- after it (chat.readBehindChannelMarker), so an item a marker has
+-- passed is read. It returns the items it read.
 -- name: MarkChannelActivityRead :many
 UPDATE activity_items a SET read_at = now()
 FROM channel_reads r, messages m
@@ -50,22 +52,24 @@ WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)::uui
   AND a.read_at IS NULL
   AND r.user_id = a.user_id AND r.channel_id = a.channel_id
   AND m.id = a.message_id
-  AND a.kind <> 'thread_reply' AND m.in_channel
+  AND m.in_channel AND (a.kind <> 'thread_reply' OR a.space_id IS NULL)
   AND a.message_id <= r.last_read_message_id
 RETURNING a.id;
 
 -- MarkThreadActivityRead is MarkChannelActivityRead for a thread: items
 -- of any kind about its replies at or before the person's thread read
 -- marker. It reads the person's unread items (activity_items_user_unread_idx),
--- with the channel and thread as filters over them.
--- name: MarkThreadActivityRead :exec
+-- with the channel and thread as filters over them, and returns the
+-- items it read.
+-- name: MarkThreadActivityRead :many
 UPDATE activity_items a SET read_at = now()
 FROM thread_reads r, messages m
 WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)::uuid
   AND a.read_at IS NULL
   AND r.user_id = a.user_id AND r.root_message_id = sqlc.arg(root_id)::uuid
   AND m.id = a.message_id AND m.thread_root_id = r.root_message_id
-  AND a.message_id <= r.last_read_message_id;
+  AND a.message_id <= r.last_read_message_id
+RETURNING a.id;
 
 -- DeleteReadActivityBefore drops read items older than the
 -- retention window; unread ones stay however old (see chat.SweepActivity).

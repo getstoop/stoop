@@ -136,7 +136,7 @@ func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, 
 	if err != nil {
 		return "", fmt.Errorf("mark thread read: %w", err)
 	}
-	if err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
+	if _, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
 		UserID: userID, ChannelID: channelID, RootID: rootID,
 	}); err != nil {
 		return "", fmt.Errorf("mark thread activity read: %w", err)

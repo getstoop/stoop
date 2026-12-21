@@ -176,9 +176,10 @@ ORDER BY 1;
 -- shows (in_channel), leaving out a reply in a thread they muted. A
 -- marker never moves back, and only the markers that moved come back.
 -- message_ids are the messages whose items the request read: a message
--- that arrived after it stays unread.
+-- that arrived after it stays unread. Each comes back with where it was
+-- before (the nil id with none), as UpsertChannelRead says it.
 -- name: AdvanceConversationReads :many
-INSERT INTO channel_reads (user_id, channel_id, last_read_message_id)
+INSERT INTO channel_reads AS cr (user_id, channel_id, last_read_message_id)
 SELECT DISTINCT ON (m.channel_id) sqlc.arg(user_id)::uuid, m.channel_id, m.id
 FROM messages m
 WHERE m.id = ANY(sqlc.arg(message_ids)::uuid[])
@@ -188,8 +189,11 @@ WHERE m.id = ANY(sqlc.arg(message_ids)::uuid[])
 ORDER BY m.channel_id, m.id DESC
 ON CONFLICT (user_id, channel_id) DO UPDATE
 SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
-WHERE channel_reads.last_read_message_id < EXCLUDED.last_read_message_id
-RETURNING channel_id, last_read_message_id;
+WHERE cr.last_read_message_id < EXCLUDED.last_read_message_id
+RETURNING cr.channel_id, cr.last_read_message_id,
+    COALESCE((SELECT before.last_read_message_id FROM channel_reads before
+              WHERE before.user_id = cr.user_id AND before.channel_id = cr.channel_id),
+             '00000000-0000-0000-0000-000000000000')::uuid AS previous_message_id;
 
 -- MarkActivityCardsRead reads every unread item on the named cards, as
 -- ListActivityCards places them: a thread's by its root, in a space or

@@ -225,26 +225,6 @@ func (fixture *cardsFixture) threadLine(channelID, rootID string) *chatv1.Thread
 	return nil
 }
 
-// A reply also sent to a one-to-one conversation is a thread_reply for
-// the other person, who is in every thread there: the conversation's
-// marker leaves it, and the thread's reads it.
-func TestReplyAlsoSentInAPair(t *testing.T) {
-	fixture := newCardsFixture(t)
-	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
-	reply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes", ThreadRootId: root.Id, AlsoSendToChannel: true})
-	if got := toldAbout(t, fixture.pool, reply.Id); got != "ada:thread_reply" {
-		t.Errorf("told about a reply also sent to the pair = %q, want ada's thread_reply", got)
-	}
-	if _, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.dm})); err != nil {
-		t.Fatal(err)
-	}
-	fixture.alerts(false, true, true)
-	if _, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
-		t.Fatal(err)
-	}
-	fixture.alerts(false, false, false)
-}
-
 // In a person's own notes a reply in a thread tells nobody.
 func TestThreadReplyInNotesTellsNobody(t *testing.T) {
 	fixture := newCardsFixture(t)

@@ -171,7 +171,8 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	var linksToFetch []string
 	var thread dbgen.Thread
 	var rootSeq int64 // the root's position once its summary changed
-	var threadMarker, channelMarker string
+	var threadMarker string
+	var channelMarker channelRead
 	var threadRootID *string
 	var items []dbgen.ActivityItem
 	if threadRoot != nil {
@@ -239,7 +240,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 			if err := qtx.SetChannelLastMessage(ctx, dbgen.SetChannelLastMessageParams{ID: channel.ID, LastMessageID: &row.ID}); err != nil {
 				return fmt.Errorf("bump channel: %w", err)
 			}
-			if channelMarker, err = markChannelRead(ctx, qtx, userID, channel.ID, row.ID); err != nil {
+			if channelMarker, err = markChannelRead(ctx, qtx, userID, channel, row.ID); err != nil {
 				return err
 			}
 		}
