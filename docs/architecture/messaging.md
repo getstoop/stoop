@@ -1211,10 +1211,9 @@ earlier one told. Being mentioned in a reply in a DM is one entry, not
 three. A reply sent only to a thread in a direct message is the thread's,
 as in a space: it tells the thread's people and whoever it mentions or
 answers, and no other member gets a `dm` item. In a one-to-one
-conversation the other person is always told, with a `thread_reply`,
-whether or not they are in the thread yet; `recordActivity` tells a pair
-from a group by counting the participants. A reply also sent to the
-conversation tells every member, as any message there does.
+conversation both people are in every thread there ([Threads](#threads)),
+so the other person is always told, with a `thread_reply`. A reply also
+sent to the conversation tells every member, as any message there does.
 
 **Blocked people raise nothing, and nobody is told about a room they're
 no longer in or have muted.** `writeActivity` filters every recipient list
@@ -1341,12 +1340,18 @@ other writers and readers (`LockChannelNoKey`, `seq.go`), so a send or
 a `MarkChannelRead` there waits for it, each conversation with an
 unread item Activity lists moves its marker to the newest message of its timeline whose item the request
 read. A thread's marker stays where it is, as in a space: it moves when
-the thread is read. No newest message is looked up, so a message that
-arrives after the request stays unread, and with `up_to_item_id` so
-does one whose item came after the client's list: the marker follows
-the items read. A marker never moves back, a muted conversation keeps
-its marker, a reply from a muted thread moves none, and the moved
-markers go out as `ChannelRead` on the person's topic after the commit.
+the thread is read. A moved marker reads what it passed, as every
+channel marker does (`MarkChannelActivityRead`, in the same
+transaction), so a For you read can also read a `dm`, `mention` or
+`reply` item on a thread's card about a reply also sent to the
+conversation: the reader was shown it in the timeline. Those items'
+ids come back in `read_ids`. No newest message is looked up, so a
+message that arrives after the request stays unread, and with
+`up_to_item_id` so does one whose item came after the client's list:
+the marker follows the items read. A marker never moves back, a muted
+conversation keeps its marker, a reply from a muted thread moves none,
+and the moved markers go out as `ChannelRead` on the person's topic
+after the commit.
 
 **A card is read by its key.** A card carries five items, so reading
 it by their ids would leave the rest: `MarkActivityRead` with
@@ -3422,9 +3427,8 @@ in the root's thread and not in the channel's timeline
 - **Pins.** A reply in a thread can't be pinned yet.
 - **Activity.** A reply tells the people in the thread (below) who
   haven't muted it and are still in the space or conversation, after
-  mentions and quote-replies (one item per person); in a one-to-one
-  conversation the other person is told too, in the thread or not, and
-  in a group a reply sent only to the thread tells nobody else
+  mentions and quote-replies (one item per person); in a group
+  conversation a reply sent only to the thread tells nobody else
   ([Activity](#activity)). It is a
   `thread_reply` item, one per reply
   ([One item per message](#one-item-per-message)), grouped by thread
@@ -3441,8 +3445,12 @@ in the root's thread and not in the channel's timeline
   thread.
 - **Who is in a thread.** Its root's author, everyone who replied, and
   everyone @mentioned by name in the root or a reply (`@channel` and
-  `@here` don't count). Nothing stores it: `ThreadViewerStates` works it
-  out from the messages, so there is no follow to join or leave.
+  `@here` don't count). In a conversation of two, both people are in
+  every thread there, wrote or named or not: a reply there is addressed
+  to the other person whatever it says. Nothing stores it:
+  `ThreadViewerStates` and `ThreadParticipants` work it out from the
+  messages and the conversation's members, so there is no follow to
+  join or leave.
 - **Mutes and read markers.** `thread_mutes` and `thread_reads` mirror
   `channel_mutes` and `channel_reads`. A mute stays until it is undone;
   replying doesn't undo it. `ListMessages` fills the caller's

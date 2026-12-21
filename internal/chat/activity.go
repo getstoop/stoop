@@ -36,10 +36,9 @@ const (
 // recordActivity writes the items that tell the people a new message
 // concerns: mentions, then the reply target, then a thread's root author
 // and earlier repliers, then DM participants. A reply only in its thread
-// in a direct message tells the thread's people, as in a space, and in a
-// one-to-one conversation the other person too, whether or not they are
-// in the thread yet: everything there is addressed to them. The rest of
-// a group's members are not told (recordThreadReply). It runs inside the
+// in a direct message tells the thread's people, as in a space (in a
+// conversation of two both are in every thread, ThreadParticipants), and
+// nobody else. It runs inside the
 // transaction that posts the message, which holds the channel row
 // (seq.go), and a read takes that row too before it moves a marker: so
 // the items are there for any read that can see the message, and a write
@@ -66,11 +65,7 @@ func recordActivity(ctx context.Context, qtx *dbgen.Queries, known resolvedRecip
 	}
 	threadOnly := msg.ThreadRootID != nil && !msg.InChannel
 	if msg.ThreadRootID != nil {
-		var pair []string
-		if threadOnly && isDM(channel) && len(participants) == 2 {
-			pair = participants
-		}
-		inThread, err := recordThreadReply(ctx, qtx, known, msg, channel, pair, told)
+		inThread, err := recordThreadReply(ctx, qtx, known, msg, channel, told)
 		if err != nil {
 			return nil, err
 		}
@@ -88,19 +83,11 @@ func recordActivity(ctx context.Context, qtx *dbgen.Queries, known resolvedRecip
 
 // recordThreadReply tells the people in a thread who haven't muted it
 // about a new reply, unless an earlier step already told them, as a
-// thread_reply item each. pair is a one-to-one conversation's two people
-// when the reply is only in the thread: both are told as if in it (the
-// author is in told), so the other person hears of a thread they have
-// not joined yet. It adds who it named to told.
-func recordThreadReply(ctx context.Context, qtx *dbgen.Queries, known resolvedRecipients, msg messageRow, channel dbgen.Channel, pair []string, told map[string]bool) ([]dbgen.ActivityItem, error) {
+// thread_reply item each. It adds who it named to told.
+func recordThreadReply(ctx context.Context, qtx *dbgen.Queries, known resolvedRecipients, msg messageRow, channel dbgen.Channel, told map[string]bool) ([]dbgen.ActivityItem, error) {
 	people, err := qtx.ThreadParticipants(ctx, dbgen.ThreadParticipantsParams{RootID: *msg.ThreadRootID, ReplyID: msg.ID})
 	if err != nil {
 		return nil, fmt.Errorf("thread participants: %w", err)
-	}
-	for _, id := range pair {
-		if !slices.Contains(people, id) {
-			people = append(people, id)
-		}
 	}
 	recipients := notTold(people, told)
 	for _, id := range recipients {
@@ -295,13 +282,14 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 		upToID = &req.Msg.UpToItemId
 	}
 	// What a read by id or by card read, for the answer; a read of
-	// everything, a tab or a section names none.
+	// everything, a tab or a section names only what a conversation's
+	// marker it moved read beyond it.
 	var readIDs []string
 	var moved conversationReads
 	switch {
 	case req.Msg.All:
 		var err error
-		if moved, err = s.markActivityTabRead(ctx, userID, req.Msg.Tab, req.Msg.Section, upToID); err != nil {
+		if moved, readIDs, err = s.markActivityTabRead(ctx, userID, req.Msg.Tab, req.Msg.Section, upToID); err != nil {
 			return nil, err
 		}
 	default:

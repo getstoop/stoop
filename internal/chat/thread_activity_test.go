@@ -200,6 +200,61 @@ func TestThreadReplyInAPairTellsTheOtherPerson(t *testing.T) {
 	if card := fixture.expect(threads, "thread:"+root.Id)[0]; !card.Unread || !card.AtYou {
 		t.Errorf("ada's thread card = %+v, want unread and at you", card)
 	}
+	// Bea's root is on For you; her reply is red on Threads.
+	fixture.alerts(true, true, true)
+	// In a pair both are in every thread, so her thread line says what
+	// her card says.
+	if line := fixture.threadLine(fixture.dm, root.Id); !line.Participating || line.UnreadCount != 1 || !line.AtYou {
+		t.Errorf("ada's thread line = %+v, want participating, 1 unread, at you", line)
+	}
+}
+
+// threadLine is ada's summary of a root, as her page of the channel shows it.
+func (fixture *cardsFixture) threadLine(channelID, rootID string) *chatv1.ThreadSummary {
+	fixture.t.Helper()
+	res, err := fixture.svc.ListMessages(fixture.ada, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: channelID}))
+	if err != nil {
+		fixture.t.Fatal(err)
+	}
+	for _, message := range res.Msg.Messages {
+		if message.Id == rootID {
+			return message.Thread
+		}
+	}
+	fixture.t.Fatalf("root %s not on the page", rootID)
+	return nil
+}
+
+// A reply also sent to a one-to-one conversation is a thread_reply for
+// the other person, who is in every thread there: the conversation's
+// marker leaves it, and the thread's reads it.
+func TestReplyAlsoSentInAPair(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+	reply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes", ThreadRootId: root.Id, AlsoSendToChannel: true})
+	if got := toldAbout(t, fixture.pool, reply.Id); got != "ada:thread_reply" {
+		t.Errorf("told about a reply also sent to the pair = %q, want ada's thread_reply", got)
+	}
+	if _, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.dm})); err != nil {
+		t.Fatal(err)
+	}
+	fixture.alerts(false, true, true)
+	if _, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
+		t.Fatal(err)
+	}
+	fixture.alerts(false, false, false)
+}
+
+// In a person's own notes a reply in a thread tells nobody.
+func TestThreadReplyInNotesTellsNobody(t *testing.T) {
+	fixture := newCardsFixture(t)
+	notes := openDM(t, fixture.svc, fixture.ada).Channel.Id
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: notes, Content: "groceries"})
+	reply := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: notes, Content: "bread", ThreadRootId: root.Id})
+	if got := toldAbout(t, fixture.pool, reply.Id); got != "" {
+		t.Errorf("told about a reply in notes = %q, want nobody", got)
+	}
+	fixture.alerts(false, false, false)
 }
 
 // In a group a reply only in a thread tells the people in the thread and

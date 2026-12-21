@@ -1133,8 +1133,10 @@ type MarkActivityReadResponse struct {
 	ThreadsAlert  bool `protobuf:"varint,3,opt,name=threads_alert,json=threadsAlert,proto3" json:"threads_alert,omitempty"`
 	ThreadsUnread bool `protobuf:"varint,4,opt,name=threads_unread,json=threadsUnread,proto3" json:"threads_unread,omitempty"`
 	// The items this call read by ids and card_keys: the ones that were
-	// unread, so a client can clear what it shows for each. Empty for a
-	// read with all, which a client clears by tab or section.
+	// unread, so a client can clear what it shows for each. A read with
+	// all, which a client clears by tab or section, names only the items
+	// outside that tab that a conversation's moved marker read: one about a
+	// reply in a thread also sent to the conversation.
 	ReadIds       []string `protobuf:"bytes,5,rep,name=read_ids,json=readIds,proto3" json:"read_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -33,7 +33,13 @@ type conversationReads []dbgen.AdvanceConversationReadsRow
 // With upToID it reads only the items at or before it, the newest the
 // client's list held; the markers follow, since they move only to
 // messages whose items it read.
-func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab chatv1.ActivityTab, section chatv1.ActivitySection, upToID *string) (conversationReads, error) {
+//
+// A moved marker reads what it passed as every channel marker move does
+// (MarkChannelActivityRead), in the same transaction: an item on a
+// thread's card about a reply also sent to the conversation is in the
+// timeline the marker passed, so it is read too, though the tab left it.
+// Those items' ids come back, for the answer.
+func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab chatv1.ActivityTab, section chatv1.ActivitySection, upToID *string) (conversationReads, []string, error) {
 	read := func(qtx *dbgen.Queries) ([]string, error) {
 		if tab == chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED {
 			messageIDs, err := qtx.MarkAllActivityRead(ctx, dbgen.MarkAllActivityReadParams{UserID: userID, UpToID: upToID})
@@ -58,9 +64,10 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 		(tab == chatv1.ActivityTab_ACTIVITY_TAB_FOR_YOU && section != chatv1.ActivitySection_ACTIVITY_SECTION_MENTIONS)
 	if !readsConversations {
 		_, err := read(s.q)
-		return nil, err
+		return nil, nil, err
 	}
 	var moved conversationReads
+	var passed []string
 	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		channelIDs, err := qtx.ListActivityConversations(ctx, userID)
 		if err != nil {
@@ -86,9 +93,16 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 		}); err != nil {
 			return fmt.Errorf("advance conversation reads: %w", err)
 		}
+		for _, row := range moved {
+			read, err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{UserID: userID, ChannelID: row.ChannelID})
+			if err != nil {
+				return fmt.Errorf("mark channel activity read: %w", err)
+			}
+			passed = append(passed, read...)
+		}
 		return nil
 	})
-	return moved, err
+	return moved, passed, err
 }
 
 // publishConversationReads tells the person's other tabs and devices

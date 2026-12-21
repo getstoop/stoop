@@ -556,7 +556,7 @@ func markChannelRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID,
 	if err != nil {
 		return "", fmt.Errorf("mark read: %w", err)
 	}
-	if err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{
+	if _, err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{
 		UserID: userID, ChannelID: channelID,
 	}); err != nil {
 		return "", fmt.Errorf("mark channel activity read: %w", err)

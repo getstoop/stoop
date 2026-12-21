@@ -312,6 +312,10 @@ WITH thread AS (
     UNION
     SELECT mm.user_id FROM message_mentions mm JOIN thread t ON t.id = mm.message_id
     WHERE NOT t.mentions_entire_channel AND NOT t.mentions_here
+    UNION
+    SELECT d.user_id FROM dm_members d
+    WHERE d.channel_id = (SELECT channel_id FROM thread WHERE id = $1::uuid)
+      AND (SELECT count(*) FROM dm_members p WHERE p.channel_id = d.channel_id) = 2
 )
 SELECT p.user_id FROM people p
 WHERE EXISTS (SELECT 1 FROM channel_readers cr
@@ -329,9 +333,9 @@ type ThreadParticipantsParams struct {
 // ThreadParticipants are who a new reply's thread_reply activity goes
 // to: the people in the thread before reply_id (its root's author,
 // repliers whose reply still stands, and people @mentioned by name, as
-// ThreadViewerStates counts them), less anyone who muted it and anyone
-// who can no longer read the channel: message rows outlive a leave or a
-// kick.
+// ThreadViewerStates counts them; in a conversation of two, both of
+// them), less anyone who muted it and anyone who can no longer read the
+// channel: message rows outlive a leave or a kick.
 func (q *Queries) ThreadParticipants(ctx context.Context, arg ThreadParticipantsParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, threadParticipants, arg.RootID, arg.ReplyID)
 	if err != nil {

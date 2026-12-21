@@ -40,8 +40,10 @@ WHERE done.space_id IS NULL AND done.message_id IS NOT NULL;
 -- (MarkThreadActivityRead), and so does a thread_reply item, even when
 -- its reply was also sent to the channel: it is about a reply, which is
 -- read in the thread. A direct message follows the same rule as a
--- space's channel.
--- name: MarkChannelActivityRead :exec
+-- space's channel. Every move of a channel marker runs this after it
+-- (chat.markChannelRead, chat.markActivityTabRead), so an item a marker
+-- has passed is read. It returns the items it read.
+-- name: MarkChannelActivityRead :many
 UPDATE activity_items a SET read_at = now()
 FROM channel_reads r, messages m
 WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)::uuid
@@ -49,7 +51,8 @@ WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)::uui
   AND r.user_id = a.user_id AND r.channel_id = a.channel_id
   AND m.id = a.message_id
   AND a.kind <> 'thread_reply' AND m.in_channel
-  AND a.message_id <= r.last_read_message_id;
+  AND a.message_id <= r.last_read_message_id
+RETURNING a.id;
 
 -- MarkThreadActivityRead is MarkChannelActivityRead for a thread: items
 -- of any kind about its replies at or before the person's thread read

@@ -170,7 +170,10 @@ SELECT r.id AS root_id,
      OR EXISTS (SELECT 1 FROM message_mentions mm JOIN messages m ON m.id = mm.message_id
                 WHERE mm.user_id = $1::uuid
                   AND (m.id = r.id OR m.thread_root_id = r.id)
-                  AND NOT m.mentions_entire_channel AND NOT m.mentions_here))::bool AS participating,
+                  AND NOT m.mentions_entire_channel AND NOT m.mentions_here)
+     OR EXISTS (SELECT 1 FROM dm_members d
+                WHERE d.channel_id = r.channel_id AND d.user_id = $1::uuid
+                  AND (SELECT count(*) FROM dm_members p WHERE p.channel_id = r.channel_id) = 2))::bool AS participating,
     EXISTS (SELECT 1 FROM thread_mutes tm
             WHERE tm.user_id = $1::uuid AND tm.root_message_id = r.id)::bool AS muted,
     (SELECT count(*) FROM messages m
@@ -200,7 +203,8 @@ type ThreadViewerStatesRow struct {
 
 // ThreadViewerStates is one person's view of each root: whether they are
 // in its thread (started it, replied, or were @mentioned by name in it;
-// @channel and @here don't count), whether they muted it, and how many
+// @channel and @here don't count; in a conversation of two, both are in
+// every thread), whether they muted it, and how many
 // replies by others came after their read marker. A deleted reply is a
 // tombstone and counts for nothing here. at_you is an Activity thread
 // card's (ListActivityCards): an unread mention or reply item of theirs

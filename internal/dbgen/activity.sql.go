@@ -413,7 +413,7 @@ func (q *Queries) MarkAllActivityRead(ctx context.Context, arg MarkAllActivityRe
 	return items, nil
 }
 
-const markChannelActivityRead = `-- name: MarkChannelActivityRead :exec
+const markChannelActivityRead = `-- name: MarkChannelActivityRead :many
 UPDATE activity_items a SET read_at = now()
 FROM channel_reads r, messages m
 WHERE a.user_id = $1 AND a.channel_id = $2::uuid
@@ -422,6 +422,7 @@ WHERE a.user_id = $1 AND a.channel_id = $2::uuid
   AND m.id = a.message_id
   AND a.kind <> 'thread_reply' AND m.in_channel
   AND a.message_id <= r.last_read_message_id
+RETURNING a.id
 `
 
 type MarkChannelActivityReadParams struct {
@@ -436,10 +437,27 @@ type MarkChannelActivityReadParams struct {
 // (MarkThreadActivityRead), and so does a thread_reply item, even when
 // its reply was also sent to the channel: it is about a reply, which is
 // read in the thread. A direct message follows the same rule as a
-// space's channel.
-func (q *Queries) MarkChannelActivityRead(ctx context.Context, arg MarkChannelActivityReadParams) error {
-	_, err := q.db.Exec(ctx, markChannelActivityRead, arg.UserID, arg.ChannelID)
-	return err
+// space's channel. Every move of a channel marker runs this after it
+// (chat.markChannelRead, chat.markActivityTabRead), so an item a marker
+// has passed is read. It returns the items it read.
+func (q *Queries) MarkChannelActivityRead(ctx context.Context, arg MarkChannelActivityReadParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, markChannelActivityRead, arg.UserID, arg.ChannelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markThreadActivityRead = `-- name: MarkThreadActivityRead :exec

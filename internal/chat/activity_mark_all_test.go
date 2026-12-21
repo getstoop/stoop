@@ -254,6 +254,51 @@ func TestMarkActivityReadSkipsAMutedThreadInTheTimeline(t *testing.T) {
 	}
 }
 
+// Mark all read on For you moves a conversation's marker, and the marker
+// reads what it passed: an item about a reply also sent to the
+// conversation sits on the thread's card, but its message is in the
+// timeline, so it is read and named in the answer. A reply kept in the
+// thread is not passed and stays unread.
+func TestMarkActivityReadReadsWhatTheMarkerPassed(t *testing.T) {
+	fixture := newCardsFixture(t)
+	group := openDM(t, fixture.svc, fixture.bea, fixture.adaID, fixture.caseyID).Channel.Id
+	root := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: group, Content: "dinner?"})
+	alsoSent := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: group, Content: "at eight", ThreadRootId: root.Id, AlsoSendToChannel: true})
+	timeline := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: group, Content: "anyone?"})
+	other := fixture.send(fixture.casey, &chatv1.SendMessageRequest{ChannelId: group, Content: "thoughts?"})
+	kept := fixture.send(fixture.casey, &chatv1.SendMessageRequest{ChannelId: group, Content: mentionOf(fixture.ada) + " you?", ThreadRootId: other.Id})
+	alsoSentItem, keptItem := fixture.itemOf(alsoSent.Id), fixture.itemOf(kept.Id)
+	// The newest timeline item is read already, so the marker stops at
+	// the message before it.
+	fixture.markRead(&chatv1.MarkActivityReadRequest{Ids: []string{fixture.itemOf(other.Id)}})
+
+	read := fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou})
+	if got := fixture.conversation(group).LastReadMessageId; got != timeline.Id {
+		t.Errorf("conversation marker = %s, want %s", got, timeline.Id)
+	}
+	if len(read.ReadIds) != 1 || read.ReadIds[0] != alsoSentItem {
+		t.Errorf("read ids = %v, want the also-sent reply's item %s", read.ReadIds, alsoSentItem)
+	}
+	for _, key := range []string{"thread:" + root.Id, "thread:" + other.Id} {
+		for _, card := range fixture.list(chatv1.ActivityTab_ACTIVITY_TAB_THREADS).Cards {
+			if card.Key == key && card.Unread != (key == "thread:"+other.Id) {
+				t.Errorf("%s unread = %v", key, card.Unread)
+			}
+		}
+	}
+	var keptRead bool
+	if err := fixture.pool.QueryRow(context.Background(),
+		`SELECT read_at IS NOT NULL FROM activity_items WHERE id = $1`, keptItem).Scan(&keptRead); err != nil {
+		t.Fatal(err)
+	}
+	if keptRead {
+		t.Error("the mention kept in its thread was read")
+	}
+	if read.ForYouAlert || !read.ThreadsAlert {
+		t.Errorf("flags = %+v, want For you clear and the kept mention's thread red", read)
+	}
+}
+
 // Mark all read holds each conversation it reads until it commits, so a
 // message posted there meanwhile waits, comes after, and stays unread.
 // The test makes Mark all read wait on one of the items it reads, then

@@ -523,8 +523,10 @@ export type MarkActivityReadResponse = Message<"stoop.chat.v1.MarkActivityReadRe
 
   /**
    * The items this call read by ids and card_keys: the ones that were
-   * unread, so a client can clear what it shows for each. Empty for a
-   * read with all, which a client clears by tab or section.
+   * unread, so a client can clear what it shows for each. A read with
+   * all, which a client clears by tab or section, names only the items
+   * outside that tab that a conversation's moved marker read: one about a
+   * reply in a thread also sent to the conversation.
    *
    * @generated from field: repeated string read_ids = 5;
    */
