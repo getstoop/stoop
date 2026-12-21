@@ -527,18 +527,22 @@ type ChatServiceClient interface {
 	ListReactionCards(context.Context, *connect.Request[v1.ListReactionCardsRequest]) (*connect.Response[v1.ListReactionCardsResponse], error)
 	// MarkActivityRead marks the given activity items read, or all of them,
 	// or all of one Activity tab or section, or whole cards, and returns
-	// what the badges show afterwards. A read of everything, of For you, or
-	// of its Direct messages section also moves the caller's read markers
-	// in the direct messages it read, each to the newest message of the
-	// timeline whose item it read and never back; muted ones keep theirs,
-	// and no space channel's marker moves. A conversation's marker that
-	// moves reads what it passed, as MarkChannelRead's does: the items
-	// about messages in its timeline, and each thread's marker there moves
-	// across the replies the timeline showed, up to the first reply sent
-	// only to the thread. A token is refused, as for MarkChannelRead. Each
-	// moved marker goes out on the caller's personal topic, a ChannelRead
-	// and then a ThreadRead for each thread that moved with it, and when it
-	// was asked to read anything, an ActivityRead follows.
+	// what the badges show afterwards. In a direct message the read
+	// markers follow the read. A read of everything, of For you, or of its
+	// Direct messages section moves the caller's marker in each
+	// conversation it read to the newest message of the timeline whose
+	// item it read; that marker reads what it passed, as MarkChannelRead's
+	// does: the items about messages in its timeline, and each thread's
+	// marker there moves across the replies the timeline showed, up to the
+	// first reply sent only to the thread. A read of everything, of
+	// Threads, or of a thread's card by key moves the marker of each thread
+	// in a conversation it read to the newest reply whose item it read.
+	// Never back; a muted conversation or thread keeps its marker, and no
+	// space's channel or thread marker moves. A token is refused, as for
+	// MarkChannelRead. Each moved marker goes out on the caller's personal
+	// topic, a ChannelRead and then a ThreadRead for each thread that moved
+	// with it, a ThreadRead for each thread a read of threads moved, and
+	// when it was asked to read anything, an ActivityRead follows.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
 	// ReportMessage reports a message in a space's channel to the space's
 	// moderators, with a reason and an optional note. Whoever can read the
@@ -1869,18 +1873,22 @@ type ChatServiceHandler interface {
 	ListReactionCards(context.Context, *connect.Request[v1.ListReactionCardsRequest]) (*connect.Response[v1.ListReactionCardsResponse], error)
 	// MarkActivityRead marks the given activity items read, or all of them,
 	// or all of one Activity tab or section, or whole cards, and returns
-	// what the badges show afterwards. A read of everything, of For you, or
-	// of its Direct messages section also moves the caller's read markers
-	// in the direct messages it read, each to the newest message of the
-	// timeline whose item it read and never back; muted ones keep theirs,
-	// and no space channel's marker moves. A conversation's marker that
-	// moves reads what it passed, as MarkChannelRead's does: the items
-	// about messages in its timeline, and each thread's marker there moves
-	// across the replies the timeline showed, up to the first reply sent
-	// only to the thread. A token is refused, as for MarkChannelRead. Each
-	// moved marker goes out on the caller's personal topic, a ChannelRead
-	// and then a ThreadRead for each thread that moved with it, and when it
-	// was asked to read anything, an ActivityRead follows.
+	// what the badges show afterwards. In a direct message the read
+	// markers follow the read. A read of everything, of For you, or of its
+	// Direct messages section moves the caller's marker in each
+	// conversation it read to the newest message of the timeline whose
+	// item it read; that marker reads what it passed, as MarkChannelRead's
+	// does: the items about messages in its timeline, and each thread's
+	// marker there moves across the replies the timeline showed, up to the
+	// first reply sent only to the thread. A read of everything, of
+	// Threads, or of a thread's card by key moves the marker of each thread
+	// in a conversation it read to the newest reply whose item it read.
+	// Never back; a muted conversation or thread keeps its marker, and no
+	// space's channel or thread marker moves. A token is refused, as for
+	// MarkChannelRead. Each moved marker goes out on the caller's personal
+	// topic, a ChannelRead and then a ThreadRead for each thread that moved
+	// with it, a ThreadRead for each thread a read of threads moved, and
+	// when it was asked to read anything, an ActivityRead follows.
 	MarkActivityRead(context.Context, *connect.Request[v1.MarkActivityReadRequest]) (*connect.Response[v1.MarkActivityReadResponse], error)
 	// ReportMessage reports a message in a space's channel to the space's
 	// moderators, with a reason and an optional note. Whoever can read the

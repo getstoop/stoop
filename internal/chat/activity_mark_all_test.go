@@ -129,11 +129,12 @@ func TestMarkActivityReadReadsConversations(t *testing.T) {
 	if card := fixture.expect(chatv1.ActivityTab_ACTIVITY_TAB_THREADS, "thread:"+root.Id)[0]; !card.Unread || card.NewCount != 1 {
 		t.Errorf("the thread's card = %+v, want its reply still unread", card)
 	}
-	if conversation := fixture.conversation(quiet); conversation.LastReadMessageId != "" || conversation.UnreadCount != 1 {
-		t.Errorf("muted conversation marker %q, unread %d; want none and 1", conversation.LastReadMessageId, conversation.UnreadCount)
+	// A muted conversation counts nothing, and keeps its marker.
+	if conversation := fixture.conversation(quiet); conversation.LastReadMessageId != "" || conversation.UnreadCount != 0 {
+		t.Errorf("muted conversation marker %q, unread %d; want none and 0", conversation.LastReadMessageId, conversation.UnreadCount)
 	}
 
-	// A message after the request stays unread.
+	// A message after the request stays unread, beside the thread's reply.
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "see you"})
 	if got := fixture.conversation(fixture.dm).UnreadCount; got != 2 {
 		t.Errorf("unread after a new message = %d, want 2", got)
@@ -141,10 +142,11 @@ func TestMarkActivityReadReadsConversations(t *testing.T) {
 
 	// Everything else in For you: the conversation's new message, which
 	// takes the marker past the one read before, and the mention in
-	// general, whose channel marker stays where it was.
+	// general, whose channel marker stays where it was. The thread's reply
+	// is Threads', and still counts.
 	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou})
-	if got := fixture.conversation(fixture.dm).UnreadCount; got != 0 {
-		t.Errorf("unread after For you = %d, want 0", got)
+	if got := fixture.conversation(fixture.dm).UnreadCount; got != 1 {
+		t.Errorf("unread after For you = %d, want 1 (the thread's reply)", got)
 	}
 	general, err := fixture.svc.ListChannels(fixture.ada, connect.NewRequest(&chatv1.ListChannelsRequest{SpaceId: fixture.spaceID}))
 	if err != nil {
@@ -217,19 +219,29 @@ func TestMarkActivityReadRefusesTokens(t *testing.T) {
 }
 
 // Mark all read with no tab reads a conversation's thread items with
-// the rest, but moves only the conversation's marker: a thread's moves
-// when the thread is read, in a conversation as in a space.
-func TestMarkActivityReadLeavesThreadMarkers(t *testing.T) {
+// the rest, and moves both markers there: the conversation's to its
+// newest message, and the thread's to its newest reply, each told to the
+// other devices.
+func TestMarkActivityReadMovesBothMarkersOfAConversation(t *testing.T) {
 	fixture := newCardsFixture(t)
 	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "plans?"})
-	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "maybe", ThreadRootId: root.Id})
+	reply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "maybe", ThreadRootId: root.Id})
 	message := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst"})
+	sub := fixture.bus.Subscribe("user:" + fixture.adaID)
+	defer sub.Close()
 	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
-	if got := fixture.threadMarker(root.Id); got != "" {
-		t.Errorf("thread marker = %s, want none", got)
+	channels, threads := readEvents(t, sub)
+	if len(channels) != 1 || channels[0].LastReadMessageId != message.Id {
+		t.Errorf("ChannelRead events = %v, want one at %s", channels, message.Id)
 	}
-	if got := fixture.conversation(fixture.dm).LastReadMessageId; got != message.Id {
-		t.Errorf("conversation marker = %s, want %s", got, message.Id)
+	if len(threads) != 1 || threads[0].RootMessageId != root.Id || threads[0].LastReadMessageId != reply.Id || threads[0].ChannelId != fixture.dm {
+		t.Errorf("ThreadRead events = %v, want one for the thread at %s", threads, reply.Id)
+	}
+	if got := fixture.threadMarker(root.Id); got != reply.Id {
+		t.Errorf("thread marker = %s, want %s", got, reply.Id)
+	}
+	if conversation := fixture.conversation(fixture.dm); conversation.LastReadMessageId != message.Id || conversation.UnreadCount != 0 {
+		t.Errorf("conversation marker %s, unread %d; want %s and 0", conversation.LastReadMessageId, conversation.UnreadCount, message.Id)
 	}
 	fixture.alerts(false, false, false)
 }

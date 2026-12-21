@@ -285,7 +285,7 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	// everything, a tab or a section names only what a conversation's
 	// marker it moved read beyond it.
 	var readIDs []string
-	var moved conversationReads
+	var moved markerMoves
 	switch {
 	case req.Msg.All:
 		var err error
@@ -302,18 +302,19 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 		}
 		if cards := activityCardsNamed(userID, req.Msg.CardKeys); cards != nil {
 			cards.UpToID = upToID
-			read, err := s.q.MarkActivityCardsRead(ctx, *cards)
+			read, threads, err := s.markActivityCardsRead(ctx, userID, *cards)
 			if err != nil {
-				return nil, fmt.Errorf("mark cards read: %w", err)
+				return nil, err
 			}
 			readIDs = append(readIDs, read...)
+			moved.threads = threads
 		}
 	}
 	alerts, err := s.q.ActivityAlerts(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("activity alerts: %w", err)
 	}
-	s.publishConversationReads(userID, moved)
+	s.publishMarkerMoves(userID, moved)
 	// The person's other tabs and devices fetch Activity again; a call that
 	// only asked what the badges show changed nothing for them.
 	if req.Msg.All || len(req.Msg.Ids) > 0 || len(req.Msg.CardKeys) > 0 {

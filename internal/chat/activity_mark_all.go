@@ -8,10 +8,14 @@ import (
 	"github.com/getstoop/stoop/internal/dbgen"
 )
 
-// conversationReads is the read markers Mark all read moved in direct
-// messages, each conversation's with the thread markers that moved with
-// it, for the person's other tabs and devices.
-type conversationReads []conversationRead
+// markerMoves is the read markers a read in Activity moved in direct
+// messages, for the person's other tabs and devices: each
+// conversation's, with the thread markers that moved with it, and the
+// thread markers a read of threads moved on their own.
+type markerMoves struct {
+	conversations []conversationRead
+	threads       []dbgen.AdvanceConversationThreadReadsRow
+}
 
 type conversationRead struct {
 	channelID string
@@ -19,32 +23,35 @@ type conversationRead struct {
 }
 
 // markActivityTabRead is Mark all read: every unread item when tab is
-// unspecified, else one tab's, or one For you section's. When what it
-// reads takes in the direct messages (everything, For you, or its Direct
-// messages section) it also reads those conversations, so the Messages
-// badge and the app icon clear with Activity's dot
-// (docs/architecture/messaging.md → Mark all read).
+// unspecified, else one tab's, or one For you section's. In a direct
+// message the read markers follow what it read, since a conversation's
+// marker is only where it opens and where its New line sits
+// (docs/architecture/messaging.md → Mark all read): reading For you, or
+// its Direct messages section, moves the conversations' markers, reading
+// Threads moves their threads' markers, and reading everything does both.
+// A space's markers never move here.
 //
 // A conversation's marker moves to the newest message its timeline shows
 // among those whose items this request read: never to a message that
-// arrived after, and never back. A thread in a conversation is on
-// Threads, as one in a space is: its marker moves only across replies
-// the conversation's move passed in the timeline, as every move of a
-// conversation's marker moves it (readBehindChannelMarker). Only conversations with an
-// unread item Activity lists move; a muted one, or a reply in a muted
-// thread, stays as it is. MarkActivityRead is the app's alone, as every
-// read is.
+// arrived after, and never back. Its threads' markers are left to
+// Threads, except across replies the conversation's move passed in the
+// timeline, as every move of a conversation's marker moves them
+// (readBehindChannelMarker). A thread's marker on Threads moves to the
+// newest of its replies whose item this request read, never past it and
+// never back. Only conversations with an unread item Activity lists
+// move; a muted one, or a muted thread, stays as it is. MarkActivityRead
+// is the app's alone, as every read is.
 //
 // With upToID it reads only the items at or before it, the newest the
 // client's list held; the markers follow, since they move only to
 // messages whose items it read.
 //
-// A moved marker reads what it passed as every channel marker move does
-// (readBehindChannelMarker), in the same transaction: an item on a
-// thread's card about a reply also sent to the conversation is in the
-// timeline the marker passed, so it is read too, though the tab left it.
-// Those items' ids come back, for the answer.
-func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab chatv1.ActivityTab, section chatv1.ActivitySection, upToID *string) (conversationReads, []string, error) {
+// A moved marker reads what it passed as every marker move does
+// (readBehindChannelMarker, markThreadRead), in the same transaction: an
+// item on a thread's card about a reply also sent to the conversation is
+// in the timeline the marker passed, so it is read too, though the tab
+// left it. Those items' ids come back, for the answer.
+func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab chatv1.ActivityTab, section chatv1.ActivitySection, upToID *string) (markerMoves, []string, error) {
 	read := func(qtx *dbgen.Queries) ([]string, error) {
 		if tab == chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED {
 			messageIDs, err := qtx.MarkAllActivityRead(ctx, dbgen.MarkAllActivityReadParams{UserID: userID, UpToID: upToID})
@@ -65,48 +72,52 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 		}
 		return messageIDs, nil
 	}
-	readsConversations := tab == chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED ||
+	everything := tab == chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED
+	readsConversations := everything ||
 		(tab == chatv1.ActivityTab_ACTIVITY_TAB_FOR_YOU && section != chatv1.ActivitySection_ACTIVITY_SECTION_MENTIONS)
-	if !readsConversations {
+	readsThreads := everything || tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS
+	if !readsConversations && !readsThreads {
 		_, err := read(s.q)
-		return nil, nil, err
+		return markerMoves{}, nil, err
 	}
-	var moved conversationReads
+	var moved markerMoves
 	var passed []string
 	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		channelIDs, err := qtx.ListActivityConversations(ctx, userID)
 		if err != nil {
 			return fmt.Errorf("list activity conversations: %w", err)
 		}
-		// The channel rows first, in id order (seq.go), held against
-		// every writer and reader there: a send to one of them waits for
-		// this transaction, so nothing arrives between the items read and
-		// the markers moved, and so does a MarkChannelRead, which writes
-		// the same marker and items in the other order and would
-		// otherwise deadlock with this.
-		for _, channelID := range channelIDs {
-			if _, err := qtx.LockChannelNoKey(ctx, channelID); err != nil {
-				return fmt.Errorf("lock channel: %w", err)
-			}
+		if err := lockConversations(ctx, qtx, channelIDs); err != nil {
+			return err
 		}
 		messageIDs, err := read(qtx)
 		if err != nil || len(channelIDs) == 0 || len(messageIDs) == 0 {
 			return err
 		}
-		rows, err := qtx.AdvanceConversationReads(ctx, dbgen.AdvanceConversationReadsParams{
-			UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
-		})
-		if err != nil {
-			return fmt.Errorf("advance conversation reads: %w", err)
+		if readsConversations {
+			rows, err := qtx.AdvanceConversationReads(ctx, dbgen.AdvanceConversationReadsParams{
+				UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
+			})
+			if err != nil {
+				return fmt.Errorf("advance conversation reads: %w", err)
+			}
+			for _, row := range rows {
+				threads, read, err := readBehindChannelMarker(ctx, qtx, userID, row.ChannelID, true, row.PreviousMessageID, row.LastReadMessageID)
+				if err != nil {
+					return err
+				}
+				moved.conversations = append(moved.conversations, conversationRead{
+					channelID: row.ChannelID, read: channelRead{marker: row.LastReadMessageID, threads: threads},
+				})
+				passed = append(passed, read...)
+			}
 		}
-		for _, row := range rows {
-			threads, read, err := readBehindChannelMarker(ctx, qtx, userID, row.ChannelID, true, row.PreviousMessageID, row.LastReadMessageID)
+		if readsThreads {
+			threads, read, err := advanceConversationThreads(ctx, qtx, userID, messageIDs, channelIDs)
 			if err != nil {
 				return err
 			}
-			moved = append(moved, conversationRead{
-				channelID: row.ChannelID, read: channelRead{marker: row.LastReadMessageID, threads: threads},
-			})
+			moved.threads = threads
 			passed = append(passed, read...)
 		}
 		return nil
@@ -114,12 +125,106 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 	return moved, passed, err
 }
 
-// publishConversationReads tells the person's other tabs and devices
-// about each marker Mark all read moved, as MarkChannelRead does.
-func (s *Service) publishConversationReads(userID string, moved conversationReads) {
-	for _, conversation := range moved {
+// lockConversations takes the conversations' channel rows in id order
+// (seq.go), held against every writer and reader there, before a read in
+// Activity moves markers in them: a send to one of them waits for the
+// transaction, so nothing arrives between the items read and the markers
+// moved, and so do a MarkChannelRead and a MarkThreadRead, which write
+// the same markers and items in the other order and would otherwise
+// deadlock with it.
+func lockConversations(ctx context.Context, qtx *dbgen.Queries, channelIDs []string) error {
+	for _, channelID := range channelIDs {
+		if _, err := qtx.LockChannelNoKey(ctx, channelID); err != nil {
+			return fmt.Errorf("lock channel: %w", err)
+		}
+	}
+	return nil
+}
+
+// advanceConversationThreads moves the person's thread markers in the
+// conversations named, which the caller holds (lockConversations), to
+// the newest reply of each among messageIDs, the messages whose items the
+// request read, and reads what each moved marker passed, as
+// markThreadRead does. It returns the markers that moved and the items
+// it read.
+func advanceConversationThreads(ctx context.Context, qtx *dbgen.Queries, userID string, messageIDs, channelIDs []string) ([]dbgen.AdvanceConversationThreadReadsRow, []string, error) {
+	threads, err := qtx.AdvanceConversationThreadReads(ctx, dbgen.AdvanceConversationThreadReadsParams{
+		UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
+	})
+	if err != nil {
+		return nil, nil, fmt.Errorf("advance conversation thread reads: %w", err)
+	}
+	var read []string
+	for _, thread := range threads {
+		inThread, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
+			UserID: userID, ChannelID: thread.ChannelID, RootID: thread.RootMessageID,
+		})
+		if err != nil {
+			return nil, nil, fmt.Errorf("mark thread activity read: %w", err)
+		}
+		read = append(read, inThread...)
+	}
+	return threads, read, nil
+}
+
+// markActivityCardsRead reads the cards named. A thread's card in a
+// conversation moves the thread's marker as Mark all read on Threads
+// does, to the newest of its replies whose item it read, so it takes the
+// conversations' rows first (lockConversations); cards of anything else
+// move no marker.
+func (s *Service) markActivityCardsRead(ctx context.Context, userID string, cards dbgen.MarkActivityCardsReadParams) ([]string, []dbgen.AdvanceConversationThreadReadsRow, error) {
+	ids := func(rows []dbgen.MarkActivityCardsReadRow) (items, messages []string) {
+		for _, row := range rows {
+			items = append(items, row.ID)
+			messages = append(messages, row.MessageID)
+		}
+		return items, messages
+	}
+	if len(cards.ThreadRootIds) == 0 {
+		rows, err := s.q.MarkActivityCardsRead(ctx, cards)
+		if err != nil {
+			return nil, nil, fmt.Errorf("mark cards read: %w", err)
+		}
+		read, _ := ids(rows)
+		return read, nil, nil
+	}
+	var read []string
+	var threads []dbgen.AdvanceConversationThreadReadsRow
+	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
+		channelIDs, err := qtx.ListThreadConversations(ctx, dbgen.ListThreadConversationsParams{UserID: userID, RootIds: cards.ThreadRootIds})
+		if err != nil {
+			return fmt.Errorf("list thread conversations: %w", err)
+		}
+		if err := lockConversations(ctx, qtx, channelIDs); err != nil {
+			return err
+		}
+		rows, err := qtx.MarkActivityCardsRead(ctx, cards)
+		if err != nil {
+			return fmt.Errorf("mark cards read: %w", err)
+		}
+		var messageIDs []string
+		read, messageIDs = ids(rows)
+		if len(channelIDs) == 0 || len(messageIDs) == 0 {
+			return nil
+		}
+		var passed []string
+		threads, passed, err = advanceConversationThreads(ctx, qtx, userID, messageIDs, channelIDs)
+		read = append(read, passed...)
+		return err
+	})
+	return read, threads, err
+}
+
+// publishMarkerMoves tells the person's other tabs and devices about
+// each marker a read in Activity moved, as MarkChannelRead and
+// MarkThreadRead do.
+func (s *Service) publishMarkerMoves(userID string, moved markerMoves) {
+	for _, conversation := range moved.conversations {
 		// A conversation has no space, and publishChannelRead needs only
 		// the channel's id and space.
 		s.publishChannelRead(userID, dbgen.Channel{ID: conversation.channelID}, conversation.read)
+	}
+	for _, thread := range moved.threads {
+		s.publishThreadRead(userID, dbgen.Channel{ID: thread.ChannelID}, thread.RootMessageID, thread.LastReadMessageID)
 	}
 }
