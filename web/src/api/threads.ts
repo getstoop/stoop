@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { refreshed } from "../core/channelLog";
 import {
   asksAtYou,
   mutedOverlay,
@@ -7,6 +8,7 @@ import {
   viewerHalfAfter,
 } from "../core/threadUnread";
 import type { GetMeResponse } from "../gen/stoop/auth/v1/auth_pb";
+import type { ListMessagesResponse } from "../gen/stoop/chat/v1/chat_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type {
   ServerEvent,
@@ -16,18 +18,21 @@ import { useSidePanelStore } from "../stores/sidePanel";
 import { refetchActivity } from "./activity";
 import {
   applyEvent,
+  catchUp,
   patchThread,
   readRow,
   useChannelLogStore,
 } from "./channelLog";
-import { epochOf } from "./channelLogStore";
+import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
+import { epochOf, updateLog } from "./channelLogStore";
 import { chatClient } from "./clients";
 
 // A thread's summary as this person sees it: the shared half comes from
 // ThreadChanged, and participating, muted, unreadCount and atYou are
 // theirs, filled by ListMessages and kept here, patched on the held root
 // with no seq (channelLog patchThread). atYou is only ever the server's:
-// this file decides when to ask for it again (recheckAtYou).
+// this file decides when to ask for it again (recheckAtYou), and asks for
+// the count again too after a reconnect (recheckAfterReconnect).
 // docs/architecture/messaging.md → Threads.
 
 // Threads a new reply named this person in, by root: MessageCreated lands
@@ -103,8 +108,9 @@ export function applyThreadRead(channelId: string, rootId: string) {
 // changed: a mention or reply item written for them in the thread
 // (ActivityItemCreated), a reply gone, a read that takes items without
 // moving the thread's marker (Activity's, a channel marker's), an
-// unmute, a block. The answer sets atYou either way and never touches
-// the count.
+// unmute, a block; and, for the count as well, a reconnect
+// (recheckAfterReconnect). The answer sets atYou either way, and the rest
+// of the reader's half when it counts the replies held (settleAnswer).
 //
 // Per root at most one request is out; a trigger meanwhile asks once more
 // when it lands. Triggers within RECHECK_MS go out together, and the root
@@ -155,14 +161,13 @@ async function ask(channelId: string, rootId: string) {
   inFlight.add(at);
   const epoch = epochOf(channelId);
   try {
-    const res = await chatClient.listMessages({
-      channelId,
-      aroundId: rootId,
-      limit: 1,
-    });
+    const res = await chatClient.listMessages(
+      { channelId, aroundId: rootId, limit: 1 },
+      { timeoutMs: REQUEST_TIMEOUT_MS },
+    );
     const answer = res.messages.find((row) => row.id === rootId);
     if (answer && !readWhileOut.has(at) && epochOf(channelId) === epoch) {
-      patchThread(channelId, rootId, { atYou: !!answer.thread?.atYou });
+      settleAnswer(channelId, answer, res);
     }
   } catch {
     // The next page puts it right.
@@ -171,6 +176,39 @@ async function ask(channelId: string, rootId: string) {
     readWhileOut.delete(at);
     if (again.delete(at)) askAtYou(channelId, rootId);
   }
+}
+
+// The server's root into the held one. A root the server holds at a
+// higher seq is newer than the log's (its ThreadChanged is on the way), so
+// it is taken whole, as a page's, and the event, at the same seq, then
+// adds nothing. Otherwise atYou is taken, and the rest of the reader's
+// half (the count, and a mute from another device that would count the
+// next reply) only when the answer counts the replies the held root does:
+// a ThreadChanged while it was out moved the held count past it, and
+// asked again.
+function settleAnswer(
+  channelId: string,
+  answer: Message,
+  res: ListMessagesResponse,
+) {
+  const held = readRow(channelId, answer.id);
+  if (!held) return;
+  if (answer.seq > held.seq) {
+    updateLog(channelId, (log) => refreshed(log, res));
+    return;
+  }
+  const thread = answer.thread;
+  if (!thread || thread.replyCount !== held.thread?.replyCount) {
+    patchThread(channelId, answer.id, { atYou: !!thread?.atYou });
+    return;
+  }
+  const { participating, muted, unreadCount, atYou } = thread;
+  patchThread(channelId, answer.id, {
+    participating,
+    muted,
+    unreadCount,
+    atYou,
+  });
 }
 
 // The held roots whose line is at the reader, or may be once an answer
@@ -189,6 +227,26 @@ export function recheckAtYou(
         askAtYou(id, root.id);
       }
     }
+  }
+}
+
+// The socket is back. A thread read or muted elsewhere while it was down
+// moved no seq, so the catch-up brings nothing for it, and a page asked
+// again covers only the newest rows: once a log is caught up, every held
+// root whose line shows unread or is at the reader is asked about, wherever
+// it sits in the channel.
+export function recheckAfterReconnect() {
+  for (const channelId of Object.keys(useChannelLogStore.getState().logs)) {
+    const epoch = epochOf(channelId);
+    void catchUp(channelId).then(() => {
+      const log = useChannelLogStore.getState().logs[channelId];
+      if (!log || epochOf(channelId) !== epoch) return;
+      for (const root of log.rows.values()) {
+        if (root.thread?.unreadCount || root.thread?.atYou) {
+          askAtYou(channelId, root.id);
+        }
+      }
+    });
   }
 }
 

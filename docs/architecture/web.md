@@ -368,9 +368,17 @@ thread's root, which a thread's page never lists), merged with the server
 winning a tie: a thread's reads and mutes changed on another device while
 the socket was down are per-viewer facts that bump no seq, so
 `ListChanges` carries nothing for them, and the pages refresh them on the
-rows the reader is most likely looking at. The limit is deliberate: a row
-outside those pages keeps its old reader's half until it is paged in
-again. Two more are for what the app has in hand before the
+rows the reader is most likely looking at. A page that fails is asked for
+again with the catch-up's backoff while the socket stays open, until the
+log is forgotten or a later reconnect asks for it again. Outside those
+pages, `recheckAfterReconnect` in `api/threads.ts` asks, once each log is
+caught up, about every held root whose line shows unread or is at the
+reader (the at-you lookup, which then takes the count as well); a row
+showing nothing keeps its old reader's half until it is paged in again.
+Each of these requests, and each catch-up page, fails after 15 s without
+an answer, so one sent on a connection that died while the machine slept
+cannot hold back what waits on it (a failed lookup is not retried; the
+next reconnect asks again). Two more are for what the app has in hand before the
 server's event: `holdRow` merges a row by seq exactly as an event's (the
 answer to a send or an edit, a thread's root fetched for the panel), and
 `patchRow` changes a held row at its own seq (a reaction or a pin before
@@ -379,7 +387,7 @@ that follows, at a higher seq, replaces it, and a refusal is reverted
 with another patch.
 `api/channelLogCatchUp.ts` runs one `ListChanges` loop per channel, shared
 by concurrent callers, retried with backoff capped at 15 s while the
-socket is open, and run again while a pass leaves the log owing (an event
+socket is open (a page unanswered after 15 s counts as failed), and run again while a pass leaves the log owing (an event
 seen above where the pass settled); a refusal that won't change (no
 access, not found, signed out, a bad request) ends it with `needsCatchUp`
 still set.

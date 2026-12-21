@@ -26,7 +26,15 @@ import type {
 } from "../gen/stoop/chat/v1/chat_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type { ServerEvent } from "../gen/stoop/realtime/v1/realtime_pb";
-import { catchUp, forgetCatchUp } from "./channelLogCatchUp";
+import { useConnectionStore } from "../stores/connection";
+import {
+  catchUp,
+  forgetCatchUp,
+  REQUEST_TIMEOUT_MS,
+  RETRY_BASE_MS,
+  RETRY_CAP_MS,
+  retryable,
+} from "./channelLogCatchUp";
 import {
   beganLoading,
   closeView,
@@ -328,8 +336,10 @@ export function patchThread(
 // with an open thread's root. A thread's reads and mutes changed elsewhere
 // while the socket was down bump no seq, so the catch-up brings nothing
 // for them; the pages do, for the rows the reader is most likely looking
-// at, and older rows are put right when paged again.
+// at, and api/threads.ts asks about every other held line that shows
+// unread (recheckAfterReconnect).
 export function reconnected() {
+  reconnects += 1;
   for (const channelId of Object.keys(useChannelLogStore.getState().logs)) {
     updateLog(channelId, reconnectedLog);
     const epoch = epochOf(channelId);
@@ -339,6 +349,10 @@ export function reconnected() {
     });
   }
 }
+
+// Reconnects so far: a refresh still retrying for an earlier one is
+// redundant, as the later one asks for every view again.
+let reconnects = 0;
 
 async function refreshViews(channelId: string) {
   const log = logOf(channelId);
@@ -360,22 +374,33 @@ async function refreshViews(channelId: string) {
 // A page for the view again (its newest, unless the paging says where),
 // merged with the range and the position left alone. Not counted as
 // loading: the list has its rows, and nothing waits on this. A failure is
-// left to the next reconnect.
+// tried again with a growing wait, as the catch-up is, until the log is
+// forgotten, the socket is down (its reconnect asks again), a later
+// reconnect has asked again, or the refusal is one that won't change.
 async function refreshPage(
   view: ViewRef,
   paging: Partial<Pick<ListMessagesRequest, "aroundId" | "limit">> = {},
 ) {
   const epoch = epochOf(view.channelId);
-  try {
-    const res = await chatClient.listMessages({
-      ...scope(view),
-      limit: HISTORY_PAGE,
-      ...paging,
-    });
-    if (epochOf(view.channelId) !== epoch) return;
-    updateLog(view.channelId, (log) => refreshed(log, res));
-  } catch {
-    // The next reconnect asks again.
+  const round = reconnects;
+  let delay = RETRY_BASE_MS;
+  for (;;) {
+    try {
+      const res = await chatClient.listMessages(
+        { ...scope(view), limit: HISTORY_PAGE, ...paging },
+        { timeoutMs: REQUEST_TIMEOUT_MS },
+      );
+      if (epochOf(view.channelId) !== epoch) return;
+      updateLog(view.channelId, (log) => refreshed(log, res));
+      return;
+    } catch (err) {
+      if (!retryable(err)) return;
+    }
+    if (useConnectionStore.getState().status !== "connected") return;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    delay = Math.min(delay * 2, RETRY_CAP_MS);
+    if (epochOf(view.channelId) !== epoch || reconnects !== round) return;
+    if (useConnectionStore.getState().status !== "connected") return;
   }
 }
 

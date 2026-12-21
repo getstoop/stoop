@@ -8,7 +8,7 @@ import {
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
 import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
-import { forget, openChannel } from "./channelLog";
+import { forget, holdRow, openChannel, reconnected } from "./channelLog";
 import {
   CHANNEL,
   id,
@@ -23,6 +23,7 @@ import {
   askAtYou,
   noteMentionInThread,
   recheckAfterChannelRead,
+  recheckAfterReconnect,
   recheckAtYou,
 } from "./threads";
 
@@ -378,5 +379,108 @@ describe("at you, from the server", () => {
     for (const answer of late) answer();
     await settle();
     expect(read()?.atYou).toBe(false);
+  });
+});
+
+describe("the count after a reconnect", () => {
+  const OLD = id(100);
+  // The server's copy of a root's summary, which moves no seq (a read on
+  // another device), or at the channel's next seq when stamped (a reply
+  // whose event has not landed yet).
+  const onServer = (
+    rootId: string,
+    over: Partial<Pick<ThreadSummary, "replyCount" | "unreadCount">>,
+    stamped = false,
+  ) => {
+    server.rows = server.rows.map((row) =>
+      row.id === rootId
+        ? {
+            ...row,
+            seq: stamped ? BigInt(server.seq + 1) : row.seq,
+            thread: { ...(row.thread ?? summary()), ...over },
+          }
+        : row,
+    );
+  };
+  const asked = (rootId = ROOT) =>
+    listMessages.mock.calls.filter(([req]) => req.aroundId === rootId).length;
+  const settle = () => vi.advanceTimersByTimeAsync(300);
+  const release = async () => {
+    for (const answer of server.held.splice(0)) answer();
+    await settle();
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("corrects a line outside the newest page that shows unread", async () => {
+    const { read } = await setup({
+      thread: summary({ participating: true }),
+    });
+    // Held beyond the newest page, as a root the panel opened once.
+    const old = server.rows.find((row) => row.id === OLD) as Message;
+    holdRow(CHANNEL, {
+      ...old,
+      thread: summary({ participating: true, unreadCount: 2 }),
+    });
+    expect(logOf().rows.get(OLD)?.thread?.unreadCount).toBe(2);
+    vi.useFakeTimers();
+    // Read on another device while the socket was down.
+    onServer(OLD, { unreadCount: 0 });
+    reconnected();
+    recheckAfterReconnect();
+    await settle();
+    expect(logOf().rows.get(OLD)?.thread?.unreadCount).toBe(0);
+    expect(asked(OLD)).toBe(1);
+    expect(asked(), "nothing to correct on a line showing none").toBe(0);
+    expect(read()?.unreadCount).toBe(0);
+  });
+
+  it("never lets an answer asked before a thread read count again", async () => {
+    const { read } = await setup({
+      thread: summary({ participating: true, unreadCount: 1 }),
+    });
+    vi.useFakeTimers();
+    server.holding = true;
+    recheckAfterReconnect();
+    await settle();
+    expect(server.held.length).toBe(1);
+    applyThreadRead(CHANNEL, ROOT);
+    await release();
+    expect(read()?.unreadCount).toBe(0);
+  });
+
+  it("keeps a reply that lands while the answer is out, and asks again", async () => {
+    const { read, change } = await setup({
+      thread: summary({ participating: true, unreadCount: 1 }),
+    });
+    vi.useFakeTimers();
+    // Read elsewhere: the answer, fixed as it goes, says none.
+    onServer(ROOT, { unreadCount: 0 });
+    server.holding = true;
+    recheckAfterReconnect();
+    await settle();
+    // Then a reply, counted here as its event lands.
+    onServer(ROOT, { replyCount: 2, unreadCount: 1 });
+    change({ replyCount: 2 });
+    expect(read()?.unreadCount).toBe(2);
+    await release();
+    expect(read()?.unreadCount, "an answer from before the reply").toBe(2);
+    await release();
+    expect(read()?.unreadCount).toBe(1);
+    expect(asked()).toBe(2);
+  });
+
+  it("counts a reply once when the answer saw it before its event", async () => {
+    const { read, change } = await setup({
+      thread: summary({ participating: true, unreadCount: 1 }),
+    });
+    vi.useFakeTimers();
+    onServer(ROOT, { replyCount: 2, unreadCount: 2 }, true);
+    recheckAfterReconnect();
+    await settle();
+    expect(read()).toMatchObject({ replyCount: 2, unreadCount: 2 });
+    change({ replyCount: 2 });
+    expect(read()?.unreadCount).toBe(2);
   });
 });

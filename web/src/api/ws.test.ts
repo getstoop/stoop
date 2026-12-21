@@ -15,6 +15,7 @@ import {
 import { useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
 import { openChannel } from "./channelLog";
+import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
 import {
   CHANNEL,
   id,
@@ -339,6 +340,7 @@ describe("Ready", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(listChanges).toHaveBeenCalledWith(
       expect.objectContaining({ channelId: CHANNEL, sinceSeq: BigInt(held) }),
+      { timeoutMs: REQUEST_TIMEOUT_MS },
     );
     expect(logOf().rows.has("late")).toBe(true);
     expect(logOf().seq).toBe(held + 1);
