@@ -27,6 +27,7 @@ import {
   saveLink,
 } from "./links";
 import {
+  codeAtCaret,
   type EditorContext,
   type MentionContext,
   mentionsKey,
@@ -57,6 +58,8 @@ export interface RichField {
   insertEmoji(emoji: string): void;
   // Whether what is typed at the caret can't be a mention.
   mentionsOffAtCaret(): boolean;
+  // Whether what is typed at the caret is code, which takes no emoji.
+  codeAtCaret(): boolean;
   // The draft to send, with a handle still at the caret made a mention.
   sendable(): string;
   focus(): void;
@@ -279,6 +282,7 @@ export function RichEditor({
       },
       insertEmoji: (emoji) => view.dispatch(insertEmoji(view.state, emoji)),
       mentionsOffAtCaret: () => mentionsOffAtCaret(view.state),
+      codeAtCaret: () => codeAtCaret(view.state),
       sendable: () => {
         const settled = settleMentions(
           view.state.tr,

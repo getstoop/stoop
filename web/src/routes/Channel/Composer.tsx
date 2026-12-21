@@ -558,7 +558,8 @@ export function Composer({
       : (mentionQueryAt(value, caret) ??
         (channelQuery ? { ...channelQuery, channel: true } : null));
     setMention(q);
-    setShortcode(q ? null : shortcodeQueryAt(value, caret));
+    const code = inputRef.current?.codeAtCaret();
+    setShortcode(q || code ? null : shortcodeQueryAt(value, caret));
     setSelected(0);
   };
 

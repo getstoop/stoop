@@ -44,7 +44,9 @@ export function MessageEditor({
     : [];
 
   const updateShortcode = (textBefore: string) => {
-    setShortcode(shortcodeQueryAt(textBefore, textBefore.length));
+    // Code keeps a :name: as typed.
+    const code = ref.current?.codeAtCaret();
+    setShortcode(code ? null : shortcodeQueryAt(textBefore, textBefore.length));
     setSelected(0);
   };
 
