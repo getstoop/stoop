@@ -27,6 +27,7 @@ import AccountClosed from "../Channel/AccountClosed";
 import BlockedMessage from "../Channel/BlockedMessage";
 import CallPill, { useCallPill } from "../Channel/CallPill";
 import { olderFits } from "../Channel/channelEngine";
+import { markable } from "../Channel/markable";
 import ChannelOutcome from "../Channel/ChannelOutcome";
 import PageRetry from "../Channel/PageRetry";
 import Composer from "../Channel/Composer";
@@ -180,12 +181,13 @@ export default function Thread({
   // by then. Another thread shown in place starts afresh.
   const unread = root?.thread?.unreadCount ?? 0;
   const newestReply = useMemo(() => newestToRead(replies), [replies]);
+  const hasNewer = view?.hasNewer ?? true;
+  // What the read names, and what the thread's notifications clear to:
+  // the same id (markable.ts), nothing short of the newest end.
+  const markTo = markable(newestReply, decided, hasNewer);
   // A reply arriving here while it is being read rings nothing, and one
-  // in the system's list goes once it is drawn, not before.
-  useFocusedPlace(
-    { serverId: server.id, channelId, threadRootId: rootId, drawnTo: decided ? newestReply : "" },
-    focused && active,
-  );
+  // in the system's list goes as the read reaches it.
+  useFocusedPlace({ serverId: server.id, channelId, threadRootId: rootId, drawnTo: markTo }, focused && active);
   const marked = useRef("");
   const shownRoot = useRef(rootId);
   if (shownRoot.current !== rootId) {
@@ -198,10 +200,10 @@ export default function Thread({
       { marked },
       {
         ready: decided,
-        newestId: newestReply,
+        newestId: markTo,
         unread,
         onScreen: focused && active,
-        hasNewer: view?.hasNewer ?? true,
+        hasNewer,
       },
       (replyId) => engine.readThread(rootId, replyId),
     )?.then((took) => {
@@ -209,7 +211,7 @@ export default function Thread({
       clearTimeout(retryTimer.current);
       retryTimer.current = setTimeout(() => setRetries((count) => count + 1), READ_RETRY_MS);
     });
-  }, [decided, newestReply, unread, focused, active, view?.hasNewer, engine, rootId, retries]);
+  }, [decided, markTo, unread, focused, active, hasNewer, engine, rootId, retries]);
 
   // Newest first, for a list drawn from the bottom up.
   const rows = useMemo(

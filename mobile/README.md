@@ -2602,12 +2602,12 @@ push (below), in a build with a relay set.
 - A notification stays in the list only while what it points at is
   unread (`clear.ts` for which, `dismiss.ts` for the taking out, by the
   data each presented notification carries). A channel or a
-  conversation on screen clears what landed in it up to the newest
-  message it has drawn (the one its read marker follows, of the range
-  shown), not its threads' replies; a thread's screen clears that
-  thread's up to the newest reply it draws; each clears more as it
-  draws more, so one opened before its catch-up keeps the notification
-  of what it has not drawn until it is. When
+  conversation on screen clears what landed in it up to what its read
+  marks (`Channel/markable.ts`: the newest message drawn, nothing while
+  the view stops short of its newest end), not its threads' replies; a
+  thread's screen clears that thread's up to the newest reply it reads;
+  each clears more as it reads more, so one opened before its catch-up,
+  or by a jump, keeps the notification of what it has not read. When
   ChannelRead or ThreadRead arrives on the server's socket, so reading
   on another device clears them here, only those at or before the
   marker it carries go: a read can stop short of what came after.
