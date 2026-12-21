@@ -74,12 +74,59 @@ describe("what a read clears", () => {
     expect(clears(threads, { ...dm, threadRootId: "root" })).toBe(false);
   });
 
-  it("is everything in a conversation read whole, its threads' replies too", () => {
+  // A conversation's thread, as the server sorts its items.
+  describe("in a conversation", () => {
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
-    const read = { serverId: "a", conversationId: "d1", upToMessageId: "m5" };
-    expect(clears(read, dm)).toBe(true);
-    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(true);
-    expect(clears(read, { ...dm, channelId: "d2" })).toBe(false);
+    const threadOnly = { ...dm, itemId: "t1", kind: ActivityKind.THREAD_REPLY, threadRootId: "root", messageId: "m2" };
+    // The same data as a reply also sent to the conversation: only the
+    // ThreadRead the server sends for it tells them apart.
+    const alsoSent = { ...threadOnly, itemId: "t2", messageId: "m3" };
+    const conversationRead = { serverId: "a", channelId: "d1", upToMessageId: "m5" };
+
+    it("leaves a thread-only reply's notification when the conversation is read", () => {
+      expect(clears(conversationRead, threadOnly)).toBe(false);
+      expect(clears(conversationRead, { ...threadOnly, kind: ActivityKind.MENTION })).toBe(false);
+      expect(clears(conversationRead, { ...dm, messageId: "m4" })).toBe(true);
+    });
+
+    it("clears an also-sent reply's by the ThreadRead the conversation's read brings", () => {
+      // The server moved the thread's marker across m3, shown in the
+      // timeline, and stopped there.
+      const threadRead = { serverId: "a", threadRootId: "root", upToMessageId: "m3" };
+      expect(clears(threadRead, alsoSent)).toBe(true);
+      expect(clears(threadRead, { ...alsoSent, messageId: "m6" })).toBe(false);
+    });
+
+    it("counts a dm item on a reply in a thread as the timeline's, on For you", () => {
+      const dmOnReply = { ...dm, threadRootId: "root", messageId: "m3" };
+      const forYou = { serverId: "a", activityTab: ActivityTab.FOR_YOU, upToItemId: "zz" };
+      const dms = { ...forYou, section: ActivitySection.DIRECT_MESSAGES };
+      const threads = { serverId: "a", activityTab: ActivityTab.THREADS, upToItemId: "zz" };
+      expect(clears(conversationRead, dmOnReply)).toBe(true);
+      expect(clears(forYou, dmOnReply)).toBe(true);
+      expect(clears(dms, dmOnReply)).toBe(true);
+      expect(clears(threads, dmOnReply)).toBe(false);
+    });
+
+    it("puts its threads' other items on Threads, not For you", () => {
+      const forYou = { serverId: "a", activityTab: ActivityTab.FOR_YOU, upToItemId: "zz" };
+      const dms = { ...forYou, section: ActivitySection.DIRECT_MESSAGES };
+      const threads = { serverId: "a", activityTab: ActivityTab.THREADS, upToItemId: "zz" };
+      for (const kind of [ActivityKind.THREAD_REPLY, ActivityKind.MENTION, ActivityKind.REPLY]) {
+        expect(clears(threads, { ...threadOnly, kind })).toBe(true);
+        expect(clears(forYou, { ...threadOnly, kind })).toBe(false);
+        expect(clears(dms, { ...threadOnly, kind })).toBe(false);
+      }
+      expect(clears(threads, dm)).toBe(false);
+      expect(clears(dms, { ...dm, kind: ActivityKind.MENTION })).toBe(true);
+    });
+
+    it("clears its thread's notifications, the dm item's too, on the thread's read", () => {
+      const read = { serverId: "a", threadRootId: "root", upToMessageId: "m5" };
+      expect(clears(read, threadOnly)).toBe(true);
+      expect(clears(read, { ...dm, threadRootId: "root", messageId: "m3" })).toBe(true);
+      expect(clears(read, dm)).toBe(false);
+    });
   });
 
   it("is everything for all", () => {
@@ -147,12 +194,11 @@ describe("what a bounded read clears", () => {
     expect(clears(read, { ...inChannel, channelId: "other", messageId: "m2" })).toBe(false);
   });
 
-  it("leaves a conversation's notification newer than the message named, its threads' too", () => {
+  it("leaves a conversation's notification newer than the message named", () => {
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
-    const read = { serverId: "a", conversationId: "d1", upToMessageId: "m3" };
+    const read = { serverId: "a", channelId: "d1", upToMessageId: "m3" };
     expect(clears(read, { ...dm, messageId: "m2" })).toBe(true);
     expect(clears(read, { ...dm, messageId: "m4" })).toBe(false);
-    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root", messageId: "m4" })).toBe(false);
     expect(clears(read, { ...dm, channelId: "d2", messageId: "m2" })).toBe(false);
   });
 

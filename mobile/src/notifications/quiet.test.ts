@@ -59,6 +59,15 @@ describe("staysQuiet", () => {
   it("rings for a thread's reply while only its channel is the screen", () => {
     expect(staysQuiet(reply, { serverId: "a", channelId: "general" })).toBe(false);
   });
+
+  // A dm item about a reply is about one also sent to the conversation.
+  it("is quiet for a conversation's dm item on a reply on the conversation or the thread", () => {
+    const dm = { serverId: "a", channelId: "d1", threadRootId: "root", kind: ActivityKind.DM };
+    expect(staysQuiet(dm, { serverId: "a", channelId: "d1" })).toBe(true);
+    expect(staysQuiet(dm, { serverId: "a", channelId: "d1", threadRootId: "root" })).toBe(true);
+    expect(staysQuiet(dm, { serverId: "a", channelId: "d1", threadRootId: "other" })).toBe(false);
+    expect(staysQuiet({ ...dm, kind: ActivityKind.THREAD_REPLY }, { serverId: "a", channelId: "d1" })).toBe(false);
+  });
 });
 
 describe("staysQuiet by kind", () => {

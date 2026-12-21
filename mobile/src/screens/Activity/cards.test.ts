@@ -20,6 +20,7 @@ import {
   itemTarget,
   itemWords,
   kindWord,
+  placeOf,
   placeTarget,
   rowsOf,
   newestItemId,
@@ -166,8 +167,9 @@ describe("where a card opens", () => {
     expect(placeTarget(card)).toEqual(cardTarget(card));
   });
 
+  // A dm item about a reply also sent to the conversation.
   it("opens a stack's line in its thread when it is a reply in one", () => {
-    const card = dm("d", 1, [item("2", { threadRootId: "root" }), item("1")]);
+    const card = dm("d", 1, [item("2", { kind: ActivityKind.DM, threadRootId: "root" }), item("1")]);
     expect(itemTarget(card, card.items[0])).toEqual({
       kind: "thread",
       spaceId: "",
@@ -177,10 +179,32 @@ describe("where a card opens", () => {
     });
   });
 
+  it("opens a conversation's thread on the conversation's thread screen, at its first unread reply", () => {
+    expect(cardTarget(thread("t", 1, { spaceId: "", channelId: "conversation" }))).toEqual({
+      kind: "thread",
+      spaceId: "",
+      channelId: "conversation",
+      rootId: "root",
+      messageId: "reply1",
+    });
+  });
+
   it("opens a mention, and a stack's line, at the message", () => {
     const card = mentions("s", 1, [item("2"), item("1")]);
     expect(cardTarget(card)).toEqual({ kind: "channel", spaceId: "s1", channelId: "general", messageId: "m-2" });
     expect(itemTarget(card, card.items[1]).messageId).toBe("m-1");
+  });
+});
+
+describe("placeOf", () => {
+  it("says a conversation's card, and a thread's in one, as a direct message", () => {
+    expect(placeOf(dm("d", 1, []))).toBe("Direct message");
+    expect(placeOf(thread("t", 1, { spaceId: "", channelId: "conversation" }), "conversation")).toBe("Direct message");
+  });
+
+  it("says a space's channel and space, or … while the name isn't known", () => {
+    expect(placeOf(thread("t", 1), "general", "The Porch")).toBe("#general · The Porch");
+    expect(placeOf(mentions("s", 1, []))).toBe("…");
   });
 });
 
@@ -217,6 +241,20 @@ describe("swipeRead", () => {
 
   it("moves a thread card's marker up to its newest reply", () => {
     expect(swipeRead(thread("t", 1))).toEqual({ threadRootId: "root", replyId: "reply9" });
+  });
+
+  it("moves a conversation's thread's marker, not the conversation's", () => {
+    expect(swipeRead(thread("t", 1, { spaceId: "", channelId: "conversation" }))).toEqual({
+      threadRootId: "root",
+      replyId: "reply9",
+    });
+  });
+
+  // A dm item about a reply also sent to the conversation names a
+  // message its timeline shows.
+  it("names a timeline message for a conversation, a dm item on an also-sent reply included", () => {
+    const card = dm("d", 1, [item("3", { kind: ActivityKind.DM, threadRootId: "root", messageId: "m-3" }), item("1")]);
+    expect(swipeRead(card)).toEqual({ channelId: "conversation", messageId: "m-3" });
   });
 
   // Two replies sent at once can have their items in the other order.

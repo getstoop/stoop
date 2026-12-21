@@ -238,14 +238,99 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
   const threadHolders = new Map<string, number>();
   const threadOpens = new Map<string, number>();
 
+  // By root: the lookup of the reader's half of its line that is out
+  // (lookUpLine). `outdated`: a read or a mute of the thread landed while
+  // it was out, so its answer, worked out before, is dropped; `again`: a
+  // reply or an item changed the line since it was asked, so it asks
+  // once more when it lands.
+  const lookups = new Map<string, { outdated: boolean; again: boolean }>();
+
   // The state's latest value is readable as soon as an action is
-  // dispatched, not only after React renders it.
+  // dispatched, not only after React renders it. A root that goes on
+  // threadRechecks (a ThreadRead older than the line held) is asked
+  // about.
   const dispatch = (action: ScreenAction) => {
+    const before = state;
     const next = screenReducer(state, action);
     if (next === state) return;
     state = next;
     for (const watcher of watchers) watcher();
+    if (next.threadRechecks !== before.threadRechecks) {
+      for (const rootId of Object.keys(next.threadRechecks)) {
+        if (!lookups.has(rootId)) lookUpLine(rootId);
+      }
+    }
   };
+
+  // Asks the server for a held root's line, the reader's half of its
+  // summary (ListMessages around it, limit 1, as web's lookup in
+  // api/threads.ts), and folds it in (core/channelScreen
+  // `threadLookedUp`): for a ThreadRead that crossed a reply's
+  // ThreadChanged (threadRechecks), and for an item about a reply in a
+  // conversation's thread, where the server counts the reader in and at
+  // them in ways the local step for a reply does not know (both people of
+  // a pair are in every thread; any unread item is at them). One request
+  // per root at a time; a trigger meanwhile asks once more when it lands.
+  // A read or a mute applied meanwhile wins over its answer. A failure
+  // leaves the line as held, for the next trigger or the socket's Ready
+  // (which asks again for every root still on threadRechecks).
+  function lookUpLine(rootId: string) {
+    const out = lookups.get(rootId);
+    if (out) {
+      out.again = true;
+      return;
+    }
+    if (!state.log.rows.get(rootId)?.thread) return;
+    const mine = life;
+    const lookup = { outdated: false, again: false };
+    lookups.set(rootId, lookup);
+    void (async () => {
+      let failed = false;
+      try {
+        const session = await token();
+        if (mine.ended || !session) return;
+        const res = await loadAround(server.origin, session, channelId, rootId);
+        if (!mine.ended && !lookup.outdated) dispatch({ type: "threadLookedUp", rootId, res });
+      } catch {
+        failed = true;
+      } finally {
+        if (lookups.get(rootId) === lookup) lookups.delete(rootId);
+        // Still owed: asked again since, or the root went on
+        // threadRechecks again after the read that outdated the answer.
+        const owed = lookup.again || (lookup.outdated && rootId in state.threadRechecks);
+        if (!mine.ended && !failed && owed) lookUpLine(rootId);
+      }
+    })();
+  }
+
+  // What an event says to a lookup of a root's line that is out, or asks
+  // one for.
+  function noteForLookups(event: ServerEvent) {
+    const payload = event.payload;
+    switch (payload.case) {
+      // A read the log took (one older than the line held goes on
+      // threadRechecks instead, and the answer out settles it), or a mute.
+      case "threadRead":
+      case "threadMuted": {
+        const rootId = payload.value.rootMessageId;
+        const out = payload.value.channelId === channelId && lookups.get(rootId);
+        if (out && (payload.case === "threadMuted" || !(rootId in state.threadRechecks))) out.outdated = true;
+        return;
+      }
+      case "threadChanged": {
+        const out = payload.value.channelId === channelId && lookups.get(payload.value.rootMessageId);
+        if (out) out.again = true;
+        return;
+      }
+      case "activityItemCreated": {
+        const item = payload.value.item;
+        if (item && item.channelId === channelId && item.spaceId === "" && item.threadRootId) {
+          lookUpLine(item.threadRootId);
+        }
+        return;
+      }
+    }
+  }
 
   const token = async () => state.token || (await sessionToken(server.id).catch(() => null)) || "";
 
@@ -499,6 +584,7 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     if (event.payload.case !== "ready") {
       const before = state.header;
       dispatch({ type: "event", event });
+      noteForLookups(event);
       if (before && state.header !== before) life.headerChanges++;
       if (before && state.header && state.header.channel.muted !== before.channel.muted) life.muteChanges++;
       if (state.log.needsCatchUp) void catchUp();
@@ -551,6 +637,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       mine.wake?.();
       void catchUp().then(() => refreshViews(mine));
     }
+    // A line whose lookup failed is asked about again.
+    for (const rootId of Object.keys(state.threadRechecks)) lookUpLine(rootId);
     if (!header) {
       void open();
       return;
@@ -590,6 +678,7 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     state = emptyScreen(channelId);
     for (const watcher of watchers) watcher();
     life = newLifetime();
+    lookups.clear();
     unlisten = subscribe(server.id, onEvent);
     void open();
   }
@@ -835,7 +924,10 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
         if (ended(err)) dispatch({ type: "failed", outcome: "ended" });
         throw err;
       }
-      if (!mine.ended) dispatch({ type: "threadMuted", rootId, muted });
+      if (mine.ended) return;
+      const out = lookups.get(rootId);
+      if (out) out.outdated = true;
+      dispatch({ type: "threadMuted", rootId, muted });
     },
 
     // The reader's own message, quoting another when `to` names one, and

@@ -1616,7 +1616,10 @@ card or with Mark all read, reads it there. A post through the person's
 own token reads nothing, so a mention waiting for them stays red until
 they open the place or read it in Activity. Every device follows: the
 web fetches the lists again on `ChannelRead`, `ThreadRead` and
-`ActivityRead`, and the phone's badges reload on them.
+`ActivityRead`, and the mobile app's badges reload on them and on
+`ActivityItemCreated`, the conversations' list on those too, a
+conversation's own, and on a thread of one muted (`touchesAlerts`,
+`touchesConversations`).
 
 A direct message's `alert_count` is always 0. Every message there is
 addressed to the reader, so its number is `unread_count`, and in a
@@ -3618,7 +3621,13 @@ in the root's thread and not in the channel's timeline
   and Mark all read's included, with `root_seq`, the root's seq the
   count is as of. Each device, the reading one too, sets the thread line
   from it instead of clearing it, unless it already holds a reply past
-  that seq ([realtime.md](realtime.md)).
+  that seq ([realtime.md](realtime.md)); then it asks the server for the
+  root's line (`ListMessages` around it, limit 1), web from
+  `api/threads.ts` and the mobile app from its channel engine
+  (`threadRechecks`, `threadLookedUp` in `core/channelScreen`). The
+  mobile app asks the same way when an item about a reply in a
+  conversation's thread arrives, since who is in a thread there and what
+  is at the reader are the server's to say.
 - **Deleting a reply** tombstones it and recounts its root's summary
   over the live replies, under a lock on the `threads` row so a
   concurrent send's increment and the recount can't miss each other. The

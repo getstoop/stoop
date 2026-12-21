@@ -87,6 +87,14 @@ export function chipOf(card: ActivityCard): Chip | null {
   return { label: String(card.itemCount), at: false, alert: card.unread && card.kind === ActivityCardKind.MENTIONS };
 }
 
+// A card's place, as its second line says it: "Direct message" for a
+// conversation's card and for a thread's in a conversation (no space),
+// else "#channel · Space", "…" for a name not yet known.
+export function placeOf(card: ActivityCard, channelName?: string, spaceName?: string): string {
+  if (card.kind === ActivityCardKind.DM || !card.spaceId) return "Direct message";
+  return `${channelName ? `#${channelName}` : "…"}${spaceName ? ` · ${spaceName}` : ""}`;
+}
+
 // The link under an open stack.
 export function goToLabel(card: ActivityCard): string {
   switch (card.kind) {
@@ -107,7 +115,8 @@ export type Target =
 
 // A card's place: a conversation or a channel at its own landing (its
 // first unread), a thread at its first unread reply, or its newest once
-// read.
+// read. A thread in a conversation has no space, and opens on the
+// conversation's thread screen (Channel/routes threadRoute).
 export function placeTarget(card: ActivityCard): Target {
   if (card.kind === ActivityCardKind.THREAD) {
     return {
@@ -171,9 +180,12 @@ export function cardReadByOpening(
 }
 
 // What a swipe on a new card reads, the place as far as the card showed
-// it: a conversation by its read marker (its Messages count clears too)
-// up to the newest message among its items, a thread by its own up to
-// its newest reply among them, a mention card by its key, however many
+// it: a conversation by its read marker up to the newest message among
+// its items, all of them about its timeline (a mention or a reply in one
+// of its threads is on that thread's card), so its Messages count drops
+// by its timeline's items and its threads' stay; a thread, a
+// conversation's too, by its own marker up to its newest reply among
+// them, a mention card by its key, however many
 // items it holds, up to the newest it held. Nothing for a card under
 // Seen, or one that holds nothing.
 export type SwipeRead =

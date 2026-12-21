@@ -6,7 +6,7 @@ import { channelItems } from "@stoop/core/channelLog";
 import { CHANNEL, event, id, ids, message, page, rows } from "@stoop/core/channelLog/testing";
 import { NO_CHANNELS } from "@stoop/core/mentions";
 import { ChannelSchema } from "@stoop/gen/stoop/chat/v1/channel_pb";
-import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import { type Message, ThreadSummarySchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { SpaceSchema } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { CredentialRevokedSchema, type ServerEvent, ServerEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +22,7 @@ import {
 } from "../../api/messages";
 import { closePoll, createPoll, createTimePoll, setPollVote } from "../../api/polls";
 import type { SavedServer } from "../../servers";
-import { channelEngine, holdEngine } from "./channelEngine";
+import { type ChannelEngine, channelEngine, holdEngine } from "./channelEngine";
 
 vi.mock("react-native", () => ({ AppState: { currentState: "active" } }));
 vi.mock("../../api/files", () => ({ uploadAttachment: vi.fn(), cancelUpload: vi.fn() }));
@@ -580,5 +580,137 @@ describe("voice turned on or off in the space", () => {
     spaceUpdated(false);
     await flush();
     expect(asked(loadHeader)).toBe(0);
+  });
+});
+
+describe("the lookup of a thread line", () => {
+  const LINE = id(15);
+  const summary = (init: { replyCount: number; unreadCount?: number; participating?: boolean; atYou?: boolean }) =>
+    create(ThreadSummarySchema, init);
+
+  // A channel whose rows hold the root LINE with a summary, and a way to
+  // say events to it.
+  async function openWithLine(thread = summary({ replyCount: 2, unreadCount: 1, participating: true })) {
+    vi.mocked(loadChannel).mockResolvedValue({
+      header,
+      page: page(
+        rows(10, 20).map((row) => (row.id === LINE ? { ...row, thread } : row)),
+        { hasOlder: true, channelSeq: 20 },
+      ),
+      found: false,
+    });
+    let say: (event: ServerEvent) => void = () => {};
+    const { engine, release } = holdEngine(
+      channelEngine(SERVER, "", CHANNEL, (_serverId, listener) => {
+        say = listener;
+        return () => {};
+      }),
+    );
+    releases.push(release);
+    await vi.waitFor(() => expect(engine.current().header).not.toBeNull());
+    await flush();
+    return { engine, say: (payload: Parameters<typeof event>[0]) => say(event(payload)) };
+  }
+
+  function lineOf(engine: ChannelEngine) {
+    return engine.current().log.rows.get(LINE)?.thread;
+  }
+
+  const changed = (replyCount: number, seq: number): Parameters<typeof event>[0] => ({
+    case: "threadChanged",
+    value: { channelId: CHANNEL, rootMessageId: LINE, seq: BigInt(seq), thread: { replyCount, recentAuthors: [{ id: "them" }] } },
+  });
+  const threadRead = (unreadCount: number, rootSeq: number): Parameters<typeof event>[0] => ({
+    case: "threadRead",
+    value: { channelId: CHANNEL, rootMessageId: LINE, unreadCount, rootSeq: BigInt(rootSeq) },
+  });
+  const answer = (seq: number, thread: Parameters<typeof summary>[0]) =>
+    page([message(LINE, { seq: BigInt(seq), thread: summary({ participating: true, ...thread }) })], { hasOlder: false });
+
+  // Answered when the test says.
+  function deferAround() {
+    let answerWith: (res: ReturnType<typeof answer>) => void = () => {};
+    vi.mocked(loadAround).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answerWith = resolve;
+        }),
+    );
+    return (res: ReturnType<typeof answer>) => answerWith(res);
+  }
+
+  it("asks once for a read that crossed a reply, and takes the answer", async () => {
+    const { engine, say } = await openWithLine();
+    const reply = deferAround();
+    say(changed(3, 21));
+    say(threadRead(0, 6));
+    say(threadRead(0, 6));
+    await flush();
+    expect(asked(loadAround)).toBe(1);
+    expect(vi.mocked(loadAround).mock.calls[0]?.slice(2)).toEqual([CHANNEL, LINE]);
+    expect(lineOf(engine)?.unreadCount).toBe(2);
+    reply(answer(21, { replyCount: 3, unreadCount: 1 }));
+    await flush();
+    expect(lineOf(engine)?.unreadCount).toBe(1);
+    expect(engine.current().threadRechecks).toEqual({});
+    expect(asked(loadAround)).toBe(1);
+  });
+
+  it("drops the answer when a read is taken meanwhile", async () => {
+    const { engine, say } = await openWithLine();
+    const reply = deferAround();
+    say(changed(3, 21));
+    say(threadRead(0, 6));
+    await flush();
+    say(threadRead(0, 21));
+    reply(answer(21, { replyCount: 3, unreadCount: 1 }));
+    await flush();
+    expect(lineOf(engine)?.unreadCount).toBe(0);
+    expect(asked(loadAround)).toBe(1);
+  });
+
+  it("asks again when a reply lands while it is out", async () => {
+    const { engine, say } = await openWithLine();
+    const reply = deferAround();
+    say(changed(3, 21));
+    say(threadRead(0, 6));
+    await flush();
+    say(changed(4, 22));
+    reply(answer(21, { replyCount: 3, unreadCount: 1 }));
+    await flush();
+    expect(asked(loadAround)).toBe(2);
+    reply(answer(22, { replyCount: 4, unreadCount: 2 }));
+    await flush();
+    expect(lineOf(engine)?.unreadCount).toBe(2);
+    expect(engine.current().threadRechecks).toEqual({});
+  });
+
+  // In a pair both people are in every thread, and any unread item there
+  // is at them: the server says so, not the local step for a reply.
+  it("asks the server about a conversation's thread when an item about a reply in it arrives", async () => {
+    const { engine, say } = await openWithLine(summary({ replyCount: 2 }));
+    const reply = deferAround();
+    say(changed(3, 21));
+    expect(lineOf(engine)?.unreadCount).toBe(0);
+    say({
+      case: "activityItemCreated",
+      value: { item: { channelId: CHANNEL, spaceId: "", threadRootId: LINE, messageId: "r3" } },
+    });
+    await flush();
+    expect(asked(loadAround)).toBe(1);
+    reply(answer(21, { replyCount: 3, unreadCount: 1, atYou: true }));
+    await flush();
+    expect(lineOf(engine)).toMatchObject({ participating: true, unreadCount: 1, atYou: true });
+  });
+
+  it("asks nothing for an item about a space's thread or the conversation's timeline", async () => {
+    const { say } = await openWithLine();
+    say({
+      case: "activityItemCreated",
+      value: { item: { channelId: CHANNEL, spaceId: "s1", threadRootId: LINE } },
+    });
+    say({ case: "activityItemCreated", value: { item: { channelId: CHANNEL, spaceId: "" } } });
+    await flush();
+    expect(asked(loadAround)).toBe(0);
   });
 });

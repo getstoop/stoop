@@ -31,7 +31,9 @@ About this channel, which opens the topic in a sheet); Activity, one
 card per place: For you (Direct messages, one card per conversation,
 then Mentions and replies, one card per person per channel, each
 section read by the envelope on its heading) and Threads (one card per
-thread), new above Seen (or "You're all caught up!" with nothing new);
+thread, a conversation's thread too, placed as "Direct message" and
+opening the conversation's thread; a conversation's card on For you holds
+only its timeline's items), new above Seen (or "You're all caught up!" with nothing new);
 any card of more than one item a stack that opens in place, with a
 link to its place under it; each tab with a dot, red for something for
 you, the neutral unread dot for a thread's other new replies, and the
@@ -42,7 +44,8 @@ reply, a swipe reading it, and Mark all read reading the open tab;
 Messages, this account's direct messages and groups, newest first, each
 opening its conversation, with New message picking who to talk to (Your
 notes, a button above the people, opens the conversation with nobody
-else in it) and the count of unread messages on its tab; and
+else in it) and the count of unread items in the conversations, their
+threads' included, on its tab; and
 You, which says who you are, opens Edit
 profile (your names, pronouns, bio and avatar; leaving with unsaved edits
 asks first), picks the theme, turns on do not disturb, lists the phone's
@@ -1623,12 +1626,27 @@ cases are web's alone.
   worked out once from the root's unread count as the thread opens
   (`core/grouping` `firstUnreadReplyId`), and marks the thread read
   (`MarkThreadRead`) while on screen with the app open, again for each
-  new reply not the reader's own, whose send moved the marker already;
-  the count clears there and on the channel's line, and on
-  a ThreadRead from another device. A new reply's event carries only the
+  new reply not the reader's own, whose send moved the marker already.
+  The read itself changes nothing on screen: the ThreadRead the server
+  publishes, this device's and another's alike, carries the reader's
+  count and at-you after it, and the thread and the channel's line both
+  take it from there (`core/threadUnread` `withThreadRead`). One older
+  than the line held (it crossed a reply's ThreadChanged) leaves the line
+  and puts the root on `threadRechecks`; the channel's engine then asks
+  the server for that root's line (`ListMessages` around it, limit 1,
+  one request per root at a time, a read or a mute taken meanwhile
+  winning over the answer) and folds it in (`core/channelScreen`
+  `threadLookedUp`). With the socket closed, in the background, the
+  event is missed, and the refresh of the views after the next Ready
+  takes the line. A new reply's event carries only the
   shared half of the summary, so the reader's count moves on by web's
   rule (`core/threadUnread`, which web runs too): a reply by someone
-  else adds to a thread the reader is in and hasn't muted. A read wins
+  else adds to a thread the reader is in and hasn't muted. In a
+  conversation the server counts the reader in, and at them, in ways
+  that rule doesn't know (both people of a pair are in every thread
+  there; any unread item is at them), so an ActivityItemCreated about a
+  reply in one of its threads has the engine ask the server for that
+  line the same way. A read wins
   over a page read on the server before it: the thread is marked again
   whenever its count comes back while on screen, and a read that fails
   is asked for again after a moment. After a reconnect's catch-up the
@@ -1922,9 +1940,14 @@ is a dot: red for an alert on either tab, else the unread dot for a
 thread's new replies (`activity/feed.ts` `activityBadge`; on iOS the
 system's empty red badge, and `bell.badge` for the unread dot, since
 the system's badge can't be drawn small or neutral). The
-Messages tab's badge is the unread messages in the
-conversations, less the muted and closed ones, as web's DM pill counts
-them (`core/dms` `dmUnreadTotal`). A server's total, for the app's
+Messages tab's badge is the conversations' unread counts added up,
+less the muted and closed ones, as web's DM pill counts them (`core/dms`
+`dmUnreadTotal`). A conversation's count is the server's: the reader's
+unread activity items there, its threads' included, so a reply kept in
+one of its threads raises it, opening the conversation lowers it by
+its timeline's items only, opening the thread by the thread's, Mark
+all read on For you leaves the threads' items and on Threads clears
+them. Nothing is added up in the app: every change is a reload. A server's total, for the app's
 icon, is `core/alerts` `alertingTotal`: the spaces' counts plus one
 per conversation with unread messages, so one busy conversation counts
 once there. A store at the root of the app (`src/alerts`) holds the
@@ -1934,7 +1957,8 @@ every saved server, not only the one on screen, one loader per session
 opening, on coming back to the app and on Ready, and again, after a
 moment's quiet, on any event of that server's socket that could change
 a badge
-(`api/alerts` `touchesAlerts`: a message anywhere, a marker moving,
+(`api/alerts` `touchesAlerts`: a message anywhere, an activity item
+written for the reader (ActivityItemCreated), a marker moving,
 Activity read here or elsewhere (ActivityRead), a mute, a deletion, a
 space or a conversation coming or going, a space's settings changing,
 as its voice switch drops or restores its voice rooms' mentions), and when
@@ -2604,7 +2628,9 @@ push (below), in a build with a relay set.
   data each presented notification carries). A channel or a
   conversation on screen clears what landed in it up to what its read
   marks (`Channel/markable.ts`: the newest message drawn, nothing while
-  the view stops short of its newest end), not its threads' replies; a
+  the view stops short of its newest end), not its threads' replies,
+  except a conversation's `dm` item about a reply also sent to it, which
+  is about its timeline (For you, as the server sorts it); a
   thread's screen clears that thread's up to the newest reply it reads;
   each clears more as it reads more, so one opened before its catch-up,
   or by a jump, keeps the notification of what it has not read. When
@@ -2617,15 +2643,23 @@ push (below), in a build with a relay set.
   where the read stopped: items and whole cards by the ids the server
   says it read; Mark all read a tab's notifications, For you's direct
   messages included, or a section's (Direct messages, or Mentions and
-  replies), whose item is no newer than the cutoff it sent; a thread
-  swiped read its notifications up to the reply named; and a
-  conversation swiped read its own up to the message named, its
-  threads' replies too. A session ending (CredentialRevoked,
+  replies), whose item is no newer than the cutoff it sent, matched to a
+  tab as the server sorts items onto cards (a notification about a reply
+  in a thread, a conversation's too, is Threads', except a `dm` item,
+  which is For you's); a thread swiped read its notifications up to the
+  reply named; and a conversation swiped read its own up to the message
+  named, never its threads' replies. A session ending (CredentialRevoked,
   or a request the server refuses), signing in again and forgetting the
   server clear all of that server's. Both systems take a tapped
-  notification out themselves. Not cleared: a thread's reply also sent
-  to the channel, by the channel's read (its data doesn't say it is in
-  the channel; the thread's read clears it); and a notification still
+  notification out themselves. Not cleared by the channel's read: a
+  thread's reply also sent to the channel (its data doesn't say it is in
+  the channel). In a space the thread's read clears it. In a
+  conversation the server reads it as the conversation's marker passes
+  it, and moves the thread's marker across the run of shown replies,
+  publishing ThreadRead, which clears it; past a reply kept in the
+  thread the marker stops, and the thread's notification, its newest
+  reply's, stays for that unread reply until the thread is read. Also
+  not cleared: a notification still
   waiting for its names when the read lands, which then shows. The
   person's own message sent from another device clears what it read:
   the server sends its ChannelRead or ThreadRead too.

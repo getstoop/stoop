@@ -1,3 +1,4 @@
+import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { type KindSwitches, kindAlerts } from "../alertPrefs/prefs";
 import type { FocusedPlace } from "./focus";
 
@@ -28,7 +29,9 @@ export type Arrival = {
 // disturb holds it, its kind's or its server's switch is off, or the
 // person is reading where it landed. A thread's reply is quiet only on
 // that thread's screen, so it still rings while its channel is the
-// screen; anything else is quiet on its channel's.
+// screen; anything else is quiet on its channel's. A `dm` item about a
+// reply is about one also sent to the conversation, so it is quiet on
+// either.
 // What it goes by is the place alone: an arrival there is being read as
 // it lands, whatever the screen had drawn before it.
 export function staysQuiet(
@@ -38,6 +41,7 @@ export function staysQuiet(
   if (arrival.muted || arrival.held || arrival.serverOff) return true;
   if (arrival.alerts && arrival.kind !== undefined && !kindAlerts(arrival.alerts, arrival.kind)) return true;
   if (!focused || focused.serverId !== arrival.serverId) return false;
-  if (arrival.threadRootId) return focused.threadRootId === arrival.threadRootId;
+  if (arrival.threadRootId && focused.threadRootId === arrival.threadRootId) return true;
+  if (arrival.threadRootId && arrival.kind !== ActivityKind.DM) return false;
   return !focused.threadRootId && focused.channelId === arrival.channelId;
 }

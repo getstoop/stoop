@@ -79,14 +79,20 @@ export function onConversationsChanged(listener: ChangeListener): () => void {
 // Whether an event could change what the list shows: a conversation's
 // newest message, its unread count, its mute, a new one, or the people
 // in them (a renamed person, a new avatar). A direct message is a
-// channel with no space. Ready follows a reconnect, when anything may
-// have been missed. A poll's update is a vote, and an event card's an
-// answer, which change none of that.
+// channel with no space. Its unread count is the reader's unread
+// activity items there, its threads' included
+// (docs/architecture/messaging.md → Alert counts), so an item written
+// for them there raises it, and a read of its timeline, of one of its
+// threads, or in Activity (ActivityRead, which names no place) lowers
+// it, as does a thread's mute. Ready follows a reconnect, when anything
+// may have been missed. A poll's update is a vote, and an event card's
+// an answer, which change none of that.
 export function touchesConversations(event: ServerEvent): boolean {
   const payload = event.payload;
   switch (payload.case) {
     case "ready":
     case "memberUpdated":
+    case "activityRead":
       return true;
     case "messageUpdated":
       return payload.value.spaceId === "" && !isPollRow(payload.value) && !isEventCard(payload.value);
@@ -94,8 +100,12 @@ export function touchesConversations(event: ServerEvent): boolean {
     case "channelCreated":
     case "messageDeleted":
     case "channelRead":
+    case "threadRead":
     case "channelMuted":
+    case "threadMuted":
       return payload.value.spaceId === "";
+    case "activityItemCreated":
+      return payload.value.item?.spaceId === "";
     default:
       return false;
   }
