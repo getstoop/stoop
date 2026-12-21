@@ -538,7 +538,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     }
     case "threadRead": {
       const t = payload.value;
-      applyThreadRead(t.channelId, t.rootMessageId);
+      applyThreadRead(t);
       refetchActivityAfterRead(queryClient, t.channelId);
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;

@@ -108,52 +108,102 @@ func (s *Service) MarkThreadRead(ctx context.Context, req *connect.Request[chatv
 		target = *last
 	}
 	userID := authctx.UserID(ctx)
-	var marker string
+	var read threadRead
 	if err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel row first, as MarkChannelRead does and for the same
 		// reason.
 		if _, err := qtx.ShareChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("share channel: %w", err)
 		}
-		marker, err = markThreadRead(ctx, qtx, userID, channel.ID, root.ID, target)
+		read, err = markThreadRead(ctx, qtx, userID, channel.ID, root.ID, target)
 		return err
 	}); err != nil {
 		return nil, err
 	}
-	s.publishThreadRead(userID, channel, root.ID, marker)
-	return connect.NewResponse(&chatv1.MarkThreadReadResponse{LastReadMessageId: marker}), nil
+	s.publishThreadRead(userID, spaceOf(channel), channel.ID, read)
+	return connect.NewResponse(&chatv1.MarkThreadReadResponse{LastReadMessageId: read.marker}), nil
+}
+
+// threadRead is where a read left a person's marker in a thread, and their
+// half of the root's summary just after it, for the ThreadRead event.
+type threadRead struct {
+	rootID      string
+	marker      string
+	unreadCount int32
+	atYou       bool
 }
 
 // markThreadRead is markChannelRead for a thread in channelID, and returns
-// where the marker ends up, or "" for a token, for which nothing moves.
-func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, rootID, replyID string) (string, error) {
+// where the marker ends up, or no marker for a token, for which nothing
+// moves.
+func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, rootID, replyID string) (threadRead, error) {
 	if !fromSession(ctx) {
-		return "", nil
+		return threadRead{}, nil
 	}
 	marker, err := qtx.MarkThreadRead(ctx, dbgen.MarkThreadReadParams{
 		UserID: userID, RootMessageID: rootID, LastReadMessageID: replyID,
 	})
 	if err != nil {
-		return "", fmt.Errorf("mark thread read: %w", err)
+		return threadRead{}, fmt.Errorf("mark thread read: %w", err)
 	}
 	if err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
 		UserID: userID, ChannelID: channelID, RootID: rootID,
 	}); err != nil {
-		return "", fmt.Errorf("mark thread activity read: %w", err)
+		return threadRead{}, fmt.Errorf("mark thread activity read: %w", err)
 	}
-	return marker, nil
+	reads := []threadRead{{rootID: rootID, marker: marker}}
+	if err := threadReadsAfter(ctx, qtx, userID, reads); err != nil {
+		return threadRead{}, err
+	}
+	return reads[0], nil
 }
 
-// publishThreadRead is publishChannelRead for a thread: nothing when
-// marker is "".
-func (s *Service) publishThreadRead(userID string, channel dbgen.Channel, rootID, marker string) {
-	if marker == "" {
+// threadReadsAfter is each moved marker (reads, by root) with the
+// reader's half of its root's summary as it stands in the reading
+// transaction, which holds the channel row against sends: what a page
+// would show them once it commits (addThreadViewerStates). A root no
+// longer there counts nothing.
+func threadReadsAfter(ctx context.Context, qtx *dbgen.Queries, userID string, reads []threadRead) error {
+	rootIDs := make([]string, len(reads))
+	for index, read := range reads {
+		rootIDs[index] = read.rootID
+	}
+	states, err := qtx.ThreadViewerStates(ctx, dbgen.ThreadViewerStatesParams{UserID: userID, RootIds: rootIDs})
+	if err != nil {
+		return fmt.Errorf("thread viewer states: %w", err)
+	}
+	byRoot := make(map[string]dbgen.ThreadViewerStatesRow, len(states))
+	for _, state := range states {
+		byRoot[state.RootID] = state
+	}
+	for index := range reads {
+		if state, ok := byRoot[reads[index].rootID]; ok {
+			reads[index].unreadCount, reads[index].atYou = viewerCount(state)
+		}
+	}
+	return nil
+}
+
+// viewerCount is a root's unread count and at-you for its reader: none
+// for a thread they are not in or have muted.
+func viewerCount(state dbgen.ThreadViewerStatesRow) (int32, bool) {
+	if !state.Participating || state.Muted {
+		return 0, false
+	}
+	return state.UnreadCount, state.UnreadCount > 0 && state.AtYou
+}
+
+// publishThreadRead is publishChannelRead for a thread: nothing for a
+// read that moved no marker.
+func (s *Service) publishThreadRead(userID, spaceID, channelID string, read threadRead) {
+	if read.marker == "" {
 		return
 	}
 	s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
 		Payload: &realtimev1.ServerEvent_ThreadRead{
 			ThreadRead: &realtimev1.ThreadRead{
-				SpaceId: spaceOf(channel), ChannelId: channel.ID, RootMessageId: rootID, LastReadMessageId: marker,
+				SpaceId: spaceID, ChannelId: channelID, RootMessageId: read.rootID,
+				LastReadMessageId: read.marker, UnreadCount: read.unreadCount, AtYou: read.atYou,
 			},
 		},
 	}))
@@ -203,10 +253,7 @@ func (s *Service) addThreadViewerStates(ctx context.Context, messages []*chatv1.
 		summary := byID[state.RootID]
 		summary.Participating = state.Participating
 		summary.Muted = state.Muted
-		if state.Participating && !state.Muted {
-			summary.UnreadCount = state.UnreadCount
-			summary.AtYou = state.UnreadCount > 0 && state.AtYou
-		}
+		summary.UnreadCount, summary.AtYou = viewerCount(state)
 	}
 	return nil
 }

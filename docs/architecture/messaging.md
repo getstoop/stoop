@@ -3465,7 +3465,13 @@ in the root's thread and not in the channel's timeline
   while `unread_count` is 0. Reading the thread reads those items
   (`MarkThreadActivityRead`), and reading the card in Activity clears
   `at_you` but leaves the count. `SetThreadMuted` and `MarkThreadRead` tell the
-  person's other devices with `ThreadMuted` and `ThreadRead`.
+  person's devices with `ThreadMuted` and `ThreadRead`. A read can stop
+  short of the newest reply (`reply_id`), so `ThreadRead` carries the
+  reader's `unread_count` and `at_you` as they stand once the read
+  commits, worked out in its transaction with the query pages use
+  (`threadReadsAfter`); every `ThreadRead` does, the author's own reply's
+  and Mark all read's included. Each device, the reading one too, sets
+  the thread line from it instead of clearing it.
 - **Deleting a reply** tombstones it and recounts its root's summary
   over the live replies, under a lock on the `threads` row so a
   concurrent send's increment and the recount can't miss each other. The

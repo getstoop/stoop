@@ -1,11 +1,12 @@
 import type { Message, ThreadSummary } from "../gen/stoop/chat/v1/message_pb";
+import type { ThreadRead } from "../gen/stoop/realtime/v1/realtime_pb";
 import type { ThreadOverlay } from "./channelLog";
 
 // The reader's own half of a thread summary as replies arrive. The server
 // fills it per request; between requests each client moves it on from the
 // shared half a ThreadChanged carries (docs/architecture/messaging.md →
 // Threads): a reply by someone else adds to the count of a thread the
-// reader is in and hasn't muted, and reading it clears it. atYou is only
+// reader is in and hasn't muted, and a read sets it as the server says. atYou is only
 // ever the server's: here it is kept while the thread counts and cleared
 // by a read or a mute, and the server is asked again when it may have
 // changed (api/threads.ts recheckAtYou).
@@ -73,9 +74,18 @@ export function asksAtYou(
   return half.atYou && next.replyCount < (root.thread?.replyCount ?? 0);
 }
 
-// The reader's half once they read the thread, here or on another
-// device.
-export const readOverlay: ThreadOverlay = { unreadCount: 0, atYou: false };
+// The reader's half after a read of the thread, here or on another
+// device, as its ThreadRead says it: the server works it out as the read
+// commits, since the marker can stop short of the newest reply. A server
+// from before it sent none, which reads as all read.
+export function readOverlay(
+  read: Pick<ThreadRead, "unreadCount" | "atYou">,
+): ThreadOverlay {
+  return {
+    unreadCount: read.unreadCount,
+    atYou: read.unreadCount > 0 && read.atYou,
+  };
+}
 
 // The reader's half once they mute or unmute the thread, here or on
 // another device: a muted thread counts nothing, and unmuting counts

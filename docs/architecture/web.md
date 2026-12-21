@@ -1507,8 +1507,10 @@ since every viewer gets the same event. `api/threads.ts` keeps it through
 `patchThread`: a new summary keeps the held half and adds others'
 replies to the count of a thread the reader is in and hasn't muted, and
 a first reply works that out from the held root. `atYou` is only ever
-the server's: the client keeps it while the thread counts and clears it
-when the reader reads or mutes the thread, and asks the server again
+the server's: the client keeps it while the thread counts, takes it with
+the count from each `ThreadRead` (`readOverlay`, which also sets the
+line on the reading device: the `MarkThreadRead` answer changes nothing),
+clears it when the reader mutes the thread, and asks the server again
 (`ListMessages` around the root) whenever it may have changed. That is:
 an `ActivityItemCreated` of kind mention or reply in a thread (the
 server wrote the reader an item there), a reply gone while the line is
@@ -1523,7 +1525,8 @@ within 250 ms go together, and a thread read or mute while a request is
 out, or the log being forgotten, wins over its answer (`recheckAtYou`,
 `api/threads.ts`). Plain replies cost no request. The line draws the
 kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
-each fetch and clears it on a read or mute, but never asks. `MessageUpdated` and
+each fetch, takes it from each `ThreadRead` and clears it on a mute, but
+never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the

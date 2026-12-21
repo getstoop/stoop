@@ -11,6 +11,7 @@ import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type {
   ServerEvent,
   ThreadChanged,
+  ThreadRead,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useSidePanelStore } from "../stores/sidePanel";
 import { refetchActivity } from "./activity";
@@ -92,9 +93,13 @@ export function applyThreadMuted(
   refetchActivity(queryClient);
 }
 
-export function applyThreadRead(channelId: string, rootId: string) {
-  patchThread(channelId, rootId, readOverlay);
-  noteRead(channelId, rootId);
+// A ThreadRead: the line as the server left it after the read, which can
+// stop short of the newest reply. This device's own read changes the line
+// only through its event, which comes in order with the thread's other
+// events; the MarkThreadRead answer could come after a later reply's.
+export function applyThreadRead(read: ThreadRead) {
+  patchThread(read.channelId, read.rootMessageId, readOverlay(read));
+  noteRead(read.channelId, read.rootMessageId);
 }
 
 // Whether the server says a held root's line is at the reader: an unread
@@ -220,14 +225,10 @@ export async function setThreadMuted(
 }
 
 // Reads a thread up to replyId, the newest reply its panel draws; the
-// server's marker never moves back.
-export async function markThreadRead(
-  channelId: string,
-  rootId: string,
-  replyId: string,
-) {
+// server's marker never moves back. Its ThreadRead sets the line
+// (applyThreadRead).
+export async function markThreadRead(rootId: string, replyId: string) {
   await chatClient.markThreadRead({ messageId: rootId, replyId });
-  applyThreadRead(channelId, rootId);
 }
 
 // The thread the side panel shows, if any.

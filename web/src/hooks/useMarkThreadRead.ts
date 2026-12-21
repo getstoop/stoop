@@ -10,8 +10,9 @@ import { threadReadTarget } from "../core/unreads";
 // draws (core/unreads threadReadTarget), again for each newer one,
 // and muted or not, so unmuting later doesn't bring back replies already
 // seen. Nothing while the panel stops short of the newest reply, or
-// draws none. The ThreadRead that answers is what reads the thread's
-// activity and clears the alerts counted against its marker. `onScreen`
+// draws none. The ThreadRead that follows sets the thread line as the
+// server left it and refetches the activity and alerts the marker read
+// (api/threads.ts applyThreadRead). `onScreen`
 // is false until the panel shows the thread.
 export function useMarkThreadRead(
   spaceId: string,
@@ -34,7 +35,7 @@ export function useMarkThreadRead(
     const run = () => {
       if (done || !hasAttention()) return;
       done = true;
-      markThreadRead(channelId, rootId, replyId).catch(() => {
+      markThreadRead(rootId, replyId).catch(() => {
         done = false;
       });
     };
@@ -45,5 +46,5 @@ export function useMarkThreadRead(
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
     };
-  }, [replyId, channelId, rootId]);
+  }, [replyId, rootId]);
 }

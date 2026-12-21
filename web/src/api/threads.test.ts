@@ -7,7 +7,10 @@ import {
   type ThreadSummary,
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
-import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
+import {
+  ServerEventSchema,
+  ThreadReadSchema,
+} from "../gen/stoop/realtime/v1/realtime_pb";
 import { forget, openChannel } from "./channelLog";
 import {
   CHANNEL,
@@ -21,16 +24,24 @@ import {
   applyThreadMuted,
   applyThreadRead,
   askAtYou,
+  markThreadRead,
   noteMentionInThread,
   recheckAfterChannelRead,
   recheckAtYou,
 } from "./threads";
 
-const { listMessages, listChanges } = vi.hoisted(() => ({
+const { listMessages, listChanges, markThreadReadRpc } = vi.hoisted(() => ({
   listMessages: vi.fn(),
   listChanges: vi.fn(),
+  markThreadReadRpc: vi.fn(),
 }));
-vi.mock("./clients", () => ({ chatClient: { listMessages, listChanges } }));
+vi.mock("./clients", () => ({
+  chatClient: {
+    listMessages,
+    listChanges,
+    markThreadRead: markThreadReadRpc,
+  },
+}));
 vi.mock("./origin", () => ({ serverOrigin: () => "http://test" }));
 
 const ME = "me";
@@ -93,6 +104,15 @@ async function setup(over: Partial<Message> = {}) {
 }
 
 const me = create(MessageAuthorSchema, { id: ME });
+
+// ROOT's ThreadRead, with the reader's half after the read.
+const threadRead = (unreadCount = 0, atYou = false) =>
+  create(ThreadReadSchema, {
+    channelId: CHANNEL,
+    rootMessageId: ROOT,
+    unreadCount,
+    atYou,
+  });
 
 describe("applyThreadChanged", () => {
   it("counts a first reply on my own message", async () => {
@@ -186,14 +206,34 @@ describe("applyThreadChanged", () => {
 });
 
 describe("mute and read", () => {
-  it("a mute clears the count, a read clears it too", async () => {
+  it("a mute clears the count, a read sets it as the server says", async () => {
     const { queryClient, read } = await setup({
       thread: summary({ participating: true, unreadCount: 2 }),
     });
-    applyThreadRead(CHANNEL, ROOT);
-    expect(read()?.unreadCount).toBe(0);
+    // Read short of a newer reply that names the reader.
+    applyThreadRead(threadRead(1, true));
+    expect(read()).toMatchObject({ unreadCount: 1, atYou: true });
+    applyThreadRead(threadRead());
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
     applyThreadMuted(queryClient, CHANNEL, ROOT, true);
     expect(read()?.muted).toBe(true);
+  });
+
+  // The answer could land after a later reply's ThreadChanged and lose
+  // it; the event comes in order with the thread's others.
+  it("leaves the line to the read's event, not its answer", async () => {
+    const { read } = await setup({
+      thread: summary({ participating: true, unreadCount: 2 }),
+    });
+    markThreadReadRpc.mockResolvedValue({ lastReadMessageId: "r1" });
+    await markThreadRead(ROOT, "r1");
+    expect(markThreadReadRpc).toHaveBeenCalledWith({
+      messageId: ROOT,
+      replyId: "r1",
+    });
+    expect(read()?.unreadCount).toBe(2);
+    applyThreadRead(threadRead(1));
+    expect(read()?.unreadCount).toBe(1);
   });
 });
 
@@ -315,7 +355,7 @@ describe("at you, from the server", () => {
     server.holding = true;
     askAtYou(CHANNEL, ROOT);
     await settle();
-    applyThreadRead(CHANNEL, ROOT);
+    applyThreadRead(threadRead());
     await release();
     expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
   });

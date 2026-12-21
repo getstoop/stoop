@@ -171,7 +171,8 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	var linksToFetch []string
 	var thread dbgen.Thread
 	var rootSeq int64 // the root's position once its summary changed
-	var threadMarker, channelMarker string
+	var channelMarker string
+	var threadMarker threadRead
 	var threadRootID *string
 	var items []dbgen.ActivityItem
 	if threadRoot != nil {
@@ -292,7 +293,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	// lands and show it read.
 	s.publishChannelRead(userID, channel, channelMarker)
 	if threadRoot != nil {
-		s.publishThreadRead(userID, channel, threadRoot.ID, threadMarker)
+		s.publishThreadRead(userID, spaceOf(channel), channel.ID, threadMarker)
 	}
 	// Everyone who can see the channel receives the event; clients filter
 	// by channel_id. The sender's own client receives it too — one code path.

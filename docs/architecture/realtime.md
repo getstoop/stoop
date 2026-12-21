@@ -256,6 +256,7 @@ the server side.
 | 31 | `space_muted` | user | Same, for a whole space's mute. |
 | 33 | `do_not_disturb_changed` | user | Do not disturb set on any device, so every other device holds alerts alike. Also how the gateway learns of it. |
 | 20 | `channel_read` | user | Same, for the read marker, moved by a read or by the person's own post from the app. A post's comes before its `message_created`, so a device holds the marker when the post lands and shows it read by the marker. Only a session moves a marker ([messaging.md](messaging.md#reads-and-unreads)). |
+| 36 | `thread_read` | user | Same, for a thread's read marker, by a read, Mark all read in a conversation, or the person's own reply from the app. It also carries their `unread_count` and `at_you` for the root after the read, worked out in the read's transaction as a page would show them, because a read can stop short of the newest reply. Every device sets the thread line from it, the reading one included: that one changes nothing on the `MarkThreadRead` answer, which could land after a later reply's `thread_changed`. 0 and false for a thread the person is not in or has muted, or whose root is gone; a server from before these fields sends neither, which reads as all read. |
 | 13 | `space_joined` | user | Also the gateway's cue to subscribe. |
 | 16 | `space_updated` | space | |
 | 17 | `space_deleted` | space | |

@@ -218,8 +218,6 @@ export type ScreenAction =
     }
   // The thread screen has gone: the view goes with the rows only it kept.
   | { type: "threadClosed"; rootId: string }
-  // The reader's own MarkThreadRead, answered: nothing in it is new.
-  | { type: "threadRead"; rootId: string }
   // The reader's own SetThreadMuted, answered (the ThreadMuted event
   // that follows says the same).
   | { type: "threadMuted"; rootId: string; muted: boolean };
@@ -338,13 +336,14 @@ export function screenReducer(
       if (loses(state, action.event)) return { ...state, outcome: "gone" };
       const { header } = state;
       const payload = action.event.payload;
-      // Read on another device, or by this one's MarkThreadRead.
+      // Read on another device, or by this one's MarkThreadRead: the line
+      // as the server left it, in order with the thread's other events.
       if (payload.case === "threadRead") {
         if (payload.value.channelId !== state.log.channelId) return state;
         const log = withThreadOverlay(
           state.log,
           payload.value.rootMessageId,
-          readOverlay,
+          readOverlay(payload.value),
         );
         return log === state.log ? state : { ...state, log };
       }
@@ -501,10 +500,6 @@ export function screenReducer(
         log: closedThread(state.log, action.rootId),
         threads,
       };
-    }
-    case "threadRead": {
-      const log = withThreadOverlay(state.log, action.rootId, readOverlay);
-      return log === state.log ? state : { ...state, log };
     }
     case "threadMuted":
       return withMuted(state, action.rootId, action.muted);

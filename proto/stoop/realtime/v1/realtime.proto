@@ -334,12 +334,22 @@ message ActivityRead {
 }
 
 // ThreadRead is delivered on the reader's personal topic when their read
-// marker in a thread moves, so their other devices clear its count too.
+// marker in a thread moves, so every device of theirs, this one included,
+// sets the thread line as it now stands. A marker can stop short of the
+// thread's newest reply, so the event carries the reader's half after the
+// read rather than leaving each client to work it out.
 message ThreadRead {
   string space_id = 1;
   string channel_id = 2;
   string root_message_id = 3;
   string last_read_message_id = 4;
+  // The reader's ThreadSummary.unread_count after the read, worked out in
+  // the read's transaction as a page would show it: 0 for a thread they
+  // are not in or have muted.
+  int32 unread_count = 5;
+  // The reader's ThreadSummary.at_you after the read: false unless
+  // unread_count is set.
+  bool at_you = 6;
 }
 
 // ActivityItemCreated is delivered on the recipient's personal topic.
