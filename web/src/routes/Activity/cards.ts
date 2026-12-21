@@ -70,8 +70,11 @@ export const stacks = (card: ActivityCard) => card.items.length > 1;
 
 // A card's chip: "N new" on a new conversation or thread (with an @ on a
 // thread that names you), else a stack's count of items. `alert` draws it
-// in the badges' red: a new conversation, a thread that names you, a new
-// stack of mentions.
+// in the badges' red: a new conversation, a thread at you, a new stack of
+// mentions. A thread in a conversation is at you for any unread item,
+// because it is a conversation, so it is red with no "@", which means a
+// reply names or answers you and only a space can tell (as the thread's
+// line, routes/Channel/threadLine.ts).
 export interface Chip {
   label: string;
   at: boolean;
@@ -84,7 +87,11 @@ export function chipOf(card: ActivityCard): Chip | null {
     return { label: `${card.newCount} new`, at: false, alert: true };
   }
   if (counted && card.kind === ActivityCardKind.THREAD) {
-    return { label: `${card.newCount} new`, at: card.atYou, alert: card.atYou };
+    return {
+      label: `${card.newCount} new`,
+      at: card.atYou && card.spaceId !== "",
+      alert: card.atYou,
+    };
   }
   if (!stacks(card)) return null;
   return {

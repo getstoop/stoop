@@ -111,6 +111,17 @@ describe("chipOf", () => {
     });
   });
 
+  // A conversation's thread is at you for any unread item: red, and no
+  // "@", which only a space can tell.
+  it("draws a conversation's thread at you red without the @", () => {
+    const thread = card("t", ActivityCardKind.THREAD, {
+      spaceId: "",
+      newCount: 2,
+      atYou: true,
+    });
+    expect(chipOf(thread)).toEqual({ label: "2 new", at: false, alert: true });
+  });
+
   it("counts a stack's items, red while its mentions are new", () => {
     const stack = card("m", ActivityCardKind.MENTIONS, {
       items: [item("2"), item("1")],

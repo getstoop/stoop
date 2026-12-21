@@ -1551,7 +1551,10 @@ within 250 ms go together, and a thread read or mute while a request is
 out, or the log being forgotten, wins over its answer (`recheckAtYou`,
 `api/threads.ts`). The answer takes the count and the rest of the half
 only when it counts the replies the held root does (`settleAnswer`). In a space plain replies cost no request; in a conversation each reply that writes the reader an item costs one lookup while its conversation is held. The line draws the
-kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
+kit's `.new-chip`, as Activity's cards do. Red with an "@" says a reply names or
+answers the reader, which only a space can tell; in a conversation a
+line or card at the reader is red with no "@", and its label does not
+say it mentions them (`threadLine`, `chipOf`). Mobile carries `atYou` from
 each fetch, takes it from each `ThreadRead` and clears it on a mute, but
 never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
