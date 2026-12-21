@@ -6,6 +6,7 @@ import {
 } from "@bufbuild/protobuf";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { emptyLog } from "../core/channelLog";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import { SpaceRole } from "../gen/stoop/chat/v1/space_pb";
 import {
@@ -14,7 +15,12 @@ import {
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
-import { openChannel } from "./channelLog";
+import {
+  forget,
+  openChannel,
+  setAtBottom,
+  useChannelLogStore,
+} from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
 import {
   CHANNEL,
@@ -205,7 +211,30 @@ describe("a message in a conversation", () => {
   const asked = (queryClient: QueryClient) =>
     queryClient.getQueryState(["dms"])?.isInvalidated;
 
-  afterEach(() => useConnectionStore.setState({ activeChannelId: null }));
+  afterEach(() => {
+    useConnectionStore.setState({ activeChannelId: null });
+    forget("d1");
+  });
+  // The conversation open with its list landed: at its bottom or not.
+  const shown = (atBottom: boolean) => {
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      hasFocus: () => true,
+    });
+    useConnectionStore.setState({ activeChannelId: "d1" });
+    useChannelLogStore.setState((state) => ({
+      logs: {
+        ...state.logs,
+        d1: {
+          ...emptyLog("d1"),
+          channel: { ...emptyLog("d1").channel, hasNewer: false },
+        },
+      },
+    }));
+    setAtBottom({ channelId: "d1" }, atBottom);
+  };
+  const dm = (queryClient: QueryClient) =>
+    queryClient.getQueryData<DirectMessage[]>(["dms"])?.[0]?.channel;
 
   it("refetches the DM list for the row's preview", () => {
     const queryClient = loaded();
@@ -214,19 +243,26 @@ describe("a message in a conversation", () => {
   });
 
   it("waits for the read when it is read as it lands", () => {
-    vi.stubGlobal("document", {
-      visibilityState: "visible",
-      hasFocus: () => true,
-    });
-    useConnectionStore.setState({ activeChannelId: "d1" });
+    shown(true);
     const queryClient = loaded();
     arrives(queryClient);
+    expect(dm(queryClient)?.unreadCount).toBe(0);
     // The list could answer from before the read.
     expect(asked(queryClient)).toBe(false);
     receive(queryClient, {
       case: "channelRead",
       value: { spaceId: "", channelId: "d1", lastReadMessageId: "05" },
     });
+    expect(asked(queryClient)).toBe(true);
+  });
+
+  // Scrolled up: the message is counted on the pill, not brought into
+  // view, so it is not read as it lands.
+  it("counts it unread while the open conversation is scrolled up", () => {
+    shown(false);
+    const queryClient = loaded();
+    arrives(queryClient);
+    expect(dm(queryClient)?.unreadCount).toBe(1);
     expect(asked(queryClient)).toBe(true);
   });
 

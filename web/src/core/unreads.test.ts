@@ -11,6 +11,7 @@ import {
   badgeCount,
   channelReadPatch,
   channelReadTarget,
+  isFollowing,
   isOwnSend,
   isPostedForAuthor,
   isUnread,
@@ -262,22 +263,38 @@ describe("viewReadTarget", () => {
   const live = { newestId: "6", hasNewer: false };
 
   it("names the newest row the view draws", () => {
-    expect(viewReadTarget([message("4"), message("6")], live)).toBe("6");
+    expect(viewReadTarget([message("4"), message("6")], live, true)).toBe("6");
   });
 
   // A thread opened around an older reply, or a timeline scrolled back
   // past its pruned newest end: what is beyond is not on screen.
   it("names nothing while the view stops short of the newest row", () => {
     expect(
-      viewReadTarget([message("4"), message("6")], {
-        newestId: "6",
-        hasNewer: true,
-      }),
+      viewReadTarget(
+        [message("4"), message("6")],
+        { newestId: "6", hasNewer: true },
+        true,
+      ),
     ).toBe("");
   });
 
   it("names nothing before the view is open", () => {
-    expect(viewReadTarget([message("4")], undefined)).toBe("");
+    expect(viewReadTarget([message("4")], undefined, true)).toBe("");
+  });
+
+  // Scrolled up with every row loaded, or not landed yet: a message that
+  // arrives is counted on the pill, not brought into view, so not read.
+  it("names nothing while the list is away from its bottom", () => {
+    expect(viewReadTarget([message("4"), message("6")], live, false)).toBe("");
+  });
+});
+
+describe("isFollowing", () => {
+  it("follows only at the bottom of a view that reaches its newest row", () => {
+    expect(isFollowing({ hasNewer: false }, true)).toBe(true);
+    expect(isFollowing({ hasNewer: false }, false)).toBe(false);
+    expect(isFollowing({ hasNewer: true }, true)).toBe(false);
+    expect(isFollowing(undefined, true)).toBe(false);
   });
 });
 
@@ -294,6 +311,7 @@ describe("channelReadTarget", () => {
         channel("6", "4"),
         [message("4"), message("6")],
         view,
+        true,
         false,
       ),
     ).toBe("6");
@@ -307,6 +325,7 @@ describe("channelReadTarget", () => {
         channel("9", "4"),
         [message("4"), message("6")],
         view,
+        true,
         false,
       ),
     ).toBe("6");
@@ -315,6 +334,7 @@ describe("channelReadTarget", () => {
         channel("9", "6"),
         [message("4"), message("6")],
         view,
+        true,
         false,
       ),
     ).toBe("");
@@ -326,6 +346,7 @@ describe("channelReadTarget", () => {
         channel("9", "4"),
         [message("4"), message("6")],
         { newestId: "6", hasNewer: true },
+        true,
         false,
       ),
     ).toBe("");
@@ -337,6 +358,7 @@ describe("channelReadTarget", () => {
         channel("4", "3"),
         [systemRow("5"), systemRow("6")],
         view,
+        true,
         false,
       ),
     ).toBe("4");
@@ -345,6 +367,7 @@ describe("channelReadTarget", () => {
         channel("4", "4"),
         [systemRow("5"), systemRow("6")],
         view,
+        true,
         false,
       ),
     ).toBe("");
@@ -358,8 +381,32 @@ describe("channelReadTarget", () => {
         [message("4"), message("6")],
         view,
         true,
+        true,
       ),
     ).toBe("6");
+  });
+
+  // A mention arriving while the reader is scrolled up stays unread
+  // until they are back at the bottom, whatever the rows hold.
+  it("sends nothing while the timeline is away from its bottom", () => {
+    expect(
+      channelReadTarget(
+        channel("6", "4"),
+        [message("4"), message("6")],
+        view,
+        false,
+        false,
+      ),
+    ).toBe("");
+    expect(
+      channelReadTarget(
+        channel("6", "6"),
+        [message("4"), message("6")],
+        view,
+        false,
+        true,
+      ),
+    ).toBe("");
   });
 
   it("sends nothing for a channel already read", () => {
@@ -368,6 +415,7 @@ describe("channelReadTarget", () => {
         channel("6", "6"),
         [message("4"), message("6")],
         view,
+        true,
         false,
       ),
     ).toBe("");
@@ -381,13 +429,18 @@ describe("threadReadTarget", () => {
 
   it("names the newest reply the panel draws, never the root", () => {
     expect(
-      threadReadTarget([root, reply("2"), reply("3")], "1", {
-        newestId: "3",
-        hasNewer: false,
-      }),
+      threadReadTarget(
+        [root, reply("2"), reply("3")],
+        "1",
+        {
+          newestId: "3",
+          hasNewer: false,
+        },
+        true,
+      ),
     ).toBe("3");
     expect(
-      threadReadTarget([root], "1", { newestId: null, hasNewer: false }),
+      threadReadTarget([root], "1", { newestId: null, hasNewer: false }, true),
     ).toBe("");
   });
 
@@ -401,29 +454,55 @@ describe("threadReadTarget", () => {
       thread: { replyCount: 3, unreadCount: 1 },
     });
     expect(
-      threadReadTarget([resumed, reply("2"), reply("3")], "1", {
-        newestId: "3",
-        hasNewer: false,
-      }),
+      threadReadTarget(
+        [resumed, reply("2"), reply("3")],
+        "1",
+        {
+          newestId: "3",
+          hasNewer: false,
+        },
+        true,
+      ),
     ).toBe("3");
   });
 
   it("names nothing for a thread opened around an older reply", () => {
     expect(
-      threadReadTarget([root, reply("2"), reply("3")], "1", {
-        newestId: "3",
-        hasNewer: true,
-      }),
+      threadReadTarget(
+        [root, reply("2"), reply("3")],
+        "1",
+        {
+          newestId: "3",
+          hasNewer: true,
+        },
+        true,
+      ),
+    ).toBe("");
+  });
+
+  it("names nothing while the panel is scrolled up from its newest reply", () => {
+    expect(
+      threadReadTarget(
+        [root, reply("2"), reply("3")],
+        "1",
+        { newestId: "3", hasNewer: false },
+        false,
+      ),
     ).toBe("");
   });
 
   it("names nothing before the replies' first page", () => {
     expect(
-      threadReadTarget([root], "1", {
-        newestId: null,
-        hasNewer: true,
-      }),
+      threadReadTarget(
+        [root],
+        "1",
+        {
+          newestId: null,
+          hasNewer: true,
+        },
+        true,
+      ),
     ).toBe("");
-    expect(threadReadTarget([root], "1", undefined)).toBe("");
+    expect(threadReadTarget([root], "1", undefined, true)).toBe("");
   });
 });

@@ -8,12 +8,14 @@ import {
   applyEvent,
   catchUp,
   closeThread,
+  followsNewest,
   forget,
   HISTORY_PAGE,
   holdRow,
   isLive,
   jumpTo,
   jumpToLatest,
+  landed,
   loadNewer,
   loadOlder,
   openChannel,
@@ -21,6 +23,7 @@ import {
   patchRow,
   patchThread,
   reconnected,
+  setAtBottom,
   useChannelLogStore,
 } from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
@@ -594,6 +597,48 @@ describe("isLive", () => {
     expect(isLive(VIEW)).toBe(false);
     await jumpToLatest(VIEW);
     expect(isLive(VIEW)).toBe(true);
+  });
+});
+
+describe("followsNewest", () => {
+  it("is so only once the list has landed at the bottom of a live view", async () => {
+    expect(followsNewest(VIEW)).toBe(false);
+    await openChannel(CHANNEL);
+    // Opened, but the list has not landed: it renders at its top first.
+    expect(followsNewest(VIEW)).toBe(false);
+    setAtBottom(VIEW, true);
+    expect(followsNewest(VIEW)).toBe(true);
+    // Scrolled up, every row loaded: an arrival is not brought into view.
+    setAtBottom(VIEW, false);
+    expect(followsNewest(VIEW)).toBe(false);
+    setAtBottom(VIEW, true);
+    // A list that leaves takes its reading with it.
+    setAtBottom(VIEW, undefined);
+    expect(followsNewest(VIEW)).toBe(false);
+  });
+
+  it("is not while a jump has yet to land, nor short of the newest row", async () => {
+    await openChannel(CHANNEL);
+    setAtBottom(VIEW, true);
+    // A row the range holds: the view moves before the list reads again.
+    await jumpTo(VIEW, id(TOTAL - 10));
+    expect(followsNewest(VIEW)).toBe(false);
+    landed(VIEW);
+    expect(followsNewest(VIEW)).toBe(true);
+    // A page around an older message: newer rows are not loaded.
+    await jumpTo(VIEW, id(100));
+    landed(VIEW);
+    expect(followsNewest(VIEW)).toBe(false);
+    await jumpToLatest(VIEW);
+    landed(VIEW);
+    expect(followsNewest(VIEW)).toBe(true);
+  });
+
+  it("is a thread's own, apart from its channel's", async () => {
+    await openChannel(CHANNEL);
+    setAtBottom(VIEW, true);
+    const thread = { channelId: CHANNEL, rootId: id(TOTAL - 1) };
+    expect(followsNewest(thread)).toBe(false);
   });
 });
 

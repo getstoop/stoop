@@ -1458,39 +1458,64 @@ feed itself. Clients learn of it from the `ChannelRead` or `ThreadRead`
 event, and refetch the feed when it holds an unread item there or the
 server counts unread items past the cached page.
 
-**A read names what the screen drew.** The web app never leaves the
-server to fill in "the newest that exists": each read names the newest
-thing its screen drew, and the marker goes no further. The channel's
-timeline sends `MarkChannelRead` with the newest row its view draws that
-is not quiet, or the channel's last message when every row after it is
-quiet and the log holds them; the open thread sends `MarkThreadRead`
-with `reply_id`, the newest reply its panel draws; Activity sends
-`up_to_item_id`, the newest item of the cards being read as they are
-drawn. Nothing is sent while a view stops short of its newest row
-(opened around an older message, or newer rows not loaded) or draws
-nothing to read. A channel record or a root's summary that answered
-before the rows (a wake from sleep, a reconnect) never decides it, so a
-mention that landed meanwhile stays unread, and badged, until its row is
-drawn. A row by someone the reader blocked counts as drawn: its
-placeholder holds its place. A deleted reply is not drawn, and is not
-counted either.
+**A channel or thread is read only while its list is at the bottom,
+following new messages.** The apps use the one signal the list already
+uses to bring a new message into view, so the two cannot disagree: a
+message the app did not bring into view is not marked read. At the
+bottom, an arrival scrolls into view and is read. Scrolled up, with
+every row loaded, it arrives off screen and stays unread (the channel
+bold, a mention badged, its Activity item unread) until the reader is
+back at the bottom, by scrolling, the jump to the latest or their own
+send; reaching the bottom reads everything up to the newest message,
+with no tracking of which messages passed through the view. While newer
+rows are not loaded (a view opened around an older message, or pruned
+at its newest end) nothing is read. So a channel that opens at its New
+messages line with a long run of unread below stays unread until the
+reader reaches the bottom.
 
-**The phone keeps the same rule.** Its channel screen marks the newest
-row `newestToRead` (`web/src/core/unreads.ts`) names, while its range
-reaches the channel's newest (`mobile/src/screens/Channel/readPass.ts`).
-Its thread screen sends `MarkThreadRead` with `reply_id`, the newest
-reply it draws, again for each newer one drawn, while it is on screen
-with the app open, and again, naming the same reply, when the root's
-unread count is above nothing once more (a page read on the server
-before the read landed after it); the count after a read comes with the
-`ThreadRead` that follows (`mobile/src/screens/Thread/threadReadDue.ts`).
-Both take the id from `mobile/src/screens/Channel/markable.ts`, which is
-also how far a place on screen clears its notifications, so nothing is
-marked or cleared while a view stops short of its newest row. So coming
-back to the app on a thread whose socket closed meanwhile, or a read
-retried after a failure before the catch-up lands, reads only what was
-on screen, and a mention among the replies still to come stays unread.
-Its Activity screen sends `up_to_item_id` ([Activity](#activity)).
+Each read names the newest thing its list draws, never "the newest that
+exists", and the marker goes no further: the channel's timeline sends
+`MarkChannelRead` with the newest row it draws that is not quiet, or
+the channel's last message when every row after it is quiet and the
+log holds them; an open thread sends `MarkThreadRead` with `reply_id`,
+the newest reply it draws; Activity sends `up_to_item_id`, the newest
+item of the cards being read as they are drawn. A channel record or a
+root's summary that answered before the rows (a wake from sleep, a
+reconnect) never decides it, so a mention that landed meanwhile stays
+unread, and badged, until its row is drawn. A row by someone the reader
+blocked counts as drawn: its placeholder holds its place. A deleted
+reply is not drawn, and is not counted either.
+
+On web the list's reading of its bottom (within 120px, held on the
+view's status once the list has landed) is what decides whether an
+arrival follows, whether the "Jump to latest" pill shows and counts it,
+whether the realtime client shows it read as it lands, and whether
+`useMarkChannelRead` and `useMarkThreadRead` send (`isFollowing`,
+`web/src/core/unreads.ts`; [web.md](web.md#the-message-list)).
+
+The mobile app keeps the same rule. Its lists are drawn upside down, so
+the bottom is a scroll offset within 80 points of the newest edge, the
+distance from which the list follows a new row and past which the jump
+back shows (`AT_LATEST`, `mobile/src/screens/Channel/markable.ts`).
+Its channel screen marks the newest row `newestToRead`
+(`web/src/core/unreads.ts`) names while the list follows: at that edge,
+no landing owed, and its range reaching the channel's newest
+(`mobile/src/screens/Channel/readPass.ts`). Its thread screen sends
+`MarkThreadRead` with `reply_id`, the newest reply it draws, again for
+each newer one drawn, while it is on screen with the app open and its
+list follows (from once its opening has landed,
+`mobile/src/screens/Thread/atNewest.ts`), and again, naming the same
+reply, when the root's unread count is above nothing once more (a page
+read on the server before the read landed after it); the count after a
+read comes with the `ThreadRead` that follows
+(`mobile/src/screens/Thread/threadReadDue.ts`). Both take the id from
+`mobile/src/screens/Channel/markable.ts`, which is also how far a place
+on screen clears its notifications, so nothing is marked or cleared
+while the list is not following. So coming back to the app on a thread
+whose socket closed meanwhile, or a read retried after a failure before
+the catch-up lands, reads only what was on screen, and a mention among
+the replies still to come stays unread. Its Activity screen sends
+`up_to_item_id` ([Activity](#activity)).
 
 ### Alert counts
 

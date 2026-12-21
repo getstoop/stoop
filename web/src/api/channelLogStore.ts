@@ -7,6 +7,7 @@ import {
   type View,
   viewOf,
 } from "../core/channelLog";
+import { isFollowing } from "../core/unreads";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 
 // The channel logs web holds (core/channelLog), one per channel on screen,
@@ -22,6 +23,11 @@ export type ViewStatus = {
   // After a jump replaced the range: where the list lands once it has
   // rendered, cleared by the list through landed().
   landOn: { id: string } | "bottom" | null;
+  // Where the list showing the view is (MessageList's NEAR_BOTTOM): at
+  // its bottom or scrolled away from it, once it has landed; undefined
+  // before that and once it has gone. What following, the pill and the
+  // reads all go by (followsNewest).
+  atBottom?: boolean;
 };
 
 type LogsState = {
@@ -154,6 +160,11 @@ export const setLanding = (view: ViewRef, landOn: ViewStatus["landOn"]) =>
 // The list scrolled to where the jump asked.
 export const landed = (view: ViewRef) => setStatus(view, { landOn: null });
 
+// The list told where it is: at its bottom or away from it, or (undefined)
+// not landed or gone.
+export const setAtBottom = (view: ViewRef, atBottom: boolean | undefined) =>
+  setStatus(view, { atBottom });
+
 // A view's status lives only while its channel's log does.
 function setStatus(view: ViewRef, change: Partial<ViewStatus>) {
   useChannelLogStore.setState((state) => {
@@ -161,7 +172,11 @@ function setStatus(view: ViewRef, change: Partial<ViewStatus>) {
     const key = viewKey(view);
     const current = state.status[key] ?? { loading: false, landOn: null };
     const next = { ...current, ...change };
-    if (next.loading === current.loading && next.landOn === current.landOn)
+    if (
+      next.loading === current.loading &&
+      next.landOn === current.landOn &&
+      next.atBottom === current.atBottom
+    )
       return state;
     return { status: { ...state.status, [key]: next } };
   });
@@ -172,6 +187,27 @@ const IDLE: ViewStatus = { loading: false, landOn: null };
 
 export const readStatus = (view: ViewRef): ViewStatus =>
   useChannelLogStore.getState().status[viewKey(view)] ?? IDLE;
+
+// At its bottom as its list last said, and not about to land elsewhere: a
+// jump's landing moves the view before the list reads where it is again.
+const settledAtBottom = (status: ViewStatus | undefined): boolean =>
+  status?.atBottom === true && !status.landOn;
+
+// Whether the view's list follows its newest row now (core/unreads
+// isFollowing), outside React: a message arriving is brought into view,
+// and read, only then.
+export function followsNewest(view: ViewRef): boolean {
+  const state = useChannelLogStore.getState();
+  return isFollowing(
+    readView(view),
+    settledAtBottom(state.status[viewKey(view)]),
+  );
+}
+
+// The list's bottom as the reads take it (settledAtBottom), for
+// core/unreads' read targets, which check the view's edge themselves.
+export const useAtBottom = (view: ViewRef): boolean =>
+  useChannelLogStore((state) => settledAtBottom(state.status[viewKey(view)]));
 
 // One held row by id, shown or not; undefined when the channel, or the
 // row, isn't held.

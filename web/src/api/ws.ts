@@ -33,8 +33,8 @@ import {
 } from "./alerts";
 import {
   applyEvent as applyToLog,
+  followsNewest,
   forget,
-  isLive,
   readRow,
   reconnected,
 } from "./channelLog";
@@ -359,11 +359,12 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // open and being looked at. Our own reply from the app moved that
       // marker, and its ThreadRead came first.
       if (m.threadRootId && !m.inChannel) {
-        // Drawn only while the thread's view reaches its newest reply.
+        // Read only while the panel follows its newest reply: scrolled
+        // up, or short of the newest, the reply is not brought into view.
         const readingThread =
           m.threadRootId === openThreadRootId() &&
           hasAttention() &&
-          isLive({ channelId: m.channelId, rootId: m.threadRootId });
+          followsNewest({ channelId: m.channelId, rootId: m.threadRootId });
         if (
           addressesMe(m, userId) &&
           !readingThread &&
@@ -373,12 +374,13 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         }
         break;
       }
-      // Drawn only while the timeline reaches its newest row: past a range
-      // that stops short, the row waits on "Jump to latest" unshown.
+      // Read only while the timeline follows its newest row: scrolled up,
+      // or short of the newest, the row is counted on the pill, not
+      // brought into view.
       const reading =
         m.channelId === activeChannelId &&
         hasAttention() &&
-        isLive({ channelId: m.channelId });
+        followsNewest({ channelId: m.channelId });
       // The channel's newest message moved. Read already when our marker
       // is at it: the server moved it for our own post from the app, and
       // its ChannelRead came first and did the rest. Else read if we're

@@ -1,20 +1,22 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useBlockedLoaded } from "../api/blocks";
-import { useChannelItems, useView } from "../api/channelLog";
+import { useAtBottom, useChannelItems, useView } from "../api/channelLog";
 import { useChannelRecord } from "../api/dms";
 import { hasAttention } from "../api/notifications";
 import { markChannelRead, readOnArrivalTarget } from "../api/unreads";
 import { channelReadTarget } from "../core/unreads";
 import { useConnectionStore } from "../stores/connection";
 
-// While a channel's timeline is on screen and the window has attention,
-// keep the server-side read marker at the newest message the timeline
-// draws (core/unreads channelReadTarget): from the channel's log, never
-// the channels query, which can answer before the log has caught up, and
-// nothing while the timeline stops short of the newest row. Runs when the
-// channel changes, when a new row is drawn, when the timeline comes back
-// on screen, and when focus returns. A message that lands while the
+// While a channel's timeline is on screen, following its newest row,
+// and the window has attention, keep the server-side read marker at the
+// newest message the timeline draws (core/unreads channelReadTarget):
+// from the channel's log, never the channels query, which can answer
+// before the log has caught up. Nothing while the timeline is not at its
+// bottom (not landed yet, or scrolled up: an arrival there is counted on
+// the pill, not brought into view) or stops short of the newest row.
+// Runs when the channel changes, when a new row is drawn, when the
+// timeline comes back to its bottom or on screen, and when focus returns. A message that lands while the
 // channel has attention is shown read as it arrives (api/ws.ts), and the
 // server hears of it from here, the one place that speaks for the
 // channel on screen. `onScreen` is false while the page shows the
@@ -29,6 +31,7 @@ export function useMarkChannelRead(
   const { channel } = useChannelRecord(spaceId, channelId);
   const rows = useChannelItems(channelId);
   const view = useView(channelId);
+  const atBottom = useAtBottom({ channelId });
   // A space's timeline draws no message before the block list has
   // answered (MessageList useBlockedRows); a conversation hides nobody.
   const blocksLoaded = useBlockedLoaded() || spaceId === "";
@@ -38,6 +41,7 @@ export function useMarkChannelRead(
           channel,
           rows,
           view,
+          atBottom,
           readOnArrivalTarget(channel) !== "",
         )
       : "";

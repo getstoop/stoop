@@ -106,16 +106,31 @@ export function newestToRead(
 
 type ViewEdge = Pick<View, "newestId" | "hasNewer">;
 
+// Whether a list follows its newest row as new ones arrive: its view
+// reaches the newest row (no newer rows unloaded) and the list is at its
+// bottom (`atBottom`, the list's own reading: landed there, or scrolled
+// back). The one answer to whether an arrival is brought into view and
+// whether anything is read, so a message the list did not bring into
+// view is never marked read (docs/architecture/messaging.md → Reads and
+// unreads).
+export function isFollowing(
+  view: Pick<View, "hasNewer"> | undefined,
+  atBottom: boolean,
+): boolean {
+  return !!view && !view.hasNewer && atBottom;
+}
+
 // What a view's read names: newestToRead over the rows it draws (its
-// items less the hidden system rows), and nothing while the view stops
-// short of the newest row (hasNewer, as before its first page), whose
-// newest row is not the channel's or the thread's.
+// items less the hidden system rows), and nothing while its list is not
+// following the newest row (isFollowing): scrolled up, not landed yet,
+// or stopping short of the newest row.
 export function viewReadTarget(
   items: Message[],
   view: ViewEdge | undefined,
+  atBottom: boolean,
   lastMessageId = "",
 ): string {
-  if (!view || view.hasNewer) return "";
+  if (!view || !isFollowing(view, atBottom)) return "";
   return newestToRead(
     withoutHiddenSystemRows(items),
     lastMessageId,
@@ -125,15 +140,17 @@ export function viewReadTarget(
 
 // The reply an open thread reads up to: the newest its panel draws, the
 // root (first in its items, core/channelLog threadItems) aside. "" when
-// it draws none.
+// it draws none or the panel is not following its newest reply.
 export function threadReadTarget(
   items: Message[],
   rootId: string,
   view: ViewEdge | undefined,
+  atBottom: boolean,
 ): string {
   return viewReadTarget(
     items.filter((row) => row.id !== rootId),
     view,
+    atBottom,
   );
 }
 
@@ -145,9 +162,10 @@ export function channelReadTarget(
   channel: Pick<Channel, "lastMessageId" | "lastReadMessageId">,
   items: Message[],
   view: ViewEdge | undefined,
+  atBottom: boolean,
   arrived: boolean,
 ): string {
-  const target = viewReadTarget(items, view, channel.lastMessageId);
+  const target = viewReadTarget(items, view, atBottom, channel.lastMessageId);
   return target && (target > channel.lastReadMessageId || arrived)
     ? target
     : "";

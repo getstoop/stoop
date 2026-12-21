@@ -24,6 +24,7 @@ import {
   loadOlder,
   readStatus,
   readView,
+  setAtBottom,
   useChannelItems,
   useThreadItems,
   useView,
@@ -90,7 +91,8 @@ const UNDER_COMPOSER = 12;
 // Within this many rows of the view's end, the next page is asked for.
 const EDGE_LEAD = 4;
 // Within this of the bottom counts as at it: arrivals follow, the pill
-// hides, and a row growing (an image arriving) keeps the view at the end.
+// hides, a row growing (an image arriving) keeps the view at the end, and
+// the view is read (setAtBottom, core/unreads isFollowing).
 const NEAR_BOTTOM = 120;
 const NO_MESSAGES: Message[] = [];
 
@@ -257,11 +259,13 @@ export function MessageList({
   const liveRef = useRef(live);
   liveRef.current = live;
 
-  // Whether the view is at (or within a screen of) the window's end.
-  // While it isn't — or the window isn't live — arrivals don't move the
-  // view; they count up on the "Jump to latest" pill instead. Read on
+  // Whether the view is within NEAR_BOTTOM of the window's end, as the
+  // view's status holds it for the reads (channelLogStore setAtBottom):
+  // undefined until the first landing. While it isn't at the end — or
+  // the window isn't live — arrivals don't move the view; they count up
+  // on the "Jump to latest" pill instead, and nothing is read. Read on
   // every scroll, and once a landing has put the view somewhere.
-  const [atBottom, setAtBottom] = useState(true);
+  const atBottom = status.atBottom;
   const [unseen, setUnseen] = useState(0);
   // The system rows whose list of people is unfolded, by message id. Held
   // here, not in the row: a row unmounts when it leaves the window, and
@@ -277,6 +281,8 @@ export function MessageList({
       return next;
     });
   }, []);
+  // The same, at once, for the layout effects; true before the first
+  // landing, which follows the first rows wherever it lands.
   const atBottomRef = useRef(true);
   const noteBottom = useCallback(() => {
     const list = listRef.current;
@@ -284,15 +290,18 @@ export function MessageList({
     const near =
       list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM;
     atBottomRef.current = near;
-    setAtBottom(near);
+    // Not before the first landing: the list renders at its top first.
+    if (landedOnce.current) setAtBottom(view, near);
     if (near) setUnseen(0);
-  }, []);
+  }, [view]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
     list.addEventListener("scroll", noteBottom, { passive: true });
     return () => list.removeEventListener("scroll", noteBottom);
   }, [noteBottom]);
+  // A list that goes no longer says where the view is.
+  useEffect(() => () => setAtBottom(view, undefined), [view]);
 
   // Edge loading: the next page is asked for when the rows on screen come
   // within EDGE_LEAD of the window's end. The one rule, run on each of the
@@ -1078,7 +1087,7 @@ export function MessageList({
               }
             })}
           </div>
-          {(!atBottom || !live) && (
+          {(atBottom === false || !live) && (
             <button
               type="button"
               className={`jump-latest ${newCount > 0 ? "unseen" : ""}`}

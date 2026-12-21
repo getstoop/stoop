@@ -472,12 +472,14 @@ are testable and reusable:
   whose timeline is on screen, so a message judged "being read" in the
   moment between a navigation and its render is never read by a channel
   nobody is looking at. A message is judged being read only while the
-  channel's view reaches its newest row (`isLive`), and the same for a
-  reply in the open thread: past a range that stops short it is not
-  drawn, so it counts unread. The hook names the newest row the
-  timeline draws, from the channel's log, never the channel record,
-  which can answer before the log catches up (`channelReadTarget`,
-  `core/unreads.ts`; [messaging.md](messaging.md#reads-and-unreads)).
+  channel's list follows its newest row (`followsNewest`, below), and
+  the same for a reply in the open thread: scrolled up, or past a range
+  that stops short, it is not brought into view, so it counts unread.
+  The hook names the newest row the timeline draws, from the channel's
+  log, never the channel record, which can answer before the log
+  catches up, and sends it only while the list follows
+  (`channelReadTarget`, `core/unreads.ts`;
+  [messaging.md](messaging.md#reads-and-unreads)).
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client
@@ -891,10 +893,24 @@ window" is what the view's range holds.
   the list rendered at — raises no scroll event, the rows were measured
   before it, and no scroll up from the top raises one either, so nothing
   else would ask for the older page or offer the pill.
-- **Following is unchanged:** an arrival (the window extended by one at
-  its end, `newestChange`) moves the view only when it is already within
-  `NEAR_BOTTOM` of the bottom or the message is the reader's own; otherwise
-  it counts on the "Jump to latest" pill.
+- **Following, the pill and the reads are one answer.** The list is at
+  its bottom while it is within `NEAR_BOTTOM` (120px) of its end, read
+  from the element on every scroll and right after each landing's scroll
+  command, and held on the view's status (`atBottom`, `setAtBottom` in
+  `api/channelLogStore.ts`): undefined until the first landing, so
+  nothing is read while a list that renders at its top has yet to land,
+  and again once the list has gone. It follows while it is at its bottom,
+  no jump is waiting to land, and the view reaches its newest row
+  (`followsNewest`, `core/unreads.ts` `isFollowing`). Then an arrival
+  (the window extended by one at its end, `newestChange`) is scrolled
+  into view and read; otherwise it counts on the "Jump to latest" pill
+  and stays unread until the reader is back at the bottom, by scrolling,
+  the pill, the keyboard or their own send (which always follows), when
+  the read names the newest row drawn. A list that fits without
+  scrolling is at its bottom. A row re-measured while the list is there
+  (an image arriving) keeps it there, and the scroll that does so reads
+  the bottom again, so growth at the end does not leave the list
+  thinking it has left.
 - **What the window holds is on the list element:** `data-rows` and
   `data-oldest`. A browser spec reads those rather than counting
   `.message` elements, which are only the rows near the viewport.

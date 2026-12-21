@@ -64,11 +64,14 @@ export const HISTORY_PAGE = 50;
 
 export { catchUp } from "./channelLogCatchUp";
 export {
+  followsNewest,
   hasOpened,
   landed,
   readRow,
   readStatus,
   readView,
+  setAtBottom,
+  useAtBottom,
   useChannelItems,
   useChannelLogStore,
   useRow,

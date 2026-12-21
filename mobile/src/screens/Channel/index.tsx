@@ -24,7 +24,7 @@ import {
   takesAnswers,
 } from "@stoop/core/scheduledEvents";
 import type { TimePollRequest } from "@stoop/core/timePollForm";
-import { newestToRead } from "@stoop/core/unreads";
+import { isFollowing, newestToRead } from "@stoop/core/unreads";
 import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
@@ -83,7 +83,7 @@ import { readOnlyPartner } from "./readOnlyPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
-import { markable } from "./markable";
+import { AT_LATEST, atNewestEdge, markable } from "./markable";
 import { readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
@@ -248,7 +248,7 @@ export default function Channel({
   const calendarAfterMenu = useRef<Message | null>(null);
   const list = useRef<FlatList<GroupedRow>>(null);
   // Whether the reader has scrolled up from the newest message, for the
-  // jump back to it.
+  // jump back to it and the reads (markable.ts).
   const [away, setAway] = useState(false);
   const followSend = useFollowSend(list);
   // What this screen remembers about the channel shown: the marker it
@@ -320,8 +320,11 @@ export default function Channel({
     [pushThread],
   );
   // The reader's marker follows the newest message while the channel is
-  // on screen with the app open, as on web; not while the range stops
-  // short of the newest message, whose newest row is not the channel's.
+  // on screen with the app open and the list follows its newest edge, as
+  // on web: not while the reader is scrolled up (`away`), where an
+  // arrival is not brought into view, nor while a landing is owed, nor
+  // while the range stops short of the newest message, whose newest row
+  // is not the channel's.
   // Moving it reads the activity it passes, on the server, and its
   // channelRead event is what reloads the badges (src/alerts, the
   // space's screen). It follows the newest row that is not quiet: a
@@ -336,8 +339,9 @@ export default function Channel({
     [messages, lastMessageId, newestHeld],
   );
   // What the read marks, and what the place's notifications clear to:
-  // the same id (markable.ts), nothing short of the newest end.
-  const markTo = markable(newestId, !!token && !!header && blocks.ready, hasNewer);
+  // the same id (markable.ts), nothing while the list is not following.
+  const followsNewest = isFollowing(log.channel, !away && landOn === null);
+  const markTo = markable(newestId, !!token && !!header && blocks.ready, followsNewest);
   // What arrives here while it is being read rings nothing, and what
   // waits in the system's list goes as the read reaches it.
   useFocusedPlace({ serverId: server.id, channelId, drawnTo: markTo }, focused && active);
@@ -923,7 +927,7 @@ export default function Channel({
               // Every frame: Android drops a throttled event for good, and the
               // last one, back at the edge after a row arrives, must get here.
               onScroll={(event) => {
-                setAway(event.nativeEvent.contentOffset.y > AT_LATEST);
+                setAway(!atNewestEdge(event.nativeEvent.contentOffset.y));
                 landing.onScrolled();
               }}
               scrollEventThrottle={16}
@@ -1172,11 +1176,6 @@ export default function Channel({
     </View>
   );
 }
-
-// How far from the bottom edge the reader still counts as at the newest
-// message: the list follows a new row from this near, and the jump back
-// shows from further.
-const AT_LATEST = 80;
 
 // The room between the list's first and last rows and what floats over
 // its ends.

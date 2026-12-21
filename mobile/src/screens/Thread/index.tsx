@@ -4,7 +4,7 @@ import { isShown, threadItems } from "@stoop/core/channelLog";
 import { firstUnreadReplyId, type GroupedRow, threadRows } from "@stoop/core/grouping";
 import { canDeleteAnyMessage, canReportMessage } from "@stoop/core/permissions";
 import { threadRepliesClosed } from "@stoop/core/threadReplies";
-import { newestToRead } from "@stoop/core/unreads";
+import { isFollowing, newestToRead } from "@stoop/core/unreads";
 import { useIsFocused, useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Platform, StyleSheet, Text, View } from "react-native";
@@ -28,7 +28,7 @@ import AccountClosed from "../Channel/AccountClosed";
 import BlockedMessage from "../Channel/BlockedMessage";
 import CallPill, { useCallPill } from "../Channel/CallPill";
 import { olderFits } from "../Channel/channelEngine";
-import { markable } from "../Channel/markable";
+import { AT_LATEST, markable } from "../Channel/markable";
 import ChannelOutcome from "../Channel/ChannelOutcome";
 import PageRetry from "../Channel/PageRetry";
 import Composer from "../Channel/Composer";
@@ -53,6 +53,7 @@ import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
 import ThreadHead from "./ThreadHead";
 import ThreadTitle from "./ThreadTitle";
 import { readThreadShown } from "./threadReadDue";
+import { useAtNewest } from "./useAtNewest";
 
 // A thread, pushed over its channel: the root at the top, ruled off, how
 // many replies it has, and the replies under it, newest at the bottom,
@@ -182,9 +183,12 @@ export default function Thread({
   const unread = root?.thread?.unreadCount ?? 0;
   const newestReply = useMemo(() => newestToRead(replies), [replies]);
   const hasNewer = view?.hasNewer ?? true;
+  // Whether the list follows its newest reply: landed, and not scrolled
+  // up, where a reply arriving is not brought into view.
+  const edge = useAtNewest();
   // What the read names, and what the thread's notifications clear to:
-  // the same id (markable.ts), nothing short of the newest end.
-  const markTo = markable(newestReply, decided, hasNewer);
+  // the same id (markable.ts), nothing while the list is not following.
+  const markTo = markable(newestReply, decided, isFollowing(view, edge.atNewest));
   // A reply arriving here while it is being read rings nothing, and one
   // in the system's list goes as the read reaches it.
   useFocusedPlace({ serverId: server.id, channelId, threadRootId: rootId, drawnTo: markTo }, focused && active);
@@ -246,8 +250,9 @@ export default function Thread({
     landed.current = true;
     if (landIndex >= 0) landingKey.current = rows[landIndex].key;
     if (landIndex > 0) list.current?.scrollToIndex({ index: landIndex, viewPosition: 0.5, animated: false });
+    edge.land(landIndex > 0);
     if (focusId && focusIndex >= 0) flash(focusId);
-  }, [rows, landIndex, focusId, focusIndex, flash]);
+  }, [rows, landIndex, focusId, focusIndex, flash, edge.land]);
 
   const shown = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
   // Why the thread takes no replies, if it doesn't: then there is no
@@ -464,12 +469,16 @@ export default function Thread({
               onEndReached={() => engine.olderReplies(rootId)}
               onEndReachedThreshold={0.5}
               onScrollToIndexFailed={retryScroll}
+              // Every frame, as the channel's: the last event, back at the
+              // edge, must get here.
+              onScroll={(event) => edge.onScroll(event.nativeEvent.contentOffset.y)}
+              scrollEventThrottle={16}
               // As the channel's: scrolling leaves the keyboard in place.
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
               // Drawn upside down, so the top padding is the bottom edge, and
               // the bottom padding the top, under the floating header.
               contentContainerStyle={{ paddingTop: 12 + clearance, paddingBottom: 12 + headerHeight }}
-              maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 80 }}
+              maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: AT_LATEST }}
               ListFooterComponent={
                 thread?.loadingOlder ? (
                   <ActivityIndicator style={styles.edge} color={theme.textMuted} />
