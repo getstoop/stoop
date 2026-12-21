@@ -1,11 +1,13 @@
 import { useEffect } from "react";
 
 // The conversation on screen, if one is: a channel or a direct message,
-// or one thread in it. A notification for what is being read as it
-// arrives says nothing (quiet.ts). Kept outside React so that whatever
+// or one thread in it, with the newest message it has drawn (`drawnTo`;
+// "" while nothing is). A notification for what is being read as it
+// arrives says nothing (quiet.ts); one already in the system's list goes
+// once its message is drawn (clear.ts readOfPlace). Kept outside React so that whatever
 // decides a notification's fate can ask without a component around it.
 
-export type FocusedPlace = { serverId: string; channelId: string; threadRootId?: string };
+export type FocusedPlace = { serverId: string; channelId: string; threadRootId?: string; drawnTo: string };
 
 let place: FocusedPlace | null = null;
 
@@ -18,9 +20,9 @@ export function setFocusedPlace(next: FocusedPlace) {
   for (const listener of listeners) listener(next);
 }
 
-// Calls back as a place comes on screen (its notifications are cleared
-// then, NotificationsProvider.tsx), until the returned function is
-// called.
+// Calls back as a place comes on screen, and again each time it draws a
+// newer message (its notifications are cleared that far then,
+// NotificationsProvider.tsx), until the returned function is called.
 export function onFocusedPlace(listener: (place: FocusedPlace) => void): () => void {
   listeners.add(listener);
   return () => {
@@ -36,12 +38,12 @@ export function clearFocusedPlace(mine: FocusedPlace) {
 
 // Says a channel screen, or a thread screen with its root, is the place
 // on screen for as long as onScreen holds (focused, with the app in
-// front).
-export function useFocusedPlace({ serverId, channelId, threadRootId }: FocusedPlace, onScreen: boolean) {
+// front), told again as it draws newer messages.
+export function useFocusedPlace({ serverId, channelId, threadRootId, drawnTo }: FocusedPlace, onScreen: boolean) {
   useEffect(() => {
     if (!onScreen) return;
-    const mine = { serverId, channelId, threadRootId };
+    const mine = { serverId, channelId, threadRootId, drawnTo };
     setFocusedPlace(mine);
     return () => clearFocusedPlace(mine);
-  }, [serverId, channelId, threadRootId, onScreen]);
+  }, [serverId, channelId, threadRootId, drawnTo, onScreen]);
 }

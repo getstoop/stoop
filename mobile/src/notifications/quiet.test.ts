@@ -1,5 +1,6 @@
 import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { describe, expect, it } from "vitest";
+import type { FocusedPlace } from "./focus";
 import { staysQuiet } from "./quiet";
 
 const mention = { serverId: "a", channelId: "general", threadRootId: "" };
@@ -29,6 +30,15 @@ describe("staysQuiet", () => {
 
   it("is quiet for a channel's arrival while that channel is the screen", () => {
     expect(staysQuiet(mention, { serverId: "a", channelId: "general" })).toBe(true);
+  });
+
+  // At its newest end the screen draws the arrival as it lands, newer
+  // than anything it had drawn when the item came.
+  it("is quiet for an arrival newer than what the place had drawn", () => {
+    const channel: FocusedPlace = { serverId: "a", channelId: "general", drawnTo: "m0" };
+    const thread: FocusedPlace = { serverId: "a", channelId: "general", threadRootId: "root", drawnTo: "" };
+    expect(staysQuiet(mention, channel)).toBe(true);
+    expect(staysQuiet(reply, thread)).toBe(true);
   });
 
   it("rings for another channel, and for the same channel ID on another server", () => {

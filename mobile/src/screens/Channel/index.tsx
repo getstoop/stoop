@@ -238,8 +238,6 @@ export default function Channel({
   // space only (a direct message has an empty spaceId).
   const blocks = useBlockedRows(server.id, channelId, spaceId !== "");
   const active = useAppActive();
-  // What arrives here while it is being read rings nothing.
-  useFocusedPlace({ serverId: server.id, channelId }, focused && active);
   // The thread Reply in thread opens once the menu has gone, by its root.
   const threadAfterMenu = useRef<string | null>(null);
   // The event whose Add to calendar was picked in its menu, opened once
@@ -334,6 +332,14 @@ export default function Channel({
   const newestId = useMemo(
     () => newestToRead(messages, lastMessageId, newestHeld),
     [messages, lastMessageId, newestHeld],
+  );
+  // What arrives here while it is being read rings nothing, and what
+  // waits in the system's list goes once its row is drawn: up to the
+  // newest the marker would follow, of the range shown (none before the
+  // block list has answered and the rows are drawn).
+  useFocusedPlace(
+    { serverId: server.id, channelId, drawnTo: blocks.ready ? newestId : "" },
+    focused && active,
   );
   useEffect(() => {
     void readShown(

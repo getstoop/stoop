@@ -29,7 +29,12 @@ export type Arrival = {
 // person is reading where it landed. A thread's reply is quiet only on
 // that thread's screen, so it still rings while its channel is the
 // screen; anything else is quiet on its channel's.
-export function staysQuiet(arrival: Arrival, focused: FocusedPlace | null): boolean {
+// What it goes by is the place alone: an arrival there is being read as
+// it lands, whatever the screen had drawn before it.
+export function staysQuiet(
+  arrival: Arrival,
+  focused: Pick<FocusedPlace, "serverId" | "channelId" | "threadRootId"> | null,
+): boolean {
   if (arrival.muted || arrival.held || arrival.serverOff) return true;
   if (arrival.alerts && arrival.kind !== undefined && !kindAlerts(arrival.alerts, arrival.kind)) return true;
   if (!focused || focused.serverId !== arrival.serverId) return false;

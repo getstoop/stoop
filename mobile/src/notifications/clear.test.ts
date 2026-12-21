@@ -96,21 +96,34 @@ describe("what a read clears", () => {
 });
 
 describe("what a place on screen reads", () => {
-  it("is the thread on a thread's screen, the channel on a channel's", () => {
-    const thread = readOfPlace({ serverId: "a", channelId: "general", threadRootId: "root" });
-    const channel = readOfPlace({ serverId: "a", channelId: "general" });
-    expect(thread).toEqual({ serverId: "a", onScreen: { channelId: "general", threadRootId: "root" } });
-    expect(channel).toEqual({ serverId: "a", onScreen: { channelId: "general" } });
-    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: undefined })).toEqual(channel);
+  it("is the thread on a thread's screen, the channel on a channel's, up to what it drew", () => {
+    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: "root", drawnTo: "r4" })).toEqual({
+      serverId: "a",
+      threadRootId: "root",
+      upToMessageId: "r4",
+    });
+    const channel = { serverId: "a", channelId: "general", upToMessageId: "m3" };
+    expect(readOfPlace({ serverId: "a", channelId: "general", drawnTo: "m3" })).toEqual(channel);
+    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: undefined, drawnTo: "m3" })).toEqual(channel);
   });
 
-  it("clears all of the place's own, however new: it is being read as it lands", () => {
-    const thread = readOfPlace({ serverId: "a", channelId: "general", threadRootId: "root" });
-    const channel = readOfPlace({ serverId: "a", channelId: "general" });
-    expect(clears(thread, { ...inThread, messageId: "m9" })).toBe(true);
-    expect(clears(thread, inChannel)).toBe(false);
-    expect(clears(channel, { ...inChannel, messageId: "m9" })).toBe(true);
-    expect(clears(channel, inThread)).toBe(false);
+  // Opened before the catch-up: reply 6 is not drawn yet, reply 4 is.
+  it("keeps a thread's notification for a reply not yet drawn, and clears it once drawn", () => {
+    const place = { serverId: "a", channelId: "general", threadRootId: "root" };
+    const undrawn = { ...inThread, messageId: "r6" };
+    expect(clears(readOfPlace({ ...place, drawnTo: "" }), undrawn)).toBe(false);
+    expect(clears(readOfPlace({ ...place, drawnTo: "r4" }), undrawn)).toBe(false);
+    expect(clears(readOfPlace({ ...place, drawnTo: "r4" }), { ...inThread, messageId: "r4" })).toBe(true);
+    expect(clears(readOfPlace({ ...place, drawnTo: "r6" }), undrawn)).toBe(true);
+    expect(clears(readOfPlace({ ...place, drawnTo: "r6" }), { ...inChannel, messageId: "m1" })).toBe(false);
+  });
+
+  // Scrolled up, the newer rows unloaded: the newest shown is m3.
+  it("keeps a channel's notification past the range shown", () => {
+    const read = readOfPlace({ serverId: "a", channelId: "general", drawnTo: "m3" });
+    expect(clears(read, { ...inChannel, messageId: "m2" })).toBe(true);
+    expect(clears(read, { ...inChannel, messageId: "m9" })).toBe(false);
+    expect(clears(read, { ...inThread, messageId: "m2" })).toBe(false);
   });
 });
 

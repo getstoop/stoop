@@ -23,8 +23,8 @@ import type { FocusedPlace } from "./focus";
 // carries; a tab or a section up to `upToItemId`, the newest item the
 // list on screen held. Ids are UUIDv7, so "at or before" is a string
 // comparison. What came after stays unread on the server, so its
-// notification stays too. A place on screen (`onScreen`) is being read
-// as it lands, and clears all of its own.
+// notification stays too. A place on screen clears its own up to the
+// newest message it has drawn, and more as it draws more.
 
 export type Read = { serverId: string } & (
   | { all: true }
@@ -34,7 +34,6 @@ export type Read = { serverId: string } & (
   | { goneChannelId: string }
   | { conversationId: string; upToMessageId: string }
   | { threadRootId: string; upToMessageId: string }
-  | { onScreen: { channelId: string; threadRootId?: string } }
 );
 
 export function clears(read: Read, data: NotificationData): boolean {
@@ -43,22 +42,18 @@ export function clears(read: Read, data: NotificationData): boolean {
   if ("itemIds" in read) return read.itemIds.includes(data.itemId);
   if ("activityTab" in read) return data.itemId <= read.upToItemId && inTab(read.activityTab, read.section, data);
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
-  if ("onScreen" in read) return inPlace(read.onScreen.channelId, read.onScreen.threadRootId, data);
   if (data.messageId > read.upToMessageId) return false;
   if ("threadRootId" in read) return data.threadRootId === read.threadRootId;
   if ("conversationId" in read) return data.channelId === read.conversationId;
-  return inPlace(read.channelId, undefined, data);
-}
-
-// The thread's own for a thread, else the channel's own, not its threads'.
-function inPlace(channelId: string, threadRootId: string | undefined, data: NotificationData): boolean {
-  return threadRootId ? data.threadRootId === threadRootId : !data.threadRootId && data.channelId === channelId;
+  return !data.threadRootId && data.channelId === read.channelId;
 }
 
 // What having a place on screen reads: the thread on a thread's screen,
-// the channel on a channel's.
-export function readOfPlace({ serverId, channelId, threadRootId }: FocusedPlace): Read {
-  return { serverId, onScreen: threadRootId ? { channelId, threadRootId } : { channelId } };
+// the channel on a channel's, up to the newest message it has drawn.
+export function readOfPlace({ serverId, channelId, threadRootId, drawnTo }: FocusedPlace): Read {
+  return threadRootId
+    ? { serverId, threadRootId, upToMessageId: drawnTo }
+    : { serverId, channelId, upToMessageId: drawnTo };
 }
 
 // Whether a notification's item is one Mark all read reads in a tab, or

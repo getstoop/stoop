@@ -139,8 +139,6 @@ export default function Thread({
   const thread = threads[rootId];
   const view = log.threads[rootId];
   const active = useAppActive();
-  // A reply arriving here while it is being read rings nothing.
-  useFocusedPlace({ serverId: server.id, channelId, threadRootId: rootId }, focused && active);
   const list = useRef<FlatList<GroupedRow>>(null);
   const followSend = useFollowSend(list);
   const landed = useRef(false);
@@ -182,6 +180,12 @@ export default function Thread({
   // by then. Another thread shown in place starts afresh.
   const unread = root?.thread?.unreadCount ?? 0;
   const newestReply = useMemo(() => newestToRead(replies), [replies]);
+  // A reply arriving here while it is being read rings nothing, and one
+  // in the system's list goes once it is drawn, not before.
+  useFocusedPlace(
+    { serverId: server.id, channelId, threadRootId: rootId, drawnTo: decided ? newestReply : "" },
+    focused && active,
+  );
   const marked = useRef("");
   const shownRoot = useRef(rootId);
   if (shownRoot.current !== rootId) {
