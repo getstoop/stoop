@@ -76,11 +76,16 @@ export function useMarkChannelRead(
   useEffect(() => {
     if (!target || !onScreen) return;
     let done = false;
+    // Sent from here, or out already from an earlier effect, which lets
+    // go of a held count itself if it fails: leaving then lets go of
+    // nothing, so a hold taken since for a newer arrival stays.
+    let spoken = false;
     const run = () => {
       // Where the list is now, not as this render saw it: rows that
       // arrived since may have taken it off the bottom (MessageList).
       if (done || !hasAttention() || !followsNewest({ channelId })) return;
       const out = send(channelId, target);
+      spoken = true;
       if (!out) return;
       done = true;
       void out.then((took) => {
@@ -95,7 +100,7 @@ export function useMarkChannelRead(
     return () => {
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
-      if (!done && spaceId === "") releaseCount(queryClient, channelId);
+      if (!spoken && spaceId === "") releaseCount(queryClient, channelId);
     };
   }, [target, onScreen, channelId, spaceId, queryClient, send]);
 }

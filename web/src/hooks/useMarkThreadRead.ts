@@ -51,6 +51,10 @@ export function useMarkThreadRead(
   useEffect(() => {
     if (!replyId) return;
     let done = false;
+    // Sent from here, or out already from an earlier effect, which lets
+    // go of a held count itself if it fails: leaving then lets go of
+    // nothing, so a hold taken since for a newer arrival stays.
+    let spoken = false;
     const run = () => {
       // Where the list is now, not as this render saw it: rows that
       // arrived since may have taken it off the bottom (MessageList).
@@ -59,6 +63,7 @@ export function useMarkThreadRead(
       // Out already, maybe from an earlier effect: if it fails, this
       // effect's next focus or visibility change sends it again.
       const out = send(rootId, replyId);
+      spoken = true;
       if (!out) return;
       done = true;
       void out.then((took) => {
@@ -73,7 +78,7 @@ export function useMarkThreadRead(
     return () => {
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
-      if (!done && spaceId === "") releaseCount(queryClient, channelId);
+      if (!spoken && spaceId === "") releaseCount(queryClient, channelId);
     };
   }, [replyId, rootId, spaceId, channelId, queryClient, send]);
 }
