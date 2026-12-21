@@ -272,7 +272,7 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	var upToID *string
 	if req.Msg.UpToItemId != "" {
 		if !rowid.Is(req.Msg.UpToItemId) {
-			return nil, apierr.Field(connect.CodeInvalidArgument, "up_to_item_id", errors.New("not an activity item id"))
+			return nil, apierr.Field(connect.CodeInvalidArgument, "up_to_item_id", errors.New("up_to_item_id is not an activity item id"))
 		}
 		upToID = &req.Msg.UpToItemId
 	}

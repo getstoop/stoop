@@ -152,3 +152,45 @@ func TestMarkActivityReadRefusesAMalformedCutoff(t *testing.T) {
 	}
 	fixture.expectRead("after refusals", nil, []string{item})
 }
+
+// The Direct messages section stops at the cutoff, and so does the
+// conversation's marker it moves.
+func TestMarkActivityReadDirectMessagesSectionStopsAtTheCutoff(t *testing.T) {
+	fixture := newCardsFixture(t)
+	seen := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes"})
+	cutoff := fixture.itemOf(seen.Id)
+	unseen := fixture.itemOf(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "at eight"}).Id)
+
+	read := fixture.markRead(&chatv1.MarkActivityReadRequest{
+		All: true, Tab: forYou, Section: chatv1.ActivitySection_ACTIVITY_SECTION_DIRECT_MESSAGES, UpToItemId: cutoff,
+	})
+	fixture.expectRead("Direct messages up to the cutoff", []string{cutoff}, []string{unseen})
+	if conversation := fixture.conversation(fixture.dm); conversation.LastReadMessageId != seen.Id || conversation.UnreadCount != 1 {
+		t.Errorf("conversation marker %s, unread %d; want %s and 1", conversation.LastReadMessageId, conversation.UnreadCount, seen.Id)
+	}
+	if !read.ForYouAlert {
+		t.Errorf("after Direct messages up to the cutoff: %+v, want for_you_alert", read)
+	}
+}
+
+// A conversation's card and a thread's card, read by key, stop at the
+// cutoff too.
+func TestMarkActivityReadDMAndThreadCardsStopAtTheCutoff(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "who has the ladder?"})
+	dmSeen := fixture.itemOf(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst"}).Id)
+	cutoff := fixture.itemOf(fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "me", ThreadRootId: root.Id}).Id)
+	dmUnseen := fixture.itemOf(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst again"}).Id)
+	replyUnseen := fixture.itemOf(fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: "still me", ThreadRootId: root.Id}).Id)
+
+	read := fixture.markRead(&chatv1.MarkActivityReadRequest{
+		CardKeys: []string{"dm:" + fixture.dm, "thread:" + root.Id}, UpToItemId: cutoff,
+	})
+	fixture.expectRead("the cards up to the cutoff", []string{dmSeen, cutoff}, []string{dmUnseen, replyUnseen})
+	if len(read.ReadIds) != 2 {
+		t.Errorf("read_ids = %v, want %s and %s", read.ReadIds, dmSeen, cutoff)
+	}
+	if !read.ForYouAlert || !read.ThreadsUnread {
+		t.Errorf("after the cards up to the cutoff: %+v, want for_you_alert and threads_unread", read)
+	}
+}
