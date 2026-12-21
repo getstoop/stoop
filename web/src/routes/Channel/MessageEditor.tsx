@@ -57,14 +57,16 @@ export function MessageEditor({
   };
 
   // The keys the open list takes; false leaves the key to the editor.
-  const listKey = (e: KeyboardEvent): boolean => {
+  const listKey = (event: KeyboardEvent): boolean => {
     const count = suggestions.length;
     if (count === 0) return false;
-    if (e.key === "ArrowDown") setSelected((s) => (s + 1) % count);
-    else if (e.key === "ArrowUp") setSelected((s) => (s - 1 + count) % count);
-    else if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab")
+    if (event.key === "ArrowDown")
+      setSelected((current) => (current + 1) % count);
+    else if (event.key === "ArrowUp")
+      setSelected((current) => (current - 1 + count) % count);
+    else if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab")
       pickEmoji(suggestions[selected]);
-    else if (e.key === "Escape") setShortcode(null);
+    else if (event.key === "Escape") setShortcode(null);
     else return false;
     return true;
   };
