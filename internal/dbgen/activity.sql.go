@@ -377,17 +377,24 @@ func (q *Queries) MarkActivityRead(ctx context.Context, arg MarkActivityReadPara
 const markAllActivityRead = `-- name: MarkAllActivityRead :many
 WITH done AS (
     UPDATE activity_items SET read_at = now()
-    WHERE user_id = $1 AND read_at IS NULL
+    WHERE user_id = $1::uuid AND read_at IS NULL
+      AND ($2::uuid IS NULL OR id <= $2::uuid)
     RETURNING message_id, space_id
 )
 SELECT done.message_id::uuid FROM done
 WHERE done.space_id IS NULL AND done.message_id IS NOT NULL
 `
 
-// MarkAllActivityRead reads every unread item, and returns the messages
-// of the direct messages' items it read, as MarkActivityTabRead does.
-func (q *Queries) MarkAllActivityRead(ctx context.Context, userID string) ([]string, error) {
-	rows, err := q.db.Query(ctx, markAllActivityRead, userID)
+type MarkAllActivityReadParams struct {
+	UserID string
+	UpToID *string
+}
+
+// MarkAllActivityRead reads every unread item, or with up_to_id those at
+// or before it, and returns the messages of the direct messages' items it
+// read, as MarkActivityTabRead does.
+func (q *Queries) MarkAllActivityRead(ctx context.Context, arg MarkAllActivityReadParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, markAllActivityRead, arg.UserID, arg.UpToID)
 	if err != nil {
 		return nil, err
 	}

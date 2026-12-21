@@ -1042,7 +1042,13 @@ type MarkActivityReadRequest struct {
 	// ("dm:<channel>", "thread:<root>", "mentions:<channel>:<actor>:unread"),
 	// for a card that holds more unread items than it carries. A key that
 	// names no card of the caller's reads nothing. Read together with ids.
-	CardKeys      []string `protobuf:"bytes,5,rep,name=card_keys,json=cardKeys,proto3" json:"card_keys,omitempty"`
+	CardKeys []string `protobuf:"bytes,5,rep,name=card_keys,json=cardKeys,proto3" json:"card_keys,omitempty"`
+	// With all, or with card_keys: the id of the newest activity item the
+	// client's list held. Only unread items at or before it are read, so one
+	// that arrived after the list was drawn stays unread; item ids are
+	// UUIDv7, so the bound is a time. Empty reads whatever is unread when the
+	// request arrives. Ids are read whatever it says.
+	UpToItemId    string `protobuf:"bytes,6,opt,name=up_to_item_id,json=upToItemId,proto3" json:"up_to_item_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1110,6 +1116,13 @@ func (x *MarkActivityReadRequest) GetCardKeys() []string {
 		return x.CardKeys
 	}
 	return nil
+}
+
+func (x *MarkActivityReadRequest) GetUpToItemId() string {
+	if x != nil {
+		return x.UpToItemId
+	}
+	return ""
 }
 
 type MarkActivityReadResponse struct {
@@ -8650,13 +8663,15 @@ const file_stoop_chat_v1_chat_proto_rawDesc = "" +
 	"\x0ethreads_unread\x18\x04 \x01(\bR\rthreadsUnread\"\x1a\n" +
 	"\x18ListReactionCardsRequest\"N\n" +
 	"\x19ListReactionCardsResponse\x121\n" +
-	"\x05cards\x18\x01 \x03(\v2\x1b.stoop.chat.v1.ReactionCardR\x05cards\"\xc2\x01\n" +
+	"\x05cards\x18\x01 \x03(\v2\x1b.stoop.chat.v1.ReactionCardR\x05cards\"\xe5\x01\n" +
 	"\x17MarkActivityReadRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x10\n" +
 	"\x03all\x18\x02 \x01(\bR\x03all\x12,\n" +
 	"\x03tab\x18\x03 \x01(\x0e2\x1a.stoop.chat.v1.ActivityTabR\x03tab\x128\n" +
 	"\asection\x18\x04 \x01(\x0e2\x1e.stoop.chat.v1.ActivitySectionR\asection\x12\x1b\n" +
-	"\tcard_keys\x18\x05 \x03(\tR\bcardKeys\"\xb9\x01\n" +
+	"\tcard_keys\x18\x05 \x03(\tR\bcardKeys\x12!\n" +
+	"\rup_to_item_id\x18\x06 \x01(\tR\n" +
+	"upToItemId\"\xb9\x01\n" +
 	"\x18MarkActivityReadResponse\x12\"\n" +
 	"\rfor_you_alert\x18\x02 \x01(\bR\vforYouAlert\x12#\n" +
 	"\rthreads_alert\x18\x03 \x01(\bR\fthreadsAlert\x12%\n" +

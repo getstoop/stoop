@@ -20,12 +20,14 @@ UPDATE activity_items SET read_at = now()
 WHERE user_id = $1 AND read_at IS NULL AND id = ANY(sqlc.arg('ids')::uuid[])
 RETURNING id;
 
--- MarkAllActivityRead reads every unread item, and returns the messages
--- of the direct messages' items it read, as MarkActivityTabRead does.
+-- MarkAllActivityRead reads every unread item, or with up_to_id those at
+-- or before it, and returns the messages of the direct messages' items it
+-- read, as MarkActivityTabRead does.
 -- name: MarkAllActivityRead :many
 WITH done AS (
     UPDATE activity_items SET read_at = now()
-    WHERE user_id = $1 AND read_at IS NULL
+    WHERE user_id = sqlc.arg(user_id)::uuid AND read_at IS NULL
+      AND (sqlc.narg(up_to_id)::uuid IS NULL OR id <= sqlc.narg(up_to_id)::uuid)
     RETURNING message_id, space_id
 )
 SELECT done.message_id::uuid FROM done

@@ -1308,6 +1308,18 @@ reports included. A space's channels keep their read markers, so a
 channel stays bold, but its red count goes with the mentions and
 replies read ([Alert counts](#alert-counts)).
 
+**A read stops where the list did.** `up_to_item_id` names the newest
+item the client's list held, and a read of everything, a tab, a section
+or cards then reads only the unread items at or before it. Item ids are
+UUIDv7, so the bound is the time an item's id was made, inside its
+send's transaction, not when it was saved: a mention made after the
+cutoff stays unread and the badges still show it, but one made just
+before it and saved after the list was read, a send's length later at
+most, is read with the rest. A read by `ids`
+is exact already and ignores it. It is optional for now, and without it
+a read takes whatever is unread when the request arrives; a value that
+is not an id is refused.
+
 Reading the direct messages (everything, For you, or its Direct
 messages section) also reads those conversations, so the Messages
 badge and the app icon clear with Activity's dot. In one transaction,
@@ -1316,17 +1328,19 @@ other writers and readers (`LockChannelNoKey`, `seq.go`), so a send or
 a `MarkChannelRead` there waits for it, each conversation with an
 unread item Activity lists moves its marker to the newest message of its timeline whose item the request
 read, and each thread in it moves its marker to the newest such reply.
-No newest message is looked up and the client sends no cutoff, so a
-message that arrives after the request stays unread. A marker never
-moves back, a muted conversation or thread keeps its marker, and the
-moved markers go out as `ChannelRead` and `ThreadRead` on the person's
-topic after the commit.
+No newest message is looked up, so a message that arrives after the
+request stays unread, and with `up_to_item_id` so does one whose item
+came after the client's list: the markers follow the items read. A
+marker never moves back, a muted conversation or thread keeps its
+marker, and the moved markers go out as `ChannelRead` and `ThreadRead`
+on the person's topic after the commit.
 
 **A card is read by its key.** A card carries five items, so reading
 it by their ids would leave the rest: `MarkActivityRead` with
 `card_keys` reads every unread item on the cards named (`dm:<channel>`,
 `thread:<root>`, `mentions:<channel>:<actor>:unread`), alongside any
-`ids`. A key that names none of the caller's cards reads nothing.
+`ids`, up to `up_to_item_id` when it is given. A key that names none of
+the caller's cards reads nothing.
 
 **`ActivityRead` tells the person's other tabs and devices.** A
 `MarkActivityRead` that was asked to read something (by id, by card, or

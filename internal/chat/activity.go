@@ -11,6 +11,7 @@ import (
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	realtimev1 "github.com/getstoop/stoop/gen/stoop/realtime/v1"
+	"github.com/getstoop/stoop/internal/apierr"
 	"github.com/getstoop/stoop/internal/authctx"
 	"github.com/getstoop/stoop/internal/dbgen"
 	"github.com/getstoop/stoop/internal/events"
@@ -266,6 +267,15 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 		return nil, err
 	}
 	userID := authctx.UserID(ctx)
+	// The newest item the client's list held: a read of everything, a tab,
+	// a section or cards stops there, so what arrived after stays unread.
+	var upToID *string
+	if req.Msg.UpToItemId != "" {
+		if !rowid.Is(req.Msg.UpToItemId) {
+			return nil, apierr.Field(connect.CodeInvalidArgument, "up_to_item_id", errors.New("up_to_item_id is not an activity item id"))
+		}
+		upToID = &req.Msg.UpToItemId
+	}
 	// What a read by id or by card read, for the answer; a read of
 	// everything, a tab or a section names none.
 	var readIDs []string
@@ -273,7 +283,7 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 	switch {
 	case req.Msg.All:
 		var err error
-		if moved, err = s.markActivityTabRead(ctx, userID, req.Msg.Tab, req.Msg.Section); err != nil {
+		if moved, err = s.markActivityTabRead(ctx, userID, req.Msg.Tab, req.Msg.Section, upToID); err != nil {
 			return nil, err
 		}
 	default:
@@ -285,6 +295,7 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 			readIDs = read
 		}
 		if cards := activityCardsNamed(userID, req.Msg.CardKeys); cards != nil {
+			cards.UpToID = upToID
 			read, err := s.q.MarkActivityCardsRead(ctx, *cards)
 			if err != nil {
 				return nil, fmt.Errorf("mark cards read: %w", err)
