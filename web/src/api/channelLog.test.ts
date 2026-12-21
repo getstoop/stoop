@@ -16,6 +16,7 @@ import {
   jumpTo,
   jumpToLatest,
   landed,
+  leftBottom,
   loadNewer,
   loadOlder,
   openChannel,
@@ -601,25 +602,40 @@ describe("isLive", () => {
 });
 
 describe("followsNewest", () => {
+  const LIST = {};
   it("is so only once the list has landed at the bottom of a live view", async () => {
     expect(followsNewest(VIEW)).toBe(false);
     await openChannel(CHANNEL);
     // Opened, but the list has not landed: it renders at its top first.
     expect(followsNewest(VIEW)).toBe(false);
-    setAtBottom(VIEW, true);
+    setAtBottom(VIEW, true, LIST);
     expect(followsNewest(VIEW)).toBe(true);
     // Scrolled up, every row loaded: an arrival is not brought into view.
-    setAtBottom(VIEW, false);
+    setAtBottom(VIEW, false, LIST);
     expect(followsNewest(VIEW)).toBe(false);
-    setAtBottom(VIEW, true);
+    setAtBottom(VIEW, true, LIST);
     // A list that leaves takes its reading with it.
-    setAtBottom(VIEW, undefined);
+    leftBottom(VIEW, LIST);
+    expect(followsNewest(VIEW)).toBe(false);
+  });
+
+  // A voice room's chat moving from the side panel to the page: the
+  // page's list lands before the panel's leaves, in the same commit.
+  it("keeps the reading of a list that spoke after the one leaving", async () => {
+    await openChannel(CHANNEL);
+    const panel = {};
+    const page = {};
+    setAtBottom(VIEW, true, panel);
+    setAtBottom(VIEW, true, page);
+    leftBottom(VIEW, panel);
+    expect(followsNewest(VIEW)).toBe(true);
+    leftBottom(VIEW, page);
     expect(followsNewest(VIEW)).toBe(false);
   });
 
   it("is not while a jump has yet to land, nor short of the newest row", async () => {
     await openChannel(CHANNEL);
-    setAtBottom(VIEW, true);
+    setAtBottom(VIEW, true, LIST);
     // A row the range holds: the view moves before the list reads again.
     await jumpTo(VIEW, id(TOTAL - 10));
     expect(followsNewest(VIEW)).toBe(false);
@@ -636,7 +652,7 @@ describe("followsNewest", () => {
 
   it("is a thread's own, apart from its channel's", async () => {
     await openChannel(CHANNEL);
-    setAtBottom(VIEW, true);
+    setAtBottom(VIEW, true, LIST);
     const thread = { channelId: CHANNEL, rootId: id(TOTAL - 1) };
     expect(followsNewest(thread)).toBe(false);
   });

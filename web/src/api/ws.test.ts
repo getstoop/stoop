@@ -231,7 +231,7 @@ describe("a message in a conversation", () => {
         },
       },
     }));
-    setAtBottom({ channelId: "d1" }, atBottom);
+    setAtBottom({ channelId: "d1" }, atBottom, {});
   };
   const dm = (queryClient: QueryClient) =>
     queryClient.getQueryData<DirectMessage[]>(["dms"])?.[0]?.channel;

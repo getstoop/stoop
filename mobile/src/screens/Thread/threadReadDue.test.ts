@@ -6,7 +6,6 @@ const shown = (over: Partial<ThreadShown> = {}): ThreadShown => ({
   newestId: "r5",
   unread: 0,
   onScreen: true,
-  hasNewer: false,
   ...over,
 });
 
@@ -31,10 +30,6 @@ describe("threadReadDue", () => {
   it("reads nothing before the replies are drawn, or off screen", () => {
     expect(threadReadDue(shown({ ready: false }), "")).toBe(false);
     expect(threadReadDue(shown({ onScreen: false, unread: 1 }), "")).toBe(false);
-  });
-
-  it("reads nothing while the replies stop short of the newest", () => {
-    expect(threadReadDue(shown({ hasNewer: true, unread: 3 }), "")).toBe(false);
   });
 });
 
@@ -65,12 +60,6 @@ describe("readThreadShown", () => {
     const memory = { marked: { current: "r5" } };
     const read = vi.fn();
     expect(readThreadShown(memory, shown(), read)).toBeUndefined();
-    expect(read).not.toHaveBeenCalled();
-  });
-
-  it("sends nothing while the replies stop short of the newest", () => {
-    const read = vi.fn();
-    expect(readThreadShown({ marked: { current: "" } }, shown({ hasNewer: true, unread: 2 }), read)).toBeUndefined();
     expect(read).not.toHaveBeenCalled();
   });
 

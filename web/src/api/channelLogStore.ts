@@ -28,6 +28,11 @@ export type ViewStatus = {
   // before that and once it has gone. What following, the pill and the
   // reads all go by (followsNewest).
   atBottom?: boolean;
+  // The list that said so: only it may take the reading back as it goes,
+  // so a list leaving after another of the same view has landed (a voice
+  // room's chat moving between the panel and the page) leaves the new
+  // one's.
+  atBottomBy?: object;
 };
 
 type LogsState = {
@@ -160,10 +165,16 @@ export const setLanding = (view: ViewRef, landOn: ViewStatus["landOn"]) =>
 // The list scrolled to where the jump asked.
 export const landed = (view: ViewRef) => setStatus(view, { landOn: null });
 
-// The list told where it is: at its bottom or away from it, or (undefined)
-// not landed or gone.
-export const setAtBottom = (view: ViewRef, atBottom: boolean | undefined) =>
-  setStatus(view, { atBottom });
+// The list (`by`) told where it is: at its bottom or away from it.
+export const setAtBottom = (view: ViewRef, atBottom: boolean, by: object) =>
+  setStatus(view, { atBottom, atBottomBy: by });
+
+// The list `by` has gone: its reading goes with it, unless another list
+// of the view has spoken since.
+export function leftBottom(view: ViewRef, by: object) {
+  if (readStatus(view).atBottomBy !== by) return;
+  setStatus(view, { atBottom: undefined, atBottomBy: undefined });
+}
 
 // A view's status lives only while its channel's log does.
 function setStatus(view: ViewRef, change: Partial<ViewStatus>) {
@@ -175,7 +186,8 @@ function setStatus(view: ViewRef, change: Partial<ViewStatus>) {
     if (
       next.loading === current.loading &&
       next.landOn === current.landOn &&
-      next.atBottom === current.atBottom
+      next.atBottom === current.atBottom &&
+      next.atBottomBy === current.atBottomBy
     )
       return state;
     return { status: { ...state.status, [key]: next } };

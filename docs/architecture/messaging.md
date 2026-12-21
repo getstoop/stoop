@@ -1499,12 +1499,17 @@ distance from which the list follows a new row and past which the jump
 back shows (`AT_LATEST`, `mobile/src/screens/Channel/markable.ts`).
 Its channel screen marks the newest row `newestToRead`
 (`web/src/core/unreads.ts`) names while the list follows: at that edge,
-no landing owed, and its range reaching the channel's newest
-(`mobile/src/screens/Channel/readPass.ts`). Its thread screen sends
+its opening landed there, no jump's landing owed, and its range
+reaching the channel's newest (`mobile/src/screens/Channel/readPass.ts`).
+An opening at the New messages line (a thread's too, or its focused
+reply) is decided from the rows as the list lays them out
+(`mobile/src/screens/Channel/openingEdge.ts`): when the newest through
+the line fit between the composer and the header the list stays at its
+newest edge and reads; otherwise it is scrolled to the line and reads
+nothing until the reader is back at the edge. Its thread screen sends
 `MarkThreadRead` with `reply_id`, the newest reply it draws, again for
 each newer one drawn, while it is on screen with the app open and its
-list follows (from once its opening has landed,
-`mobile/src/screens/Thread/atNewest.ts`), and again, naming the same
+list follows, and again, naming the same
 reply, when the root's unread count is above nothing once more (a page
 read on the server before the read landed after it); the count after a
 read comes with the `ThreadRead` that follows

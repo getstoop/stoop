@@ -67,6 +67,7 @@ export {
   followsNewest,
   hasOpened,
   landed,
+  leftBottom,
   readRow,
   readStatus,
   readView,

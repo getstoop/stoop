@@ -20,6 +20,7 @@ import {
   jumpTo as jumpViewTo,
   jumpToLatest as jumpViewToLatest,
   landed,
+  leftBottom,
   loadNewer,
   loadOlder,
   readStatus,
@@ -284,6 +285,8 @@ export function MessageList({
   // The same, at once, for the layout effects; true before the first
   // landing, which follows the first rows wherever it lands.
   const atBottomRef = useRef(true);
+  // This list, as the one that last said where the view is.
+  const [thisList] = useState(() => ({}));
   const noteBottom = useCallback(() => {
     const list = listRef.current;
     if (!list) return;
@@ -291,17 +294,19 @@ export function MessageList({
       list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM;
     atBottomRef.current = near;
     // Not before the first landing: the list renders at its top first.
-    if (landedOnce.current) setAtBottom(view, near);
+    if (landedOnce.current) setAtBottom(view, near, thisList);
     if (near) setUnseen(0);
-  }, [view]);
+  }, [view, thisList]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
     list.addEventListener("scroll", noteBottom, { passive: true });
     return () => list.removeEventListener("scroll", noteBottom);
   }, [noteBottom]);
-  // A list that goes no longer says where the view is.
-  useEffect(() => () => setAtBottom(view, undefined), [view]);
+  // A list that goes no longer says where the view is, unless another
+  // list of the view has said since: this cleanup runs after the effects
+  // of a list mounted in the same commit, which may have landed already.
+  useEffect(() => () => leftBottom(view, thisList), [view, thisList]);
 
   // Edge loading: the next page is asked for when the rows on screen come
   // within EDGE_LEAD of the window's end. The one rule, run on each of the

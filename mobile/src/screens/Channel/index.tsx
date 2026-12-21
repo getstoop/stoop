@@ -28,7 +28,7 @@ import { isFollowing, newestToRead } from "@stoop/core/unreads";
 import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../api/errors";
 import { useServerStatus } from "../../api/instance";
@@ -84,6 +84,7 @@ import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
 import { AT_LATEST, atNewestEdge, markable } from "./markable";
+import { fitsAtEdge, type Opening, openingAfter } from "./openingEdge";
 import { readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
@@ -250,7 +251,20 @@ export default function Channel({
   // Whether the reader has scrolled up from the newest message, for the
   // jump back to it and the reads (markable.ts).
   const [away, setAway] = useState(false);
-  const followSend = useFollowSend(list);
+  // Whether the opening has landed where the newest edge is in view
+  // (openingEdge.ts): nothing is read before.
+  const [opening, tellOpening] = useReducer(openingAfter, "deciding" as Opening);
+  // How the opening decides (below), from the list's layout, and the
+  // composer's clearance over the list's newest edge it goes by.
+  const decideOpening = useRef(() => {});
+  const composerClearance = useRef(0);
+  const follow = useFollowSend(list);
+  // Back to the newest edge after the reader's own post: they took the
+  // list.
+  const followSend = useCallback(() => {
+    tellOpening({ type: "taken" });
+    follow();
+  }, [follow]);
   // What this screen remembers about the channel shown: the marker it
   // moved, whether it has landed, and the message it jumped to on which
   // log. Another channel starts afresh.
@@ -262,6 +276,7 @@ export default function Channel({
     shownChannel.current = channelId;
     marked.current = "";
     landed.current = false;
+    tellOpening({ type: "reset" });
     jumped.current = null;
     threadAfterMenu.current = null;
     calendarAfterMenu.current = null;
@@ -340,7 +355,7 @@ export default function Channel({
   );
   // What the read marks, and what the place's notifications clear to:
   // the same id (markable.ts), nothing while the list is not following.
-  const followsNewest = isFollowing(log.channel, !away && landOn === null);
+  const followsNewest = isFollowing(log.channel, !away && landOn === null && opening === "free");
   const markTo = markable(newestId, !!token && !!header && blocks.ready, followsNewest);
   // What arrives here while it is being read rings nothing, and what
   // waits in the system's list goes as the read reaches it.
@@ -353,11 +368,10 @@ export default function Channel({
         newestId: markTo,
         readTo: header?.channel.lastReadMessageId ?? "",
         onScreen: focused && active,
-        hasNewer,
       },
       () => markRead(server.origin, token, channelId, markTo),
     );
-  }, [markTo, token, focused, active, server.origin, channelId, header, hasNewer]);
+  }, [markTo, token, focused, active, server.origin, channelId, header]);
 
   // Newest first, for a list drawn from the bottom up. Of the header only
   // who is reading matters here, so a member joining doesn't regroup. The
@@ -445,6 +459,7 @@ export default function Channel({
     flash,
     onBottom: landedBottom,
     onLanded: engine.landed,
+    onLaidOut: () => decideOpening.current(),
   });
   const retryScroll = useScrollRetry(list, items, landing.placementOf);
   // Whether the list follows new rows at its newest edge: while the range
@@ -637,14 +652,32 @@ export default function Channel({
   );
 
   // Opening lands on the "New" line, once; opened at a message, the jump
-  // lands instead.
-  const newIndex = items.findIndex((item) => item.kind === "new");
-  useEffect(() => {
+  // lands instead (and `landOn` holds the reads). Decided by the rows as
+  // the list lays them out (openingEdge.ts): when the newest through the
+  // line fit between the composer and the header the list stays at its
+  // newest edge, and is read; otherwise it is scrolled to the line, and
+  // nothing is read until the reader is back at the edge. Asked again as
+  // each row is laid out until it can tell.
+  decideOpening.current = () => {
     if (landed.current || items.length === 0) return;
+    const newIndex = items.findIndex((item) => item.kind === "new");
+    if (focusId || newIndex < 0) {
+      landed.current = true;
+      tellOpening({ type: "measured", fits: true });
+      return;
+    }
+    const room = landing.viewport() - (EDGE + composerClearance.current) - headerHeight;
+    const fits = fitsAtEdge(
+      items.slice(0, newIndex + 1).map((item) => landing.heightOf(item.key)),
+      room,
+    );
+    if (fits === undefined) return;
     landed.current = true;
-    if (focusId) return;
-    if (newIndex > 0) list.current?.scrollToIndex({ index: newIndex, viewPosition: 0.5, animated: false });
-  }, [items.length, newIndex, focusId]);
+    tellOpening({ type: "measured", fits });
+    if (!fits) list.current?.scrollToIndex({ index: newIndex, viewPosition: 0.5, animated: false });
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: decideOpening reads the render's rows
+  useEffect(() => decideOpening.current(), [items, focusId]);
 
   // A mute asked for: the bell waits for the server's answer, and a
   // second tap meanwhile does nothing. Each tap turns over what the
@@ -811,7 +844,9 @@ export default function Channel({
             />
           )
         }
-        list={(clearance) => (
+        list={(clearance) => {
+          composerClearance.current = clearance;
+          return (
           <MessageContexts links={links} previews={previews} view={viewer.open} audio={audio} cells={landing.cells}>
             <FlatList
               // A replaced range is another list: the list keeps what it knew
@@ -927,9 +962,12 @@ export default function Channel({
               // Every frame: Android drops a throttled event for good, and the
               // last one, back at the edge after a row arrives, must get here.
               onScroll={(event) => {
-                setAway(!atNewestEdge(event.nativeEvent.contentOffset.y));
+                const offset = event.nativeEvent.contentOffset.y;
+                setAway(!atNewestEdge(offset));
+                tellOpening({ type: "scrolled", offset });
                 landing.onScrolled();
               }}
+              onScrollBeginDrag={() => tellOpening({ type: "taken" })}
               scrollEventThrottle={16}
               // Scrolling leaves the keyboard, and so the composer's card, in
               // place. On iOS a drag down into the keyboard puts it away,
@@ -973,13 +1011,15 @@ export default function Channel({
               }
             />
           </MessageContexts>
-        )}
+          );
+        }}
         corner={
           // Back to the latest message: a scroll while the range reaches it,
           // the newest page again while it doesn't.
           <JumpToLatest
             shown={away || hasNewer}
             onPress={() => {
+              tellOpening({ type: "taken" });
               if (hasNewer) void engine.jumpToLatest();
               else list.current?.scrollToOffset({ offset: 0, animated: true });
             }}

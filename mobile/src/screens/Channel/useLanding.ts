@@ -44,6 +44,7 @@ export function useLanding<Row extends { key: string }>({
   flash,
   onBottom,
   onLanded,
+  onLaidOut,
 }: {
   list: RefObject<FlatList<Row> | null>;
   // Newest first, as the list draws them.
@@ -61,6 +62,8 @@ export function useLanding<Row extends { key: string }>({
   flash: (messageId: string) => void;
   onBottom: () => void;
   onLanded: () => void;
+  // Each row laid out, and the list's height (useRowPlacement).
+  onLaidOut?: () => void;
 }) {
   // The landing the list shown was mounted for, if it was for one on a
   // row: still owed, the list is opening on it, and unseen until its row
@@ -73,8 +76,8 @@ export function useLanding<Row extends { key: string }>({
   const [placed, setPlaced] = useState<Landing | null>(null);
   const unseen = opening && placed !== landOn;
 
-  const latest = useRef({ rows, flash, onBottom, onLanded });
-  latest.current = { rows, flash, onBottom, onLanded };
+  const latest = useRef({ rows, flash, onBottom, onLanded, onLaidOut });
+  latest.current = { rows, flash, onBottom, onLanded, onLaidOut };
   // The landing under way (landing.ts landingNext), and its two waits.
   const state = useRef(NO_LANDING);
   const timers = useRef<Record<LandingTimer, ReturnType<typeof setTimeout> | null>>({ giveUp: null, settle: null });
@@ -85,6 +88,7 @@ export function useLanding<Row extends { key: string }>({
   }, []);
 
   const placement = useRowPlacement(head, () => {
+    latest.current.onLaidOut?.();
     const { phase, key } = state.current;
     if (phase === "waiting" && placement.laidOut(key)) tell.current({ type: "laidOut", key });
   });
@@ -158,5 +162,7 @@ export function useLanding<Row extends { key: string }>({
     cells: placement.cells,
     onListLayout: placement.onListLayout,
     placementOf: placement.placementOf,
+    heightOf: placement.heightOf,
+    viewport: placement.viewport,
   };
 }

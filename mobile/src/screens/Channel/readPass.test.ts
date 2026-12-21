@@ -19,7 +19,7 @@ function reader() {
   const memory = { marked: { current: "" } };
   const moveMarker = vi.fn<() => Promise<unknown>>(async () => {});
   const pass = (shown: Partial<Shown>) =>
-    readShown(memory, { loaded: true, newestId: "5", readTo: "5", onScreen: true, hasNewer: false, ...shown }, moveMarker);
+    readShown(memory, { loaded: true, newestId: "5", readTo: "5", onScreen: true, ...shown }, moveMarker);
   return { memory, moveMarker, pass };
 }
 
@@ -44,11 +44,10 @@ describe("readShown", () => {
     expect(moveMarker).toHaveBeenCalledTimes(1);
   });
 
-  it("asks for nothing until it is loaded, off screen, or short of the newest message", async () => {
+  it("asks for nothing until it is loaded, or off screen", async () => {
     const { pass, moveMarker } = reader();
     await pass({ loaded: false, readTo: "", newestId: "6" });
     await pass({ onScreen: false, newestId: "6" });
-    await pass({ hasNewer: true, newestId: "6" });
     expect(moveMarker).not.toHaveBeenCalled();
   });
 

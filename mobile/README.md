@@ -456,7 +456,11 @@ import a screen; the screens themselves live in `src/screens`, so
   ([messaging.md](../docs/architecture/messaging.md#reads-and-unreads)):
   within `AT_LATEST` (80 points) of the newest edge, the distance the
   list follows a new row from and past which the jump back shows
-  (`Channel/markable.ts`). Scrolled further up, a message that arrives
+  (`Channel/markable.ts`). A channel opening at its "New" line with
+  unread out of view below it reads nothing until the reader reaches
+  the bottom: where the opening lands is decided from the rows as the
+  list lays them out (`Channel/openingEdge.ts`), and when they all fit
+  the list stays at the bottom and reads. Scrolled further up, a message that arrives
   stays out of view and unread, and its notification stays, until the
   reader is back there; the jump back shows no count. The keyboard
   moving the composer resizes the list rather than scrolling it, and a
@@ -1633,7 +1637,7 @@ cases are web's alone.
   worked out once from the root's unread count as the thread opens
   (`core/grouping` `firstUnreadReplyId`), and marks the thread read
   (`MarkThreadRead`) while on screen with the app open and its list at
-  the newest reply (once the opening has landed, `Thread/atNewest.ts`:
+  the newest reply (once the opening has landed, `Channel/openingEdge.ts`:
   opened at a "New" line with unread replies out of view below, it
   stays unread until the reader scrolls down), again for each
   new reply not the reader's own, whose send moved the marker already;

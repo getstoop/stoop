@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useBlockedLoaded } from "../api/blocks";
 import { useAtBottom, useThreadItems, useView } from "../api/channelLog";
 import { hasAttention } from "../api/notifications";
+import { threadReadSender } from "../api/threadReadSender";
 import { markThreadRead } from "../api/threads";
 import { threadReadTarget } from "../core/unreads";
 
@@ -33,21 +34,21 @@ export function useMarkThreadRead(
         : "",
     [onScreen, blocksLoaded, items, rootId, view, atBottom],
   );
-  // The newest reply sent for the thread shown, so scrolling away and
-  // back sends nothing new.
-  const sent = useRef({ rootId: "", replyId: "" });
+  // Each reply read once (api/threadReadSender.ts), so scrolling away
+  // and back sends nothing new.
+  const [send] = useState(() => threadReadSender(markThreadRead));
   useEffect(() => {
     if (!replyId) return;
     let done = false;
     const run = () => {
       if (done || !hasAttention()) return;
+      // Out already, maybe from an earlier effect: if it fails, this
+      // effect's next focus or visibility change sends it again.
+      const out = send(rootId, replyId);
+      if (!out) return;
       done = true;
-      const before = sent.current;
-      if (before.rootId === rootId && before.replyId >= replyId) return;
-      sent.current = { rootId, replyId };
-      markThreadRead(rootId, replyId).catch(() => {
-        done = false;
-        if (sent.current.replyId === replyId) sent.current = before;
+      void out.then((took) => {
+        if (!took) done = false;
       });
     };
     run();
@@ -57,5 +58,5 @@ export function useMarkThreadRead(
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
     };
-  }, [replyId, rootId]);
+  }, [replyId, rootId, send]);
 }

@@ -25,9 +25,6 @@ export type Shown = {
   readTo: string;
   // The screen is on top with the app open.
   onScreen: boolean;
-  // The range stops short of the newest message, whose newest row is not
-  // the channel's.
-  hasNewer: boolean;
 };
 
 // One pass over what the screen shows. The marker in `readTo` stays put
@@ -35,7 +32,7 @@ export type Shown = {
 // marked twice. A move that fails can be made again.
 export function readShown(memory: ReadMemory, shown: Shown, moveMarker: () => Promise<unknown>): Promise<void> | undefined {
   const { marked } = memory;
-  if (!shown.loaded || !shown.onScreen || shown.hasNewer) return;
+  if (!shown.loaded || !shown.onScreen) return;
   if (!markDue(shown.newestId, shown.readTo, marked.current)) return;
   marked.current = shown.newestId;
   return moveMarker().then(

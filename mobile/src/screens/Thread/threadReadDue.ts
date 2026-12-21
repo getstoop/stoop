@@ -19,9 +19,6 @@ export type ThreadShown = {
   unread: number;
   // The screen is on top with the app open.
   onScreen: boolean;
-  // The replies stop short of the thread's newest, whose newest drawn is
-  // not the thread's.
-  hasNewer: boolean;
 };
 
 // Whether the thread owes a read now, given the reply this screen last
@@ -32,7 +29,7 @@ export type ThreadShown = {
 // moved their marker (ThreadRead), and a post through a token moves
 // nothing.
 export function threadReadDue(shown: ThreadShown, marked: string): boolean {
-  if (!shown.ready || !shown.onScreen || shown.hasNewer || !shown.newestId) return false;
+  if (!shown.ready || !shown.onScreen || !shown.newestId) return false;
   return shown.newestId > marked || shown.unread > 0;
 }
 

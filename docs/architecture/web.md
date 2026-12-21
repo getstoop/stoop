@@ -901,7 +901,11 @@ window" is what the view's range holds.
   nothing is read while a list that renders at its top has yet to land,
   and again once the list has gone. It follows while it is at its bottom,
   no jump is waiting to land, and the view reaches its newest row
-  (`followsNewest`, `core/unreads.ts` `isFollowing`). Then an arrival
+  (`followsNewest` in `api/channelLogStore.ts`, by `isFollowing` in
+  `core/unreads.ts`). Only the list that last set the reading clears it
+  as it goes, so a list leaving after another of the same view has
+  landed (a voice room's chat moving between the panel and the page)
+  leaves the new one's. Then an arrival
   (the window extended by one at its end, `newestChange`) is scrolled
   into view and read; otherwise it counts on the "Jump to latest" pill
   and stays unread until the reader is back at the bottom, by scrolling,
