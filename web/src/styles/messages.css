@@ -134,6 +134,13 @@
   white-space: nowrap;
 }
 
+/* No name line here, so the words start at the row's top edge: sit clear
+   of them, still touching the row so the pointer can cross over. */
+.message.continued .message-toolbar {
+  /* off-scale: the toolbar's 32px height, less a 4px overlap */
+  top: -28px;
+}
+
 .message:hover .message-toolbar,
 .message:has(:focus-visible) .message-toolbar {
   opacity: 1;
