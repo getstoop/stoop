@@ -1,6 +1,8 @@
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { channelItems, threadItems } from "../core/channelLog";
+import { ThreadSummarySchema } from "../gen/stoop/chat/v1/message_pb";
 import { useConnectionStore } from "../stores/connection";
 import {
   applyEvent,
@@ -21,6 +23,7 @@ import {
   reconnected,
   useChannelLogStore,
 } from "./channelLog";
+import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
 import {
   answer,
   CHANNEL,
@@ -99,6 +102,7 @@ describe("a gap", () => {
     expect(listChanges).toHaveBeenCalledTimes(1);
     expect(listChanges).toHaveBeenCalledWith(
       expect.objectContaining({ channelId: CHANNEL, sinceSeq: BigInt(TOTAL) }),
+      { timeoutMs: REQUEST_TIMEOUT_MS },
     );
     expect(ids().slice(-2)).toEqual([next(0), next(1)]);
     expect(logOf().rows.get(id(390))?.content).toBe("reworded");
@@ -136,6 +140,7 @@ describe("a gap", () => {
     expect(listChanges).toHaveBeenCalledTimes(2);
     expect(listChanges).toHaveBeenLastCalledWith(
       expect.objectContaining({ sinceSeq: BigInt(TOTAL + 2) }),
+      { timeoutMs: REQUEST_TIMEOUT_MS },
     );
     await answer();
     expect(ids().slice(-4)).toEqual([0, 1, 2, 3].map(next));
@@ -156,6 +161,7 @@ describe("a gap", () => {
     await settle();
     expect(listChanges).toHaveBeenCalledWith(
       expect.objectContaining({ sinceSeq: BigInt(TOTAL) }),
+      { timeoutMs: REQUEST_TIMEOUT_MS },
     );
     expect(ids().slice(-2)).toEqual([next(0), next(1)]);
     expect(logOf().seq).toBe(TOTAL + 2);
@@ -212,6 +218,17 @@ describe("a gap", () => {
 });
 
 describe("reconnect", () => {
+  // A thread on the server's copy of a row in the newest page.
+  const withThread = (rootId: string, over: { unreadCount?: number }) => {
+    server.rows = server.rows.map((row) =>
+      row.id === rootId
+        ? {
+            ...row,
+            thread: create(ThreadSummarySchema, { replyCount: 1, ...over }),
+          }
+        : row,
+    );
+  };
   it("catches up a channel that was empty when opened", async () => {
     server.rows = [];
     server.seq = 0;
@@ -222,6 +239,7 @@ describe("reconnect", () => {
     await settle();
     expect(listChanges).toHaveBeenCalledWith(
       expect.objectContaining({ channelId: CHANNEL, sinceSeq: 0n }),
+      { timeoutMs: REQUEST_TIMEOUT_MS },
     );
     expect(ids()).toEqual([next(0)]);
     expect(logOf().seq).toBe(1);
@@ -268,6 +286,90 @@ describe("reconnect", () => {
     expect(logOf().seq).toBe(seq);
     expect(logOf().channel.generation).toBe(1);
     expect(logOf().threads[id(100)].generation).toBe(1);
+  });
+
+  it("asks again for a refresh that failed, until it applies", async () => {
+    vi.useFakeTimers();
+    withThread(id(390), { unreadCount: 2 });
+    await openChannel(CHANNEL);
+    expect(logOf().rows.get(id(390))?.thread?.unreadCount).toBe(2);
+    markThreadOnServer(id(390), { unreadCount: 0 });
+    listMessages.mockClear();
+    listMessages.mockRejectedValueOnce(new Error("unavailable"));
+    reconnected();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(listMessages).toHaveBeenCalledTimes(1);
+    expect(logOf().rows.get(id(390))?.thread?.unreadCount).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(listMessages).toHaveBeenCalledTimes(2);
+    expect(logOf().rows.get(id(390))?.thread?.unreadCount).toBe(0);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(listMessages).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops asking for a failed refresh once the log is forgotten", async () => {
+    vi.useFakeTimers();
+    await openChannel(CHANNEL);
+    listMessages.mockClear();
+    listMessages.mockRejectedValue(new Error("unavailable"));
+    reconnected();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(listMessages).toHaveBeenCalledTimes(2);
+    forget(CHANNEL);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(listMessages).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps one refresh retrying per view when two reconnects share a catch-up", async () => {
+    vi.useFakeTimers();
+    await openChannel(CHANNEL);
+    listMessages.mockClear();
+    listMessages.mockRejectedValue(new Error("unavailable"));
+    server.holding = true;
+    reconnected();
+    await vi.advanceTimersByTimeAsync(0);
+    // Dropped and back while the first catch-up is still out.
+    reconnected();
+    expect(listChanges).toHaveBeenCalledTimes(1);
+    server.holding = false;
+    server.held.shift()?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listMessages, "each reconnect's own refresh").toHaveBeenCalledTimes(
+      2,
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(listMessages, "only the later one retries").toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(listMessages).toHaveBeenCalledTimes(4);
+  });
+
+  it("times out a catch-up that never answers, and a later reconnect's refresh still runs", async () => {
+    vi.useFakeTimers();
+    // A dead connection after a sleep: nothing comes back until the
+    // request's own limit fails it, as the transport does.
+    listChanges.mockImplementationOnce(
+      (_req, options: { timeoutMs: number }) =>
+        new Promise((_resolve, reject) =>
+          setTimeout(
+            () => reject(new ConnectError("late", Code.DeadlineExceeded)),
+            options.timeoutMs,
+          ),
+        ),
+    );
+    withThread(id(390), {});
+    await openChannel(CHANNEL);
+    markThreadOnServer(id(390), { muted: true });
+    listMessages.mockClear();
+    reconnected();
+    await vi.advanceTimersByTimeAsync(1000);
+    reconnected();
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1001);
+    expect(listMessages, "held back by the catch-up").not.toHaveBeenCalled();
+    // Failed at its limit and, a second on, asked again.
+    await vi.advanceTimersByTimeAsync(1001);
+    expect(listChanges).toHaveBeenCalledTimes(2);
+    expect(listMessages).toHaveBeenCalled();
+    expect(logOf().rows.get(id(390))?.thread?.muted).toBe(true);
   });
 
   it("catches every log up once, sharing concurrent calls", async () => {
