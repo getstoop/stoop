@@ -19,6 +19,7 @@ import { activeFormats, formatCommands, newLine } from "./commands";
 import { insertEmoji } from "./emoji";
 import { linkAround, linkDraft, saveLink } from "./links";
 import {
+  codeAtCaret,
   mentionDecorations,
   mentionsOffAtCaret,
   settleMentions,
@@ -655,6 +656,23 @@ describe("mentions", () => {
     expect(mentionsOffAtCaret(caretAfter(hidden, "ping @"))).toBe(true);
     expect(mentionsOffAtCaret(caretAfter(hidden, "ping @ada"))).toBe(true);
     expect(mentionsOffAtCaret(caretAtEnd(hidden))).toBe(false);
+  });
+
+  it("knows when the caret is in code", () => {
+    expect(codeAtCaret(caretAtEnd(stateOf("hi :sm")))).toBe(false);
+    expect(codeAtCaret(caretAtEnd(stateOf("```\na :sm\n```")))).toBe(true);
+    const inline = stateOf("run `a :sm` now");
+    expect(codeAtCaret(caretAfter(inline, "a :sm"))).toBe(true);
+    expect(codeAtCaret(caretAtEnd(inline))).toBe(false);
+    // Inline code turned on or off for what is typed next.
+    const on = run(caretAtEnd(stateOf("hi")), formatCommands.code);
+    expect(on && codeAtCaret(on)).toBe(true);
+    const off = run(caretAfter(inline, "a :sm"), formatCommands.code);
+    expect(off && codeAtCaret(off)).toBe(false);
+    // A link's and a spoiler's words take an emoji.
+    const linked = stateOf("[see :sm](https://a.example)");
+    expect(codeAtCaret(caretAfter(linked, "see :"))).toBe(false);
+    expect(codeAtCaret(caretAfter(stateOf("||a :sm||"), "a :"))).toBe(false);
   });
 
   it("counts a mention as its handle against the limit", () => {
