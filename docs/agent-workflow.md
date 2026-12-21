@@ -392,10 +392,12 @@ force-pushes, and a pull request can only merge once every CI job is green
   numbers another branch used for something else — the specs then fail in
   their preamble while the server log says `relation … does not exist`.
   The script recreates it on every run.
-- **CI runs the suite in one job**, against a single server, database and
-  LiveKit. The branch ruleset requires only the roll-up job named
-  "Browser E2E", so what runs under it can change freely; Playwright has
-  `--shard N/M` when there is enough work to need it.
+- **CI runs the suite in four shards** (`--shard N/4`), each with a
+  server, database and LiveKit of its own: every test starts by emptying
+  the database, so two shards can never share one. A failed shard uploads
+  its traces as `playwright-failure-N`. The branch ruleset requires only
+  the roll-up job named "Browser E2E", so what runs under it can change
+  freely.
 - **The voice spec runs with the rest.** CI starts LiveKit on the host
   network beside the server and hands both the same key pair, so voice is
   covered on every PR rather than opted into. Without a LiveKit the spec

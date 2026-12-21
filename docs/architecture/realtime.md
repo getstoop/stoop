@@ -407,6 +407,16 @@ Who is in which voice channel is **client-reported**: after connecting to
 LiveKit, the client sends `VoiceState` over the gateway socket, and the
 gateway broadcasts `VoiceStateChanged` to the space.
 
+**Who is in a room is for everyone who may see it; how they are in it is
+for the people in the call.** Muted, deafened, camera and screen sharing
+are sent only to people in the same channel's voice, and to the person
+themself on all their connections. For anyone else the gateway turns them
+off in a copy as it writes to the socket (`seenBy` in `voice.go`), in live
+changes and in every snapshot. When a person joins, moves or leaves, by
+any path, each of their connections hears their own `VoiceStateChanged`
+and then the others in the channels involved again, as upserts: with
+their state on joining, without it on leaving.
+
 A private voice channel's roster goes to its people instead, each on
 their own topic: a report from someone not in it is ignored, the
 snapshot in `Ready` and after `SpaceJoined` leaves it out for anyone

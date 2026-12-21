@@ -430,7 +430,9 @@ export const VoiceStateSchema: GenMessage<VoiceState> = /*@__PURE__*/
   messageDesc(file_stoop_realtime_v1_realtime, 4);
 
 /**
- * VoiceParticipant is one user in one voice channel.
+ * VoiceParticipant is one user in one voice channel. How they are in the
+ * call (muted, deafened, camera, screen_sharing) is told only to the people
+ * in the same call and to themself; for anyone else all four are false.
  *
  * @generated from message stoop.realtime.v1.VoiceParticipant
  */
@@ -481,7 +483,9 @@ export const VoiceParticipantSchema: GenMessage<VoiceParticipant> = /*@__PURE__*
 /**
  * VoiceStateChanged is broadcast to the space when someone joins, leaves,
  * or changes mute state. joined=true is an upsert (the participant's current
- * state); joined=false removes them from the channel.
+ * state); joined=false removes them from the channel. When the receiver joins
+ * or leaves a call, the others in it are sent again as joined=true, with or
+ * without how they are in it.
  *
  * @generated from message stoop.realtime.v1.VoiceStateChanged
  */

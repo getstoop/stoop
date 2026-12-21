@@ -867,10 +867,11 @@ the sidebar is a link to the page and joins nothing; the stage's state
 follows our connection to that room:
 
 - **Not joined:** who is in the room, as avatar tiles drawn from Stoop's
-  own roster (the voice store's `participants`, from the gateway), with
-  the marks it carries — muted, as on any tile, and deafened, camera and
-  sharing, with the sidebar list's icons and titles — sized by the same
-  tile fitting as the connected stage. Never video, a screen or a
+  own roster (the voice store's `participants`, from the gateway), sized by
+  the same tile fitting as the connected stage. Nothing says whether
+  they are muted, deafened, on camera or sharing: the server tells that
+  only to the people in the call
+  ([realtime.md](realtime.md#voice-state)). Never video, a screen or a
   speaking ring: those come from the call, and people must always know
   who is in a room, so nobody watches one without being in it. Nothing
   here creates a LiveKit room, asks for a token or opens a device. An
@@ -1009,8 +1010,7 @@ it entirely.
 
 Mute shows on the tile beside the name rather than in the sidebar, which
 keeps it next to the face. Deafen stays a sidebar flag, having no tile of
-its own, except before joining, when the tile carries the sidebar's
-marks too.
+its own. Both show only to the people in the call.
 
 ### Speaking rings
 

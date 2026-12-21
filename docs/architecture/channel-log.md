@@ -111,7 +111,16 @@ whole row also wins a tie with a copy an event patched partially. A live
 event whose seq is exactly next is applied; any other gap triggers one
 `ListChanges` from the held seq. Reconnect is that call for every channel
 with a store, followed by each view's newest page for the per-viewer
-fields no seq carries.
+fields no seq carries, asked for again while the socket stays open if it
+fails. A thread line further back than those pages is not on them, so
+every held root whose line shows unread (or is at the reader) is asked
+about once the log is caught up: one root-sized `ListMessages` each, whose
+count is taken when it counts the replies the log holds, and whose whole
+row is taken when the server's seq for it is higher. Each of these, and
+each catch-up page, fails after 15 s without an answer, so a request on a
+connection that died in sleep cannot hold back the rest: the catch-up and
+the pages are retried, and a root's lookup that fails waits for the next
+reconnect.
 
 The channel view tracks a contiguous range of top-level rows with
 `hasOlder`/`hasNewer`; a thread view tracks its own range of its root's

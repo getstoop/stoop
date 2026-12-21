@@ -23,12 +23,12 @@ import { VideoTile } from "./VideoTile";
 // the chat. What it shows follows our connection to the room:
 //
 // - not joined: who is in it, as avatar tiles from Stoop's own roster
-//   (the voice store's participants, from the realtime socket) with the
-//   marks it carries, dimmed under the bar with Join voice floating in
-//   the middle of the stage (or under "Nobody's here yet").
-//   Never video, a screen or a speaking ring: nothing here touches
-//   LiveKit until Join is pressed, and nobody watches a room without
-//   being in it.
+//   (the voice store's participants, from the realtime socket), dimmed
+//   under the bar with Join voice floating in the middle of the stage
+//   (or under "Nobody's here yet"). The server leaves out how each of
+//   them is in the call (muted, deafened, camera, screen). Never video,
+//   a screen or a speaking ring: nothing here touches LiveKit until Join
+//   is pressed, and nobody watches a room without being in it.
 // - connecting: the same stage, with "Connecting…" in Join's place,
 //   until the call is up and its tiles take the roster's place.
 // - failed: why, and a way to try again.
@@ -118,11 +118,7 @@ export function VoiceStage({
               fileId={members?.find((m) => m.userId === p.userId)?.avatarFileId}
               size="large"
             />
-            <TileName
-              name={nameOf(p.userId)}
-              muted={mutedIds.has(p.userId)}
-              marks={live ? undefined : p}
-            />
+            <TileName name={nameOf(p.userId)} muted={mutedIds.has(p.userId)} />
           </div>
         ),
       });
