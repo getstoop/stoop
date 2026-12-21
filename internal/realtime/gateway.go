@@ -122,6 +122,11 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		readClientEvents(ctx, conn, clientEvents)
 	}()
 	typing := newTypingMemory()
+	// The voice channel this connection last heard its person was in.
+	ownCall := ""
+	if entry := g.voice.entryOf(userID); entry != nil {
+		ownCall = entry.channel
+	}
 
 	if err := g.send(ctx, conn, g.ready(ctx, userID, spaceIDs)); err != nil {
 		return
@@ -188,7 +193,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				_ = conn.Close(websocket.StatusTryAgainLater, "event overflow")
 				return
 			}
-			open, ended := g.deliver(ctx, conn, userID, sessionID, sub, ev)
+			open, ended := g.deliver(ctx, conn, userID, sessionID, sub, &ownCall, ev)
 			if !open {
 				revoked = ended
 				return
@@ -305,33 +310,43 @@ func (g *Gateway) ready(ctx context.Context, userID string, spaceIDs []string) *
 	})
 }
 
-// deliver applies one bus event to the connection and forwards it. open
-// is false when the socket is done, and sessionEnded says it closed
-// because the session it was opened with is gone.
-func (g *Gateway) deliver(ctx context.Context, conn *websocket.Conn, userID, sessionID string, sub *events.Subscription, ev *realtimev1.ServerEvent) (open, sessionEnded bool) {
+// deliver applies one bus event to the connection and forwards it, as
+// its person may see it. ownCall is the voice channel the connection last
+// heard its person was in (callFor). open is false when the socket is
+// done, and sessionEnded says it closed because the session it was opened
+// with is gone.
+func (g *Gateway) deliver(ctx context.Context, conn *websocket.Conn, userID, sessionID string, sub *events.Subscription, ownCall *string, ev *realtimev1.ServerEvent) (open, sessionEnded bool) {
 	joinedSpace := g.applyControlEvent(userID, sub, ev)
 	// A revocation is told only to the socket opened with that session.
 	if revoked := ev.GetCredentialRevoked(); revoked != nil && revoked.CredentialId != sessionID {
 		return true, false
 	}
-	if err := g.send(ctx, conn, ev); err != nil {
+	if err := g.send(ctx, conn, g.voiceSeenBy(userID, ev)); err != nil {
 		// A revocation that couldn't be written still ended the session.
 		return false, ev.GetCredentialRevoked() != nil
 	}
 	// Ready only covered the spaces held at connect time; the new space's
 	// presence and voice state follow its SpaceJoined.
 	if joinedSpace != "" {
+		// Taken out and added back: the leave may have gone to the space
+		// while this connection wasn't hearing it, so the call it
+		// remembers may be over. Forgetting it costs a re-send at most.
+		*ownCall = ""
 		if err := g.sendSpaceSnapshot(ctx, conn, userID, joinedSpace); err != nil {
 			return false, false
 		}
 	}
 	// Added to a private voice channel: who is already in it follows.
 	if created := ev.GetChannelCreated(); created.GetPrivate() {
-		for _, participant := range g.voice.participantsInChannel(created.Id) {
-			if err := g.send(ctx, conn, voiceStateChanged(participant, true)); err != nil {
-				return false, false
-			}
+		participants, _ := g.voice.participantsInChannel(created.Id)
+		if err := g.sendInVoice(ctx, conn, g.allSeenBy(userID, participants)); err != nil {
+			return false, false
 		}
+	}
+	// The person joined or left a call: the others in it follow, as the
+	// person may see them now.
+	if err := g.sendInVoice(ctx, conn, g.callFor(ctx, userID, sub, ownCall, ev)); err != nil {
+		return false, false
 	}
 	// The session this socket was opened with is gone: the client has been
 	// told, and must not come back with it.
@@ -398,7 +413,12 @@ func (g *Gateway) sendSpaceSnapshot(ctx context.Context, conn *websocket.Conn, u
 			return err
 		}
 	}
-	for _, participant := range g.voiceRoster(ctx, userID, spaceIDs) {
+	return g.sendInVoice(ctx, conn, g.voiceRoster(ctx, userID, spaceIDs))
+}
+
+// sendInVoice tells one connection that each of participants is in voice.
+func (g *Gateway) sendInVoice(ctx context.Context, conn *websocket.Conn, participants []*realtimev1.VoiceParticipant) error {
+	for _, participant := range participants {
 		if err := g.send(ctx, conn, voiceStateChanged(participant, true)); err != nil {
 			return err
 		}

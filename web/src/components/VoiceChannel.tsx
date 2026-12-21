@@ -19,7 +19,8 @@ import { CameraIcon, HeadphonesIcon, ScreenIcon } from "./VoiceIcons";
 // as a text channel's row does: bold while unread, the count of unread
 // mentions and replies, and the bell when the reader muted it (a muted
 // voice room stays listed, dimmed). Everyone currently in it is listed
-// underneath with a deafened flag and a ring while they speak.
+// underneath, and to the people in the call with them, with flags for
+// deafened, camera and screen and a ring while they speak.
 export function VoiceChannel({
   spaceId,
   channel,
