@@ -35,17 +35,12 @@ WHERE done.space_id IS NULL AND done.message_id IS NOT NULL;
 
 -- MarkChannelActivityRead marks read a person's items about messages in
 -- a channel's timeline at or before their stored channel read marker:
--- passing a message there is seeing it. A thread_reply item waits for its
--- thread's marker (MarkThreadActivityRead): it is about a reply, which
--- is read in the thread even when it was also sent to the channel.
---
--- A direct message (no space) is the exception: there the marker reads
--- every item about a message at or before it, of any kind and in a
--- thread or not. Activity shows a conversation as one card, thread
--- replies included, and reading the conversation has to be able to clear
--- it. A reply in a thread there that is newer than the marker stays
--- unread until its thread's marker, or a later one of the channel's,
--- passes it.
+-- passing a message there is seeing it. An item about a reply that is
+-- only in its thread, of any kind, waits for the thread's marker
+-- (MarkThreadActivityRead), and so does a thread_reply item, even when
+-- its reply was also sent to the channel: it is about a reply, which is
+-- read in the thread. A direct message follows the same rule as a
+-- space's channel.
 -- name: MarkChannelActivityRead :exec
 UPDATE activity_items a SET read_at = now()
 FROM channel_reads r, messages m
@@ -53,7 +48,7 @@ WHERE a.user_id = sqlc.arg(user_id) AND a.channel_id = sqlc.arg(channel_id)::uui
   AND a.read_at IS NULL
   AND r.user_id = a.user_id AND r.channel_id = a.channel_id
   AND m.id = a.message_id
-  AND (a.space_id IS NULL OR (a.kind <> 'thread_reply' AND m.in_channel))
+  AND a.kind <> 'thread_reply' AND m.in_channel
   AND a.message_id <= r.last_read_message_id;
 
 -- MarkThreadActivityRead is MarkChannelActivityRead for a thread: items

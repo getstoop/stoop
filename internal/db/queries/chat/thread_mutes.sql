@@ -52,7 +52,7 @@ RETURNING last_read_message_id;
 -- replies by others came after their read marker. A deleted reply is a
 -- tombstone and counts for nothing here. at_you is an Activity thread
 -- card's (ListActivityCards): an unread mention or reply item of theirs
--- in the thread.
+-- in the thread, or in a direct message (no space) any unread item.
 -- name: ThreadViewerStates :many
 SELECT r.id AS root_id,
     (r.author_id = sqlc.arg(user_id)::uuid
@@ -71,7 +71,7 @@ SELECT r.id AS root_id,
                            '00000000-0000-0000-0000-000000000000'::uuid))::int AS unread_count,
     EXISTS (SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
             WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
-              AND a.kind IN ('mention', 'reply') AND m.thread_root_id = r.id)::bool AS at_you
+              AND (a.kind IN ('mention', 'reply') OR a.space_id IS NULL) AND m.thread_root_id = r.id)::bool AS at_you
 FROM messages r
 WHERE r.id = ANY(sqlc.arg(root_ids)::uuid[]);
 

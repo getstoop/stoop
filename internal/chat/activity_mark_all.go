@@ -12,10 +12,7 @@ import (
 
 // conversationReads is the read markers Mark all read moved in direct
 // messages, for the person's other tabs and devices.
-type conversationReads struct {
-	channels []dbgen.AdvanceConversationReadsRow
-	threads  []dbgen.AdvanceConversationThreadReadsRow
-}
+type conversationReads []dbgen.AdvanceConversationReadsRow
 
 // markActivityTabRead is Mark all read: every unread item when tab is
 // unspecified, else one tab's, or one For you section's. When what it
@@ -25,11 +22,13 @@ type conversationReads struct {
 // (docs/architecture/messaging.md → Mark all read).
 //
 // A conversation's marker moves to the newest message its timeline shows
-// among those whose items this request read, and each thread's marker
-// there to the newest such reply: never to a message that arrived after,
-// and never back. Only conversations with an unread item Activity lists
-// move; a muted one, or a muted thread, stays as it is. MarkActivityRead
-// is the app's alone, as every read is.
+// among those whose items this request read: never to a message that
+// arrived after, and never back. A thread's marker stays where it is: a
+// thread in a conversation is on Threads, as one in a space is, and its
+// marker moves when the thread is read. Only conversations with an
+// unread item Activity lists move; a muted one, or a reply in a muted
+// thread, stays as it is. MarkActivityRead is the app's alone, as every
+// read is.
 //
 // With upToID it reads only the items at or before it, the newest the
 // client's list held; the markers follow, since they move only to
@@ -59,7 +58,7 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 		(tab == chatv1.ActivityTab_ACTIVITY_TAB_FOR_YOU && section != chatv1.ActivitySection_ACTIVITY_SECTION_MENTIONS)
 	if !readsConversations {
 		_, err := read(s.q)
-		return conversationReads{}, err
+		return nil, err
 	}
 	var moved conversationReads
 	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
@@ -82,15 +81,10 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 		if err != nil || len(channelIDs) == 0 || len(messageIDs) == 0 {
 			return err
 		}
-		if moved.channels, err = qtx.AdvanceConversationReads(ctx, dbgen.AdvanceConversationReadsParams{
+		if moved, err = qtx.AdvanceConversationReads(ctx, dbgen.AdvanceConversationReadsParams{
 			UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
 		}); err != nil {
 			return fmt.Errorf("advance conversation reads: %w", err)
-		}
-		if moved.threads, err = qtx.AdvanceConversationThreadReads(ctx, dbgen.AdvanceConversationThreadReadsParams{
-			UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
-		}); err != nil {
-			return fmt.Errorf("advance conversation thread reads: %w", err)
 		}
 		return nil
 	})
@@ -98,22 +92,12 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 }
 
 // publishConversationReads tells the person's other tabs and devices
-// about each marker Mark all read moved, as MarkChannelRead and
-// MarkThreadRead do.
+// about each marker Mark all read moved, as MarkChannelRead does.
 func (s *Service) publishConversationReads(userID string, moved conversationReads) {
-	for _, row := range moved.channels {
+	for _, row := range moved {
 		s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
 			Payload: &realtimev1.ServerEvent_ChannelRead{
 				ChannelRead: &realtimev1.ChannelRead{ChannelId: row.ChannelID, LastReadMessageId: row.LastReadMessageID},
-			},
-		}))
-	}
-	for _, row := range moved.threads {
-		s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
-			Payload: &realtimev1.ServerEvent_ThreadRead{
-				ThreadRead: &realtimev1.ThreadRead{
-					ChannelId: row.ChannelID, RootMessageId: row.RootMessageID, LastReadMessageId: row.LastReadMessageID,
-				},
 			},
 		}))
 	}

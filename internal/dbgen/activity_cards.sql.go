@@ -15,7 +15,7 @@ SELECT
     EXISTS (
         SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
         WHERE a.user_id = $1::uuid AND a.read_at IS NULL
-          AND (a.space_id IS NULL OR m.thread_root_id IS NULL)
+          AND m.thread_root_id IS NULL
           AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
           AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
           AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
@@ -24,7 +24,7 @@ SELECT
     EXISTS (
         SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
         WHERE a.user_id = $1::uuid AND a.read_at IS NULL
-          AND a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL AND a.kind IN ('mention', 'reply')
+          AND m.thread_root_id IS NOT NULL AND (a.kind IN ('mention', 'reply') OR a.space_id IS NULL)
           AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
           AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
           AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
@@ -33,7 +33,7 @@ SELECT
     EXISTS (
         SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
         WHERE a.user_id = $1::uuid AND a.read_at IS NULL
-          AND a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL
+          AND m.thread_root_id IS NOT NULL
           AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
           AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
           AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
@@ -51,9 +51,10 @@ type ActivityAlertsRow struct {
 // items ListActivityCards would list on either tab, with no ceiling:
 // for_you says a direct message's, mentions' or replies' card is unread,
 // threads_unread that a thread's is, and threads_alert that a thread
-// holds an unread mention of the person or reply to them, which is what
-// sets its card's at_you. Each is its own check, which stops at the
-// first item it finds.
+// holds an unread mention of the person or reply to them, or that a
+// thread in a direct message holds any unread item, which is what sets
+// its card's at_you. Each is its own check, which stops at the first
+// item it finds.
 func (q *Queries) ActivityAlerts(ctx context.Context, userID string) (ActivityAlertsRow, error) {
 	row := q.db.QueryRow(ctx, activityAlerts, userID)
 	var i ActivityAlertsRow
@@ -113,61 +114,6 @@ func (q *Queries) AdvanceConversationReads(ctx context.Context, arg AdvanceConve
 	return items, nil
 }
 
-const advanceConversationThreadReads = `-- name: AdvanceConversationThreadReads :many
-WITH moved AS (
-    INSERT INTO thread_reads (user_id, root_message_id, last_read_message_id)
-    SELECT DISTINCT ON (m.thread_root_id) $1::uuid, m.thread_root_id, m.id
-    FROM messages m
-    WHERE m.id = ANY($2::uuid[])
-      AND m.channel_id = ANY($3::uuid[])
-      AND m.thread_root_id IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = $1::uuid AND tm.root_message_id = m.thread_root_id)
-    ORDER BY m.thread_root_id, m.id DESC
-    ON CONFLICT (user_id, root_message_id) DO UPDATE
-    SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
-    WHERE thread_reads.last_read_message_id < EXCLUDED.last_read_message_id
-    RETURNING root_message_id, last_read_message_id
-)
-SELECT root.channel_id, moved.root_message_id, moved.last_read_message_id
-FROM moved JOIN messages root ON root.id = moved.root_message_id
-`
-
-type AdvanceConversationThreadReadsParams struct {
-	UserID     string
-	MessageIds []string
-	ChannelIds []string
-}
-
-type AdvanceConversationThreadReadsRow struct {
-	ChannelID         string
-	RootMessageID     string
-	LastReadMessageID string
-}
-
-// AdvanceConversationThreadReads is AdvanceConversationReads for the
-// threads in those conversations: each thread's marker moves to the
-// newest of its replies among message_ids. Each moved marker comes back
-// with its thread's channel.
-func (q *Queries) AdvanceConversationThreadReads(ctx context.Context, arg AdvanceConversationThreadReadsParams) ([]AdvanceConversationThreadReadsRow, error) {
-	rows, err := q.db.Query(ctx, advanceConversationThreadReads, arg.UserID, arg.MessageIds, arg.ChannelIds)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []AdvanceConversationThreadReadsRow
-	for rows.Next() {
-		var i AdvanceConversationThreadReadsRow
-		if err := rows.Scan(&i.ChannelID, &i.RootMessageID, &i.LastReadMessageID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listActivityCards = `-- name: ListActivityCards :many
 
 WITH picked AS (
@@ -182,12 +128,12 @@ WITH picked AS (
     SELECT a.id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at,
         m.thread_root_id, m.content AS message_content, m.kind AS message_kind, m.data AS message_data,
         m.mentions_entire_channel, m.mentions_here,
-        CASE WHEN a.space_id IS NULL THEN 'dm' WHEN m.thread_root_id IS NOT NULL THEN 'thread' ELSE 'mentions' END AS card_kind,
-        CASE WHEN a.space_id IS NULL THEN a.channel_id ELSE COALESCE(m.thread_root_id, a.actor_id) END AS card_ref,
+        CASE WHEN m.thread_root_id IS NOT NULL THEN 'thread' WHEN a.space_id IS NULL THEN 'dm' ELSE 'mentions' END AS card_kind,
+        CASE WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id WHEN a.space_id IS NULL THEN a.channel_id ELSE a.actor_id END AS card_ref,
         (a.space_id IS NOT NULL AND m.thread_root_id IS NULL AND a.read_at IS NULL) AS card_split
     FROM picked a
     JOIN messages m ON m.id = a.message_id
-    WHERE (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = $6::bool
+    WHERE (m.thread_root_id IS NOT NULL) = $6::bool
       AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = $4::uuid)
       AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = $4::uuid AND cm.channel_id = a.channel_id)
       AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = $4::uuid AND sm.space_id = a.space_id)
@@ -196,7 +142,7 @@ WITH picked AS (
     SELECT item.id, item.kind, item.space_id, item.channel_id, item.message_id, item.actor_id, item.created_at, item.read_at, item.thread_root_id, item.message_content, item.message_kind, item.message_data, item.mentions_entire_channel, item.mentions_here, item.card_kind, item.card_ref, item.card_split,
         count(*) OVER card AS item_count,
         count(*) FILTER (WHERE item.read_at IS NULL) OVER card AS new_count,
-        bool_or(item.read_at IS NULL AND item.kind IN ('mention', 'reply')) OVER card AS at_you,
+        bool_or(item.read_at IS NULL AND (item.kind IN ('mention', 'reply') OR item.space_id IS NULL)) OVER card AS at_you,
         first_value(item.id) OVER (card ORDER BY (item.read_at IS NOT NULL), item.id DESC) AS head_id,
         first_value(item.message_id) OVER (card ORDER BY (item.read_at IS NOT NULL), item.message_id) AS first_unread_message_id,
         row_number() OVER (card ORDER BY (item.read_at IS NOT NULL), item.id DESC) AS position
@@ -262,13 +208,14 @@ type ListActivityCardsRow struct {
 // (chat.ListActivityCards); they come card by card, unread cards first,
 // the newest card first in each half, and newest first inside a card.
 //
-// An item's card is its place. In a direct message (no space) it is the
-// conversation, a mention or a thread reply there included. Else, when
-// its message is in a thread, the thread, whatever the item's kind. Else
-// the channel and the person who wrote, with unread and read items apart.
-// card_ref is what tells one card from another in a channel: the channel
-// itself for a direct message, the thread's root, or the actor. The
-// Threads tab holds the thread cards, For you the other two kinds.
+// An item's card is its place. When its message is in a thread, the
+// thread, whatever the item's kind, in a space or a direct message. Else
+// in a direct message (no space) the conversation, a mention there
+// included. Else the channel and the person who wrote, with unread and
+// read items apart. card_ref is what tells one card from another in a
+// channel: the thread's root, the channel itself for a direct message,
+// or the actor. The Threads tab holds the thread cards, For you the
+// other two kinds.
 //
 // Unread items are read from activity_items_user_unread_idx and read ones
 // no older than since (a UUIDv7 bound, so by creation time) from
@@ -280,7 +227,9 @@ type ListActivityCardsRow struct {
 // A card carries its newest item_limit items: unread ones while it holds
 // any, else read ones. Its first row is the card's line, and the cards
 // are ordered by it. item_count and new_count count the whole card,
-// at_you says it holds an unread mention or reply, and
+// at_you says it holds an unread mention or reply, or in a direct
+// message any unread item (everything there is addressed to the
+// person), and
 // first_unread_message_id is the oldest message among its unread items
 // (among all of them when nothing is unread; Go keeps it for an unread
 // thread). That goes by the message's id, as a thread's pages do: an
@@ -350,7 +299,7 @@ ORDER BY 1
 // Marking the direct messages read in Activity moves their markers
 // (chat.MarkActivityRead), and takes these rows first. A conversation
 // is never left (its members stay), and a reply in a thread they muted
-// moves no marker (the Advance queries below leave it out), so neither
+// moves no marker (AdvanceConversationReads leaves it out), so neither
 // needs asking here.
 func (q *Queries) ListActivityConversations(ctx context.Context, userID string) ([]string, error) {
 	rows, err := q.db.Query(ctx, listActivityConversations, userID)
@@ -421,8 +370,8 @@ UPDATE activity_items a SET read_at = now()
 FROM messages m
 WHERE a.user_id = $1::uuid AND a.read_at IS NULL
   AND m.id = a.message_id
-  AND CASE WHEN a.space_id IS NULL THEN a.channel_id = ANY($2::uuid[])
-           WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id = ANY($3::uuid[])
+  AND CASE WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id = ANY($2::uuid[])
+           WHEN a.space_id IS NULL THEN a.channel_id = ANY($3::uuid[])
            ELSE (a.channel_id, a.actor_id) IN (SELECT unnest($4::uuid[]), unnest($5::uuid[]))
       END
   AND ($6::uuid IS NULL OR a.id <= $6::uuid)
@@ -431,16 +380,17 @@ RETURNING a.id
 
 type MarkActivityCardsReadParams struct {
 	UserID            string
-	DmChannelIds      []string
 	ThreadRootIds     []string
+	DmChannelIds      []string
 	MentionChannelIds []string
 	MentionActorIds   []string
 	UpToID            *string
 }
 
 // MarkActivityCardsRead reads every unread item on the named cards, as
-// ListActivityCards places them: a direct message's by its channel, a
-// thread's by its root, and a person's mentions and replies in a channel
+// ListActivityCards places them: a thread's by its root, in a space or
+// a direct message, a direct message's by its channel (its timeline's
+// items alone), and a person's mentions and replies in a channel
 // by the pair (mention_channel_ids and mention_actor_ids go together,
 // one of each per card). A card carries only its newest items, so this
 // is how a client reads the rest. With up_to_id it reads only the items
@@ -448,8 +398,8 @@ type MarkActivityCardsReadParams struct {
 func (q *Queries) MarkActivityCardsRead(ctx context.Context, arg MarkActivityCardsReadParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, markActivityCardsRead,
 		arg.UserID,
-		arg.DmChannelIds,
 		arg.ThreadRootIds,
+		arg.DmChannelIds,
 		arg.MentionChannelIds,
 		arg.MentionActorIds,
 		arg.UpToID,
@@ -478,7 +428,7 @@ WITH done AS (
     FROM messages m
     WHERE a.user_id = $1::uuid AND a.read_at IS NULL
       AND m.id = a.message_id
-      AND (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = $2::bool
+      AND (m.thread_root_id IS NOT NULL) = $2::bool
       AND ($3::bool IS NULL OR (a.space_id IS NULL) = $3::bool)
       AND ($4::uuid IS NULL OR a.id <= $4::uuid)
     RETURNING a.message_id, a.space_id
@@ -494,8 +444,9 @@ type MarkActivityTabReadParams struct {
 }
 
 // MarkActivityTabRead is Mark all read for one tab: the unread items
-// whose card is a thread's (threads), or a direct message's or a
-// channel's (not threads). On For you, direct_messages narrows it to one
+// whose card is a thread's, in a space or a direct message (threads), or
+// a direct message's or a channel's (not threads), so neither tab reads
+// the other's. On For you, direct_messages narrows it to one
 // section: true reads the direct messages' items alone, false the
 // channels' mentions and replies alone, and NULL both. A report has no
 // message and is left alone. Items from a muted place are read with the

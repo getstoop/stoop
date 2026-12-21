@@ -35,7 +35,11 @@ const (
 
 // recordActivity writes the items that tell the people a new message
 // concerns: mentions, then the reply target, then a thread's root author
-// and earlier repliers, then DM participants. It runs inside the
+// and earlier repliers, then DM participants. A reply only in its thread
+// in a direct message tells the thread's people, as in a space, and in a
+// one-to-one conversation the other person too, whether or not they are
+// in the thread yet: everything there is addressed to them. The rest of
+// a group's members are not told (recordThreadReply). It runs inside the
 // transaction that posts the message, which holds the channel row
 // (seq.go), and a read takes that row too before it moves a marker: so
 // the items are there for any read that can see the message, and a write
@@ -60,14 +64,19 @@ func recordActivity(ctx context.Context, qtx *dbgen.Queries, known resolvedRecip
 		items = append(items, replied...)
 		told[parent.AuthorID] = true
 	}
+	threadOnly := msg.ThreadRootID != nil && !msg.InChannel
 	if msg.ThreadRootID != nil {
-		inThread, err := recordThreadReply(ctx, qtx, known, msg, channel, told)
+		var pair []string
+		if threadOnly && isDM(channel) && len(participants) == 2 {
+			pair = participants
+		}
+		inThread, err := recordThreadReply(ctx, qtx, known, msg, channel, pair, told)
 		if err != nil {
 			return nil, err
 		}
 		items = append(items, inThread...)
 	}
-	if isDM(channel) {
+	if isDM(channel) && !threadOnly {
 		inConversation, err := recordDM(ctx, qtx, known, msg, channel, participants, told)
 		if err != nil {
 			return nil, err
@@ -79,11 +88,19 @@ func recordActivity(ctx context.Context, qtx *dbgen.Queries, known resolvedRecip
 
 // recordThreadReply tells the people in a thread who haven't muted it
 // about a new reply, unless an earlier step already told them, as a
-// thread_reply item each. It adds who it named to told.
-func recordThreadReply(ctx context.Context, qtx *dbgen.Queries, known resolvedRecipients, msg messageRow, channel dbgen.Channel, told map[string]bool) ([]dbgen.ActivityItem, error) {
+// thread_reply item each. pair is a one-to-one conversation's two people
+// when the reply is only in the thread: both are told as if in it (the
+// author is in told), so the other person hears of a thread they have
+// not joined yet. It adds who it named to told.
+func recordThreadReply(ctx context.Context, qtx *dbgen.Queries, known resolvedRecipients, msg messageRow, channel dbgen.Channel, pair []string, told map[string]bool) ([]dbgen.ActivityItem, error) {
 	people, err := qtx.ThreadParticipants(ctx, dbgen.ThreadParticipantsParams{RootID: *msg.ThreadRootID, ReplyID: msg.ID})
 	if err != nil {
 		return nil, fmt.Errorf("thread participants: %w", err)
+	}
+	for _, id := range pair {
+		if !slices.Contains(people, id) {
+			people = append(people, id)
+		}
 	}
 	recipients := notTold(people, told)
 	for _, id := range recipients {
@@ -97,12 +114,13 @@ func recordMentions(ctx context.Context, qtx *dbgen.Queries, known resolvedRecip
 	return writeActivity(ctx, qtx, known, activityKindMention, msg, channel, mentioned)
 }
 
-// recordDM tells a direct message's participants about a new message,
-// less the ones in told: recordActivity puts the author there, and
-// anyone an earlier step told about the same message (one alert is
-// enough). A delivered reminder passes only the people it mentions, so
-// the person who set it is told with the rest. See messaging.md → One
-// item per message.
+// recordDM tells a direct message's participants about a new message in
+// its timeline, less the ones in told: recordActivity puts the author
+// there, and anyone an earlier step told about the same message (one
+// alert is enough). A reply only in a thread is not the timeline's, and
+// recordActivity does not ask. A delivered reminder passes only the
+// people it mentions, so the person who set it is told with the rest.
+// See messaging.md → One item per message.
 func recordDM(ctx context.Context, qtx *dbgen.Queries, known resolvedRecipients, msg messageRow, channel dbgen.Channel, participants []string, told map[string]bool) ([]dbgen.ActivityItem, error) {
 	return writeActivity(ctx, qtx, known, activityKindDM, msg, channel, notTold(participants, told))
 }

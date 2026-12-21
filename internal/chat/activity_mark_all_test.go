@@ -89,10 +89,10 @@ func readEvents(t *testing.T, sub *events.Subscription) (channels []*realtimev1.
 
 // Marking the direct messages read in Activity reads the conversations
 // too: each one Activity lists moves its marker to the newest message of
-// its timeline whose item the request read, and each thread there to the
-// newest such reply, and the other tabs and devices hear of both. A
-// muted conversation stays as it was, and a channel's marker never moves
-// for its mentions.
+// its timeline whose item the request read, and the other tabs and
+// devices hear of it. A thread there is on Threads: its items stay
+// unread and its marker where it was. A muted conversation stays as it
+// was, and a channel's marker never moves for its mentions.
 func TestMarkActivityReadReadsConversations(t *testing.T) {
 	fixture := newCardsFixture(t)
 	forYou := chatv1.ActivityTab_ACTIVITY_TAB_FOR_YOU
@@ -106,7 +106,6 @@ func TestMarkActivityReadReadsConversations(t *testing.T) {
 	first := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes"})
 	second := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "at eight"})
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "I'll bring bread", ThreadRootId: root.Id})
-	lastReply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "and wine", ThreadRootId: root.Id})
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " in general"})
 	// Read already: the request does not read it, so the marker stops short of it.
 	fixture.markRead(&chatv1.MarkActivityReadRequest{Ids: []string{fixture.itemOf(second.Id)}})
@@ -118,14 +117,17 @@ func TestMarkActivityReadReadsConversations(t *testing.T) {
 	if len(channels) != 1 || channels[0].ChannelId != fixture.dm || channels[0].LastReadMessageId != first.Id || channels[0].SpaceId != "" {
 		t.Errorf("ChannelRead events = %v, want one for the conversation at %s", channels, first.Id)
 	}
-	if len(threads) != 1 || threads[0].ChannelId != fixture.dm || threads[0].RootMessageId != root.Id || threads[0].LastReadMessageId != lastReply.Id {
-		t.Errorf("ThreadRead events = %v, want one for the thread at %s", threads, lastReply.Id)
+	if len(threads) != 0 {
+		t.Errorf("ThreadRead events = %v, want none", threads)
 	}
 	if conversation := fixture.conversation(fixture.dm); conversation.LastReadMessageId != first.Id || conversation.UnreadCount != 1 {
 		t.Errorf("conversation marker %s, unread %d; want %s and 1 (the message read before)", conversation.LastReadMessageId, conversation.UnreadCount, first.Id)
 	}
-	if got := fixture.threadMarker(root.Id); got != lastReply.Id {
-		t.Errorf("thread marker = %s, want %s", got, lastReply.Id)
+	if got := fixture.threadMarker(root.Id); got != "" {
+		t.Errorf("thread marker = %s, want none", got)
+	}
+	if card := fixture.expect(chatv1.ActivityTab_ACTIVITY_TAB_THREADS, "thread:"+root.Id)[0]; !card.Unread || card.NewCount != 1 {
+		t.Errorf("the thread's card = %+v, want its reply still unread", card)
 	}
 	if conversation := fixture.conversation(quiet); conversation.LastReadMessageId != "" || conversation.UnreadCount != 1 {
 		t.Errorf("muted conversation marker %q, unread %d; want none and 1", conversation.LastReadMessageId, conversation.UnreadCount)
@@ -214,23 +216,22 @@ func TestMarkActivityReadRefusesTokens(t *testing.T) {
 	}
 }
 
-// A thread muted in a conversation keeps its marker when the
-// conversation is read in Activity.
-func TestMarkActivityReadLeavesMutedThreads(t *testing.T) {
+// Mark all read with no tab reads a conversation's thread items with
+// the rest, but moves only the conversation's marker: a thread's moves
+// when the thread is read, in a conversation as in a space.
+func TestMarkActivityReadLeavesThreadMarkers(t *testing.T) {
 	fixture := newCardsFixture(t)
 	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "plans?"})
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "maybe", ThreadRootId: root.Id})
-	if _, err := fixture.svc.SetThreadMuted(fixture.ada, connect.NewRequest(&chatv1.SetThreadMutedRequest{MessageId: root.Id, Muted: true})); err != nil {
-		t.Fatal(err)
-	}
 	message := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "psst"})
 	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
 	if got := fixture.threadMarker(root.Id); got != "" {
-		t.Errorf("muted thread marker = %s, want none", got)
+		t.Errorf("thread marker = %s, want none", got)
 	}
 	if got := fixture.conversation(fixture.dm).LastReadMessageId; got != message.Id {
 		t.Errorf("conversation marker = %s, want %s", got, message.Id)
 	}
+	fixture.alerts(false, false, false)
 }
 
 // A reply also sent to a conversation from a thread the person muted is
@@ -250,25 +251,6 @@ func TestMarkActivityReadSkipsAMutedThreadInTheTimeline(t *testing.T) {
 	}
 	if got := fixture.threadMarker(root.Id); got != "" {
 		t.Errorf("muted thread marker = %s, want none", got)
-	}
-}
-
-// A thread's marker never moves back either.
-func TestMarkActivityReadNeverMovesAThreadBack(t *testing.T) {
-	fixture := newCardsFixture(t)
-	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "plans?"})
-	older := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "maybe", ThreadRootId: root.Id})
-	newer := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "or not", ThreadRootId: root.Id})
-	fixture.setMarker(`INSERT INTO thread_reads (user_id, root_message_id, last_read_message_id) VALUES ($1, $2, $3)`, root.Id, newer.Id)
-	fixture.markRead(&chatv1.MarkActivityReadRequest{Ids: []string{fixture.itemOf(newer.Id)}})
-	sub := fixture.bus.Subscribe("user:" + fixture.adaID)
-	defer sub.Close()
-	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
-	if _, threads := readEvents(t, sub); len(threads) != 0 {
-		t.Errorf("ThreadRead events = %v, want none for a marker that did not move", threads)
-	}
-	if got := fixture.threadMarker(root.Id); got != newer.Id {
-		t.Errorf("thread marker = %s, want %s (not back to %s)", got, newer.Id, older.Id)
 	}
 }
 
