@@ -142,16 +142,15 @@ jobs:
           STOOP_TEST_DATABASE_URL: postgres://stoop:stoop@localhost:5432/stoop?sslmode=disable
 
   # The browser suite is the long pole of CI, so it is split: one job
-  # builds the binary, one runs the specs against its own server and
-  # database, and a last job with the old name rolls the result up. The
-  # branch ruleset requires "Browser E2E" and never needs to know how the
-  # work below it is divided.
+  # builds the binary, four each run a quarter of the specs against a
+  # server, database and LiveKit of their own, and a last job rolls the
+  # results up as "Browser E2E". That is the name the branch ruleset
+  # requires, so it never needs to know how the work below is divided.
   #
-  # It ran as four shards until the Playwright migration (STOOP-238) left
-  # attachments as the only puppeteer spec: three of the four then spent
-  # ~35 s apiece on checkout, install and a server start to run nothing,
-  # and Actions bills every started job a whole minute. Shard again when
-  # there is enough work to need it — Playwright has --shard of its own.
+  # The shards must not share a database: every test starts by emptying it
+  # (web/e2e-pw/lib.ts, resetDb). Playwright deals out whole spec files by
+  # their number of tests, not by how long they take, so the shards finish
+  # at different times and more than four gains little.
   e2e-build:
     name: Build for browser E2E
     needs: changes
@@ -221,9 +220,14 @@ jobs:
           retention-days: 1
 
   e2e-run:
-    name: Browser E2E run
+    name: Browser E2E run (${{ matrix.shard }}/4)
     needs: e2e-build
     runs-on: ubuntu-latest
+    strategy:
+      # Let every shard finish, so one run shows every failing spec.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:16-alpine
@@ -323,14 +327,14 @@ jobs:
       - name: Install Playwright browser
         run: cd web && npx playwright install chromium
       - name: Run the browser suite
-        run: cd web && npx playwright test
+        run: cd web && npx playwright test --shard=${{ matrix.shard }}/4
         env:
           STOOP_E2E_DATABASE_URL: postgres://stoop:stoop@localhost:5432/stoop?sslmode=disable
       - name: Playwright artifacts
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-failure
+          name: playwright-failure-${{ matrix.shard }}
           path: web/test-results
           retention-days: 3
       - name: Server log
@@ -346,15 +350,17 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: The run passed
+      - name: Every shard passed
         env:
           RESULT: ${{ needs.e2e-run.result }}
           CODE: ${{ needs.changes.outputs.code }}
         run: |
-          if [ "$RESULT" = success ] || { [ "$RESULT" = skipped ] && [ "$CODE" != true ]; }; then
+          # Skipped passes only when "Changed files" said there is no code to
+          # test. If that job failed, CODE is empty and this must fail.
+          if [ "$RESULT" = success ] || { [ "$RESULT" = skipped ] && [ "$CODE" = false ]; }; then
             exit 0
           fi
-          echo "the browser run finished with: $RESULT"
+          echo "the browser shards finished with: $RESULT"
           exit 1
 
   web:

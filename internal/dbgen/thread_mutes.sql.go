@@ -163,7 +163,7 @@ func (q *Queries) ThreadLastReply(ctx context.Context, rootMessageID string) (*s
 }
 
 const threadViewerStates = `-- name: ThreadViewerStates :many
-SELECT r.id AS root_id,
+SELECT r.id AS root_id, r.seq AS root_seq,
     (r.author_id = $1::uuid
      OR EXISTS (SELECT 1 FROM messages m
                 WHERE m.thread_root_id = r.id AND m.author_id = $1::uuid AND m.deleted_at IS NULL)
@@ -192,6 +192,7 @@ type ThreadViewerStatesParams struct {
 
 type ThreadViewerStatesRow struct {
 	RootID        string
+	RootSeq       int64
 	Participating bool
 	Muted         bool
 	UnreadCount   int32
@@ -204,7 +205,9 @@ type ThreadViewerStatesRow struct {
 // replies by others came after their read marker. A deleted reply is a
 // tombstone and counts for nothing here. at_you is an Activity thread
 // card's (ListActivityCards): an unread mention or reply item of theirs
-// in the thread.
+// in the thread. root_seq is the root's seq, which a reply or a reply's
+// delete moves: read in the same transaction as the rest, it says which
+// thread changes the count takes in.
 func (q *Queries) ThreadViewerStates(ctx context.Context, arg ThreadViewerStatesParams) ([]ThreadViewerStatesRow, error) {
 	rows, err := q.db.Query(ctx, threadViewerStates, arg.UserID, arg.RootIds)
 	if err != nil {
@@ -216,6 +219,7 @@ func (q *Queries) ThreadViewerStates(ctx context.Context, arg ThreadViewerStates
 		var i ThreadViewerStatesRow
 		if err := rows.Scan(
 			&i.RootID,
+			&i.RootSeq,
 			&i.Participating,
 			&i.Muted,
 			&i.UnreadCount,

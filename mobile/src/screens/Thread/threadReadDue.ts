@@ -11,7 +11,7 @@ import type { ReadMemory } from "../Channel/readPass";
 export type ThreadShown = {
   // The "New" line is placed and the replies are drawn.
   ready: boolean;
-  // The newest reply drawn (readPass newestToRead over the replies): one
+  // The newest reply drawn (core/unreads newestToRead over the replies): one
   // by someone the reader blocked counts, drawn as its placeholder, as in
   // the channel; a deleted reply is not in the list. "" with none.
   newestId: string;

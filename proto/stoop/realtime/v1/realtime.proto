@@ -118,7 +118,9 @@ message VoiceState {
   bool screen_sharing = 5;
 }
 
-// VoiceParticipant is one user in one voice channel.
+// VoiceParticipant is one user in one voice channel. How they are in the
+// call (muted, deafened, camera, screen_sharing) is told only to the people
+// in the same call and to themself; for anyone else all four are false.
 message VoiceParticipant {
   string space_id = 1;
   string channel_id = 2;
@@ -131,7 +133,9 @@ message VoiceParticipant {
 
 // VoiceStateChanged is broadcast to the space when someone joins, leaves,
 // or changes mute state. joined=true is an upsert (the participant's current
-// state); joined=false removes them from the channel.
+// state); joined=false removes them from the channel. When the receiver joins
+// or leaves a call, the others in it are sent again as joined=true, with or
+// without how they are in it.
 message VoiceStateChanged {
   VoiceParticipant participant = 1;
   bool joined = 2;
@@ -334,12 +338,27 @@ message ActivityRead {
 }
 
 // ThreadRead is delivered on the reader's personal topic when their read
-// marker in a thread moves, so their other devices clear its count too.
+// marker in a thread moves, so every device of theirs, this one included,
+// sets the thread line as it now stands. A marker can stop short of the
+// thread's newest reply, so the event carries the reader's half after the
+// read rather than leaving each client to work it out.
 message ThreadRead {
   string space_id = 1;
   string channel_id = 2;
   string root_message_id = 3;
   string last_read_message_id = 4;
+  // The reader's ThreadSummary.unread_count after the read, worked out in
+  // the read's transaction as a page would show it: 0 for a thread they
+  // are not in or have muted.
+  int32 unread_count = 5;
+  // The reader's ThreadSummary.at_you after the read: false unless
+  // unread_count is set.
+  bool at_you = 6;
+  // The root's seq when unread_count and at_you were worked out, in the
+  // same transaction: they take in every ThreadChanged up to this seq and
+  // none after it (ThreadChanged.seq is the root's seq too). 0 from a
+  // server before it, or for a root no longer there.
+  int64 root_seq = 7;
 }
 
 // ActivityItemCreated is delivered on the recipient's personal topic.

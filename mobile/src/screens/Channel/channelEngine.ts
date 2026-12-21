@@ -788,12 +788,10 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     },
 
     // The reader's marker in the thread moved up to the reply named (the
-    // newest the screen draws), and its count cleared here at once (the ThreadRead event that follows says
-    // the same). A failure is the caller's, which asks again later.
+    // newest the screen draws); the ThreadRead event that follows sets
+    // the count. A failure is the caller's, which asks again later.
     async readThread(rootId: string, replyId: string) {
-      const mine = life;
       await markThreadRead(server.origin, await token(), rootId, replyId);
-      if (!mine.ended) dispatch({ type: "threadRead", rootId });
     },
 
     // The reader's own mute of the channel (a conversation's too), or its

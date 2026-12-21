@@ -96,10 +96,14 @@ describe("markActivityRead", () => {
     vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
     qc.setQueryData(activityCardsKey(ActivityTab.FOR_YOU), answer(true, true));
     qc.setQueryData(activityCardsKey(ActivityTab.THREADS), answer(true, true));
-    await markActivityRead(qc, { tab: ActivityTab.FOR_YOU });
+    await markActivityRead(qc, {
+      tab: ActivityTab.FOR_YOU,
+      upToItemId: "i9",
+    });
     expect(markActivityReadRpc).toHaveBeenCalledWith({
       all: true,
       tab: ActivityTab.FOR_YOU,
+      upToItemId: "i9",
     });
     for (const tab of [ActivityTab.FOR_YOU, ActivityTab.THREADS]) {
       const data = qc.getQueryData<ListActivityCardsResponse>(
@@ -116,11 +120,13 @@ describe("markActivityRead", () => {
     await markActivityRead(qc, {
       tab: ActivityTab.FOR_YOU,
       section: ActivitySection.MENTIONS,
+      upToItemId: "i9",
     });
     expect(markActivityReadRpc).toHaveBeenCalledWith({
       all: true,
       tab: ActivityTab.FOR_YOU,
       section: ActivitySection.MENTIONS,
+      upToItemId: "i9",
     });
   });
 
@@ -128,8 +134,21 @@ describe("markActivityRead", () => {
     markActivityReadRpc.mockResolvedValue({});
     const qc = new QueryClient();
     vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
-    await markActivityRead(qc, { cardKeys: ["dm:c1"] });
-    expect(markActivityReadRpc).toHaveBeenCalledWith({ cardKeys: ["dm:c1"] });
+    await markActivityRead(qc, { cardKeys: ["dm:c1"], upToItemId: "i4" });
+    expect(markActivityReadRpc).toHaveBeenCalledWith({
+      cardKeys: ["dm:c1"],
+      upToItemId: "i4",
+    });
+  });
+
+  // A list that held no new item has nothing on screen to read.
+  it("sends nothing without a newest item", async () => {
+    const qc = new QueryClient();
+    const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
+    await markActivityRead(qc, { tab: ActivityTab.FOR_YOU, upToItemId: "" });
+    await markActivityRead(qc, { cardKeys: ["dm:c1"], upToItemId: "" });
+    expect(markActivityReadRpc).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });
 

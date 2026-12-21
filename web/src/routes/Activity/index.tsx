@@ -25,6 +25,7 @@ import {
   apiTab,
   cardsReadByOpening,
   isOpenCard,
+  newestUnreadItemId,
   type OpenPlace,
   sectionsOf,
   stackId,
@@ -78,22 +79,32 @@ export function ActivityLayout() {
       return next;
     });
 
+  // Each read stops at the newest item the cards it reads hold as drawn
+  // (newestUnreadItemId): the answer this render shows, not one a refetch
+  // may land meanwhile. The next refetch shows what is still unread if a
+  // read fails.
   const opened = (card: Card, what: ActivityItem | "place") => {
     setMessageId(what === "place" ? undefined : what.messageId);
     const cardKeys = cardsReadByOpening(card, what);
-    // The next refetch shows what is still unread if this fails.
     if (cardKeys.length > 0) {
-      markActivityRead(queryClient, { cardKeys }).catch(() => {});
+      markActivityRead(queryClient, {
+        cardKeys,
+        upToItemId: newestUnreadItemId([card]),
+      }).catch(() => {});
     }
   };
 
   const markAll = () => {
-    markActivityRead(queryClient, { tab: apiTab(tab) }).catch(() => {});
+    markActivityRead(queryClient, {
+      tab: apiTab(tab),
+      upToItemId: newestUnreadItemId(listed?.cards ?? []),
+    }).catch(() => {});
   };
-  const markSection = (section: ActivitySection) => {
+  const markSection = (section: ActivitySection, cards: Card[]) => {
     markActivityRead(queryClient, {
       tab: ActivityTab.FOR_YOU,
       section,
+      upToItemId: newestUnreadItemId(cards),
     }).catch(() => {});
   };
 
@@ -164,7 +175,9 @@ export function ActivityLayout() {
                   {section.readable && (
                     <SectionRead
                       section={section.readable}
-                      onRead={markSection}
+                      onRead={(readable) =>
+                        markSection(readable, section.cards)
+                      }
                     />
                   )}
                 </h2>

@@ -92,7 +92,16 @@ ALTER TABLE channels DROP COLUMN swept_seq;            -- 00070, 0.16.0
 - **Per-viewer fields stay an overlay.** A thread's `unread_count`,
   `at_you`, `muted` and `participating` are not row facts; the server
   adds them per request (`addThreadViewerStates`) and the client applies
-  its own read and mute events on top.
+  its own read and mute events on top. A `ThreadRead` carries the
+  reader's `unread_count` and `at_you` after the read, since a read can
+  stop short of the newest reply, and `root_seq`, the root's seq they
+  are as of. The client sets the line to them rather than clearing it
+  when that seq is at or past the root it holds, and remembers it
+  (`ChannelLog.threadReads`, with the read's marker and count) so a
+  `thread_changed` at or below it takes the read's count instead of
+  adding, and a read behind it (an older marker, or the same marker at a
+  lower seq) is dropped; below the held root it keeps its count and asks the server
+  (`withThreadRead`, `core/threadUnread.ts`).
 
 Gaps in the sequence are fine (a rolled-back transaction, a hard delete
 during a rollback to an older binary). The client rule needs monotonic,
@@ -108,7 +117,16 @@ whole row also wins a tie with a copy an event patched partially. A live
 event whose seq is exactly next is applied; any other gap triggers one
 `ListChanges` from the held seq. Reconnect is that call for every channel
 with a store, followed by each view's newest page for the per-viewer
-fields no seq carries.
+fields no seq carries, asked for again while the socket stays open if it
+fails. A thread line further back than those pages is not on them, so
+every held root whose line shows unread (or is at the reader) is asked
+about once the log is caught up: one root-sized `ListMessages` each, whose
+count is taken when it counts the replies the log holds, and whose whole
+row is taken when the server's seq for it is higher. Each of these, and
+each catch-up page, fails after 15 s without an answer, so a request on a
+connection that died in sleep cannot hold back the rest: the catch-up and
+the pages are retried, and a root's lookup that fails waits for the next
+reconnect.
 
 The channel view tracks a contiguous range of top-level rows with
 `hasOlder`/`hasNewer`; a thread view tracks its own range of its root's

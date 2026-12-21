@@ -14,6 +14,7 @@ import {
   chipOf,
   isOpenCard,
   itemTarget,
+  newestUnreadItemId,
   placeTarget,
   railActivityTarget,
   sectionsOf,
@@ -193,6 +194,34 @@ describe("cardTarget", () => {
     expect(itemTarget(c, c.items[0], "for-you").search).toEqual({
       m: "m-m-1",
     });
+  });
+});
+
+describe("newestUnreadItemId", () => {
+  // Item ids are UUIDv7: their order is their time.
+  const dm = card("dm:c1", ActivityCardKind.DM, {
+    items: [item("0193-b"), item("0193-a")],
+  });
+  const mention = card("mentions:c2:bea:unread", ActivityCardKind.MENTIONS, {
+    items: [item("0193-c")],
+  });
+  const seen = card("mentions:c3:cy:read", ActivityCardKind.MENTIONS, {
+    unread: false,
+    items: [item("0193-z")],
+  });
+
+  it("is the newest item the tab's new cards hold", () => {
+    expect(newestUnreadItemId([dm, mention, seen])).toBe("0193-c");
+  });
+
+  it("is a card's own newest item for that card", () => {
+    expect(newestUnreadItemId([dm])).toBe("0193-b");
+  });
+
+  it("is nothing for a list with no new items", () => {
+    expect(newestUnreadItemId([])).toBe("");
+    expect(newestUnreadItemId([seen])).toBe("");
+    expect(newestUnreadItemId([{ ...dm, items: [] }])).toBe("");
   });
 });
 

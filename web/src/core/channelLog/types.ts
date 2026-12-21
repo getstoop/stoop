@@ -1,4 +1,5 @@
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
+import type { ThreadReadMark } from "../threadUnread";
 
 // One log per channel (docs/architecture/channel-log.md): every row known by
 // id, the position through which every change is known, and the views
@@ -47,6 +48,10 @@ export type ChannelLog = {
   // A gap was seen in the sequence, or the socket reconnected: a
   // ListChanges from seq is owed.
   needsCatchUp: boolean;
+  // By root: the newest ThreadRead taken, with the root's seq its count
+  // of the reader's unread replies is as of (core/threadUnread
+  // withThreadRead). A ThreadChanged at or below it is in that count.
+  threadReads: Record<string, ThreadReadMark>;
 };
 
 // A view before its first page: nothing shown, and not live until a page
@@ -70,5 +75,6 @@ export function emptyLog(channelId: string): ChannelLog {
     threads: {},
     floor: "",
     needsCatchUp: false,
+    threadReads: {},
   };
 }

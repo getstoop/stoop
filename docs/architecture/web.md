@@ -368,9 +368,17 @@ thread's root, which a thread's page never lists), merged with the server
 winning a tie: a thread's reads and mutes changed on another device while
 the socket was down are per-viewer facts that bump no seq, so
 `ListChanges` carries nothing for them, and the pages refresh them on the
-rows the reader is most likely looking at. The limit is deliberate: a row
-outside those pages keeps its old reader's half until it is paged in
-again. Two more are for what the app has in hand before the
+rows the reader is most likely looking at. A page that fails is asked for
+again with the catch-up's backoff while the socket stays open, until the
+log is forgotten or a later reconnect asks for it again. Outside those
+pages, `recheckAfterReconnect` in `api/threads.ts` asks, once each log is
+caught up, about every held root whose line shows unread or is at the
+reader (the at-you lookup, which then takes the count as well); a row
+showing nothing keeps its old reader's half until it is paged in again.
+Each of these requests, and each catch-up page, fails after 15 s without
+an answer, so one sent on a connection that died while the machine slept
+cannot hold back what waits on it (a failed lookup is not retried; the
+next reconnect asks again). Two more are for what the app has in hand before the
 server's event: `holdRow` merges a row by seq exactly as an event's (the
 answer to a send or an edit, a thread's root fetched for the panel), and
 `patchRow` changes a held row at its own seq (a reaction or a pin before
@@ -379,7 +387,7 @@ that follows, at a higher seq, replaces it, and a refusal is reverted
 with another patch.
 `api/channelLogCatchUp.ts` runs one `ListChanges` loop per channel, shared
 by concurrent callers, retried with backoff capped at 15 s while the
-socket is open, and run again while a pass leaves the log owing (an event
+socket is open (a page unanswered after 15 s counts as failed), and run again while a pass leaves the log owing (an event
 seen above where the pass settled); a refusal that won't change (no
 access, not found, signed out, a bad request) ends it with `needsCatchUp`
 still set.
@@ -463,7 +471,13 @@ are testable and reusable:
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
   moment between a navigation and its render is never read by a channel
-  nobody is looking at.
+  nobody is looking at. A message is judged being read only while the
+  channel's view reaches its newest row (`isLive`), and the same for a
+  reply in the open thread: past a range that stops short it is not
+  drawn, so it counts unread. The hook names the newest row the
+  timeline draws, from the channel's log, never the channel record,
+  which can answer before the log catches up (`channelReadTarget`,
+  `core/unreads.ts`; [messaging.md](messaging.md#reads-and-unreads)).
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client
@@ -1501,8 +1515,10 @@ since every viewer gets the same event. `api/threads.ts` keeps it through
 `patchThread`: a new summary keeps the held half and adds others'
 replies to the count of a thread the reader is in and hasn't muted, and
 a first reply works that out from the held root. `atYou` is only ever
-the server's: the client keeps it while the thread counts and clears it
-when the reader reads or mutes the thread, and asks the server again
+the server's: the client keeps it while the thread counts, takes it with
+the count from each `ThreadRead` (`readOverlay`, which also sets the
+line on the reading device: the `MarkThreadRead` answer changes nothing),
+clears it when the reader mutes the thread, and asks the server again
 (`ListMessages` around the root) whenever it may have changed. That is:
 an `ActivityItemCreated` of kind mention or reply in a thread (the
 server wrote the reader an item there), a reply gone while the line is
@@ -1517,14 +1533,19 @@ within 250 ms go together, and a thread read or mute while a request is
 out, or the log being forgotten, wins over its answer (`recheckAtYou`,
 `api/threads.ts`). Plain replies cost no request. The line draws the
 kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
-each fetch and clears it on a read or mute, but never asks. `MessageUpdated` and
+each fetch, takes it from each `ThreadRead` and clears it on a mute, but
+never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the
 window has attention (`useMarkThreadRead`), as the channel does
-(`useMarkChannelRead`); the server reads the activity each marker
-passes, which takes the alerts with it, so neither reads feed items
-itself.
+(`useMarkChannelRead`): up to the newest reply its list draws
+(`reply_id`, `threadReadTarget` in `core/unreads.ts`), once for each
+newer one, and not at all while the thread was opened around an older
+reply with newer ones not loaded. The root's summary has no say, so its
+refresh landing before the replies' page reads nothing new. The server
+reads the activity each marker passes, which takes the alerts with it,
+so neither reads feed items itself.
 
 A reply also sent to the channel is one message in both timelines: one
 row in the log, listed by the channel's view and the thread's

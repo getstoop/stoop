@@ -14,7 +14,15 @@ import (
 // messages, for the person's other tabs and devices.
 type conversationReads struct {
 	channels []dbgen.AdvanceConversationReadsRow
-	threads  []dbgen.AdvanceConversationThreadReadsRow
+	// Each moved thread marker with the reader's half after it.
+	threads []conversationThreadRead
+}
+
+// conversationThreadRead is a thread read Mark all read made in a direct
+// message.
+type conversationThreadRead struct {
+	channelID string
+	read      threadRead
 }
 
 // markActivityTabRead is Mark all read: every unread item when tab is
@@ -87,10 +95,25 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 		}); err != nil {
 			return fmt.Errorf("advance conversation reads: %w", err)
 		}
-		if moved.threads, err = qtx.AdvanceConversationThreadReads(ctx, dbgen.AdvanceConversationThreadReadsParams{
+		threads, err := qtx.AdvanceConversationThreadReads(ctx, dbgen.AdvanceConversationThreadReadsParams{
 			UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("advance conversation thread reads: %w", err)
+		}
+		if len(threads) == 0 {
+			return nil
+		}
+		reads := make([]threadRead, len(threads))
+		for index, row := range threads {
+			reads[index] = threadRead{rootID: row.RootMessageID, marker: row.LastReadMessageID}
+		}
+		if err := threadReadsAfter(ctx, qtx, userID, reads); err != nil {
+			return err
+		}
+		moved.threads = make([]conversationThreadRead, len(threads))
+		for index, row := range threads {
+			moved.threads[index] = conversationThreadRead{channelID: row.ChannelID, read: reads[index]}
 		}
 		return nil
 	})
@@ -108,13 +131,8 @@ func (s *Service) publishConversationReads(userID string, moved conversationRead
 			},
 		}))
 	}
-	for _, row := range moved.threads {
-		s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
-			Payload: &realtimev1.ServerEvent_ThreadRead{
-				ThreadRead: &realtimev1.ThreadRead{
-					ChannelId: row.ChannelID, RootMessageId: row.RootMessageID, LastReadMessageId: row.LastReadMessageID,
-				},
-			},
-		}))
+	// Conversations have no space.
+	for _, thread := range moved.threads {
+		s.publishThreadRead(userID, "", thread.channelID, thread.read)
 	}
 }
