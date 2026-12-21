@@ -84,7 +84,8 @@ export function refetchesActivity(event: ServerEvent, readerId: string | undefin
 
 // What a read reads: items by id, whole cards by key, one tab's (Mark
 // all read) or one section of For you's (its heading's button), a thread
-// by its marker, or a conversation by its channel's marker.
+// by its marker, a conversation's too, or a conversation by its
+// channel's marker.
 export type CardsRead =
   | { ids: string[] }
   | { cardKeys: string[] }
@@ -123,7 +124,10 @@ export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: Ca
       if (card.kind !== ActivityCardKind.THREAD || card.threadRootId !== read.threadRootId) return card;
       items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
     } else if ("channelId" in read) {
-      // A conversation's marker reads it all, its threads' items too.
+      // A conversation's marker reads its card, whose items are all about
+      // its timeline. Its threads' cards are their own: the marker reads
+      // only their items about replies also sent to the timeline, which
+      // the refetch says.
       if (card.kind !== ActivityCardKind.DM || card.channelId !== read.channelId) return card;
       items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
     } else {

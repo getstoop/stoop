@@ -240,8 +240,10 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         throw err;
       }
       stamp({ channelId });
-      // The marker read the conversation's thread items too.
-      void dismissNotifications({ serverId: server.id, conversationId: channelId, upToMessageId: messageId });
+      // Its notifications about its timeline go now, ahead of the
+      // ChannelRead event; a thread's go with the ThreadRead the server
+      // sends for each thread marker the read moved.
+      void dismissNotifications({ serverId: server.id, channelId, upToMessageId: messageId });
     },
     [server.origin, server.id, token, stamp, end],
   );
