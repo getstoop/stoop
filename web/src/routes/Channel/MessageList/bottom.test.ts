@@ -5,6 +5,7 @@ import {
   isNear,
   NEAR_BOTTOM,
   owesFollow,
+  shouldTell,
 } from "./bottom";
 
 // A list 5000px tall: `gap` from the end, scrolled to `top`.
@@ -71,5 +72,42 @@ describe("the list's bottom", () => {
   it("follows after a landing on a row only when that is the bottom", () => {
     expect(bottomAfter(FOLLOWING, at(700), "toRow").following).toBe(false);
     expect(bottomAfter(FOLLOWING, at(30), "toRow").following).toBe(true);
+  });
+});
+
+describe("telling the view's status", () => {
+  const me = {};
+  const other = {};
+
+  it("tells when its own reading changed", () => {
+    expect(
+      shouldTell(true, false, { atBottom: false, atBottomBy: other }, me),
+    ).toBe(true);
+  });
+
+  // A thread panel remounting on the same thread: the old view's close
+  // cleared the status after the new list told it.
+  it("tells again when the status was cleared under it", () => {
+    expect(shouldTell(true, true, {}, me)).toBe(true);
+    expect(
+      shouldTell(true, true, { atBottom: false, atBottomBy: me }, me),
+    ).toBe(true);
+  });
+
+  it("stays quiet when the status already says so", () => {
+    expect(shouldTell(true, true, { atBottom: true, atBottomBy: me }, me)).toBe(
+      false,
+    );
+  });
+
+  // Two lists of one view (a voice room's chat between the panel and the
+  // page): neither overrides the other on an unchanged reading.
+  it("never overrides another list's value on an unchanged reading", () => {
+    expect(
+      shouldTell(false, false, { atBottom: true, atBottomBy: other }, me),
+    ).toBe(false);
+    expect(
+      shouldTell(true, true, { atBottom: false, atBottomBy: other }, me),
+    ).toBe(false);
   });
 });

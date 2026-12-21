@@ -66,6 +66,7 @@ import {
   isNear,
   owesFollow,
   type Reading,
+  shouldTell,
 } from "./bottom";
 import { EventLineRow } from "./EventLineRow";
 import { EventRow } from "./EventRow";
@@ -321,11 +322,14 @@ export function MessageList({
         const moved = read();
         bottom.current = { ...next, gap: moved.gap, top: moved.top };
       }
-      // Told only when it changes: this runs after every commit, and two
-      // lists of one view (a voice room's chat between the panel and the
-      // page) would otherwise take turns telling it.
+      // Told when this list's reading changed, or the status was cleared
+      // under it (shouldTell): this runs after every commit, and two lists
+      // of one view must not take turns.
       const near = isNear(reading);
-      if (landedOnce.current && told.current !== near) {
+      if (
+        landedOnce.current &&
+        shouldTell(near, told.current, readStatus(view), thisList)
+      ) {
         told.current = near;
         setAtBottom(view, near, thisList);
       }

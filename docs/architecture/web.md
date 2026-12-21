@@ -917,7 +917,12 @@ window" is what the view's range holds.
   reader is back at the bottom. Only the list that last set the reading
   clears it as it goes, so a list leaving after another of the same view
   has landed (a voice room's chat moving between the panel and the page)
-  leaves the new one's. Each message is read once (`api/readSender.ts`).
+  leaves the new one's; a list tells again whenever the status was
+  cleared under it, but never overrides another list's value on its own
+  unchanged reading (`shouldTell`). A view's log and status that the
+  last holder lets go go after the commit, so a thread panel remounting
+  on the same thread takes them over (`holdView`). Each message is read
+  once (`api/readSender.ts`).
 - **What the window holds is on the list element:** `data-rows` and
   `data-oldest`. A browser spec reads those rather than counting
   `.message` elements, which are only the rows near the viewport.

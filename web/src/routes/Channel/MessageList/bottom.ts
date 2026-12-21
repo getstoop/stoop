@@ -52,3 +52,20 @@ export function bottomAfter(
 // not there yet.
 export const owesFollow = (bottom: Bottom, reading: Reading): boolean =>
   bottom.following && !isNear(reading);
+
+// Whether a list tells the view's status where it is (setAtBottom): when
+// its own reading changed since it last told, or the status says
+// otherwise while nobody else holds it (it was cleared, or this list
+// holds it). A list never overrides another list's value on its own
+// unchanged reading, so two lists of one view do not take turns; and a
+// cleared status is told again at once by a list that knows.
+export function shouldTell(
+  near: boolean,
+  told: boolean | undefined,
+  status: { atBottom?: boolean; atBottomBy?: object },
+  me: object,
+): boolean {
+  if (told !== near) return true;
+  const free = status.atBottomBy === undefined || status.atBottomBy === me;
+  return free && status.atBottom !== near;
+}

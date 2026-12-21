@@ -83,41 +83,57 @@ export {
   type ViewStatus,
 } from "./channelLogStore";
 
-// Who has the channel on screen: its page, and each open thread of it.
-// The log goes when the last of them leaves, so what is held is what is
-// shown, and a page out for it answers to nobody; a thread that leaves
-// while the channel stays takes only its own view (closeThread).
+// Who has the channel on screen: its page, and each open thread of it,
+// by channel and by view. The log goes when the last of them leaves, so
+// what is held is what is shown, and a page out for it answers to nobody;
+// a thread that leaves while the channel stays takes only its own view
+// (closeThread).
 const holders = new Map<string, number>();
+const viewHolders = new Map<string, number>();
+
+const count = (held: Map<string, number>, key: string, by: number) => {
+  const next = (held.get(key) ?? 0) + by;
+  if (next > 0) held.set(key, next);
+  else held.delete(key);
+};
+
+// Holds the view's channel log, and the view, until the returned release
+// is called. What goes when the last holder leaves goes after the commit:
+// the same channel or thread mounting again in its place (another route,
+// a side panel remounting on the same thread) takes it over rather than
+// finding it gone, status and all, under the rows it already drew.
+export function holdView(view: ViewRef): () => void {
+  const { channelId, rootId } = view;
+  const key = viewKey(view);
+  ensureLog(channelId);
+  count(holders, channelId, 1);
+  count(viewHolders, key, 1);
+  return () => {
+    count(holders, channelId, -1);
+    count(viewHolders, key, -1);
+    queueMicrotask(() => {
+      if (!holders.has(channelId)) forget(channelId);
+      else if (rootId && !viewHolders.has(key)) closeThread(channelId, rootId);
+    });
+  };
+}
 
 // Holds the channel's log while the component is mounted and opens the
-// view on its newest page. A caller landing on a message (a deep link, a
-// thread's focused reply) names it instead and the list's jump brings the
-// page around it, so no second page races the first. A first page that
-// fails is asked for again a few times, as the query it replaces was.
+// view on its newest page (holdView). A caller landing on a message (a
+// deep link, a thread's focused reply) names it instead and the list's
+// jump brings the page around it, so no second page races the first. A
+// first page that fails is asked for again a few times, as the query it
+// replaces was.
 export function useOpenView(view: ViewRef, landing?: string) {
   const { channelId, rootId } = view;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the landing counts only as the view opens; a later one is the list's jump
   useEffect(() => {
-    ensureLog(channelId);
-    holders.set(channelId, (holders.get(channelId) ?? 0) + 1);
+    const release = holdView({ channelId, rootId });
     let left = false;
     if (!landing) void openWithRetries({ channelId, rootId }, () => left);
     return () => {
       left = true;
-      const held = (holders.get(channelId) ?? 1) - 1;
-      if (held === 0) {
-        holders.delete(channelId);
-        if (rootId) closeThread(channelId, rootId);
-        // After the commit: the same channel mounting on another route
-        // (a channel carried into Activity) takes the log over rather
-        // than finding it gone under the rows it already drew.
-        queueMicrotask(() => {
-          if (!holders.has(channelId)) forget(channelId);
-        });
-      } else {
-        holders.set(channelId, held);
-        if (rootId) closeThread(channelId, rootId);
-      }
+      release();
     };
   }, [channelId, rootId]);
 }
