@@ -23,12 +23,14 @@ export function edgeEvents(scrolledTo: (offset: number) => void) {
   return { onScroll: report, onScrollEndDrag: report, onMomentumScrollEnd: report };
 }
 
-// The newest row the list has brought to its edge itself: on an arrival
-// while the list is at its edge, the screen scrolls there (Android's
-// maintainVisibleContentPosition does not reliably), and the row is read
-// only once it has. Held with the list it was said of: the first row a
-// list shows (its opening, a replaced range, an empty one's first
-// message) is where the list already is.
+// The newest row the list has followed to its edge: on an arrival while
+// the list is at its edge (`follow`), Android's screen issues the scroll
+// there itself (its maintainVisibleContentPosition misses most of the
+// band) and iOS's list slides there on its own; either way the row is read
+// from the render after the follow was issued, not once the scroll has
+// happened. Held with the list it was said of: the first row a list shows
+// (its opening, a replaced range, an empty one's first message) is where
+// the list already is.
 export type Followed = { mount: string; newest: string };
 
 export function followArrival(
@@ -36,14 +38,14 @@ export function followArrival(
   mount: string,
   newest: string,
   away: boolean,
-): { followed: Followed; scroll: boolean } {
-  if (!newest || (was.mount === mount && was.newest === newest)) return { followed: was, scroll: false };
-  if (was.mount !== mount || !was.newest) return { followed: { mount, newest }, scroll: false };
-  if (away) return { followed: was, scroll: false };
-  return { followed: { mount, newest }, scroll: true };
+): { followed: Followed; follow: boolean } {
+  if (!newest || (was.mount === mount && was.newest === newest)) return { followed: was, follow: false };
+  if (was.mount !== mount || !was.newest) return { followed: { mount, newest }, follow: false };
+  if (away) return { followed: was, follow: false };
+  return { followed: { mount, newest }, follow: true };
 }
 
-// Whether the newest row is where the list is, so it may be read: the
-// first a list shows, or one it has followed to its edge.
+// Whether the newest row may be read: the first a list shows, or one
+// whose follow to the edge has been issued.
 export const broughtIntoView = (was: Followed, mount: string, newest: string): boolean =>
   was.mount !== mount || !was.newest || was.newest === newest;

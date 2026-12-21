@@ -29,9 +29,12 @@ export function useNewestEdge(mount: string) {
   return { away: isAway(edge, mount), events, atEdge };
 }
 
-// A row arriving while the list is at its edge: the screen scrolls the
-// list there itself, and says whether the newest row (`newest`, its id)
-// has been brought into view, which the read waits for (followArrival).
+// A row arriving while the list is at its edge is followed there
+// (followArrival): on Android the screen issues the scroll to the edge
+// itself, since the platform's follow covers only part of the band; on
+// iOS the platform's own slide does it, which a scroll from here would cut
+// short. Says whether the newest row (`newest`, its id) may be read: from
+// the render after the follow was issued.
 export function useFollowArrivals<T>({
   list,
   mount,
@@ -49,7 +52,7 @@ export function useFollowArrivals<T>({
   const latest = useRef(followed);
   useEffect(() => {
     const step = followArrival(latest.current, mount, newest, away);
-    if (step.scroll) {
+    if (step.follow && Platform.OS === "android") {
       list.current?.scrollToOffset({ offset: 0, animated: false });
       atEdge();
     }
