@@ -65,6 +65,7 @@ import {
   noteMentionInThread,
   openThreadRootId,
   recheckAfterChannelRead,
+  recheckAfterReconnect,
   recheckAtYou,
 } from "./threads";
 import { startTimeZoneReport } from "./timeZoneReport";
@@ -295,8 +296,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     case "ready":
       // Sent once this socket is subscribed: anything fetched before now
       // may have missed an event, so each query goes again, and each
-      // channel log held asks for the changes since the seq it holds.
+      // channel log held asks for the changes since the seq it holds,
+      // then about every thread line that shows unread.
       reconnected();
+      recheckAfterReconnect();
       refetchOlderThan(queryClient, Date.now());
       useConnectionStore.getState().setUserId(payload.value.userId);
       useConnectionStore
