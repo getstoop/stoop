@@ -94,6 +94,17 @@ export function chipOf(card: ActivityCard): Chip | null {
   };
 }
 
+// How a card names its place: a conversation's own card by the words
+// alone, as its title says who it is with; a card of something in a
+// conversation (a thread there) by the conversation, named as elsewhere
+// in Activity; anything else by its channel and space.
+export type CardPlace = "direct-message" | "conversation" | "channel";
+
+export function cardPlace(card: ActivityCard): CardPlace {
+  if (card.kind === ActivityCardKind.DM) return "direct-message";
+  return card.spaceId === "" ? "conversation" : "channel";
+}
+
 // Where something in the sidebar opens, as the router takes it. The
 // Activity layout stays; the tab rides along.
 export type ActivityTarget =
@@ -114,7 +125,9 @@ function target(
   at: { m?: string; t?: string },
 ): ActivityTarget {
   const search = { ...(tab === "for-you" ? {} : { tab }), ...at };
-  return card.kind === ActivityCardKind.DM
+  // A card with no space is in a direct message: the conversation's own
+  // card, or a thread's there.
+  return card.spaceId === ""
     ? {
         to: "/activity/dm/$channelId",
         params: { channelId: card.channelId },
@@ -128,9 +141,9 @@ function target(
 }
 
 // Where a card's place opens: a conversation at its first unread message
-// (the timeline's own landing), a channel likewise, a thread at its root
-// with the thread in the side panel at its first unread reply, or its
-// newest once read.
+// (the timeline's own landing), a channel likewise, a thread, in a space
+// or a conversation, at its root with the thread in the side panel at
+// its first unread reply, or its newest once read.
 export function placeTarget(card: ActivityCard, tab: TabName): ActivityTarget {
   if (card.kind !== ActivityCardKind.THREAD) return target(card, tab, {});
   return target(card, tab, {

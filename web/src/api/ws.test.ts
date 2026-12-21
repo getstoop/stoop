@@ -6,6 +6,7 @@ import {
 } from "@bufbuild/protobuf";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import { SpaceRole } from "../gen/stoop/chat/v1/space_pb";
 import {
@@ -14,6 +15,7 @@ import {
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
+import { ACTIVITY_REFETCH_MS } from "./activity";
 import { openChannel } from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
 import {
@@ -47,6 +49,13 @@ vi.mock("./origin", () => ({
 // (activeReport.test.ts covers it).
 const active = vi.hoisted(() => ({ opened: vi.fn(), stop: vi.fn() }));
 vi.mock("./activeReport", () => ({ startActiveReport: () => active }));
+// The thread line's lookup, to see what asks it (threads.test.ts covers
+// the lookup itself).
+const { askAtYou } = vi.hoisted(() => ({ askAtYou: vi.fn() }));
+vi.mock("./threads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./threads")>()),
+  askAtYou,
+}));
 const zoneReport = vi.hoisted(() => ({ opened: vi.fn(), stop: vi.fn() }));
 vi.mock("./timeZoneReport", () => ({
   startTimeZoneReport: () => zoneReport,
@@ -182,14 +191,20 @@ describe("events about a message", () => {
 });
 
 describe("a message in a conversation", () => {
-  // Ada's conversation, its preview showing message 03.
+  // Ada's conversation, its preview showing message 03, two items unread.
   const loaded = () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(
       ["dms"],
       [
         {
-          channel: { id: "d1", lastMessageId: "03", unreadCount: 0 },
+          channel: {
+            id: "d1",
+            spaceId: "",
+            lastMessageId: "03",
+            lastReadMessageId: "01",
+            unreadCount: 2,
+          },
           participants: [],
           lastMessage: { messageId: "03" },
         } as unknown as DirectMessage,
@@ -204,13 +219,31 @@ describe("a message in a conversation", () => {
     });
   const asked = (queryClient: QueryClient) =>
     queryClient.getQueryState(["dms"])?.isInvalidated;
+  const held = (queryClient: QueryClient) =>
+    queryClient.getQueryData<DirectMessage[]>(["dms"])?.[0]?.channel;
 
-  afterEach(() => useConnectionStore.setState({ activeChannelId: null }));
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+    useConnectionStore.setState({ activeChannelId: null });
+  });
 
   it("refetches the DM list for the row's preview", () => {
     const queryClient = loaded();
     arrives(queryClient);
     expect(asked(queryClient)).toBe(true);
+  });
+
+  // The count is the reader's items there, which the server counts.
+  it("moves no count, only the newest message", () => {
+    const queryClient = loaded();
+    arrives(queryClient);
+    expect(held(queryClient)).toMatchObject({
+      lastMessageId: "05",
+      lastReadMessageId: "01",
+      unreadCount: 2,
+    });
   });
 
   it("waits for the read when it is read as it lands", () => {
@@ -223,20 +256,207 @@ describe("a message in a conversation", () => {
     arrives(queryClient);
     // The list could answer from before the read.
     expect(asked(queryClient)).toBe(false);
+    expect(held(queryClient)).toMatchObject({
+      lastReadMessageId: "05",
+      unreadCount: 2,
+    });
     receive(queryClient, {
       case: "channelRead",
       value: { spaceId: "", channelId: "d1", lastReadMessageId: "05" },
     });
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
     expect(asked(queryClient)).toBe(true);
   });
 
-  it("leaves the list alone on a read with the preview current", () => {
+  // Caught up or not, a read's count is the server's to say.
+  it("takes a read's marker and asks for the count, zeroing nothing", () => {
     const queryClient = loaded();
     receive(queryClient, {
       case: "channelRead",
       value: { spaceId: "", channelId: "d1", lastReadMessageId: "03" },
     });
+    expect(held(queryClient)).toMatchObject({
+      lastReadMessageId: "03",
+      unreadCount: 2,
+    });
     expect(asked(queryClient)).toBe(false);
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+    expect(asked(queryClient)).toBe(true);
+  });
+});
+
+describe("a conversation's count", () => {
+  type Payload = MessageInitShape<typeof ServerEventSchema>["payload"];
+  const loaded = () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["dms"], []);
+    queryClient.setQueryData(["channels", "s1"], []);
+    const asks = vi.spyOn(queryClient, "invalidateQueries");
+    const dmsAsks = () =>
+      asks.mock.calls.filter(([filters]) => filters?.queryKey?.[0] === "dms")
+        .length;
+    return { queryClient, dmsAsks };
+  };
+  const item = (spaceId: string, over: Record<string, unknown> = {}) => ({
+    case: "activityItemCreated" as const,
+    value: {
+      item: {
+        id: "i1",
+        kind: ActivityKind.THREAD_REPLY,
+        spaceId,
+        channelId: spaceId ? "c1" : "d1",
+        messageId: "m1",
+        ...over,
+      },
+    },
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    askAtYou.mockClear();
+  });
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
+  const conversation: [string, Payload][] = [
+    ["an item there", item("")],
+    ["Activity read", { case: "activityRead", value: {} }],
+    [
+      "a thread there read",
+      {
+        case: "threadRead",
+        value: { spaceId: "", channelId: "d1", rootMessageId: "r1" },
+      },
+    ],
+    [
+      "the conversation read",
+      {
+        case: "channelRead",
+        value: { spaceId: "", channelId: "d1", lastReadMessageId: "m1" },
+      },
+    ],
+    [
+      "the conversation muted",
+      { case: "channelMuted", value: { spaceId: "", channelId: "d1" } },
+    ],
+    [
+      "a thread there muted",
+      {
+        case: "threadMuted",
+        value: { spaceId: "", channelId: "d1", rootMessageId: "r1" },
+      },
+    ],
+    [
+      "a message there deleted",
+      {
+        case: "messageDeleted",
+        value: { spaceId: "", channelId: "d1", messageId: "m1" },
+      },
+    ],
+    [
+      "a root there left as a placeholder",
+      {
+        case: "messageUpdated",
+        value: { spaceId: "", channelId: "d1", id: "r1", deleted: true },
+      },
+    ],
+  ];
+  for (const [what, payload] of conversation) {
+    it(`is asked for once the events pause: ${what}`, () => {
+      const { queryClient, dmsAsks } = loaded();
+      receive(queryClient, payload);
+      receive(queryClient, payload);
+      receive(queryClient, payload);
+      expect(dmsAsks()).toBe(0);
+      vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+      expect(dmsAsks()).toBe(1);
+    });
+  }
+
+  const space: [string, Payload][] = [
+    ["an item there", item("s1")],
+    [
+      "a thread there read",
+      {
+        case: "threadRead",
+        value: { spaceId: "s1", channelId: "c1", rootMessageId: "r1" },
+      },
+    ],
+    [
+      "the channel read",
+      {
+        case: "channelRead",
+        value: { spaceId: "s1", channelId: "c1", lastReadMessageId: "m1" },
+      },
+    ],
+    [
+      "the channel muted",
+      { case: "channelMuted", value: { spaceId: "s1", channelId: "c1" } },
+    ],
+    [
+      "a thread there muted",
+      {
+        case: "threadMuted",
+        value: { spaceId: "s1", channelId: "c1", rootMessageId: "r1" },
+      },
+    ],
+    [
+      "a message there deleted",
+      {
+        case: "messageDeleted",
+        value: { spaceId: "s1", channelId: "c1", messageId: "m1" },
+      },
+    ],
+  ];
+  for (const [what, payload] of space) {
+    it(`is not asked for on a space's event: ${what}`, () => {
+      const { queryClient, dmsAsks } = loaded();
+      receive(queryClient, payload);
+      vi.advanceTimersByTime(ACTIVITY_REFETCH_MS * 10);
+      expect(dmsAsks()).toBe(0);
+    });
+  }
+
+  // A person report has no space and no channel: no conversation's.
+  it("is not asked for on an item with no channel", () => {
+    const { queryClient, dmsAsks } = loaded();
+    receive(
+      queryClient,
+      item("", {
+        kind: ActivityKind.USER_REPORT,
+        channelId: "",
+        messageId: "",
+      }),
+    );
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+    expect(dmsAsks()).toBe(0);
+  });
+
+  // Who is in a conversation's threads is the server's rule, and any
+  // unread item there is at the reader: the line asks the server.
+  it("has the line ask the server on any item in a conversation's thread", () => {
+    const { queryClient } = loaded();
+    receive(
+      queryClient,
+      item("", { kind: ActivityKind.THREAD_REPLY, threadRootId: "r1" }),
+    );
+    expect(askAtYou).toHaveBeenCalledWith("d1", "r1");
+  });
+
+  it("leaves a space's line to its own rule", () => {
+    const { queryClient } = loaded();
+    receive(
+      queryClient,
+      item("s1", { kind: ActivityKind.THREAD_REPLY, threadRootId: "r1" }),
+    );
+    expect(askAtYou).not.toHaveBeenCalled();
+    receive(
+      queryClient,
+      item("s1", { kind: ActivityKind.MENTION, threadRootId: "r1" }),
+    );
+    expect(askAtYou).toHaveBeenCalledWith("c1", "r1");
   });
 });
 

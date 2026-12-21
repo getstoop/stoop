@@ -16,6 +16,7 @@ import {
   dmRowPreview,
   dmTime,
   dmTitle,
+  dmUnreadCount,
   dmUnreadTotal,
 } from "./dms";
 
@@ -259,8 +260,32 @@ describe("dmFaces", () => {
 // The rail pill must equal the sum of the row badges: they used to count
 // different things — conversations in the feed, messages on the row — and
 // disagreed in plain sight.
+describe("dmUnreadCount", () => {
+  // The server's count of the reader's unread items there, as it is: no
+  // marker arithmetic, so a thread-only reply's item counts too.
+  it("is the server's count, whatever the marker says", () => {
+    const held = {
+      ...unreadChannel("a", 3),
+      lastMessageId: "05",
+      lastReadMessageId: "05",
+    };
+    expect(dmUnreadCount(dm(held, [casey, ada]))).toBe(3);
+    expect(
+      dmUnreadCount(
+        dm({ ...unreadChannel("b", 0), lastMessageId: "07" }, [casey, bea]),
+      ),
+    ).toBe(0);
+  });
+
+  it("is none while the conversation is muted", () => {
+    expect(dmUnreadCount(dm(unreadChannel("a", 4, true), [casey, ada]))).toBe(
+      0,
+    );
+  });
+});
+
 describe("dmUnreadTotal", () => {
-  it("adds up the messages, not the conversations", () => {
+  it("adds up the items, not the conversations", () => {
     expect(
       dmUnreadTotal([
         dm(unreadChannel("a", 4), [casey, ada]),

@@ -5,8 +5,10 @@ import { dmMembers } from "../core/dms";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Member } from "../gen/stoop/chat/v1/member_pb";
+import { ACTIVITY_REFETCH_MAX_MS, ACTIVITY_REFETCH_MS } from "./activity";
 import { chatClient } from "./clients";
 import { useChannels, useMembers } from "./queries";
+import { pausedRefetch } from "./stale";
 
 // Direct messages are channels with no space. The channel view, unread
 // bookkeeping and realtime handling all key on `spaceId === ""` to reach
@@ -96,19 +98,18 @@ export function refetchDirectMessages(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: ["dms"] });
 }
 
-// Asks again when a conversation's preview is not the newest message its
-// channel record names: one that landed while it was being read, which
-// waits for the read (api/ws.ts, messageCreated).
-export function refetchIfPreviewBehind(
-  queryClient: QueryClient,
-  channelId: string,
-) {
-  const dm = cachedDM(queryClient, channelId);
-  if (!dm?.channel) return;
-  if ((dm.lastMessage?.messageId ?? "") !== dm.channel.lastMessageId) {
-    refetchDirectMessages(queryClient);
-  }
-}
+// A conversation's unread_count is the reader's unread activity items
+// there, thread items included (docs/architecture/messaging.md → Direct
+// messages), which only the server knows, so no event moves it here: the
+// list is asked again when the server says the reader's items there
+// changed (api/ws.ts): an item written, a read of the conversation, a
+// thread in it or Activity, a mute, a deletion. Events come in bursts,
+// so this waits for them to pause, as the Activity refetch does.
+export const refetchConversationCounts = pausedRefetch(
+  ["dms"],
+  ACTIVITY_REFETCH_MS,
+  ACTIVITY_REFETCH_MAX_MS,
+);
 
 // Asks again when the message edited or deleted is the one a
 // conversation's preview shows; an older one changes no row.

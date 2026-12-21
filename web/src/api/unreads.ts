@@ -49,10 +49,14 @@ export async function markChannelRead(
   clearReadOnArrival(channelId, messageId);
   // Only forward: two calls out at once may answer in either order.
   // A read short of the channel's last message (the timeline had not
-  // drawn it yet) leaves the channel unread.
-  patchChannel(queryClient, spaceId, channelId, (c) =>
-    c.lastReadMessageId >= messageId ? {} : channelReadPatch(c, messageId),
-  );
+  // drawn it yet) leaves the channel unread. A conversation's count is
+  // its unread items: its ChannelRead asks for it (api/ws.ts).
+  patchChannel(queryClient, spaceId, channelId, (c) => {
+    if (c.lastReadMessageId >= messageId) return {};
+    return spaceId
+      ? channelReadPatch(c, messageId)
+      : { lastReadMessageId: messageId };
+  });
   recomputeSpaceUnread(queryClient, spaceId);
 }
 

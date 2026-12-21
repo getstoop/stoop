@@ -1190,7 +1190,13 @@ that marks that section read; Threads holds New; both end in Seen, with
 "You're all caught up!" above it when nothing is new. A card is a
 conversation, a thread, or the mentions and replies from one person in
 one channel; one with more than one item is a stack that expands in
-place to the five items it carries and a link to its place. The tabs and
+place to the five items it carries and a link to its place. A card with
+no space is in a conversation: the conversation's own card on For you,
+titled by who it is with, or a thread's card there on Threads, titled
+by its root with "Direct message · " and who it is with for its place,
+as a reaction's card names one. A thread's card opens its channel or
+conversation with the thread in the side panel at its first unread
+reply. The tabs and
 the rail show a dot, not a count: red when `for_you_alert` (For you) or
 `threads_alert` (Threads; either on the rail), white when only
 `threads_unread`. Mark all read reads the open tab's items alone, and
@@ -3719,10 +3725,18 @@ with `ChannelCreated` on their topic, muted or not. Opening the same set of
 people again also puts it back for the caller. Mute keeps its own meaning:
 whether an arrival is noisy, not whether it appears.
 
-**The rail's DM pill counts messages, not conversations.** It sums
-`channel.unreadCount` over the list (`dmUnreadTotal`), using the same
-predicate a row uses, so the pill is always the sum of the badges beside
-it. A conversation's `alert_count` is always 0 ([Alert
+**The rail's Messages badge counts items, not conversations.** It sums
+each row's number over the list (`dmUnreadTotal`, `dmUnreadCount`), so
+the badge is always the sum of the numbers beside it, and a row has one
+state: a number, and bold with it, or neither; the marker does not bold
+it. The web does no arithmetic on a conversation's count: no event moves
+it, and the list is fetched again, debounced like Activity's, when the
+server says the reader's items there changed (`ActivityItemCreated` for
+an item with no space, `ActivityRead`, a conversation's `ChannelRead`
+and `ThreadRead`, a `ChannelMuted` or `ThreadMuted` there, and a
+message deleted there, a root left as its thread's placeholder
+included). Its marker still moves on the client, for the New line and
+where it opens. A conversation's `alert_count` is always 0 ([Alert
 counts](#alert-counts)): every message there is addressed to the reader,
 so `unread_count` is the number, and it is the reader's unread
 activity items there, its threads' included: what the red counts in

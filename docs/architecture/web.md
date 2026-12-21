@@ -466,7 +466,12 @@ are testable and reusable:
   the server's `ChannelRead` for a post from the app sees to by coming
   first ([messaging.md](messaging.md#reads-and-unreads)), or when it
   lands in the channel being read; else unread, the reader's own post
-  through a token included. A message landing in the channel
+  through a token included. That count is a space channel's: a
+  conversation's `unreadCount` is the reader's unread items there,
+  which only the server counts, so a landing message or a read moves
+  only its marker (`markerOnArrival`) and the list is asked again
+  (`refetchConversationCounts`, `api/dms.ts`;
+  [messaging.md](messaging.md#direct-messages)). A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
@@ -1521,17 +1526,22 @@ line on the reading device: the `MarkThreadRead` answer changes nothing),
 clears it when the reader mutes the thread, and asks the server again
 (`ListMessages` around the root) whenever it may have changed. That is:
 an `ActivityItemCreated` of kind mention or reply in a thread (the
-server wrote the reader an item there), a reply gone while the line is
+server wrote the reader an item there), or of any kind in a thread in a
+conversation, where who is in the thread (both people of a pair) and
+that any unread item is at the reader are the server's rules, which the
+client does not copy: the answer brings the reader's whole half, so a
+line in a thread they never wrote in counts from then on; a reply gone while the line is
 red (`asksAtYou`, `core/threadUnread.ts`), an `ActivityRead` or a
 conversation's `ChannelRead` for each red line, a space channel's
 `ChannelRead` for red lines with a reply also sent there, an unmute,
 and a block, for each red line. A read also asks about any root with a
 request already out, whose answer may turn it red. The answer sets
-`atYou` either way and never the count. Per root one request is out at
+`atYou` either way. Per root one request is out at
 a time, a trigger meanwhile asks once more when it lands, triggers
 within 250 ms go together, and a thread read or mute while a request is
 out, or the log being forgotten, wins over its answer (`recheckAtYou`,
-`api/threads.ts`). Plain replies cost no request. The line draws the
+`api/threads.ts`). The answer takes the count and the rest of the half
+only when it counts the replies the held root does (`settleAnswer`). Plain replies cost no request. The line draws the
 kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
 each fetch, takes it from each `ThreadRead` and clears it on a mute, but
 never asks. `MessageUpdated` and
