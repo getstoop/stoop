@@ -393,7 +393,7 @@ export async function joinVoiceRoom(page: Page, name?: string) {
   const id = await row.getAttribute("data-channel-id");
   await row.locator(".channel-link.voice").click();
   await page
-    .locator(`.voice-stage[data-channel-id="${id}"] .stage-bar .stage-join`)
+    .locator(`.voice-stage[data-channel-id="${id}"] .stage-join`)
     .click();
 }
 

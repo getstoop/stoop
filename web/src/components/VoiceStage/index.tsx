@@ -24,10 +24,13 @@ import { VideoTile } from "./VideoTile";
 //
 // - not joined: who is in it, as avatar tiles from Stoop's own roster
 //   (the voice store's participants, from the realtime socket) with the
-//   marks it carries, and a Join voice button. Never video, a screen or
-//   a speaking ring: nothing here touches LiveKit until Join is pressed,
-//   and nobody watches a room without being in it.
-// - connecting: "Connecting…".
+//   marks it carries, dimmed under the bar with Join voice floating in
+//   the middle of the stage (or under "Nobody's here yet").
+//   Never video, a screen or a speaking ring: nothing here touches
+//   LiveKit until Join is pressed, and nobody watches a room without
+//   being in it.
+// - connecting: the same stage, with "Connecting…" in Join's place,
+//   until the call is up and its tiles take the roster's place.
 // - failed: why, and a way to try again.
 // - connected: a spotlight (the newest screen share, or whatever tile
 //   was clicked) and a strip of tiles — cameras, or avatars with the
@@ -148,8 +151,11 @@ export function VoiceStage({
   const tileCount = tiles.length;
   const tilesOnly = !spotlight;
   // Not joined, the roster is the stage, and an empty room says so.
-  const empty = !joined && tileCount === 0;
-  const strip = live || (!joined && !empty);
+  // Joining looks like not joined until the call is up: the roster stays
+  // on stage, so the call's tiles swap in where it was.
+  const preJoin = status === null || status === "connecting";
+  const empty = preJoin && tileCount === 0;
+  const strip = live || (preJoin && !empty);
   useLayoutEffect(() => {
     const el = tilesRef.current;
     if (!el || !strip || !tilesOnly) {
@@ -202,11 +208,6 @@ export function VoiceStage({
       // off-scale: the dragged height is the flex basis too
       style={height && !fill ? { height, flexBasis: height } : undefined}
     >
-      {status === "connecting" && (
-        <p className="stage-status" aria-live="polite">
-          Connecting…
-        </p>
-      )}
       {status === "error" && (
         <div className="stage-status error" role="alert">
           <strong>Couldn't join voice</strong>
@@ -263,7 +264,8 @@ export function VoiceStage({
         spaceId={spaceId}
         channelId={channelId}
         stageRef={ref}
-        joined={joined}
+        joined={joined && status !== "connecting"}
+        connecting={status === "connecting"}
         onJoin={() => joinVoice(spaceId, channelId)}
         chatHidden={chatHidden}
         onToggleChat={onToggleChat}
@@ -294,6 +296,8 @@ function stageState(
   empty: boolean,
 ): string {
   if (status === "connected") return spotlight ? "" : "tiles-only";
-  if (status) return status;
-  return empty ? "not-joined empty" : "not-joined tiles-only";
+  if (status === "error") return status;
+  // Not joined, or joining: the roster's stage, dimmed under the bar.
+  const base = empty ? "not-joined empty" : "not-joined tiles-only";
+  return status === "connecting" ? `${base} connecting` : base;
 }
