@@ -111,6 +111,11 @@ export const refetchConversationCounts = pausedRefetch(
   ACTIVITY_REFETCH_MAX_MS,
 );
 
+// The same at once, for a read of a conversation or a thread there (its
+// ChannelRead or ThreadRead, from this device or another): the reader is
+// looking at the number it lowers.
+export const refetchConversationCountsNow = refetchConversationCounts.now;
+
 // Asks again when the message edited or deleted is the one a
 // conversation's preview shows; an older one changes no row.
 export function refetchIfPreviewShows(

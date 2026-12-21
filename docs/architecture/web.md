@@ -471,7 +471,13 @@ are testable and reusable:
   which only the server counts, so a landing message or a read moves
   only its marker (`markerOnArrival`) and the list is asked again
   (`refetchConversationCounts`, `api/dms.ts`;
-  [messaging.md](messaging.md#direct-messages)). A message landing in the channel
+  [messaging.md](messaging.md#direct-messages)): at once on a read's
+  `ChannelRead` or `ThreadRead`, debounced on the rest. An item about a
+  message read as it lands asks for nothing, by the same test
+  `messageCreated` takes (`readAsItLands`, `api/landsRead.ts`): the list
+  could answer before the read and count it. The read's event asks
+  instead, and a read that fails or is never sent asks from its hook
+  (`useMarkChannelRead`, `useMarkThreadRead`). A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
@@ -499,7 +505,7 @@ are testable and reusable:
   `channel_read` never zeroes a count: a mention in a reply the channel
   doesn't show is read by the thread's marker and stays until that is
   read. A conversation's `alertCount` is always 0;
-  `core/alerts.ts` counts it once while it has unread messages.
+  `core/alerts.ts` counts it once while it has unread items.
 - `mutes.ts` — the one place the effective mute is derived for the
   room-shaped surfaces. The wire carries raw per-space and per-channel
   flags; `isMuted` combines them, and the dimmed rows, the bolding in
@@ -1541,7 +1547,7 @@ a time, a trigger meanwhile asks once more when it lands, triggers
 within 250 ms go together, and a thread read or mute while a request is
 out, or the log being forgotten, wins over its answer (`recheckAtYou`,
 `api/threads.ts`). The answer takes the count and the rest of the half
-only when it counts the replies the held root does (`settleAnswer`). Plain replies cost no request. The line draws the
+only when it counts the replies the held root does (`settleAnswer`). In a space plain replies cost no request; in a conversation each reply that writes the reader an item costs one lookup while its conversation is held. The line draws the
 kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
 each fetch, takes it from each `ThreadRead` and clears it on a mute, but
 never asks. `MessageUpdated` and

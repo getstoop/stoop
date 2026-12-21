@@ -38,7 +38,6 @@ import {
 import {
   applyEvent as applyToLog,
   forget,
-  isLive,
   readRow,
   reconnected,
 } from "./channelLog";
@@ -48,12 +47,14 @@ import { authClient } from "./clients";
 import { CUSTOM_EMOJI_KEY } from "./customEmoji";
 import {
   refetchConversationCounts,
+  refetchConversationCountsNow,
   refetchDirectMessages,
   refetchIfPreviewShows,
 } from "./dms";
 import { isSignedOut } from "./errors";
 import { groupsKey } from "./groups";
 import { INSTANCE_STATUS_KEY } from "./instanceStatus";
+import { readAsItLands } from "./landsRead";
 import { isMuted } from "./mutes";
 import { hasAttention, maybeDesktopNotify } from "./notifications";
 import { socketUrl } from "./origin";
@@ -356,21 +357,16 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // more: it marks nothing read or unread and alerts no one.
       if (m.quiet) break;
       noteMentionInThread(queryClient, m);
-      const { userId, activeChannelId } = useConnectionStore.getState();
+      const { userId } = useConnectionStore.getState();
       // A reply that stays in its thread is not in the channel's timeline
       // and does not make the channel unread. Addressed to us, it is an
       // alert against the thread's marker, unless the thread is the one
       // open and being looked at. Our own reply from the app moved that
       // marker, and its ThreadRead came first.
       if (m.threadRootId && !m.inChannel) {
-        // Drawn only while the thread's view reaches its newest reply.
-        const readingThread =
-          m.threadRootId === openThreadRootId() &&
-          hasAttention() &&
-          isLive({ channelId: m.channelId, rootId: m.threadRootId });
         if (
           addressesMe(m, userId) &&
-          !readingThread &&
+          !readAsItLands(m) &&
           !fromBlocked(queryClient, m)
         ) {
           noteAlert(queryClient, m.spaceId, m.channelId, m.threadRootId);
@@ -379,10 +375,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       // Drawn only while the timeline reaches its newest row: past a range
       // that stops short, the row waits on "Jump to latest" unshown.
-      const reading =
-        m.channelId === activeChannelId &&
-        hasAttention() &&
-        isLive({ channelId: m.channelId });
+      const reading = readAsItLands(m);
       // The channel's newest message moved. Read already when our marker
       // is at it: the server moved it for our own post from the app, and
       // its ChannelRead came first and did the rest. Else read if we're
@@ -465,7 +458,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         patchChannel(queryClient, "", read.channelId, {
           lastReadMessageId: read.lastReadMessageId,
         });
-        refetchConversationCounts(queryClient);
+        refetchConversationCountsNow(queryClient);
       } else {
         let behind = false;
         patchChannel(queryClient, read.spaceId, read.channelId, (c) => {
@@ -567,7 +560,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       applyThreadRead(t);
       refetchActivityAfterRead(queryClient, t.channelId);
       // A thread in a conversation: its items are in the count.
-      if (t.spaceId === "") refetchConversationCounts(queryClient);
+      if (t.spaceId === "") refetchConversationCountsNow(queryClient);
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;
     }
@@ -701,8 +694,16 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       const item = payload.value.item;
       if (item) {
         refetchActivity(queryClient);
-        // A conversation's count is its unread items.
-        if (item.spaceId === "" && item.channelId !== "") {
+        // A conversation's count is its unread items. Not for a message
+        // read as it lands, the same test its messageCreated took: the
+        // list could answer from before the read and count it, and the
+        // read's ChannelRead or ThreadRead asks instead.
+        const shown = readRow(item.channelId, item.messageId);
+        if (
+          item.spaceId === "" &&
+          item.channelId !== "" &&
+          !(shown && readAsItLands(shown))
+        ) {
           refetchConversationCounts(queryClient);
         }
         // A mention of us or reply to us in a thread: its line may be red.

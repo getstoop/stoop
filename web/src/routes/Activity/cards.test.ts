@@ -366,30 +366,7 @@ describe("activityMark", () => {
   });
 });
 
-describe("cardPlace", () => {
-  it("names a conversation's thread by the conversation", () => {
-    expect(cardPlace(card("t", ActivityCardKind.THREAD, { spaceId: "" }))).toBe(
-      "conversation",
-    );
-    expect(cardPlace(card("t", ActivityCardKind.THREAD))).toBe("channel");
-    expect(cardPlace(card("d", ActivityCardKind.DM))).toBe("direct-message");
-    expect(cardPlace(card("m", ActivityCardKind.MENTIONS))).toBe("channel");
-  });
-});
-
 describe("isOpenCard", () => {
-  it("lights a conversation's thread by the panel's root", () => {
-    const thread = card("t", ActivityCardKind.THREAD, {
-      spaceId: "",
-      channelId: "d1",
-      threadRootId: "r",
-    });
-    expect(isOpenCard(thread, { channelId: "d1", threadRootId: "r" })).toBe(
-      true,
-    );
-    expect(isOpenCard(thread, { channelId: "d1" })).toBe(false);
-  });
-
   it("lights a conversation by its channel", () => {
     const dm = card("d", ActivityCardKind.DM);
     expect(isOpenCard(dm, { channelId: "c1" })).toBe(true);

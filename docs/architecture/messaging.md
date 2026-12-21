@@ -3730,7 +3730,8 @@ each row's number over the list (`dmUnreadTotal`, `dmUnreadCount`), so
 the badge is always the sum of the numbers beside it, and a row has one
 state: a number, and bold with it, or neither; the marker does not bold
 it. The web does no arithmetic on a conversation's count: no event moves
-it, and the list is fetched again, debounced like Activity's, when the
+it, and the list is fetched again, at once for a read and otherwise
+debounced like Activity's, when the
 server says the reader's items there changed (`ActivityItemCreated` for
 an item with no space, `ActivityRead`, a conversation's `ChannelRead`
 and `ThreadRead`, a `ChannelMuted` or `ThreadMuted` there, and a

@@ -14,6 +14,7 @@ import {
   ServerEventSchema,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
+import { useSidePanelStore } from "../stores/sidePanel";
 import { useVoiceStore } from "../stores/voice";
 import { ACTIVITY_REFETCH_MS } from "./activity";
 import { openChannel } from "./channelLog";
@@ -264,12 +265,11 @@ describe("a message in a conversation", () => {
       case: "channelRead",
       value: { spaceId: "", channelId: "d1", lastReadMessageId: "05" },
     });
-    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
     expect(asked(queryClient)).toBe(true);
   });
 
   // Caught up or not, a read's count is the server's to say.
-  it("takes a read's marker and asks for the count, zeroing nothing", () => {
+  it("takes a read's marker and asks for the count at once, zeroing nothing", () => {
     const queryClient = loaded();
     receive(queryClient, {
       case: "channelRead",
@@ -279,8 +279,7 @@ describe("a message in a conversation", () => {
       lastReadMessageId: "03",
       unreadCount: 2,
     });
-    expect(asked(queryClient)).toBe(false);
-    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+    // At once: the reader is looking at the number a read lowers.
     expect(asked(queryClient)).toBe(true);
   });
 });
@@ -364,9 +363,15 @@ describe("a conversation's count", () => {
     ],
   ];
   for (const [what, payload] of conversation) {
-    it(`is asked for once the events pause: ${what}`, () => {
+    const read =
+      payload?.case === "channelRead" || payload?.case === "threadRead";
+    it(`is asked for ${read ? "at once" : "once the events pause"}: ${what}`, () => {
       const { queryClient, dmsAsks } = loaded();
       receive(queryClient, payload);
+      if (read) {
+        expect(dmsAsks()).toBe(1);
+        return;
+      }
       receive(queryClient, payload);
       receive(queryClient, payload);
       expect(dmsAsks()).toBe(0);
@@ -418,6 +423,95 @@ describe("a conversation's count", () => {
       expect(dmsAsks()).toBe(0);
     });
   }
+
+  // Read as it lands (api/landsRead.ts): the read's own event asks, so a
+  // list answering before the read cannot count it.
+  describe("for a message read as it lands", () => {
+    const attention = () =>
+      vi.stubGlobal("document", {
+        visibilityState: "visible",
+        hasFocus: () => true,
+      });
+    const onTimeline = item("", {
+      channelId: CHANNEL,
+      messageId: id(390),
+    });
+    afterEach(() => {
+      useConnectionStore.setState({ activeChannelId: null });
+      useSidePanelStore.setState({ open: null });
+    });
+
+    it("waits for the read in the timeline on screen", () => {
+      attention();
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const { queryClient, dmsAsks } = loaded();
+      receive(queryClient, onTimeline);
+      vi.advanceTimersByTime(ACTIVITY_REFETCH_MS * 10);
+      expect(dmsAsks()).toBe(0);
+    });
+
+    it("waits for the read in the thread open beside it", () => {
+      attention();
+      const reply = postOnServer(id(450), {
+        threadRootId: id(390),
+        inChannel: false,
+      });
+      useSidePanelStore.setState({
+        open: { kind: "thread", params: { rootId: id(390) } },
+      });
+      const { queryClient, dmsAsks } = loaded();
+      receive(
+        queryClient,
+        item("", {
+          channelId: CHANNEL,
+          messageId: reply.id,
+          threadRootId: id(390),
+        }),
+      );
+      vi.advanceTimersByTime(ACTIVITY_REFETCH_MS * 10);
+      expect(dmsAsks()).toBe(0);
+    });
+
+    it("asks when the message is not on screen", () => {
+      attention();
+      useConnectionStore.setState({ activeChannelId: "elsewhere" });
+      const { queryClient, dmsAsks } = loaded();
+      receive(queryClient, onTimeline);
+      vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+      expect(dmsAsks()).toBe(1);
+    });
+
+    it("asks without the window's attention", () => {
+      vi.stubGlobal("document", {
+        visibilityState: "hidden",
+        hasFocus: () => false,
+      });
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const { queryClient, dmsAsks } = loaded();
+      receive(queryClient, onTimeline);
+      vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+      expect(dmsAsks()).toBe(1);
+    });
+  });
+
+  // The reader is looking at the number a read lowers.
+  it("is asked for at once on a conversation's read", () => {
+    const { queryClient, dmsAsks } = loaded();
+    receive(queryClient, item(""));
+    receive(queryClient, {
+      case: "threadRead",
+      value: { spaceId: "", channelId: "d1", rootMessageId: "r1" },
+    });
+    expect(dmsAsks()).toBe(1);
+    receive(queryClient, {
+      case: "channelRead",
+      value: { spaceId: "", channelId: "d1", lastReadMessageId: "m1" },
+    });
+    expect(dmsAsks()).toBe(2);
+    // The item's wait went with the first: nothing more after it.
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS * 10);
+    expect(dmsAsks()).toBe(2);
+  });
 
   // A person report has no space and no channel: no conversation's.
   it("is not asked for on an item with no channel", () => {

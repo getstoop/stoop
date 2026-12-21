@@ -1,6 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { useBlockedLoaded } from "../api/blocks";
 import { useThreadItems, useView } from "../api/channelLog";
+import { refetchConversationCounts } from "../api/dms";
 import { hasAttention } from "../api/notifications";
 import { markThreadRead } from "../api/threads";
 import { threadReadTarget } from "../core/unreads";
@@ -13,13 +15,16 @@ import { threadReadTarget } from "../core/unreads";
 // draws none. The ThreadRead that follows sets the thread line as the
 // server left it and refetches the activity and alerts the marker read
 // (api/threads.ts applyThreadRead). `onScreen`
-// is false until the panel shows the thread.
+// is false until the panel shows the thread. In a conversation a read
+// that fails, or that the panel leaves without sending, asks for the
+// counts itself, as useMarkChannelRead does.
 export function useMarkThreadRead(
   spaceId: string,
   channelId: string,
   rootId: string,
   onScreen: boolean,
 ) {
+  const queryClient = useQueryClient();
   const items = useThreadItems(channelId, rootId);
   const view = useView(channelId, rootId);
   // As the channel's: no reply is drawn before the block list answers.
@@ -37,6 +42,7 @@ export function useMarkThreadRead(
       done = true;
       markThreadRead(rootId, replyId).catch(() => {
         done = false;
+        if (spaceId === "") refetchConversationCounts(queryClient);
       });
     };
     run();
@@ -45,6 +51,7 @@ export function useMarkThreadRead(
     return () => {
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
+      if (!done && spaceId === "") refetchConversationCounts(queryClient);
     };
-  }, [replyId, rootId]);
+  }, [replyId, rootId, spaceId, queryClient]);
 }
