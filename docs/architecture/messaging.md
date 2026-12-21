@@ -1458,7 +1458,7 @@ before the rows (a wake from sleep, a reconnect) never decides it, so a
 mention that landed meanwhile stays unread, and badged, until its row is
 drawn. A row by someone the reader blocked counts as drawn: its
 placeholder holds its place. A deleted reply is not drawn, and is not
-counted either. The phone's channel screen keeps the same rule
+counted either. The mobile app's channel screen keeps the same rule
 (`newestToRead`, `web/src/core/unreads.ts`); its threads and Activity
 still read without a bound.
 
