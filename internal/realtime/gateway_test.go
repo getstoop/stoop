@@ -375,8 +375,8 @@ func TestVoiceState(t *testing.T) {
 	if ev == nil {
 		t.Fatal("alice never saw bob join voice")
 	}
-	if p := ev.GetVoiceStateChanged().Participant; p.SpaceId != "s1" || p.ChannelId != "v1" {
-		t.Errorf("participant = %+v", p)
+	if participant := ev.GetVoiceStateChanged().Participant; participant.SpaceId != "s1" || participant.ChannelId != "v1" {
+		t.Errorf("participant = %+v", participant)
 	}
 
 	// Late joiner's Ready carries the snapshot.
@@ -601,7 +601,9 @@ func TestVoiceVideoFlags(t *testing.T) {
 	alice.send(&realtimev1.ClientEvent{Payload: &realtimev1.ClientEvent_VoiceState{
 		VoiceState: &realtimev1.VoiceState{ChannelId: "v1", Camera: true, ScreenSharing: true},
 	}})
-	aliceInVoice := func(p *realtimev1.VoiceParticipant) bool { return p.GetUserId() == "alice" }
+	aliceInVoice := func(participant *realtimev1.VoiceParticipant) bool {
+		return participant.GetUserId() == "alice"
+	}
 	ev := bob.waitFor(func(ev *realtimev1.ServerEvent) bool {
 		return aliceInVoice(ev.GetVoiceStateChanged().GetParticipant())
 	})
