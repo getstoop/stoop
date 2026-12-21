@@ -572,37 +572,48 @@ type channelRead struct {
 }
 
 // readBehindChannelMarker is what every move of a channel marker does
-// after it, from since to until, in the move's transaction: it reads the
-// activity the marker passed (MarkChannelActivityRead), and in a direct
+// after it, from since to until, in the move's transaction: in a direct
 // message it moves each thread's marker across the replies the timeline
-// showed (AdvanceShownThreadReads) and reads what those passed. It
-// returns the thread markers it moved and every item it read.
+// showed (AdvanceShownThreadReads) and reads what those passed, and then
+// it reads the activity the channel's marker passed
+// (MarkChannelActivityRead). It returns the thread markers it moved and
+// every item it read.
+//
+// The lock order, which every read keeps: the channel's row (shared, or
+// held against writers by a send and Mark all read), then channel_reads,
+// then thread_reads, then activity_items. MarkThreadRead takes
+// thread_reads and then the items too (markThreadRead), so a channel's
+// read and a thread's read of the same person, which share the channel
+// row and so run at once, cannot each hold what the other waits for.
+// Mark all read reads its tab's items before the markers, but it holds
+// each conversation's row against those reads while it does.
 func readBehindChannelMarker(ctx context.Context, qtx *dbgen.Queries, userID, channelID string, conversation bool, since, until string) ([]dbgen.AdvanceShownThreadReadsRow, []string, error) {
-	read, err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{
+	var threads []dbgen.AdvanceShownThreadReadsRow
+	var read []string
+	if conversation && since < until {
+		var err error
+		if threads, err = qtx.AdvanceShownThreadReads(ctx, dbgen.AdvanceShownThreadReadsParams{
+			UserID: userID, ChannelID: channelID, Since: since, Until: until,
+		}); err != nil {
+			return nil, nil, fmt.Errorf("advance shown thread reads: %w", err)
+		}
+		for _, thread := range threads {
+			inThread, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
+				UserID: userID, ChannelID: channelID, RootID: thread.RootMessageID,
+			})
+			if err != nil {
+				return nil, nil, fmt.Errorf("mark thread activity read: %w", err)
+			}
+			read = append(read, inThread...)
+		}
+	}
+	passed, err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{
 		UserID: userID, ChannelID: channelID,
 	})
 	if err != nil {
 		return nil, nil, fmt.Errorf("mark channel activity read: %w", err)
 	}
-	if !conversation || since >= until {
-		return nil, read, nil
-	}
-	threads, err := qtx.AdvanceShownThreadReads(ctx, dbgen.AdvanceShownThreadReadsParams{
-		UserID: userID, ChannelID: channelID, Since: since, Until: until,
-	})
-	if err != nil {
-		return nil, nil, fmt.Errorf("advance shown thread reads: %w", err)
-	}
-	for _, thread := range threads {
-		inThread, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
-			UserID: userID, ChannelID: channelID, RootID: thread.RootMessageID,
-		})
-		if err != nil {
-			return nil, nil, fmt.Errorf("mark thread activity read: %w", err)
-		}
-		read = append(read, inThread...)
-	}
-	return threads, read, nil
+	return threads, append(read, passed...), nil
 }
 
 // publishChannelRead tells the person's tabs and devices that their

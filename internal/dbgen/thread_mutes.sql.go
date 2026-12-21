@@ -83,6 +83,65 @@ func (q *Queries) AdvanceShownThreadReads(ctx context.Context, arg AdvanceShownT
 	return items, nil
 }
 
+const continueShownThreadRead = `-- name: ContinueShownThreadRead :many
+INSERT INTO thread_reads AS tr (user_id, root_message_id, last_read_message_id)
+SELECT mark.user_id, mark.root_message_id, r.id
+FROM thread_reads mark
+JOIN messages r ON r.thread_root_id = mark.root_message_id
+JOIN channel_reads seen ON seen.user_id = mark.user_id AND seen.channel_id = r.channel_id
+WHERE mark.user_id = $1::uuid AND mark.root_message_id = $2::uuid
+  AND r.in_channel AND r.id > mark.last_read_message_id AND r.id <= seen.last_read_message_id
+  AND NOT EXISTS (
+    SELECT 1 FROM messages hidden
+    WHERE hidden.thread_root_id = mark.root_message_id
+      AND hidden.id > mark.last_read_message_id AND hidden.id < r.id
+      AND NOT hidden.in_channel AND hidden.deleted_at IS NULL
+      AND hidden.author_id <> mark.user_id)
+ORDER BY r.id DESC
+LIMIT 1
+ON CONFLICT (user_id, root_message_id) DO UPDATE
+SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
+WHERE tr.last_read_message_id < EXCLUDED.last_read_message_id
+RETURNING tr.last_read_message_id
+`
+
+type ContinueShownThreadReadParams struct {
+	UserID string
+	RootID string
+}
+
+// ContinueShownThreadRead is AdvanceShownThreadReads from the thread's
+// side, for MarkThreadRead in a direct message: once the thread's marker
+// has moved, it goes on across the leading run of replies the timeline
+// showed the person, those at or before their marker in the
+// conversation, and stops before the first reply sent only to the
+// thread, by the same rule. It closes a run the conversation's marker
+// passed while an unread reply kept in the thread blocked it. It is its
+// own statement, not AdvanceShownThreadReads with a root, so each keeps
+// the index its candidates come from: this one the thread's replies
+// (messages_thread_idx), that one the stretch of timeline a move passed
+// (messages_channel_timeline_idx). The moved marker comes back, none
+// when it did not move.
+func (q *Queries) ContinueShownThreadRead(ctx context.Context, arg ContinueShownThreadReadParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, continueShownThreadRead, arg.UserID, arg.RootID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var last_read_message_id string
+		if err := rows.Scan(&last_read_message_id); err != nil {
+			return nil, err
+		}
+		items = append(items, last_read_message_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteThreadViewerRows = `-- name: DeleteThreadViewerRows :exec
 WITH mutes AS (DELETE FROM thread_mutes WHERE root_message_id = $1::uuid)
 DELETE FROM thread_reads WHERE root_message_id = $1::uuid

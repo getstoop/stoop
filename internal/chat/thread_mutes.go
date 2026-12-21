@@ -115,7 +115,7 @@ func (s *Service) MarkThreadRead(ctx context.Context, req *connect.Request[chatv
 		if _, err := qtx.ShareChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("share channel: %w", err)
 		}
-		marker, err = markThreadRead(ctx, qtx, userID, channel.ID, root.ID, target)
+		marker, err = markThreadRead(ctx, qtx, userID, channel, root.ID, target)
 		return err
 	}); err != nil {
 		return nil, err
@@ -124,9 +124,12 @@ func (s *Service) MarkThreadRead(ctx context.Context, req *connect.Request[chatv
 	return connect.NewResponse(&chatv1.MarkThreadReadResponse{LastReadMessageId: marker}), nil
 }
 
-// markThreadRead is markChannelRead for a thread in channelID, and returns
-// where the marker ends up, or "" for a token, for which nothing moves.
-func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, rootID, replyID string) (string, error) {
+// markThreadRead is markChannelRead for a thread in channel, and returns
+// where the marker ends up, or "" for a token, for which nothing moves. In
+// a direct message the marker goes on across the replies the timeline
+// showed (ContinueShownThreadRead). The lock order is the one every read
+// keeps (readBehindChannelMarker): thread_reads, then activity_items.
+func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID string, channel dbgen.Channel, rootID, replyID string) (string, error) {
 	if !fromSession(ctx) {
 		return "", nil
 	}
@@ -136,8 +139,17 @@ func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, 
 	if err != nil {
 		return "", fmt.Errorf("mark thread read: %w", err)
 	}
+	if isDM(channel) {
+		continued, err := qtx.ContinueShownThreadRead(ctx, dbgen.ContinueShownThreadReadParams{UserID: userID, RootID: rootID})
+		if err != nil {
+			return "", fmt.Errorf("continue shown thread read: %w", err)
+		}
+		if len(continued) > 0 {
+			marker = continued[0]
+		}
+	}
 	if _, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
-		UserID: userID, ChannelID: channelID, RootID: rootID,
+		UserID: userID, ChannelID: channel.ID, RootID: rootID,
 	}); err != nil {
 		return "", fmt.Errorf("mark thread activity read: %w", err)
 	}

@@ -1161,7 +1161,9 @@ own rules ([Report activity](#report-activity)). What follows is about
 the four that are about a message the reader can read. An item goes read when the feed marks
 it read, or when the read marker of the timeline its message is in passes
 it: the channel's for a message the channel shows, the thread's for a
-reply, and only the thread's for a `thread_reply`
+reply, and in a space only the thread's for a `thread_reply`; in a
+direct message the conversation's marker reads a `thread_reply` too
+when its reply was also sent to the conversation
 ([Reads and unreads](#reads-and-unreads), where only the app moves a
 marker).
 
@@ -1454,13 +1456,27 @@ that leading run and stops before the first reply sent only to the
 thread, so it never reads a reply nobody showed; past that reply the
 items about shown replies are read and the line still counts them
 until the thread is read. A tombstone and the reader's own reply do not
-break the run, since the line's count leaves them out. Every move of a
-conversation's marker does this (`readBehindChannelMarker`): opening it,
-the reader's own post, and Mark all read. A space differs because a
+break the run, since the line's count leaves them out; a reply kept in
+the thread by someone the reader has since blocked does, as the line
+still counts it. Every move of a conversation's marker does this
+(`readBehindChannelMarker`): opening it, the reader's own post, and
+Mark all read. A run the conversation's marker passed while a reply
+kept in the thread was unread is closed from the thread's side: when
+the thread's marker moves in a conversation (`MarkThreadRead`, the
+reader's own reply), it goes on across the run of shown replies after
+it, up to the conversation's marker, by the same rule
+(`ContinueShownThreadRead`). A space differs because a
 `thread_reply` there is for someone who follows the thread among many
 other readers of the channel, and is read in the thread; in a
 conversation every reply is addressed to the reader, and the timeline
 is where they saw it.
+
+Every read takes its rows in one order: the channel's row, then
+`channel_reads`, then `thread_reads`, then `activity_items`. A
+conversation's read and a thread's read by the same person share the
+channel's row and run at once, and both write a thread's marker and
+its reply's item; in one order one waits for the other instead of
+both failing on a deadlock.
 
 The stored marker is the bound, not the request's target: the marker
 only moves forward. A read and a message's posting take turns on the

@@ -180,3 +180,195 @@ func TestGroupReaderOutsideTheThread(t *testing.T) {
 	}
 	fixture.alerts(false, false, false)
 }
+
+// openTo moves ada's marker in a conversation to a message.
+func (fixture *cardsFixture) openTo(channelID, messageID string) {
+	fixture.t.Helper()
+	if _, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: channelID, MessageId: messageID})); err != nil {
+		fixture.t.Fatal(err)
+	}
+}
+
+// reply is a reply by who in a thread of the pair's conversation, also
+// sent to it when shown.
+func (fixture *cardsFixture) reply(who context.Context, rootID, content string, shown bool) *chatv1.Message {
+	fixture.t.Helper()
+	return fixture.send(who, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: content, ThreadRootId: rootID, AlsoSendToChannel: shown})
+}
+
+// The run's edges: a marker moved in two steps moves the thread's twice;
+// a root older than where the conversation's marker was is no bound; and
+// the reader's own reply or a deleted reply kept in the thread does not
+// break the run, as the line does not count them.
+func TestShownRunEdges(t *testing.T) {
+	t.Run("two steps", func(t *testing.T) {
+		fixture := newCardsFixture(t)
+		root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+		first := fixture.reply(fixture.bea, root.Id, "yes", true)
+		second := fixture.reply(fixture.bea, root.Id, "at eight", true)
+		fixture.openTo(fixture.dm, first.Id)
+		if got := fixture.threadMarker(root.Id); got != first.Id {
+			t.Errorf("after the first step thread marker = %q, want %s", got, first.Id)
+		}
+		fixture.openTo(fixture.dm, second.Id)
+		if got := fixture.threadMarker(root.Id); got != second.Id {
+			t.Errorf("after the second step thread marker = %q, want %s", got, second.Id)
+		}
+	})
+	t.Run("old root", func(t *testing.T) {
+		fixture := newCardsFixture(t)
+		root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+		later := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "hm"})
+		fixture.openTo(fixture.dm, later.Id)
+		reply := fixture.reply(fixture.bea, root.Id, "yes", true)
+		fixture.openTo(fixture.dm, reply.Id)
+		if got := fixture.threadMarker(root.Id); got != reply.Id {
+			t.Errorf("thread marker = %q, want %s", got, reply.Id)
+		}
+	})
+	t.Run("own reply", func(t *testing.T) {
+		fixture := newCardsFixture(t)
+		root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+		fixture.reply(fixture.bea, root.Id, "yes", true)
+		fixture.reply(fixture.ada, root.Id, "good", false)
+		last := fixture.reply(fixture.bea, root.Id, "at eight", true)
+		// Behind the service's back: her own reply moved her marker to it.
+		if _, err := fixture.pool.Exec(context.Background(), `DELETE FROM thread_reads WHERE user_id = $1`, fixture.adaID); err != nil {
+			t.Fatal(err)
+		}
+		fixture.openTo(fixture.dm, last.Id)
+		if got := fixture.threadMarker(root.Id); got != last.Id {
+			t.Errorf("thread marker = %q, want %s across her own reply", got, last.Id)
+		}
+	})
+	t.Run("deleted reply", func(t *testing.T) {
+		fixture := newCardsFixture(t)
+		root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+		fixture.reply(fixture.bea, root.Id, "yes", true)
+		gone := fixture.reply(fixture.bea, root.Id, "oops", false)
+		if _, err := fixture.svc.DeleteMessage(fixture.bea, connect.NewRequest(&chatv1.DeleteMessageRequest{MessageId: gone.Id})); err != nil {
+			t.Fatal(err)
+		}
+		last := fixture.reply(fixture.bea, root.Id, "at eight", true)
+		fixture.openTo(fixture.dm, last.Id)
+		if got := fixture.threadMarker(root.Id); got != last.Id {
+			t.Errorf("thread marker = %q, want %s across the deleted reply", got, last.Id)
+		}
+		if line := fixture.threadLine(fixture.dm, root.Id); line.UnreadCount != 0 {
+			t.Errorf("line = %+v, want nothing unread", line)
+		}
+	})
+}
+
+// A reply kept in the thread by someone the reader has since blocked
+// still breaks the run: the line still counts it.
+func TestShownRunStopsAtABlockedAuthorsReply(t *testing.T) {
+	fixture := newCardsFixture(t)
+	group := openDM(t, fixture.svc, fixture.bea, fixture.adaID, fixture.caseyID).Channel.Id
+	send := func(who context.Context, rootID, content string, shown bool) *chatv1.Message {
+		t.Helper()
+		return fixture.send(who, &chatv1.SendMessageRequest{ChannelId: group, Content: content, ThreadRootId: rootID, AlsoSendToChannel: shown})
+	}
+	root := send(fixture.bea, "", "dinner?", false)
+	first := send(fixture.bea, root.Id, "yes", true)
+	send(fixture.casey, root.Id, "no", false)
+	last := send(fixture.bea, root.Id, "at eight", true)
+	if _, err := fixture.svc.BlockUser(fixture.ada, connect.NewRequest(&chatv1.BlockUserRequest{UserId: fixture.caseyID})); err != nil {
+		t.Fatal(err)
+	}
+	fixture.openTo(group, last.Id)
+	if got := fixture.threadMarker(root.Id); got != first.Id {
+		t.Errorf("thread marker = %q, want %s, stopped before the blocked author's reply", got, first.Id)
+	}
+}
+
+// A run the conversation's marker passed while a reply kept in the
+// thread was unread is closed from the thread's side: reading the
+// thread as far as that reply goes on across the shown replies after it.
+func TestThreadReadContinuesAcrossShownReplies(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+	kept := fixture.reply(fixture.bea, root.Id, "maybe", false)
+	fixture.reply(fixture.bea, root.Id, "yes", true)
+	last := fixture.reply(fixture.bea, root.Id, "at eight", true)
+	fixture.openTo(fixture.dm, last.Id)
+	if got := fixture.threadMarker(root.Id); got != "" {
+		t.Fatalf("thread marker = %q, want none while the kept reply is unread", got)
+	}
+	read, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id, ReplyId: kept.Id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read.Msg.LastReadMessageId != last.Id || fixture.threadMarker(root.Id) != last.Id {
+		t.Errorf("thread marker = %q (answered %q), want %s", fixture.threadMarker(root.Id), read.Msg.LastReadMessageId, last.Id)
+	}
+	if line := fixture.threadLine(fixture.dm, root.Id); line.UnreadCount != 0 || line.AtYou {
+		t.Errorf("line = %+v, want nothing unread", line)
+	}
+	fixture.alerts(false, false, false)
+}
+
+// A conversation's read and its thread's read by the same person share
+// the channel row, so they run at once, and both write the thread's
+// marker and the reply's item: they take them in the same order, so one
+// waits for the other rather than deadlocking. The test holds the
+// thread's marker row, queues the thread's read on it and then the
+// conversation's, and lets them go: in the other order the
+// conversation's read would hold the item the thread's read needs.
+func TestConversationAndThreadReadsDoNotDeadlock(t *testing.T) {
+	fixture := newCardsFixture(t)
+	ctx := context.Background()
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+	reply := fixture.reply(fixture.bea, root.Id, "yes", true)
+	fixture.setMarker(`INSERT INTO thread_reads (user_id, root_message_id, last_read_message_id) VALUES ($1, $2, $3)`, root.Id, root.Id)
+	blocker, err := fixture.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = blocker.Rollback(ctx) }()
+	if _, err := blocker.Exec(ctx, `SELECT 1 FROM thread_reads WHERE user_id = $1 AND root_message_id = $2 FOR UPDATE`, fixture.adaID, root.Id); err != nil {
+		t.Fatal(err)
+	}
+	waiting := func(want int) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			var count int
+			if err := fixture.pool.QueryRow(ctx,
+				`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&count); err != nil {
+				t.Fatal(err)
+			}
+			if count >= want {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%d transactions waiting on a lock, want %d", count, want)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	threadRead := make(chan error, 1)
+	go func() {
+		_, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id, ReplyId: reply.Id}))
+		threadRead <- err
+	}()
+	waiting(1)
+	channelRead := make(chan error, 1)
+	go func() {
+		_, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.dm, MessageId: reply.Id}))
+		channelRead <- err
+	}()
+	waiting(2)
+	if err := blocker.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-threadRead; err != nil {
+		t.Errorf("thread read: %v", err)
+	}
+	if err := <-channelRead; err != nil {
+		t.Errorf("conversation read: %v", err)
+	}
+	if !fixture.itemRead(reply.Id) || fixture.threadMarker(root.Id) != reply.Id {
+		t.Errorf("item read %v, thread marker %q; want read and %s", fixture.itemRead(reply.Id), fixture.threadMarker(root.Id), reply.Id)
+	}
+}
