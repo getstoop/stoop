@@ -108,4 +108,33 @@ test("emoji shortcodes and the suggestion list", async ({ browser }) => {
   await expect(lastMessage, "the inline editor converts on save").toHaveText(
     /^note: this 👍/,
   );
+
+  // The inline editor opens the same list. Esc shuts it and keeps the
+  // edit open, Enter picks from it without saving, and a click picks too.
+  const editor = A.locator(".message-editor .rich-editor-content");
+  await last.hover();
+  await last.locator('.message-action[aria-label="Edit"]').click();
+  await editor.pressSequentially(" :so");
+  await expect(
+    options.first().locator(".emoji-suggest-emoji"),
+    "the inline editor suggests emoji",
+  ).toHaveText("😭");
+  await expect(
+    options.last(),
+    "the whole list is in the window",
+  ).toBeInViewport({ ratio: 1 });
+  await A.keyboard.press("Escape");
+  await expect(options, "Esc closes the list").toHaveCount(0);
+  await expect(editor, "and leaves the edit open").toHaveText(/ :so$/);
+  await editor.pressSequentially("b");
+  await expect(options.first()).toHaveClass(/selected/);
+  await A.keyboard.press("Enter");
+  await expect(editor, "Enter picks and does not save").toHaveText(/ 😭 $/);
+  await expect(options).toHaveCount(0);
+  await editor.pressSequentially(":rocket");
+  await options.first().click();
+  await expect(editor, "a click picks").toHaveText(/ 😭 🚀 $/);
+  await A.keyboard.press("Enter");
+  await expect(editor, "Enter then saves").toHaveCount(0);
+  await expect(lastMessage).toHaveText(/ 😭 🚀/);
 });

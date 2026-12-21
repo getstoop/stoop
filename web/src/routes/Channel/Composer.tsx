@@ -591,23 +591,9 @@ export function Composer({
     setMention(null);
   };
 
-  // A custom emoji goes in as its image, as a mention does.
   const pickEmoji = (suggestion: EmojiSuggestion) => {
     if (!shortcode) return;
-    const typed = 1 + shortcode.query.length;
-    if (suggestion.kind === "custom") {
-      const { id, name } = suggestion.emoji;
-      inputRef.current?.mentionBeforeCaret(typed, {
-        kind: "emoji",
-        id,
-        handle: name,
-      });
-    } else {
-      inputRef.current?.replaceBeforeCaret(
-        typed,
-        `${suggestion.shortcode.emoji} `,
-      );
-    }
+    inputRef.current?.suggestedEmoji(1 + shortcode.query.length, suggestion);
     setShortcode(null);
   };
 

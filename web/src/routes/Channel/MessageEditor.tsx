@@ -4,17 +4,21 @@ import { chatClient } from "../../api/clients";
 import { useCustomEmojiSet } from "../../api/customEmoji";
 import { errorText } from "../../api/errors";
 import { type Format, shortcutFormat } from "../../api/formatting";
-import { replaceShortcodes } from "../../api/shortcodes";
+import { replaceShortcodes, shortcodeQueryAt } from "../../api/shortcodes";
+import { EmojiSuggest } from "../../components/EmojiSuggest";
+import { FloatingSuggest } from "../../components/FloatingSuggest";
 import { FormatToolbar } from "../../components/FormatToolbar";
 import { RichEditor, type RichField } from "../../components/RichEditor";
 import type { MentionContext } from "../../components/RichEditor/mentions";
+import { type EmojiSuggestion, emojiSuggestions } from "../../core/customEmoji";
 import { isBlankMessage } from "../../core/markdown";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useTouchKeyboard } from "../../hooks/useTouchKeyboard";
 
 // Inline editor: Enter saves, Shift+Enter breaks the line, Esc cancels,
 // empty content is refused. An on-screen keyboard's Return breaks the line,
-// so there the editor has Save and Cancel buttons.
+// so there the editor has Save and Cancel buttons. Typing :name: opens the
+// composer's emoji list, which has the arrows, Enter, Tab and Esc while open.
 export function MessageEditor({
   message,
   mentions,
@@ -30,7 +34,38 @@ export function MessageEditor({
   const [formats, setFormats] = useState<Format[]>([]);
   const ref = useRef<RichField>(null);
   const touchKeyboard = useTouchKeyboard();
-  const { tokens: emojiTokens } = useCustomEmojiSet();
+  const { tokens: emojiTokens, list: customEmoji } = useCustomEmojiSet();
+  const boxRef = useRef<HTMLDivElement>(null);
+  // The :shortcode being typed, and the list's highlighted row.
+  const [shortcode, setShortcode] = useState<{ query: string } | null>(null);
+  const [selected, setSelected] = useState(0);
+  const suggestions = shortcode
+    ? emojiSuggestions(customEmoji, shortcode.query)
+    : [];
+
+  const updateShortcode = (textBefore: string) => {
+    setShortcode(shortcodeQueryAt(textBefore, textBefore.length));
+    setSelected(0);
+  };
+
+  const pickEmoji = (suggestion: EmojiSuggestion) => {
+    if (!shortcode) return;
+    ref.current?.suggestedEmoji(1 + shortcode.query.length, suggestion);
+    setShortcode(null);
+  };
+
+  // The keys the open list takes; false leaves the key to the editor.
+  const listKey = (e: KeyboardEvent): boolean => {
+    const count = suggestions.length;
+    if (count === 0) return false;
+    if (e.key === "ArrowDown") setSelected((s) => (s + 1) % count);
+    else if (e.key === "ArrowUp") setSelected((s) => (s - 1 + count) % count);
+    else if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab")
+      pickEmoji(suggestions[selected]);
+    else if (e.key === "Escape") setShortcode(null);
+    else return false;
+    return true;
+  };
 
   const save = async () => {
     const written = replaceShortcodes(
@@ -60,7 +95,16 @@ export function MessageEditor({
   };
 
   return (
-    <div className="message-editor">
+    <div ref={boxRef} className="message-editor">
+      {suggestions.length > 0 && (
+        <FloatingSuggest anchor={boxRef}>
+          <EmojiSuggest
+            candidates={suggestions}
+            selected={selected}
+            onPick={pickEmoji}
+          />
+        </FloatingSuggest>
+      )}
       <FormatToolbar
         active={formats}
         onFormat={(f) => ref.current?.format(f)}
@@ -71,12 +115,19 @@ export function MessageEditor({
         value={value}
         mentions={mentions}
         autoFocus
-        onChange={(markdown) => setValue(markdown)}
+        onChange={(markdown, textBefore) => {
+          setValue(markdown);
+          updateShortcode(textBefore);
+        }}
+        onCaret={updateShortcode}
+        onBlur={() => setShortcode(null)}
         onKeyDown={(e) => {
           const shortcut = shortcutFormat(e);
           if (shortcut) {
             e.preventDefault();
             ref.current?.format(shortcut);
+          } else if (listKey(e)) {
+            e.preventDefault();
           } else if (e.key === "Enter" && !e.shiftKey) {
             if (touchKeyboard) return;
             e.preventDefault();

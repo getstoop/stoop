@@ -1643,8 +1643,10 @@ rules over it are `core/customEmoji.ts`, shared with mobile.
   pressed: taking it back would cancel a text selection begun by that
   press. Add emoji closes it and opens
   the Emoji window, which gives the focus back to the words.
-- **The composer's `:name:` list** (`emojiSuggestions`) puts the
-  server's own first. Picking one puts a mention node of kind `emoji` in
+- **The `:name:` list** (`emojiSuggestions`) in the composer and the
+  message editor puts the server's own first. The message editor's is
+  held by `FloatingSuggest`, fixed to the window beside the editor, as
+  the message list would clip it. Picking one puts a mention node of kind `emoji` in
   the editor, which `RichEditor/mentions.ts` draws as its image (the
   node's DOM is an `<img>`, given its address by a decoration). A
   `:name:` typed in full is sent as the token (`replaceShortcodes` with
