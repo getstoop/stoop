@@ -1,12 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { dmMembers } from "../core/dms";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Member } from "../gen/stoop/chat/v1/member_pb";
+import { ACTIVITY_REFETCH_MAX_MS, ACTIVITY_REFETCH_MS } from "./activity";
 import { chatClient } from "./clients";
 import { useChannels, useMembers } from "./queries";
+import { pausedRefetch } from "./stale";
 
 // Direct messages are channels with no space. The channel view, unread
 // bookkeeping and realtime handling all key on `spaceId === ""` to reach
@@ -14,11 +16,65 @@ import { useChannels, useMembers } from "./queries";
 // helpers here are that seam.
 
 export function useDirectMessages(enabled = true) {
-  return useQuery({
-    queryKey: ["dms"],
-    queryFn: async () =>
+  const queryClient = useQueryClient();
+  return useQuery({ ...directMessagesQuery(queryClient), enabled });
+}
+
+// The list as every reader of ["dms"] fetches it, with the counts that
+// are held kept (holdCount).
+export const directMessagesQuery = (queryClient: QueryClient) => ({
+  queryKey: ["dms"],
+  queryFn: async () =>
+    withHeldCounts(
+      queryClient,
       (await chatClient.listDirectMessages({})).directMessages,
-    enabled,
+    ),
+});
+
+// A conversation's count while it is read as messages land in it. The
+// rule, which lives here alone: from the moment an arrival there is shown
+// read (api/landsRead.ts readAsItLands, taken by api/ws.ts
+// messageCreated) until the server has the read, no list answer moves
+// that conversation's count; it keeps the one held. Any answer in that
+// window may have been worked out before the read and would count the
+// arrival unread for a moment, whoever asked for it: an item's event, a
+// preview refresh, or a component mounting the list. The hold is let go
+// by the conversation's ChannelRead or ThreadRead, by the read hooks when
+// their read fails or is never sent (useMarkChannelRead,
+// useMarkThreadRead), or after HOLD_MS whatever happens; letting go asks
+// for the counts at once, restarting any answer still out, so the count
+// catches up from the server either way.
+const HOLD_MS = 5_000;
+const held = new Map<string, ReturnType<typeof setTimeout>>();
+
+export function holdCount(queryClient: QueryClient, channelId: string) {
+  clearTimeout(held.get(channelId));
+  held.set(
+    channelId,
+    setTimeout(() => releaseCount(queryClient, channelId), HOLD_MS),
+  );
+}
+
+export function releaseCount(queryClient: QueryClient, channelId: string) {
+  clearTimeout(held.get(channelId));
+  held.delete(channelId);
+  refetchConversationCountsNow(queryClient);
+}
+
+function withHeldCounts(
+  queryClient: QueryClient,
+  answer: DirectMessage[],
+): DirectMessage[] {
+  if (held.size === 0) return answer;
+  const cached = queryClient.getQueryData<DirectMessage[]>(["dms"]);
+  return answer.map((dm) => {
+    const id = dm.channel?.id ?? "";
+    const before = held.has(id)
+      ? cached?.find((d) => d.channel?.id === id)?.channel
+      : undefined;
+    return dm.channel && before
+      ? { ...dm, channel: { ...dm.channel, unreadCount: before.unreadCount } }
+      : dm;
   });
 }
 
@@ -96,19 +152,23 @@ export function refetchDirectMessages(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: ["dms"] });
 }
 
-// Asks again when a conversation's preview is not the newest message its
-// channel record names: one that landed while it was being read, which
-// waits for the read (api/ws.ts, messageCreated).
-export function refetchIfPreviewBehind(
-  queryClient: QueryClient,
-  channelId: string,
-) {
-  const dm = cachedDM(queryClient, channelId);
-  if (!dm?.channel) return;
-  if ((dm.lastMessage?.messageId ?? "") !== dm.channel.lastMessageId) {
-    refetchDirectMessages(queryClient);
-  }
-}
+// A conversation's unread_count is the reader's unread activity items
+// there, thread items included (docs/architecture/messaging.md → Direct
+// messages), which only the server knows, so no event moves it here: the
+// list is asked again when the server says the reader's items there
+// changed (api/ws.ts): an item written, a read of the conversation, a
+// thread in it or Activity, a mute, a deletion. Events come in bursts,
+// so this waits for them to pause, as the Activity refetch does.
+export const refetchConversationCounts = pausedRefetch(
+  ["dms"],
+  ACTIVITY_REFETCH_MS,
+  ACTIVITY_REFETCH_MAX_MS,
+);
+
+// The same at once, for a read of a conversation or a thread there (its
+// ChannelRead or ThreadRead, from this device or another): the reader is
+// looking at the number it lowers.
+export const refetchConversationCountsNow = refetchConversationCounts.now;
 
 // Asks again when the message edited or deleted is the one a
 // conversation's preview shows; an older one changes no row.

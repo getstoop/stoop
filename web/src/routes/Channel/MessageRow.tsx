@@ -149,6 +149,7 @@ export const MessageRow = memo(function MessageRow({
       thread={message.thread}
       open={threadOpen}
       onOpen={() => onThread(message)}
+      conversation={spaceId === ""}
     />
   );
   const rowClass = [

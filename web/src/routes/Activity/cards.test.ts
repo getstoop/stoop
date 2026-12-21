@@ -9,6 +9,7 @@ import {
 } from "../../gen/stoop/chat/v1/activity_pb";
 import {
   activityMark,
+  cardPlace,
   cardsReadByOpening,
   cardTarget,
   chipOf,
@@ -110,6 +111,17 @@ describe("chipOf", () => {
     });
   });
 
+  // A conversation's thread is at you for any unread item: red, and no
+  // "@", which only a space can tell.
+  it("draws a conversation's thread at you red without the @", () => {
+    const thread = card("t", ActivityCardKind.THREAD, {
+      spaceId: "",
+      newCount: 2,
+      atYou: true,
+    });
+    expect(chipOf(thread)).toEqual({ label: "2 new", at: false, alert: true });
+  });
+
   it("counts a stack's items, red while its mentions are new", () => {
     const stack = card("m", ActivityCardKind.MENTIONS, {
       items: [item("2"), item("1")],
@@ -184,6 +196,32 @@ describe("cardTarget", () => {
         "threads",
       ).search,
     ).toEqual({ tab: "threads", t: "root" });
+  });
+
+  // A conversation's thread has its own card on Threads, with no space.
+  it("opens a conversation's thread in the conversation, at its first unread reply", () => {
+    const thread = card("t", ActivityCardKind.THREAD, {
+      spaceId: "",
+      channelId: "d1",
+      threadRootId: "root",
+      firstUnreadMessageId: "first",
+    });
+    expect(cardTarget(thread, "threads")).toEqual({
+      to: "/activity/dm/$channelId",
+      params: { channelId: "d1" },
+      search: { tab: "threads", t: "root", m: "first" },
+    });
+    expect(
+      itemTarget(
+        thread,
+        item("r", { messageId: "reply", threadRootId: "root" }),
+        "threads",
+      ),
+    ).toEqual({
+      to: "/activity/dm/$channelId",
+      params: { channelId: "d1" },
+      search: { tab: "threads", t: "root", m: "reply" },
+    });
   });
 
   it("opens a single mention at its message", () => {
@@ -268,7 +306,30 @@ describe("stackId", () => {
   });
 });
 
+describe("cardPlace", () => {
+  it("names a conversation's thread by the conversation", () => {
+    expect(cardPlace(card("t", ActivityCardKind.THREAD, { spaceId: "" }))).toBe(
+      "conversation",
+    );
+    expect(cardPlace(card("t", ActivityCardKind.THREAD))).toBe("channel");
+    expect(cardPlace(card("d", ActivityCardKind.DM))).toBe("direct-message");
+    expect(cardPlace(card("m", ActivityCardKind.MENTIONS))).toBe("channel");
+  });
+});
+
 describe("isOpenCard", () => {
+  it("lights a conversation's thread by the panel's root", () => {
+    const thread = card("t", ActivityCardKind.THREAD, {
+      spaceId: "",
+      channelId: "d1",
+      threadRootId: "r",
+    });
+    expect(isOpenCard(thread, { channelId: "d1", threadRootId: "r" })).toBe(
+      true,
+    );
+    expect(isOpenCard(thread, { channelId: "d1" })).toBe(false);
+  });
+
   it("lights a thread by the panel's root", () => {
     const thread = card("t", ActivityCardKind.THREAD, { threadRootId: "r" });
     expect(isOpenCard(thread, { channelId: "c1", threadRootId: "r" })).toBe(

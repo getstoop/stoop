@@ -33,33 +33,48 @@ export function isOwnSend(
 }
 
 // What a row arriving in a channel's timeline does to the reader's
-// record of the channel, until the server's next answer: it is the
-// newest message, read if the reader's marker is already at it (the
-// server sends a post's ChannelRead before the post) or they are looking
-// at the channel (reading), and one more unread otherwise.
+// marker, until the server's next answer: the row is the newest message,
+// and the marker moves onto it when the reader is looking at the channel
+// (reading) and it is not at or past it already (the server sends a
+// post's ChannelRead before the post). A conversation takes only this:
+// its count is its unread activity items, which the server counts
+// (api/dms.ts refetchConversationCounts).
+export function markerOnArrival(
+  channel: Pick<Channel, "lastReadMessageId">,
+  message: Message,
+  reading: boolean,
+): Pick<Channel, "lastMessageId"> &
+  Partial<Pick<Channel, "lastReadMessageId">> {
+  return reading && message.id > channel.lastReadMessageId
+    ? { lastMessageId: message.id, lastReadMessageId: message.id }
+    : { lastMessageId: message.id };
+}
+
+// What a row arriving in a space channel's timeline does to the reader's
+// record of it, until the server's next answer: markerOnArrival, and the
+// count, which a space channel keeps from its marker: none when the row
+// is read (the marker at or past it, or the reader looking), one more
+// otherwise.
 export function withArrival(
   channel: Pick<Channel, "unreadCount" | "lastReadMessageId">,
   message: Message,
   reading: boolean,
 ): Pick<Channel, "lastMessageId" | "unreadCount"> &
   Partial<Pick<Channel, "lastReadMessageId">> {
-  if (message.id <= channel.lastReadMessageId) {
-    return { lastMessageId: message.id, unreadCount: 0 };
-  }
-  return reading
-    ? {
-        lastMessageId: message.id,
-        lastReadMessageId: message.id,
-        unreadCount: 0,
-      }
-    : { lastMessageId: message.id, unreadCount: channel.unreadCount + 1 };
+  const read = reading || message.id <= channel.lastReadMessageId;
+  return {
+    ...markerOnArrival(channel, message, reading),
+    unreadCount: read ? 0 : channel.unreadCount + 1,
+  };
 }
 
-// What a ChannelRead does to a held channel: the marker moves to where
-// it says, and the unread count goes to 0 when nothing held is past it.
-// A marker short of the newest message (read elsewhere up to a point, or
-// Activity reading a conversation up to the messages it listed) leaves
-// what is past it unread, and the count is left for a refetch to say.
+// What a read marker move does to a held space channel: the marker moves
+// to where it says, and the unread count goes to 0 when nothing held is
+// past it. A marker short of the newest message (read elsewhere up to a
+// point) leaves what is past it unread, and the count is left for a
+// refetch to say. A conversation takes only the marker: its count is its
+// unread items, which a marker does not say (api/dms.ts
+// refetchConversationCounts).
 export function channelReadPatch(
   c: Channel,
   marker: string,

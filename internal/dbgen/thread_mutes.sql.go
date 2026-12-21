@@ -9,6 +9,139 @@ import (
 	"context"
 )
 
+const advanceShownThreadReads = `-- name: AdvanceShownThreadReads :many
+INSERT INTO thread_reads AS tr (user_id, root_message_id, last_read_message_id)
+SELECT DISTINCT ON (r.thread_root_id) $1::uuid, r.thread_root_id, r.id
+FROM messages r
+LEFT JOIN thread_reads mark ON mark.user_id = $1::uuid AND mark.root_message_id = r.thread_root_id
+WHERE r.channel_id = $2::uuid AND r.in_channel AND r.thread_root_id IS NOT NULL
+  AND r.id > $3::uuid
+  AND r.id <= $4::uuid
+  AND r.id > COALESCE(mark.last_read_message_id, r.thread_root_id)
+  AND NOT EXISTS (
+    SELECT 1 FROM messages hidden
+    WHERE hidden.thread_root_id = r.thread_root_id
+      AND hidden.id > COALESCE(mark.last_read_message_id, r.thread_root_id) AND hidden.id < r.id
+      AND NOT hidden.in_channel AND hidden.deleted_at IS NULL
+      AND hidden.author_id <> $1::uuid)
+ORDER BY r.thread_root_id, r.id DESC
+ON CONFLICT (user_id, root_message_id) DO UPDATE
+SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
+WHERE tr.last_read_message_id < EXCLUDED.last_read_message_id
+RETURNING tr.root_message_id, tr.last_read_message_id
+`
+
+type AdvanceShownThreadReadsParams struct {
+	UserID    string
+	ChannelID string
+	Since     string
+	Until     string
+}
+
+type AdvanceShownThreadReadsRow struct {
+	RootMessageID     string
+	LastReadMessageID string
+}
+
+// AdvanceShownThreadReads moves a person's thread markers in a direct
+// message across what its timeline showed them, after their marker
+// there moved from since (the nil id: it had none) to until. A thread's marker
+// moves to its newest reply r that is in the timeline, at or before
+// until and after since, when every reply between the thread's marker
+// (its root, with none) and r was shown in the timeline too: the marker
+// crosses a leading run of shown replies and stops before the first
+// reply sent only to the thread, so it never reads a reply nobody
+// showed. A tombstone and the person's own reply do not break the run,
+// as ThreadViewerStates' unread count leaves them out: the line counts
+// nothing once the run covers what it counts. Only replies the move
+// passed are candidates (the timeline index over (since, until]), so
+// its cost follows the move, not the conversation's length. A marker
+// only moves forward; a muted thread moves as MarkThreadRead moves it.
+// Each moved marker comes back.
+func (q *Queries) AdvanceShownThreadReads(ctx context.Context, arg AdvanceShownThreadReadsParams) ([]AdvanceShownThreadReadsRow, error) {
+	rows, err := q.db.Query(ctx, advanceShownThreadReads,
+		arg.UserID,
+		arg.ChannelID,
+		arg.Since,
+		arg.Until,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdvanceShownThreadReadsRow
+	for rows.Next() {
+		var i AdvanceShownThreadReadsRow
+		if err := rows.Scan(&i.RootMessageID, &i.LastReadMessageID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const continueShownThreadRead = `-- name: ContinueShownThreadRead :many
+INSERT INTO thread_reads AS tr (user_id, root_message_id, last_read_message_id)
+SELECT mark.user_id, mark.root_message_id, r.id
+FROM thread_reads mark
+JOIN messages r ON r.thread_root_id = mark.root_message_id
+JOIN channel_reads seen ON seen.user_id = mark.user_id AND seen.channel_id = r.channel_id
+WHERE mark.user_id = $1::uuid AND mark.root_message_id = $2::uuid
+  AND r.in_channel AND r.id > mark.last_read_message_id AND r.id <= seen.last_read_message_id
+  AND NOT EXISTS (
+    SELECT 1 FROM messages hidden
+    WHERE hidden.thread_root_id = mark.root_message_id
+      AND hidden.id > mark.last_read_message_id AND hidden.id < r.id
+      AND NOT hidden.in_channel AND hidden.deleted_at IS NULL
+      AND hidden.author_id <> mark.user_id)
+ORDER BY r.id DESC
+LIMIT 1
+ON CONFLICT (user_id, root_message_id) DO UPDATE
+SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
+WHERE tr.last_read_message_id < EXCLUDED.last_read_message_id
+RETURNING tr.last_read_message_id
+`
+
+type ContinueShownThreadReadParams struct {
+	UserID string
+	RootID string
+}
+
+// ContinueShownThreadRead is AdvanceShownThreadReads from the thread's
+// side, for MarkThreadRead in a direct message: once the thread's marker
+// has moved, it goes on across the leading run of replies the timeline
+// showed the person, those at or before their marker in the
+// conversation, and stops before the first reply sent only to the
+// thread, by the same rule. It closes a run the conversation's marker
+// passed while an unread reply kept in the thread blocked it. It is its
+// own statement, not AdvanceShownThreadReads with a root, so each keeps
+// the index its candidates come from: this one the thread's replies
+// (messages_thread_idx), that one the stretch of timeline a move passed
+// (messages_channel_timeline_idx). The moved marker comes back, none
+// when it did not move.
+func (q *Queries) ContinueShownThreadRead(ctx context.Context, arg ContinueShownThreadReadParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, continueShownThreadRead, arg.UserID, arg.RootID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var last_read_message_id string
+		if err := rows.Scan(&last_read_message_id); err != nil {
+			return nil, err
+		}
+		items = append(items, last_read_message_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteThreadViewerRows = `-- name: DeleteThreadViewerRows :exec
 WITH mutes AS (DELETE FROM thread_mutes WHERE root_message_id = $1::uuid)
 DELETE FROM thread_reads WHERE root_message_id = $1::uuid
@@ -170,7 +303,10 @@ SELECT r.id AS root_id, r.seq AS root_seq,
      OR EXISTS (SELECT 1 FROM message_mentions mm JOIN messages m ON m.id = mm.message_id
                 WHERE mm.user_id = $1::uuid
                   AND (m.id = r.id OR m.thread_root_id = r.id)
-                  AND NOT m.mentions_entire_channel AND NOT m.mentions_here))::bool AS participating,
+                  AND NOT m.mentions_entire_channel AND NOT m.mentions_here)
+     OR EXISTS (SELECT 1 FROM dm_members d
+                WHERE d.channel_id = r.channel_id AND d.user_id = $1::uuid
+                  AND (SELECT count(*) FROM dm_members p WHERE p.channel_id = r.channel_id) = 2))::bool AS participating,
     EXISTS (SELECT 1 FROM thread_mutes tm
             WHERE tm.user_id = $1::uuid AND tm.root_message_id = r.id)::bool AS muted,
     (SELECT count(*) FROM messages m
@@ -180,7 +316,7 @@ SELECT r.id AS root_id, r.seq AS root_seq,
                            '00000000-0000-0000-0000-000000000000'::uuid))::int AS unread_count,
     EXISTS (SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
             WHERE a.user_id = $1::uuid AND a.read_at IS NULL
-              AND a.kind IN ('mention', 'reply') AND m.thread_root_id = r.id)::bool AS at_you
+              AND (a.kind IN ('mention', 'reply') OR (a.space_id IS NULL AND a.kind <> 'dm')) AND m.thread_root_id = r.id)::bool AS at_you
 FROM messages r
 WHERE r.id = ANY($2::uuid[])
 `
@@ -201,13 +337,16 @@ type ThreadViewerStatesRow struct {
 
 // ThreadViewerStates is one person's view of each root: whether they are
 // in its thread (started it, replied, or were @mentioned by name in it;
-// @channel and @here don't count), whether they muted it, and how many
+// @channel and @here don't count; in a conversation of two, both are in
+// every thread), whether they muted it, and how many
 // replies by others came after their read marker. A deleted reply is a
 // tombstone and counts for nothing here. at_you is an Activity thread
 // card's (ListActivityCards): an unread mention or reply item of theirs
-// in the thread. root_seq is the root's seq, which a reply or a reply's
-// delete moves: read in the same transaction as the rest, it says which
-// thread changes the count takes in.
+// in the thread, or in a direct message (no space) any unread item but
+// a dm item, which is the conversation's card's (ListActivityCards).
+// root_seq is the root's seq, which a reply or a reply's delete moves:
+// read in the same transaction as the rest, it says which thread changes
+// the count takes in.
 func (q *Queries) ThreadViewerStates(ctx context.Context, arg ThreadViewerStatesParams) ([]ThreadViewerStatesRow, error) {
 	rows, err := q.db.Query(ctx, threadViewerStates, arg.UserID, arg.RootIds)
 	if err != nil {

@@ -15,6 +15,7 @@ import {
   isOwnSend,
   isPostedForAuthor,
   isUnread,
+  markerOnArrival,
   newestToRead,
   threadReadTarget,
   viewReadTarget,
@@ -142,6 +143,24 @@ describe("withArrival", () => {
       lastMessageId: "m9",
       lastReadMessageId: "m9",
       unreadCount: 0,
+    });
+  });
+});
+
+describe("markerOnArrival", () => {
+  // A conversation's record takes only this: no count.
+  const held = { lastReadMessageId: "m5" };
+
+  it("moves the newest message, and the marker only while reading", () => {
+    expect(markerOnArrival(held, row(), false)).toEqual({
+      lastMessageId: "m9",
+    });
+    expect(markerOnArrival(held, row(), true)).toEqual({
+      lastMessageId: "m9",
+      lastReadMessageId: "m9",
+    });
+    expect(markerOnArrival({ lastReadMessageId: "m9" }, row(), true)).toEqual({
+      lastMessageId: "m9",
     });
   });
 });

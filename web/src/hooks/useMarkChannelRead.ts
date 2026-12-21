@@ -7,7 +7,7 @@ import {
   useChannelItems,
   useView,
 } from "../api/channelLog";
-import { useChannelRecord } from "../api/dms";
+import { releaseCount, useChannelRecord } from "../api/dms";
 import { hasAttention } from "../api/notifications";
 import { readSender } from "../api/readSender";
 import { markChannelRead, readOnArrivalTarget } from "../api/unreads";
@@ -28,6 +28,11 @@ import { useConnectionStore } from "../stores/connection";
 // channel on screen. `onScreen` is false while the page shows the
 // channel without its timeline (a voice room's stage with its chat
 // hidden or replaced), and then the channel is not being read.
+//
+// A conversation's count holds while a message read as it landed waits
+// for this read (api/dms.ts holdCount), and the read's ChannelRead lets
+// it go. So a read that fails, or that the page leaves without sending,
+// lets it go itself, and the count then counts what is still unread.
 export function useMarkChannelRead(
   spaceId: string,
   channelId: string,
@@ -79,7 +84,9 @@ export function useMarkChannelRead(
       if (!out) return;
       done = true;
       void out.then((took) => {
-        if (!took) done = false;
+        if (took) return;
+        done = false;
+        if (spaceId === "") releaseCount(queryClient, channelId);
       });
     };
     run();
@@ -88,6 +95,7 @@ export function useMarkChannelRead(
     return () => {
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
+      if (!done && spaceId === "") releaseCount(queryClient, channelId);
     };
-  }, [target, onScreen, channelId, send]);
+  }, [target, onScreen, channelId, spaceId, queryClient, send]);
 }

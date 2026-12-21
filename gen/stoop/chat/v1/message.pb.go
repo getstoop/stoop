@@ -2049,7 +2049,8 @@ type ThreadSummary struct {
 	// The rest is the caller's own and never set on ThreadChanged, whose
 	// summary is the same for everyone.
 	//
-	// The caller started the thread, replied in it or was mentioned in it.
+	// The caller started the thread, replied in it or was mentioned in it;
+	// in a conversation of two, both people are in every thread.
 	Participating bool `protobuf:"varint,4,opt,name=participating,proto3" json:"participating,omitempty"`
 	// The caller muted the thread; see SetThreadMuted.
 	Muted bool `protobuf:"varint,5,opt,name=muted,proto3" json:"muted,omitempty"`
@@ -2057,7 +2058,8 @@ type ThreadSummary struct {
 	// participating and not muted.
 	UnreadCount int32 `protobuf:"varint,6,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
 	// Those unread replies hold an unread mention of the caller or reply to
-	// one of their messages, as an Activity thread card's at_you says.
+	// one of their messages, or in a direct message any unread item on the
+	// thread's Activity card, as that card's at_you says.
 	// False unless unread_count is set.
 	AtYou         bool `protobuf:"varint,7,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
 	unknownFields protoimpl.UnknownFields

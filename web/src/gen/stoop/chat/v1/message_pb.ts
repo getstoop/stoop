@@ -1093,7 +1093,8 @@ export type ThreadSummary = Message$1<"stoop.chat.v1.ThreadSummary"> & {
    * The rest is the caller's own and never set on ThreadChanged, whose
    * summary is the same for everyone.
    *
-   * The caller started the thread, replied in it or was mentioned in it.
+   * The caller started the thread, replied in it or was mentioned in it;
+   * in a conversation of two, both people are in every thread.
    *
    * @generated from field: bool participating = 4;
    */
@@ -1116,7 +1117,8 @@ export type ThreadSummary = Message$1<"stoop.chat.v1.ThreadSummary"> & {
 
   /**
    * Those unread replies hold an unread mention of the caller or reply to
-   * one of their messages, as an Activity thread card's at_you says.
+   * one of their messages, or in a direct message any unread item on the
+   * thread's Activity card, as that card's at_you says.
    * False unless unread_count is set.
    *
    * @generated from field: bool at_you = 7;

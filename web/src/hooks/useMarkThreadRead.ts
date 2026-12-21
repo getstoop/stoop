@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { useBlockedLoaded } from "../api/blocks";
 import {
@@ -6,6 +7,7 @@ import {
   useThreadItems,
   useView,
 } from "../api/channelLog";
+import { releaseCount } from "../api/dms";
 import { hasAttention } from "../api/notifications";
 import { readSender } from "../api/readSender";
 import { markThreadRead } from "../api/threads";
@@ -20,13 +22,17 @@ import { threadReadTarget } from "../core/unreads";
 // already sent is not sent again when the panel comes back to it. The ThreadRead that follows sets the thread line as the
 // server left it and refetches the activity and alerts the marker read
 // (api/threads.ts applyThreadRead). `onScreen`
-// is false until the panel shows the thread.
+// is false until the panel shows the thread. In a conversation a read
+// that fails, or that the panel leaves without sending, lets go of the
+// conversation's held count (api/dms.ts holdCount), as useMarkChannelRead
+// does.
 export function useMarkThreadRead(
   spaceId: string,
   channelId: string,
   rootId: string,
   onScreen: boolean,
 ) {
+  const queryClient = useQueryClient();
   const items = useThreadItems(channelId, rootId);
   const view = useView(channelId, rootId);
   const atBottom = useAtBottom({ channelId, rootId });
@@ -56,7 +62,9 @@ export function useMarkThreadRead(
       if (!out) return;
       done = true;
       void out.then((took) => {
-        if (!took) done = false;
+        if (took) return;
+        done = false;
+        if (spaceId === "") releaseCount(queryClient, channelId);
       });
     };
     run();
@@ -65,6 +73,7 @@ export function useMarkThreadRead(
     return () => {
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
+      if (!done && spaceId === "") releaseCount(queryClient, channelId);
     };
-  }, [replyId, rootId, channelId, send]);
+  }, [replyId, rootId, spaceId, channelId, queryClient, send]);
 }

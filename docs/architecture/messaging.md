@@ -1142,8 +1142,8 @@ person stays in the message and renders as any mention does; it is just
 not in `mention_user_ids`. What was written before stays, and nothing
 is backfilled on reactivation: from then on the person hears of new
 messages again. Their read markers did not move meanwhile, so channels
-and conversations that moved while they were away show unread, with no
-red count for the time away. A space's report items go only to
+that moved while they were away show unread, with no red count for the
+time away, and conversations show no number for it. A space's report items go only to
 moderators who are not deactivated (`ReportModerators`), and a person
 report's to active server admins, as before. The pill
 on the rail shows a dot, red or white, rather than a count. It is read
@@ -1161,7 +1161,9 @@ own rules ([Report activity](#report-activity)). What follows is about
 the four that are about a message the reader can read. An item goes read when the feed marks
 it read, or when the read marker of the timeline its message is in passes
 it: the channel's for a message the channel shows, the thread's for a
-reply, and only the thread's for a `thread_reply`
+reply, and in a space only the thread's for a `thread_reply`; in a
+direct message the conversation's marker reads a `thread_reply` too
+when its reply was also sent to the conversation
 ([Reads and unreads](#reads-and-unreads), where only the app moves a
 marker).
 
@@ -1188,7 +1190,13 @@ that marks that section read; Threads holds New; both end in Seen, with
 "You're all caught up!" above it when nothing is new. A card is a
 conversation, a thread, or the mentions and replies from one person in
 one channel; one with more than one item is a stack that expands in
-place to the five items it carries and a link to its place. The tabs and
+place to the five items it carries and a link to its place. A card with
+no space is in a conversation: the conversation's own card on For you,
+titled by who it is with, or a thread's card there on Threads, titled
+by its root with "Direct message · " and who it is with for its place,
+as a reaction's card names one. A thread's card opens its channel or
+conversation with the thread in the side panel at its first unread
+reply. The tabs and
 the rail show a dot, not a count: red when `for_you_alert` (For you) or
 `threads_alert` (Threads; either on the rail), white when only
 `threads_unread`. Mark all read reads the open tab's items alone, and
@@ -1208,7 +1216,12 @@ in `SendMessage` enforces it: mentions first, then the reply target unless
 they were mentioned, then, for a reply in a thread, the people in the
 thread, then DM participants, each step skipping anyone an
 earlier one told. Being mentioned in a reply in a DM is one entry, not
-three.
+three. A reply sent only to a thread in a direct message is the thread's,
+as in a space: it tells the thread's people and whoever it mentions or
+answers, and no other member gets a `dm` item. In a one-to-one
+conversation both people are in every thread there ([Threads](#threads)),
+so the other person is always told, with a `thread_reply`. A reply also
+sent to the conversation tells every member, as any message there does.
 
 **Blocked people raise nothing, and nobody is told about a room they're
 no longer in or have muted.** `writeActivity` filters every recipient list
@@ -1254,12 +1267,18 @@ does not.
 **`ListActivityCards` does the grouping**, one query per tab
 (`activity_cards.sql`). An item's card is its place:
 
-- In a direct message, the conversation: a `dm` card, whatever the
-  item's kind, so a mention there or a reply in a thread there joins it.
-- Else, when its message is in a thread, the thread: a `thread` card,
-  again whatever the kind. A `mention` or `reply` item among its unread
-  ones sets the card's `at_you`, and `first_unread_message_id` is the
-  oldest unread reply, by message id, where the thread opens.
+- When its message is in a thread, the thread: a `thread` card, for a
+  `mention`, `reply` or `thread_reply` item, in a space or a direct
+  message alike. A `dm` item is never a thread's: it is written only
+  for someone outside the thread, about a reply also sent to the
+  conversation, which to them is a message of the conversation's, so it
+  is on the conversation's card. A `mention` or
+  `reply` item among its unread ones sets the card's `at_you`, and in a
+  direct message any unread item does, since everything there is
+  addressed to the reader. `first_unread_message_id` is the oldest unread
+  reply, by message id, where the thread opens.
+- Else in a direct message, the conversation: a `dm` card for its
+  timeline, a mention there and every `dm` item included.
 - Else the channel and the person who wrote: a `mentions` card, with
   unread and read items on separate cards, so a new mention from someone
   never revives their read one.
@@ -1279,8 +1298,9 @@ which have no message.
 `MarkActivityRead` (`ActivityAlerts`), for both tabs whichever was asked
 for and true past the 1,000-card guard: `for_you_alert`, an unread For
 you card; `threads_unread`, an unread thread card; and `threads_alert`,
-an unread mention or reply inside a thread, which is the difference
-between a thread that moved and one that asks for the person.
+an unread mention or reply inside a thread, or any unread item in a
+direct message's thread, which is the difference between a thread that
+moved and one that asks for the person.
 
 **The Reactions tab keeps no read state.** Reactions write no activity
 items ([Edits, deletions, reactions,
@@ -1320,7 +1340,7 @@ is exact already and ignores it. It is optional for now, and without it
 a read takes whatever is unread when the request arrives; a value that
 is not an id is refused.
 
-The phone's Activity screen sends it on every read but one by `ids` (a
+The mobile app's Activity screen sends it on every read but one by `ids` (a
 tapped notification): Mark all read and a section's button name the
 newest item the tab's list on screen holds, and a card read as it is
 opened or swiped the newest that card holds; a list that holds no items
@@ -1337,27 +1357,68 @@ items, up to the newest message among the card's items
 (`MarkChannelRead`'s `message_id`, `MarkThreadRead`'s `reply_id`), so
 what came after the card was drawn stays unread.
 
-Reading the direct messages (everything, For you, or its Direct
-messages section) also reads those conversations, so the Messages
-badge and the app icon clear with Activity's dot. In one transaction,
+Neither tab reads the other's items: Mark all read on For you leaves
+every thread's, a conversation's included, and on Threads leaves every
+conversation's timeline. So five unread in a conversation's timeline
+(`dm` items) and three in one of its threads (`thread_reply`, `mention`
+or `reply` items) show 8 on Messages; Mark all read on For you leaves
+3, and on Threads none. A `dm` item about a reply also sent to a group,
+written for a member outside the thread, is the conversation's, on For
+you.
+
+**In a conversation the markers follow the read; in a space they never
+move.** A space's channel and thread markers say what is bold and
+what the thread line counts, so a read in Activity leaves them. A
+conversation's count is its items ([Alert counts](#alert-counts)), and
+its markers say only where it opens and where its New line sits, so a
+read in Activity moves them to what it read. Reading the direct
+messages (everything, For you, or its Direct messages section) moves
+the conversations' markers; reading the Threads tab moves the markers
+of the conversations' threads. A read of everything, with no tab,
+moves only the conversations' markers. In one transaction,
 holding the conversations' channel rows in id order against their
 other writers and readers (`LockChannelNoKey`, `seq.go`), so a send or
 a `MarkChannelRead` there waits for it, each conversation with an
 unread item Activity lists moves its marker to the newest message of its timeline whose item the request
-read, and each thread in it moves its marker to the newest such reply.
-No newest message is looked up, so a message that arrives after the
+read. A moved marker reads what it passed, as every move of a
+conversation's marker does (`readBehindChannelMarker`, in the same
+transaction, [below](#reads-and-unreads)), so a For you read can also
+read an item on a thread's card about a reply also sent to the
+conversation, and move that thread's marker across it: the reader was
+shown it in the timeline. Those items' ids come back in `read_ids`. No
+newest message is looked up, so a message that arrives after the
 request stays unread, and with `up_to_item_id` so does one whose item
-came after the client's list: the markers follow the items read. A
-marker never moves back, a muted conversation or thread keeps its
-marker, and the moved markers go out as `ChannelRead` and `ThreadRead`
-on the person's topic after the commit.
+came after the client's list: the marker follows the items read. A
+marker never moves back, a muted conversation keeps its marker, a
+reply from a muted thread moves none, and the moved markers go out as
+`ChannelRead`, and `ThreadRead` for each thread that moved with one, on
+the person's topic after the commit.
+
+Reading Threads moves each thread's marker in a conversation the same
+way, holding the same rows first: to the newest reply whose item on
+the thread's card (any kind but `dm`) the request read
+(`ConversationThreadReadTargets`), so with `up_to_item_id` it aims at
+the cutoff's reply, and never back. It moves it with the step every
+move of a thread's marker takes (`markThreadRead`): on across the
+replies the timeline already showed (`ContinueShownThreadRead`), so the
+thread line does not count a reply the conversation's marker passed,
+then reading what the marker passed (`MarkThreadActivityRead`), and it
+goes out as `ThreadRead`. A muted conversation or thread keeps its
+marker. A thread's marker and its items are what a `MarkThreadRead`
+writes too, after the channel's row it shares; holding that row first
+is what keeps the two from deadlocking, though Mark all read takes the
+items before the marker.
 
 **A card is read by its key.** A card carries five items, so reading
 it by their ids would leave the rest: `MarkActivityRead` with
 `card_keys` reads every unread item on the cards named (`dm:<channel>`,
-`thread:<root>`, `mentions:<channel>:<actor>:unread`), alongside any
+the conversation's timeline alone; `thread:<root>`, in a space or a
+conversation; `mentions:<channel>:<actor>:unread`), alongside any
 `ids`, up to `up_to_item_id` when it is given. A key that names none of
-the caller's cards reads nothing.
+the caller's cards reads nothing. A `thread:<root>` key in a
+conversation moves that thread's marker as reading Threads does, after
+taking the conversation's row; the other keys, a `dm:<channel>`
+included, move no marker, and neither does a read by `ids`.
 
 **`ActivityRead` tells the person's other tabs and devices.** A
 `MarkActivityRead` that was asked to read something (by id, by card, or
@@ -1399,8 +1460,9 @@ read needs the app, not a token"), and a post moves its author's
 markers only when it comes from a session (`markChannelRead` and
 `markThreadRead` in `internal/chat` check, for every kind of post). A
 post through a personal token leaves its author's markers and items as
-they were: the channel goes unread for them, and in a direct message
-their own message shows on Messages, until they open it. A bot reads
+they were: the channel goes unread for them until they open it. In a
+direct message it counts nothing on Messages, since nobody has an item
+about their own message. A bot reads
 nothing, so its markers never move. This is the one rule the badges
 rest on: what is unread is what the person has not read in the app, and
 a red count is their unread items ([Alert counts](#alert-counts)).
@@ -1410,7 +1472,10 @@ comparison** — `channels.last_message_id > channel_reads.last_read_message_id`
 — not a count and not a scan. The space rail's dot, the channel's bold, and
 the "anything new?" query are all that one comparison. A quiet
 [system message](#system-messages) is never the channel's last message
-and is left out of `unread_count`, so it changes none of them.
+and is left out of `unread_count`, so it changes none of them. In a
+direct message that comparison is all the marker drives: the New line
+and where the conversation opens. Its count is items
+([Alert counts](#alert-counts)).
 
 `ChannelRead` is published to the reader's own `user:` topic so their other
 devices stay in step. A post that moved its author's marker publishes
@@ -1425,30 +1490,54 @@ messages at or before the stored marker in that timeline:
 
 | Kind | Channel marker clears it | Thread marker clears it |
 | --- | --- | --- |
-| `mention`, `reply` | when its message is in the channel (`in_channel`: top-level, or a reply also sent there) | when its message is a reply in the thread |
-| `dm` | when its message is in the conversation | when its message is a reply in the thread |
-| `thread_reply` | never in a space; in a direct message, when the reply is at or before the marker | when the reply it points at is passed |
+| `mention`, `reply`, `dm` | when its message is in the timeline (`in_channel`: top-level, or a reply also sent there) | when its message is a reply in the thread |
+| `thread_reply` | in a space never; in a direct message when the reply is in the timeline | when the reply it points at is passed |
 
 The channel's marker moves with `MarkChannelRead`, with Mark all read on
 the direct messages ([Activity](#activity)), and with the author's own
 post from the app: a message, a poll, a poll's close, an event, an
 event's change or cancel (`MarkChannelActivityRead`); a thread's with
-`MarkThreadRead`, Mark all read, and the author's own reply
-(`MarkThreadActivityRead`). A `thread_reply` item is about a reply, read
-in its thread, so only the thread's marker reads it, even when the reply
-was also sent to the channel. A `dm` item goes with where its message
-is: the conversation's marker for a message the conversation shows, the
-thread's for a reply in a thread there.
+`MarkThreadRead`, the author's own reply, and in a direct message the
+conversation's marker (below) (`MarkThreadActivityRead`). In a space a
+`thread_reply` item is about a reply, read in its thread, so only the
+thread's marker reads it, even when the reply was also sent to the
+channel. An item of any other kind about a reply
+kept in its thread waits for the thread's marker too: the timeline never
+showed it. So opening a conversation, or sending there, leaves a
+mention in one of its threads unread until the thread is read.
 
-**A direct message's marker reads more.** There it reads every item
-about a message at or before it, of any kind and in a thread or not
-(`MarkChannelActivityRead`). Activity shows a conversation as one card
-with its thread replies on it, so reading the conversation has to be
-able to clear that card; in a space a thread has its own card, which
-its own marker clears. A reply in a thread there that is newer than the
-conversation's marker (the newest message the conversation itself
-shows) stays unread until the thread is read or a later message in the
-conversation is.
+**In a direct message, seeing a reply in the timeline reads it.** There
+the conversation's marker also reads a `thread_reply` about a reply
+also sent to the conversation, and moves each thread's marker across
+the replies it showed (`AdvanceShownThreadReads`, then
+`MarkThreadActivityRead`, published as `ThreadRead`): to the newest
+reply passed in the timeline, as long as every reply between the
+thread's marker and it was shown there too. The thread's marker crosses
+that leading run and stops before the first reply sent only to the
+thread, so it never reads a reply nobody showed; past that reply the
+items about shown replies are read and the line still counts them
+until the thread is read. A tombstone and the reader's own reply do not
+break the run, since the line's count leaves them out; a reply kept in
+the thread by someone the reader has since blocked does, as the line
+still counts it. Every move of a conversation's marker does this
+(`readBehindChannelMarker`): opening it, the reader's own post, and
+Mark all read. A run the conversation's marker passed while a reply
+kept in the thread was unread is closed from the thread's side: when
+the thread's marker moves in a conversation (`MarkThreadRead`, the
+reader's own reply), it goes on across the run of shown replies after
+it, up to the conversation's marker, by the same rule
+(`ContinueShownThreadRead`). A space differs because a
+`thread_reply` there is for someone who follows the thread among many
+other readers of the channel, and is read in the thread; in a
+conversation every reply is addressed to the reader, and the timeline
+is where they saw it.
+
+Every read takes its rows in one order: the channel's row, then
+`channel_reads`, then `thread_reads`, then `activity_items`. A
+conversation's read and a thread's read by the same person share the
+channel's row and run at once, and both write a thread's marker and
+its reply's item; in one order one waits for the other instead of
+both failing on a deadlock.
 
 The stored marker is the bound, not the request's target: the marker
 only moves forward. A read and a message's posting take turns on the
@@ -1565,19 +1654,36 @@ they open the place or read it in Activity. Every device follows: the
 web fetches the lists again on `ChannelRead`, `ThreadRead` and
 `ActivityRead`, and the phone's badges reload on them.
 
-A direct message's `alert_count` is always 0: every message there is
-addressed to the reader, so `unread_count` is the number, and a client
-counts a conversation as one alert while it has unread messages. A
-space's count is the sum of its channels'. Both are the caller's own,
-like `unread_count` and `muted`, and never set on broadcast events.
-Bold, the white dots, `unread_count` and `has_unread` stay on the read
-markers.
+A direct message's `alert_count` is always 0. Every message there is
+addressed to the reader, so its number is `unread_count`, and in a
+conversation that is the reader's unread activity items in it, about
+its timeline and its threads alike (`ListDMChannelsByUser`): a reply
+kept in a thread counts for whoever it told, the other person in a
+pair, the thread's people and whoever it names in a group. The same
+rules as Activity's apply: nothing while the conversation is muted,
+nothing from a thread of it that is muted, and nothing from a
+conversation holding someone the reader blocked, which is not listed.
+The Messages badge sums it; the app icon (`WaitingTotal`) and the
+desktop shell's dock badge count one per open conversation with any. A space's count
+is the sum of its channels'. Both are the caller's own, like
+`unread_count` and `muted`, and never set on broadcast events. In a
+space, bold, the white dots, `unread_count` and `has_unread` stay on
+the read markers; in a conversation the marker drives only the New
+line and where it opens.
 
-The count reads the person's unread items
-(`activity_items_user_unread_idx`), so its cost follows what is waiting
-for them, not the length of any channel. The rules live in that one
-query; the per-channel `unread_count` in `ListChannelsBySpace` is kept
-apart from it on purpose.
+Counting items rather than messages past the marker has consequences,
+all intended. A person's own post, through a token or the MCP tools as
+from the app, never counts for them, and their notes count only the
+reminders delivered there. Unmuting brings back nothing that arrived
+during the mute, since nothing was written. A reply in a muted thread
+also sent to the conversation does not count, nor does a deleted
+message kept as its thread's placeholder, whose items went with it.
+
+Both counts read the person's unread items
+(`activity_items_user_unread_idx`), so their cost follows what is
+waiting for them, not the length of any channel. A space channel's
+`unread_count` in `ListChannelsBySpace` is the marker's and is kept
+apart from them on purpose.
 
 ### Mutes
 
@@ -1962,8 +2068,9 @@ rest: they carry words someone wrote and they are not quiet.
   are quiet; the two [poll](#polls) kinds, a
   [reminder](#reminders) and the three [event](#events) kinds are not,
   and count as a message does. A quiet row is
-  left out of `unread_count` (`ListChannelsBySpace`,
-  `ListDMChannelsByUser`) and never becomes `channels.last_message_id`
+  left out of `unread_count` (`ListChannelsBySpace`; in a conversation
+  it writes no item, which is what `ListDMChannelsByUser` counts) and
+  never becomes `channels.last_message_id`
   (`recordEvent` does not set it, `RecomputeChannelLastMessage` skips
   it), which is what the space's `has_unread` and a conversation's
   preview read. So `MarkChannelRead` with no id lands on the last
@@ -3497,13 +3604,21 @@ in the root's thread and not in the channel's timeline
 - **Pins.** A reply in a thread can't be pinned yet.
 - **Activity.** A reply tells the people in the thread (below) who
   haven't muted it and are still in the space or conversation, after
-  mentions and quote-replies (one item per person). It is a
+  mentions and quote-replies (one item per person); in a group
+  conversation a reply sent only to the thread tells nobody else
+  ([Activity](#activity)). It is a
   `thread_reply` item, one per reply
   ([One item per message](#one-item-per-message)), grouped by thread
-  root when Activity is listed. A thread mute stops them, and a mention
+  root when Activity is listed, a conversation's thread as a space's:
+  its card is on Threads, and its items are read by its own marker, not
+  the conversation's, except that in a conversation a reply also sent to
+  the timeline is read by seeing it there, and the thread's marker
+  crosses a leading run of such replies ([Reads and
+  unreads](#reads-and-unreads)). A thread mute stops them, and a mention
   or a quote-reply in the muted thread with them, as a channel's mute
   does. It counts on the Activity pill and in the summary's "new"
-  count but no red badge on the channel or space, whose `alert_count`
+  count, and in a conversation on Messages
+  ([Alert counts](#alert-counts)), but no red badge on the channel or space, whose `alert_count`
   counts what is addressed to you; a mention in a thread, or a reply to
   your message there, still does until the thread is read or the item
   is read in Activity. Activity items and
@@ -3511,8 +3626,12 @@ in the root's thread and not in the channel's timeline
   thread.
 - **Who is in a thread.** Its root's author, everyone who replied, and
   everyone @mentioned by name in the root or a reply (`@channel` and
-  `@here` don't count). Nothing stores it: `ThreadViewerStates` works it
-  out from the messages, so there is no follow to join or leave.
+  `@here` don't count). In a conversation of two, both people are in
+  every thread there, wrote or named or not: a reply there is addressed
+  to the other person whatever it says. Nothing stores it:
+  `ThreadViewerStates` and `ThreadParticipants` work it out from the
+  messages and the conversation's members, so there is no follow to
+  join or leave.
 - **Mutes and read markers.** `thread_mutes` and `thread_reads` mirror
   `channel_mutes` and `channel_reads`. A mute stays until it is undone;
   replying doesn't undo it. `ListMessages` fills the caller's
@@ -3521,7 +3640,8 @@ in the root's thread and not in the channel's timeline
   since every viewer gets the same event. `unread_count` counts others'
   replies after the marker, and is 0 unless the caller is in the thread
   and hasn't muted it. `at_you` is the thread's Activity card's: an
-  unread `mention` or `reply` item of the caller's in the thread, read
+  unread `mention` or `reply` item of the caller's in the thread, or in
+  a direct message any unread item, read
   from the items themselves so the line and the card agree; it is false
   while `unread_count` is 0. Reading the thread reads those items
   (`MarkThreadActivityRead`), and reading the card in Activity clears
@@ -3666,17 +3786,26 @@ with `ChannelCreated` on their topic, muted or not. Opening the same set of
 people again also puts it back for the caller. Mute keeps its own meaning:
 whether an arrival is noisy, not whether it appears.
 
-**The rail's DM pill counts messages, not conversations.** It sums
-`channel.unreadCount` over the list (`dmUnreadTotal`), using the same
-predicate a row uses, so the pill is always the sum of the badges beside
-it. A conversation's `alert_count` is always 0 ([Alert
+**The rail's Messages badge counts items, not conversations.** It sums
+each row's number over the list (`dmUnreadTotal`, `dmUnreadCount`), so
+the badge is always the sum of the numbers beside it, and a row has one
+state: a number, and bold with it, or neither; the marker does not bold
+it. The web does no arithmetic on a conversation's count: no event moves
+it, and the list is fetched again, at once for a read and otherwise
+debounced like Activity's, when the
+server says the reader's items there changed (`ActivityItemCreated` for
+an item with no space, `ActivityRead`, a conversation's `ChannelRead`
+and `ThreadRead`, a `ChannelMuted` or `ThreadMuted` there, and a
+message deleted there, a root left as its thread's placeholder
+included). Its marker still moves on the client, for the New line and
+where it opens. A conversation's `alert_count` is always 0 ([Alert
 counts](#alert-counts)): every message there is addressed to the reader,
-so `unread_count` is the number. It deliberately does *not* come from the
-activity feed, which leaves out a muted conversation and whose cards
-can be read one by one without the conversation being opened. Reading
-the direct messages all at once in Activity (everything, For you, or
-its Direct messages section) does read the conversations Activity
-lists, up to the messages it read (Activity → Mark all read).
+so `unread_count` is the number, and it is the reader's unread
+activity items there, its threads' included: what the red counts in
+spaces count, so reading a card in Activity lowers it as opening the
+conversation does. Reading the direct messages or Threads all at once
+in Activity also moves the markers of what it read (Activity → Mark
+all read), so the conversation opens past it.
 
 On the web, `spaceId === ""` is the DM signal. `ChannelView` renders a DM
 from `/dm/$channelId` with an empty space; `api/dms.ts` holds the `["dms"]`

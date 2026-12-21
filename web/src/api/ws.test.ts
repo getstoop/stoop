@@ -7,6 +7,7 @@ import {
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyLog } from "../core/channelLog";
+import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import { SpaceRole } from "../gen/stoop/chat/v1/space_pb";
 import {
@@ -14,7 +15,9 @@ import {
   ServerEventSchema,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
+import { useSidePanelStore } from "../stores/sidePanel";
 import { useVoiceStore } from "../stores/voice";
+import { ACTIVITY_REFETCH_MS } from "./activity";
 import {
   forget,
   openChannel,
@@ -30,18 +33,22 @@ import {
   resetServer,
   server,
 } from "./channelLogTestServer";
+import { directMessagesQuery } from "./dms";
 import { BOT_ACCESS_KEY, botsQuery, linkedMessageKey } from "./queries";
 import { sendClientEvent, startRealtime } from "./ws";
 
 // The RPC clients and the page's origin are not there in node; these
 // tests never reach them beyond the channel log's pages.
-const { listMessages, listChanges, getMe } = vi.hoisted(() => ({
-  listMessages: vi.fn(),
-  listChanges: vi.fn(),
-  getMe: vi.fn(),
-}));
+const { listMessages, listChanges, getMe, listDirectMessages } = vi.hoisted(
+  () => ({
+    listMessages: vi.fn(),
+    listChanges: vi.fn(),
+    getMe: vi.fn(),
+    listDirectMessages: vi.fn(),
+  }),
+);
 vi.mock("./clients", () => ({
-  chatClient: { listMessages, listChanges },
+  chatClient: { listMessages, listChanges, listDirectMessages },
   authClient: { getMe },
   voiceClient: {},
 }));
@@ -53,6 +60,13 @@ vi.mock("./origin", () => ({
 // (activeReport.test.ts covers it).
 const active = vi.hoisted(() => ({ opened: vi.fn(), stop: vi.fn() }));
 vi.mock("./activeReport", () => ({ startActiveReport: () => active }));
+// The thread line's lookup, to see what asks it (threads.test.ts covers
+// the lookup itself).
+const { askAtYou } = vi.hoisted(() => ({ askAtYou: vi.fn() }));
+vi.mock("./threads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./threads")>()),
+  askAtYou,
+}));
 const zoneReport = vi.hoisted(() => ({ opened: vi.fn(), stop: vi.fn() }));
 vi.mock("./timeZoneReport", () => ({
   startTimeZoneReport: () => zoneReport,
@@ -188,14 +202,20 @@ describe("events about a message", () => {
 });
 
 describe("a message in a conversation", () => {
-  // Ada's conversation, its preview showing message 03.
+  // Ada's conversation, its preview showing message 03, two items unread.
   const loaded = () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(
       ["dms"],
       [
         {
-          channel: { id: "d1", lastMessageId: "03", unreadCount: 0 },
+          channel: {
+            id: "d1",
+            spaceId: "",
+            lastMessageId: "03",
+            lastReadMessageId: "01",
+            unreadCount: 2,
+          },
           participants: [],
           lastMessage: { messageId: "03" },
         } as unknown as DirectMessage,
@@ -210,8 +230,13 @@ describe("a message in a conversation", () => {
     });
   const asked = (queryClient: QueryClient) =>
     queryClient.getQueryState(["dms"])?.isInvalidated;
+  const held = (queryClient: QueryClient) =>
+    queryClient.getQueryData<DirectMessage[]>(["dms"])?.[0]?.channel;
 
+  beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
     useConnectionStore.setState({ activeChannelId: null });
     forget("d1");
   });
@@ -233,8 +258,6 @@ describe("a message in a conversation", () => {
     }));
     setAtBottom({ channelId: "d1" }, atBottom, {});
   };
-  const dm = (queryClient: QueryClient) =>
-    queryClient.getQueryData<DirectMessage[]>(["dms"])?.[0]?.channel;
 
   it("refetches the DM list for the row's preview", () => {
     const queryClient = loaded();
@@ -242,13 +265,27 @@ describe("a message in a conversation", () => {
     expect(asked(queryClient)).toBe(true);
   });
 
+  // The count is the reader's items there, which the server counts.
+  it("moves no count, only the newest message", () => {
+    const queryClient = loaded();
+    arrives(queryClient);
+    expect(held(queryClient)).toMatchObject({
+      lastMessageId: "05",
+      lastReadMessageId: "01",
+      unreadCount: 2,
+    });
+  });
+
   it("waits for the read when it is read as it lands", () => {
     shown(true);
     const queryClient = loaded();
     arrives(queryClient);
-    expect(dm(queryClient)?.unreadCount).toBe(0);
     // The list could answer from before the read.
     expect(asked(queryClient)).toBe(false);
+    expect(held(queryClient)).toMatchObject({
+      lastReadMessageId: "05",
+      unreadCount: 2,
+    });
     receive(queryClient, {
       case: "channelRead",
       value: { spaceId: "", channelId: "d1", lastReadMessageId: "05" },
@@ -256,23 +293,329 @@ describe("a message in a conversation", () => {
     expect(asked(queryClient)).toBe(true);
   });
 
-  // Scrolled up: the message is counted on the pill, not brought into
-  // view, so it is not read as it lands.
-  it("counts it unread while the open conversation is scrolled up", () => {
-    shown(false);
-    const queryClient = loaded();
-    arrives(queryClient);
-    expect(dm(queryClient)?.unreadCount).toBe(1);
-    expect(asked(queryClient)).toBe(true);
-  });
-
-  it("leaves the list alone on a read with the preview current", () => {
+  // Caught up or not, a read's count is the server's to say.
+  it("takes a read's marker and asks for the count at once, zeroing nothing", () => {
     const queryClient = loaded();
     receive(queryClient, {
       case: "channelRead",
       value: { spaceId: "", channelId: "d1", lastReadMessageId: "03" },
     });
-    expect(asked(queryClient)).toBe(false);
+    expect(held(queryClient)).toMatchObject({
+      lastReadMessageId: "03",
+      unreadCount: 2,
+    });
+    // At once: the reader is looking at the number a read lowers.
+    expect(asked(queryClient)).toBe(true);
+  });
+});
+
+describe("a conversation's count", () => {
+  type Payload = MessageInitShape<typeof ServerEventSchema>["payload"];
+  const loaded = () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["dms"], []);
+    queryClient.setQueryData(["channels", "s1"], []);
+    const asks = vi.spyOn(queryClient, "invalidateQueries");
+    const dmsAsks = () =>
+      asks.mock.calls.filter(([filters]) => filters?.queryKey?.[0] === "dms")
+        .length;
+    return { queryClient, dmsAsks };
+  };
+  const item = (spaceId: string, over: Record<string, unknown> = {}) => ({
+    case: "activityItemCreated" as const,
+    value: {
+      item: {
+        id: "i1",
+        kind: ActivityKind.THREAD_REPLY,
+        spaceId,
+        channelId: spaceId ? "c1" : "d1",
+        messageId: "m1",
+        ...over,
+      },
+    },
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    askAtYou.mockClear();
+  });
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
+  const conversation: [string, Payload][] = [
+    ["an item there", item("")],
+    ["Activity read", { case: "activityRead", value: {} }],
+    [
+      "a thread there read",
+      {
+        case: "threadRead",
+        value: { spaceId: "", channelId: "d1", rootMessageId: "r1" },
+      },
+    ],
+    [
+      "the conversation read",
+      {
+        case: "channelRead",
+        value: { spaceId: "", channelId: "d1", lastReadMessageId: "m1" },
+      },
+    ],
+    [
+      "the conversation muted",
+      { case: "channelMuted", value: { spaceId: "", channelId: "d1" } },
+    ],
+    [
+      "a thread there muted",
+      {
+        case: "threadMuted",
+        value: { spaceId: "", channelId: "d1", rootMessageId: "r1" },
+      },
+    ],
+    [
+      "a message there deleted",
+      {
+        case: "messageDeleted",
+        value: { spaceId: "", channelId: "d1", messageId: "m1" },
+      },
+    ],
+    [
+      "a root there left as a placeholder",
+      {
+        case: "messageUpdated",
+        value: { spaceId: "", channelId: "d1", id: "r1", deleted: true },
+      },
+    ],
+  ];
+  for (const [what, payload] of conversation) {
+    const read =
+      payload?.case === "channelRead" || payload?.case === "threadRead";
+    it(`is asked for ${read ? "at once" : "once the events pause"}: ${what}`, () => {
+      const { queryClient, dmsAsks } = loaded();
+      receive(queryClient, payload);
+      if (read) {
+        expect(dmsAsks()).toBe(1);
+        return;
+      }
+      receive(queryClient, payload);
+      receive(queryClient, payload);
+      expect(dmsAsks()).toBe(0);
+      vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+      expect(dmsAsks()).toBe(1);
+    });
+  }
+
+  const space: [string, Payload][] = [
+    ["an item there", item("s1")],
+    [
+      "a thread there read",
+      {
+        case: "threadRead",
+        value: { spaceId: "s1", channelId: "c1", rootMessageId: "r1" },
+      },
+    ],
+    [
+      "the channel read",
+      {
+        case: "channelRead",
+        value: { spaceId: "s1", channelId: "c1", lastReadMessageId: "m1" },
+      },
+    ],
+    [
+      "the channel muted",
+      { case: "channelMuted", value: { spaceId: "s1", channelId: "c1" } },
+    ],
+    [
+      "a thread there muted",
+      {
+        case: "threadMuted",
+        value: { spaceId: "s1", channelId: "c1", rootMessageId: "r1" },
+      },
+    ],
+    [
+      "a message there deleted",
+      {
+        case: "messageDeleted",
+        value: { spaceId: "s1", channelId: "c1", messageId: "m1" },
+      },
+    ],
+  ];
+  for (const [what, payload] of space) {
+    it(`is not asked for on a space's event: ${what}`, () => {
+      const { queryClient, dmsAsks } = loaded();
+      receive(queryClient, payload);
+      vi.advanceTimersByTime(ACTIVITY_REFETCH_MS * 10);
+      expect(dmsAsks()).toBe(0);
+    });
+  }
+
+  // Read as it lands (api/landsRead.ts), a conversation's count holds
+  // until the read does (api/dms.ts holdCount): an answer meanwhile,
+  // whoever asked, may count the arrival unread.
+  describe("for a message read as it lands", () => {
+    const attention = () =>
+      vi.stubGlobal("document", {
+        visibilityState: "visible",
+        hasFocus: () => true,
+      });
+    // The conversation held at 2; the server says `count`.
+    const holding = (count: number) => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(
+        ["dms"],
+        [
+          {
+            channel: { id: CHANNEL, spaceId: "", unreadCount: 2 },
+            participants: [],
+          } as unknown as DirectMessage,
+        ],
+      );
+      answers(count);
+      return queryClient;
+    };
+    const answers = (count: number) =>
+      listDirectMessages.mockResolvedValue({
+        directMessages: [
+          { channel: { id: CHANNEL, spaceId: "", unreadCount: count } },
+        ],
+      });
+    const fetched = async (queryClient: QueryClient) =>
+      (await queryClient.fetchQuery(directMessagesQuery(queryClient)))[0]
+        ?.channel?.unreadCount;
+    const lands = (
+      queryClient: QueryClient,
+      messageId: string,
+      init: Record<string, unknown> = {},
+    ) =>
+      receive(queryClient, {
+        case: "messageCreated",
+        value: {
+          ...postOnServer(messageId, init, false),
+          spaceId: "",
+        },
+      });
+    afterEach(() => {
+      useConnectionStore.setState({ activeChannelId: null });
+      useSidePanelStore.setState({ open: null });
+    });
+
+    it("keeps the count through the timeline's read, then takes the server's", async () => {
+      attention();
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const queryClient = holding(3);
+      lands(queryClient, id(460));
+      expect(await fetched(queryClient)).toBe(2);
+      answers(2);
+      receive(queryClient, {
+        case: "channelRead",
+        value: { spaceId: "", channelId: CHANNEL, lastReadMessageId: id(460) },
+      });
+      answers(4);
+      expect(await fetched(queryClient)).toBe(4);
+    });
+
+    it("keeps the count through the open thread's read", async () => {
+      attention();
+      useSidePanelStore.setState({
+        open: { kind: "thread", params: { rootId: id(390) } },
+      });
+      const queryClient = holding(3);
+      lands(queryClient, id(461), { threadRootId: id(390), inChannel: false });
+      expect(await fetched(queryClient)).toBe(2);
+      receive(queryClient, {
+        case: "threadRead",
+        value: { spaceId: "", channelId: CHANNEL, rootMessageId: id(390) },
+      });
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    it("lets go after a while if no read comes", async () => {
+      attention();
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const queryClient = holding(3);
+      lands(queryClient, id(462));
+      expect(await fetched(queryClient)).toBe(2);
+      vi.advanceTimersByTime(5_000);
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    it("takes the server's count for a message not on screen", async () => {
+      attention();
+      useConnectionStore.setState({ activeChannelId: "elsewhere" });
+      const queryClient = holding(3);
+      lands(queryClient, id(463));
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    it("takes the server's count without the window's attention", async () => {
+      vi.stubGlobal("document", {
+        visibilityState: "hidden",
+        hasFocus: () => false,
+      });
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const queryClient = holding(3);
+      lands(queryClient, id(464));
+      expect(await fetched(queryClient)).toBe(3);
+    });
+  });
+
+  // The reader is looking at the number a read lowers.
+  it("is asked for at once on a conversation's read", () => {
+    const { queryClient, dmsAsks } = loaded();
+    receive(queryClient, item(""));
+    receive(queryClient, {
+      case: "threadRead",
+      value: { spaceId: "", channelId: "d1", rootMessageId: "r1" },
+    });
+    expect(dmsAsks()).toBe(1);
+    receive(queryClient, {
+      case: "channelRead",
+      value: { spaceId: "", channelId: "d1", lastReadMessageId: "m1" },
+    });
+    expect(dmsAsks()).toBe(2);
+    // The item's wait went with the first: nothing more after it.
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS * 10);
+    expect(dmsAsks()).toBe(2);
+  });
+
+  // A person report has no space and no channel: no conversation's.
+  it("is not asked for on an item with no channel", () => {
+    const { queryClient, dmsAsks } = loaded();
+    receive(
+      queryClient,
+      item("", {
+        kind: ActivityKind.USER_REPORT,
+        channelId: "",
+        messageId: "",
+      }),
+    );
+    vi.advanceTimersByTime(ACTIVITY_REFETCH_MS);
+    expect(dmsAsks()).toBe(0);
+  });
+
+  // Who is in a conversation's threads is the server's rule, and any
+  // unread item there is at the reader: the line asks the server.
+  it("has the line ask the server on any item in a conversation's thread", () => {
+    const { queryClient } = loaded();
+    receive(
+      queryClient,
+      item("", { kind: ActivityKind.THREAD_REPLY, threadRootId: "r1" }),
+    );
+    expect(askAtYou).toHaveBeenCalledWith("d1", "r1");
+  });
+
+  it("leaves a space's line to its own rule", () => {
+    const { queryClient } = loaded();
+    receive(
+      queryClient,
+      item("s1", { kind: ActivityKind.THREAD_REPLY, threadRootId: "r1" }),
+    );
+    expect(askAtYou).not.toHaveBeenCalled();
+    receive(
+      queryClient,
+      item("s1", { kind: ActivityKind.MENTION, threadRootId: "r1" }),
+    );
+    expect(askAtYou).toHaveBeenCalledWith("c1", "r1");
   });
 });
 

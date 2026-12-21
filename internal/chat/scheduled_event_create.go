@@ -244,7 +244,7 @@ func (s *Service) CreateEvent(ctx context.Context, req *connect.Request[chatv1.C
 		roomID = &draft.place.VoiceChannelID
 	}
 	var row messageRow
-	var marker string
+	var marker channelRead
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel row before any other, but for a voice room with a
 		// lower id (seq.go, lockEventChannels). It also makes the count
@@ -289,7 +289,7 @@ func (s *Service) CreateEvent(ctx context.Context, req *connect.Request[chatv1.C
 			return fmt.Errorf("mark the creator going: %w", err)
 		}
 		// The author has read their own card, and everything above it.
-		marker, err = markChannelRead(ctx, qtx, userID, channel.ID, row.ID)
+		marker, err = markChannelRead(ctx, qtx, userID, channel, row.ID)
 		return err
 	})
 	if err != nil {
