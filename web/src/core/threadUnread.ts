@@ -1,5 +1,6 @@
 import type { Message, ThreadSummary } from "../gen/stoop/chat/v1/message_pb";
 import type { ThreadOverlay } from "./channelLog";
+import type { ChannelLog } from "./channelLog/types";
 
 // The reader's own half of a thread summary as replies arrive. The server
 // fills it per request; between requests each client moves it on from the
@@ -73,9 +74,38 @@ export function asksAtYou(
   return half.atYou && next.replyCount < (root.thread?.replyCount ?? 0);
 }
 
-// The reader's half once they read the thread, here or on another
-// device.
+// The reader's half once they read the thread to its newest reply, here
+// or on another device.
 export const readOverlay: ThreadOverlay = { unreadCount: 0, atYou: false };
+
+// Whether a thread read whose marker is `marker` reads everything the
+// held root's line counts, so the line can clear (readOverlay). A read
+// names the newest reply its device drew, so the marker can stop short
+// of the thread's newest. It clears when the log holds every live reply
+// the root's summary counts and the marker is at or past the newest of
+// them; a line already clear stays so. Otherwise the log cannot tell
+// what is left unread (a reply held past the marker, replies the summary
+// counts that are not held, as for a thread line in a timeline whose
+// thread is not open, or no marker) and the server must be asked for
+// the reader's half. A reply of the reader's own past the marker asks
+// too: the safe side, as the server moves the author's marker anyway.
+export function threadReadClears(
+  log: ChannelLog,
+  rootId: string,
+  marker: string,
+): boolean {
+  const thread = log.rows.get(rootId)?.thread;
+  if (!thread || (thread.unreadCount === 0 && !thread.atYou)) return true;
+  if (!marker) return false;
+  let held = 0;
+  let newest = "";
+  for (const row of log.rows.values()) {
+    if (row.threadRootId !== rootId || row.deleted) continue;
+    held++;
+    if (row.id > newest) newest = row.id;
+  }
+  return held >= thread.replyCount && marker >= newest;
+}
 
 // The reader's half once they mute or unmute the thread, here or on
 // another device: a muted thread counts nothing, and unmuting counts

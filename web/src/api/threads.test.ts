@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Message,
   MessageAuthorSchema,
+  MessageSchema,
   type ThreadSummary,
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
@@ -94,6 +95,22 @@ async function setup(over: Partial<Message> = {}) {
 }
 
 const me = create(MessageAuthorSchema, { id: ME });
+
+// Replies held for ROOT, as an open thread holds them, oldest first; the
+// newest is the marker of a read to the thread's newest.
+const REPLIES = [`${ROOT}-r1`, `${ROOT}-r2`];
+function holdReplies(count = REPLIES.length) {
+  for (const replyId of REPLIES.slice(0, count)) {
+    holdRow(
+      CHANNEL,
+      create(MessageSchema, {
+        id: replyId,
+        threadRootId: ROOT,
+        author: { id: "bea" },
+      }),
+    );
+  }
+}
 
 describe("applyThreadChanged", () => {
   it("counts a first reply on my own message", async () => {
@@ -189,9 +206,10 @@ describe("applyThreadChanged", () => {
 describe("mute and read", () => {
   it("a mute clears the count, a read clears it too", async () => {
     const { queryClient, read } = await setup({
-      thread: summary({ participating: true, unreadCount: 2 }),
+      thread: summary({ participating: true, unreadCount: 2, replyCount: 2 }),
     });
-    applyThreadRead(CHANNEL, ROOT);
+    holdReplies();
+    applyThreadRead(CHANNEL, ROOT, REPLIES[1]);
     expect(read()?.unreadCount).toBe(0);
     applyThreadMuted(queryClient, CHANNEL, ROOT, true);
     expect(read()?.muted).toBe(true);
@@ -312,11 +330,12 @@ describe("at you, from the server", () => {
 
   it("never lets an answer asked before a thread read light the line again", async () => {
     const { read } = await ready({ thread: summary(inThread) });
+    holdReplies(1);
     onServer(true);
     server.holding = true;
     askAtYou(CHANNEL, ROOT);
     await settle();
-    applyThreadRead(CHANNEL, ROOT);
+    applyThreadRead(CHANNEL, ROOT, REPLIES[0]);
     await release();
     expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
   });
@@ -440,12 +459,13 @@ describe("the count after a reconnect", () => {
     const { read } = await setup({
       thread: summary({ participating: true, unreadCount: 1 }),
     });
+    holdReplies(1);
     vi.useFakeTimers();
     server.holding = true;
     recheckAfterReconnect();
     await settle();
     expect(server.held.length).toBe(1);
-    applyThreadRead(CHANNEL, ROOT);
+    applyThreadRead(CHANNEL, ROOT, REPLIES[0]);
     await release();
     expect(read()?.unreadCount).toBe(0);
   });
@@ -501,5 +521,122 @@ describe("the count after a reconnect", () => {
     expect(read()).toMatchObject({ replyCount: 2, unreadCount: 2 });
     change({ replyCount: 2 });
     expect(read()?.unreadCount).toBe(2);
+  });
+});
+
+describe("a thread read that may stop short", () => {
+  const asked = () =>
+    listMessages.mock.calls.filter(([req]) => req.aroundId === ROOT).length;
+  const settle = () => vi.advanceTimersByTimeAsync(300);
+  const release = async () => {
+    for (const answer of server.held.splice(0)) answer();
+    await settle();
+  };
+  // The reader's half as the server holds it, which a read moves without
+  // a seq.
+  const onServer = (over: SummaryInit) => {
+    server.rows = server.rows.map((row) =>
+      row.id === ROOT ? { ...row, thread: summary(over) } : row,
+    );
+  };
+  const red = { participating: true, unreadCount: 1, atYou: true };
+  const ready = async (over: SummaryInit, held = REPLIES.length) => {
+    const setUp = await setup({ thread: summary(over) });
+    holdReplies(held);
+    vi.useFakeTimers();
+    return setUp;
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Read on another device up to the reply it drew; the newer one, a
+  // mention, is still unread there.
+  it("leaves the count and chip for a read short of a held reply, and asks", async () => {
+    const { read } = await ready({ ...red, replyCount: 2 });
+    onServer({ ...red, replyCount: 2 });
+    applyThreadRead(CHANNEL, ROOT, REPLIES[0]);
+    expect(read()).toMatchObject({ unreadCount: 1, atYou: true });
+    await settle();
+    expect(asked()).toBe(1);
+    expect(read()).toMatchObject({ unreadCount: 1, atYou: true });
+  });
+
+  it("clears for a read at the newest reply held, and asks nothing", async () => {
+    const { read } = await ready({ ...red, replyCount: 2 });
+    applyThreadRead(CHANNEL, ROOT, REPLIES[1]);
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
+    await settle();
+    expect(asked()).toBe(0);
+  });
+
+  // This device read to the newest reply it drew while the root's summary
+  // already counts one it does not hold.
+  it("does not zero its own read when the summary counts an unseen reply", async () => {
+    const { read } = await ready(
+      { participating: true, unreadCount: 2, replyCount: 2 },
+      1,
+    );
+    onServer({ participating: true, unreadCount: 1, replyCount: 2 });
+    applyThreadRead(CHANNEL, ROOT, REPLIES[0]);
+    expect(read()?.unreadCount).toBe(2);
+    await settle();
+    expect(asked()).toBe(1);
+    expect(read()?.unreadCount).toBe(1);
+  });
+
+  it("asks rather than zeroes for a root held with only its thread line", async () => {
+    const { read } = await ready({ ...red, replyCount: 2 }, 0);
+    onServer({ participating: true, unreadCount: 0, replyCount: 2 });
+    applyThreadRead(CHANNEL, ROOT, `${ROOT}-r9`);
+    expect(read()).toMatchObject({ unreadCount: 1, atYou: true });
+    await settle();
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
+  });
+
+  // The answer and the ThreadRead of one read: the second word must not
+  // drop the answer asked because of the first.
+  it("takes the answer asked after a read whose second word lands while it is out", async () => {
+    const { read } = await ready({ ...red, replyCount: 2 });
+    onServer({ participating: true, unreadCount: 0, replyCount: 2 });
+    server.holding = true;
+    applyThreadRead(CHANNEL, ROOT, REPLIES[0]);
+    await settle();
+    applyThreadRead(CHANNEL, ROOT, REPLIES[0]);
+    await release();
+    expect(asked()).toBe(1);
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
+  });
+
+  it("counts a reply landing while the ask is out once", async () => {
+    const { read, change } = await ready({
+      participating: true,
+      unreadCount: 1,
+      replyCount: 2,
+    });
+    onServer({ participating: true, unreadCount: 1, replyCount: 2 });
+    server.holding = true;
+    applyThreadRead(CHANNEL, ROOT, REPLIES[0]);
+    await settle();
+    onServer({ participating: true, unreadCount: 2, replyCount: 3 });
+    change({ replyCount: 3 });
+    expect(read()?.unreadCount).toBe(2);
+    await release();
+    expect(read()?.unreadCount, "an answer from before the reply").toBe(2);
+    await release();
+    expect(read()?.unreadCount).toBe(2);
+    expect(asked()).toBe(2);
+  });
+
+  it("never lets the answer to a short read bring the count back after a full one", async () => {
+    const { read } = await ready({ ...red, replyCount: 2 });
+    onServer({ ...red, replyCount: 2 });
+    server.holding = true;
+    applyThreadRead(CHANNEL, ROOT, REPLIES[0]);
+    await settle();
+    applyThreadRead(CHANNEL, ROOT, REPLIES[1]);
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
+    await release();
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
   });
 });

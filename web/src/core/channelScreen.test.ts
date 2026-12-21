@@ -1145,28 +1145,45 @@ describe("a thread over the channel", () => {
     ).toBe("gone");
   });
 
-  it("clears its unread count when read, here or on another device", () => {
+  const readEvent = (marker: string, channelId = CHANNEL) =>
+    event({
+      case: "threadRead",
+      value: { channelId, rootMessageId: root, lastReadMessageId: marker },
+    });
+
+  it("clears its unread count when read to its newest, here or on another device", () => {
     const read = screenReducer(openThread(), {
       type: "threadRead",
       rootId: root,
     });
     expect(read.log.rows.get(root)?.thread?.unreadCount).toBe(0);
-    const elsewhere = screenReducer(ready, {
+    const elsewhere = screenReducer(openThread(), {
       type: "event",
-      event: event({
-        case: "threadRead",
-        value: { channelId: CHANNEL, rootMessageId: root },
-      }),
+      event: readEvent("r2"),
     });
     expect(elsewhere.log.rows.get(root)?.thread?.unreadCount).toBe(0);
     expect(
-      screenReducer(ready, {
-        type: "event",
-        event: event({
-          case: "threadRead",
-          value: { channelId: "c2", rootMessageId: root },
-        }),
-      }),
+      screenReducer(ready, { type: "event", event: readEvent("r2", "c2") }),
+    ).toBe(ready);
+  });
+
+  // A read names the newest reply its device drew: short of a reply held
+  // here, the line stays for the screen to ask the server.
+  it("keeps its count for a read short of a held reply", () => {
+    const open = openThread();
+    expect(screenReducer(open, { type: "event", event: readEvent("r1") })).toBe(
+      open,
+    );
+    expect(
+      screenReducer(open, { type: "threadRead", rootId: root, marker: "r1" }),
+    ).toBe(open);
+  });
+
+  // The timeline holds the thread line, not its replies: it cannot tell
+  // what the marker passed.
+  it("keeps its count for a read of a thread whose replies are not held", () => {
+    expect(
+      screenReducer(ready, { type: "event", event: readEvent("r9") }),
     ).toBe(ready);
   });
 

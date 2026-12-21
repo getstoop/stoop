@@ -5,6 +5,7 @@ import {
   mutedOverlay,
   namesMe,
   readOverlay,
+  threadReadClears,
   viewerHalfAfter,
 } from "../core/threadUnread";
 import type { GetMeResponse } from "../gen/stoop/auth/v1/auth_pb";
@@ -24,7 +25,7 @@ import {
   useChannelLogStore,
 } from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
-import { epochOf, updateLog } from "./channelLogStore";
+import { epochOf, logOf, updateLog } from "./channelLogStore";
 import { chatClient } from "./clients";
 
 // A thread's summary as this person sees it: the shared half comes from
@@ -97,9 +98,31 @@ export function applyThreadMuted(
   refetchActivity(queryClient);
 }
 
-export function applyThreadRead(channelId: string, rootId: string) {
-  patchThread(channelId, rootId, readOverlay);
+// A thread read to `marker`, this device's (the MarkThreadRead answer)
+// or another's (ThreadRead); the two of one read may come in either
+// order. When the log can tell the marker passed everything the line
+// counts, it clears. Otherwise (threadReadClears) the server is asked
+// for the reader's half: an answer already out was worked out before the
+// read and is dropped, and one asks again after it; a second word of a
+// read already being asked about (askedAfter) changes nothing.
+export function applyThreadRead(
+  channelId: string,
+  rootId: string,
+  marker: string,
+) {
+  const log = logOf(channelId);
+  if (!log || threadReadClears(log, rootId, marker)) {
+    patchThread(channelId, rootId, readOverlay);
+    noteChanged(channelId, rootId);
+    return;
+  }
+  const at = key(channelId, rootId);
+  if (asking(channelId, rootId) && marker <= (askedAfter.get(at) ?? "")) {
+    return;
+  }
   noteChanged(channelId, rootId);
+  askedAfter.set(at, marker);
+  askAtYou(channelId, rootId);
 }
 
 // Whether the server says a held root's line is at the reader: an unread
@@ -123,6 +146,9 @@ const waiting = new Map<string, { channelId: string; rootId: string }>();
 const inFlight = new Set<string>();
 const again = new Set<string>();
 const changedWhileOut = new Set<string>();
+// The marker of the newest read a lookup waiting or out was asked after,
+// by root: its answer has that read in it.
+const askedAfter = new Map<string, string>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const key = (channelId: string, rootId: string) => `${channelId}/${rootId}`;
@@ -159,7 +185,10 @@ function sendAsks() {
 
 async function ask(channelId: string, rootId: string) {
   const at = key(channelId, rootId);
-  if (!readRow(channelId, rootId)?.thread) return;
+  if (!readRow(channelId, rootId)?.thread) {
+    askedAfter.delete(at);
+    return;
+  }
   inFlight.add(at);
   const epoch = epochOf(channelId);
   try {
@@ -178,6 +207,7 @@ async function ask(channelId: string, rootId: string) {
     inFlight.delete(at);
     changedWhileOut.delete(at);
     if (again.delete(at)) askAtYou(channelId, rootId);
+    else askedAfter.delete(at);
   }
 }
 
@@ -281,14 +311,14 @@ export async function setThreadMuted(
 }
 
 // Reads a thread up to replyId, the newest reply its panel draws; the
-// server's marker never moves back.
+// server's marker never moves back, and the answer says where it is.
 export async function markThreadRead(
   channelId: string,
   rootId: string,
   replyId: string,
 ) {
-  await chatClient.markThreadRead({ messageId: rootId, replyId });
-  applyThreadRead(channelId, rootId);
+  const res = await chatClient.markThreadRead({ messageId: rootId, replyId });
+  applyThreadRead(channelId, rootId, res.lastReadMessageId);
 }
 
 // The thread the side panel shows, if any.

@@ -92,7 +92,12 @@ ALTER TABLE channels DROP COLUMN swept_seq;            -- 00070, 0.16.0
 - **Per-viewer fields stay an overlay.** A thread's `unread_count`,
   `at_you`, `muted` and `participating` are not row facts; the server
   adds them per request (`addThreadViewerStates`) and the client applies
-  its own read and mute events on top.
+  its own read and mute events on top. A read carries its marker, which
+  can stop short of the thread's newest reply, so it clears the line
+  only when the log holds every live reply the summary counts and the
+  marker is at or past the newest of them (`threadReadClears`,
+  `core/threadUnread.ts`); otherwise web asks the server for the
+  reader's half rather than guess.
 
 Gaps in the sequence are fine (a rolled-back transaction, a hard delete
 during a rollback to an older binary). The client rule needs monotonic,

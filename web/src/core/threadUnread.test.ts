@@ -5,11 +5,13 @@ import {
   MessageSchema,
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
+import { emptyLog } from "./channelLog/types";
 import {
   asksAtYou,
   mutedOverlay,
   namesMe,
   readOverlay,
+  threadReadClears,
   viewerHalfAfter,
 } from "./threadUnread";
 
@@ -182,5 +184,61 @@ describe("at you", () => {
       }),
     });
     expect(asks(muted, summary(1, "dee")), "muted").toBe(false);
+  });
+});
+
+describe("threadReadClears", () => {
+  const line = (over: MessageInitShape<typeof ThreadSummarySchema>) =>
+    create(MessageSchema, {
+      id: "r0",
+      thread: create(ThreadSummarySchema, {
+        replyCount: 2,
+        participating: true,
+        unreadCount: 1,
+        ...over,
+      }),
+    });
+  const reply = (id: string, deleted = false) =>
+    create(MessageSchema, { id, threadRootId: "r0", deleted });
+  const logOf = (...rows: ReturnType<typeof reply>[]) => ({
+    ...emptyLog("c1"),
+    rows: new Map(rows.map((row) => [row.id, row])),
+  });
+
+  it("clears at or past the newest of every reply the summary counts", () => {
+    const log = logOf(line({}), reply("r1"), reply("r2"));
+    expect(threadReadClears(log, "r0", "r2")).toBe(true);
+    expect(threadReadClears(log, "r0", "r3")).toBe(true);
+  });
+
+  it("cannot tell short of a held reply", () => {
+    expect(
+      threadReadClears(logOf(line({}), reply("r1"), reply("r2")), "r0", "r1"),
+    ).toBe(false);
+  });
+
+  it("cannot tell when the summary counts replies not held", () => {
+    expect(threadReadClears(logOf(line({}), reply("r1")), "r0", "r1")).toBe(
+      false,
+    );
+    expect(threadReadClears(logOf(line({})), "r0", "r9")).toBe(false);
+  });
+
+  it("cannot tell without a marker", () => {
+    expect(
+      threadReadClears(logOf(line({}), reply("r1"), reply("r2")), "r0", ""),
+    ).toBe(false);
+  });
+
+  it("leaves deleted replies out, as the summary does", () => {
+    const log = logOf(line({ replyCount: 1 }), reply("r1"), reply("r2", true));
+    expect(threadReadClears(log, "r0", "r1")).toBe(true);
+  });
+
+  it("clears a line already clear, and a root not held", () => {
+    expect(threadReadClears(logOf(line({ unreadCount: 0 })), "r0", "")).toBe(
+      true,
+    );
+    expect(threadReadClears(logOf(), "r0", "")).toBe(true);
   });
 });

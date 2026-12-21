@@ -24,6 +24,7 @@ import {
   paged,
   reconnected,
   refreshed,
+  type ThreadOverlay,
   viewOf,
   withArrivals,
   withEvent,
@@ -36,6 +37,7 @@ import {
   mutedOverlay,
   namesMe,
   readOverlay,
+  threadReadClears,
   viewerHalfAfter,
 } from "./threadUnread";
 
@@ -219,7 +221,10 @@ export type ScreenAction =
   // The thread screen has gone: the view goes with the rows only it kept.
   | { type: "threadClosed"; rootId: string }
   // The reader's own MarkThreadRead, answered: nothing in it is new.
-  | { type: "threadRead"; rootId: string }
+  // Without a marker it read to the thread's newest reply (no reply_id
+  // sent); with one (the answer's last_read_message_id) it may stop
+  // short, and clears only as a ThreadRead would.
+  | { type: "threadRead"; rootId: string; marker?: string }
   // The reader's own SetThreadMuted, answered (the ThreadMuted event
   // that follows says the same).
   | { type: "threadMuted"; rootId: string; muted: boolean };
@@ -339,14 +344,12 @@ export function screenReducer(
       const { header } = state;
       const payload = action.event.payload;
       // Read on another device, or by this one's MarkThreadRead.
+      // A marker short of what the line counts leaves it as it is: the
+      // screen asks the server (threadReadClears).
       if (payload.case === "threadRead") {
-        if (payload.value.channelId !== state.log.channelId) return state;
-        const log = withThreadOverlay(
-          state.log,
-          payload.value.rootMessageId,
-          readOverlay,
-        );
-        return log === state.log ? state : { ...state, log };
+        const { channelId, rootMessageId, lastReadMessageId } = payload.value;
+        if (channelId !== state.log.channelId) return state;
+        return withRead(state, rootMessageId, lastReadMessageId);
       }
       // Muted or unmuted on another device, or by this one's
       // SetThreadMuted.
@@ -502,10 +505,10 @@ export function screenReducer(
         threads,
       };
     }
-    case "threadRead": {
-      const log = withThreadOverlay(state.log, action.rootId, readOverlay);
-      return log === state.log ? state : { ...state, log };
-    }
+    case "threadRead":
+      return action.marker === undefined
+        ? withOverlay(state, action.rootId, readOverlay)
+        : withRead(state, action.rootId, action.marker);
     case "threadMuted":
       return withMuted(state, action.rootId, action.muted);
   }
@@ -516,7 +519,27 @@ function withMuted(
   rootId: string,
   muted: boolean,
 ): ChannelScreen {
-  const log = withThreadOverlay(state.log, rootId, mutedOverlay(muted));
+  return withOverlay(state, rootId, mutedOverlay(muted));
+}
+
+// A thread read to `marker`: the line clears only when the log can tell
+// the marker passed everything it counts (threadReadClears).
+function withRead(
+  state: ChannelScreen,
+  rootId: string,
+  marker: string,
+): ChannelScreen {
+  return threadReadClears(state.log, rootId, marker)
+    ? withOverlay(state, rootId, readOverlay)
+    : state;
+}
+
+function withOverlay(
+  state: ChannelScreen,
+  rootId: string,
+  overlay: ThreadOverlay,
+): ChannelScreen {
+  const log = withThreadOverlay(state.log, rootId, overlay);
   return log === state.log ? state : { ...state, log };
 }
 

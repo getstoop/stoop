@@ -3465,7 +3465,14 @@ in the root's thread and not in the channel's timeline
   while `unread_count` is 0. Reading the thread reads those items
   (`MarkThreadActivityRead`), and reading the card in Activity clears
   `at_you` but leaves the count. `SetThreadMuted` and `MarkThreadRead` tell the
-  person's other devices with `ThreadMuted` and `ThreadRead`.
+  person's other devices with `ThreadMuted` and `ThreadRead`. A read can
+  stop short of the newest reply (`reply_id`), so a client clears the
+  thread line on `ThreadRead`, or on the `MarkThreadRead` answer, only
+  when the marker they carry passes every reply it knows the line
+  counts; when it cannot tell (a reply it holds past the marker, replies
+  the summary counts that it does not hold), web asks the server for
+  the reader's half instead of zeroing it. The Activity and alert
+  refetches the event brings go out either way.
 - **Deleting a reply** tombstones it and recounts its root's summary
   over the live replies, under a lock on the `threads` row so a
   concurrent send's increment and the recount can't miss each other. The
