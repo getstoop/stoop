@@ -340,32 +340,34 @@ export function patchThread(
 // unread (recheckAfterReconnect).
 export function reconnected() {
   reconnects += 1;
+  const round = reconnects;
   for (const channelId of Object.keys(useChannelLogStore.getState().logs)) {
     updateLog(channelId, reconnectedLog);
     const epoch = epochOf(channelId);
     void catchUp(channelId).then(() => {
       // Forgotten meanwhile: a log re-created since has its own reconnect.
-      if (epochOf(channelId) === epoch) return refreshViews(channelId);
+      if (epochOf(channelId) === epoch) return refreshViews(channelId, round);
     });
   }
 }
 
 // Reconnects so far: a refresh still retrying for an earlier one is
-// redundant, as the later one asks for every view again.
+// redundant, as the later one asks for every view again. Each reconnect
+// reads its own round as it starts, since two can share one catch-up.
 let reconnects = 0;
 
-async function refreshViews(channelId: string) {
+async function refreshViews(channelId: string, round: number) {
   const log = logOf(channelId);
   if (!log) return;
   const pages: Promise<void>[] = [];
-  if (hasOpened(log.channel)) pages.push(refreshPage({ channelId }));
+  if (hasOpened(log.channel)) pages.push(refreshPage({ channelId }, round));
   for (const [rootId, view] of Object.entries(log.threads)) {
     if (!hasOpened(view)) continue;
     // The replies, and the root, which a thread's page never lists and
     // which carries the summary the panel shows (as useThreadRoot asks).
     pages.push(
-      refreshPage({ channelId, rootId }),
-      refreshPage({ channelId }, { aroundId: rootId, limit: 1 }),
+      refreshPage({ channelId, rootId }, round),
+      refreshPage({ channelId }, round, { aroundId: rootId, limit: 1 }),
     );
   }
   await Promise.all(pages);
@@ -379,10 +381,10 @@ async function refreshViews(channelId: string) {
 // reconnect has asked again, or the refusal is one that won't change.
 async function refreshPage(
   view: ViewRef,
+  round: number,
   paging: Partial<Pick<ListMessagesRequest, "aroundId" | "limit">> = {},
 ) {
   const epoch = epochOf(view.channelId);
-  const round = reconnects;
   let delay = RETRY_BASE_MS;
   for (;;) {
     try {

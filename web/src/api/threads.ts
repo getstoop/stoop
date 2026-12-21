@@ -89,17 +89,17 @@ export function applyThreadMuted(
   muted: boolean,
 ) {
   patchThread(channelId, rootId, mutedOverlay(muted));
-  // A mute clears the line, and an older answer must not light it again;
-  // unmuting asks, as items from before the mute may still be unread.
-  if (muted) noteRead(channelId, rootId);
-  else askAtYou(channelId, rootId);
+  // Either way an older answer must not undo it: a mute clears the line,
+  // and unmuting asks, as items from before the mute may still be unread.
+  noteChanged(channelId, rootId);
+  if (!muted) askAtYou(channelId, rootId);
   queryClient.invalidateQueries({ queryKey: ["threadMutes"] });
   refetchActivity(queryClient);
 }
 
 export function applyThreadRead(channelId: string, rootId: string) {
   patchThread(channelId, rootId, readOverlay);
-  noteRead(channelId, rootId);
+  noteChanged(channelId, rootId);
 }
 
 // Whether the server says a held root's line is at the reader: an unread
@@ -114,15 +114,15 @@ export function applyThreadRead(channelId: string, rootId: string) {
 //
 // Per root at most one request is out; a trigger meanwhile asks once more
 // when it lands. Triggers within RECHECK_MS go out together, and the root
-// is read when the request goes. A thread read or mute while a request is
-// out wins over its answer, which was worked out before it, and so does
+// is read when the request goes. A thread read, mute or unmute while a
+// request is out wins over its answer, which was worked out before it, and so does
 // the log being forgotten (its epoch moves on). Nothing here outlives the
 // requests it is about.
 const RECHECK_MS = 250;
 const waiting = new Map<string, { channelId: string; rootId: string }>();
 const inFlight = new Set<string>();
 const again = new Set<string>();
-const readWhileOut = new Set<string>();
+const changedWhileOut = new Set<string>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const key = (channelId: string, rootId: string) => `${channelId}/${rootId}`;
@@ -133,9 +133,11 @@ function asking(channelId: string, rootId: string) {
   return waiting.has(at) || inFlight.has(at);
 }
 
-function noteRead(channelId: string, rootId: string) {
+// The reader's half changed here (a read, a mute, an unmute) while a
+// lookup may be out: its answer, worked out before, is dropped.
+function noteChanged(channelId: string, rootId: string) {
   const at = key(channelId, rootId);
-  if (inFlight.has(at)) readWhileOut.add(at);
+  if (inFlight.has(at)) changedWhileOut.add(at);
 }
 
 export function askAtYou(channelId: string, rootId: string) {
@@ -166,14 +168,15 @@ async function ask(channelId: string, rootId: string) {
       { timeoutMs: REQUEST_TIMEOUT_MS },
     );
     const answer = res.messages.find((row) => row.id === rootId);
-    if (answer && !readWhileOut.has(at) && epochOf(channelId) === epoch) {
+    if (answer && !changedWhileOut.has(at) && epochOf(channelId) === epoch) {
       settleAnswer(channelId, answer, res);
     }
   } catch {
-    // The next page puts it right.
+    // Left as held: the next trigger for the root, a page that holds it,
+    // or the next reconnect's recheck asks again.
   } finally {
     inFlight.delete(at);
-    readWhileOut.delete(at);
+    changedWhileOut.delete(at);
     if (again.delete(at)) askAtYou(channelId, rootId);
   }
 }

@@ -320,6 +320,29 @@ describe("reconnect", () => {
     expect(listMessages).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps one refresh retrying per view when two reconnects share a catch-up", async () => {
+    vi.useFakeTimers();
+    await openChannel(CHANNEL);
+    listMessages.mockClear();
+    listMessages.mockRejectedValue(new Error("unavailable"));
+    server.holding = true;
+    reconnected();
+    await vi.advanceTimersByTimeAsync(0);
+    // Dropped and back while the first catch-up is still out.
+    reconnected();
+    expect(listChanges).toHaveBeenCalledTimes(1);
+    server.holding = false;
+    server.held.shift()?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listMessages, "each reconnect's own refresh").toHaveBeenCalledTimes(
+      2,
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(listMessages, "only the later one retries").toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(listMessages).toHaveBeenCalledTimes(4);
+  });
+
   it("times out a catch-up that never answers, and a later reconnect's refresh still runs", async () => {
     vi.useFakeTimers();
     // A dead connection after a sleep: nothing comes back until the

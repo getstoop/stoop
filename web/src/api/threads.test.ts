@@ -450,6 +450,25 @@ describe("the count after a reconnect", () => {
     expect(read()?.unreadCount).toBe(0);
   });
 
+  it("never lets an answer asked before an unmute here mute the line again", async () => {
+    const { queryClient, read } = await setup({
+      thread: summary({ participating: true, muted: true }),
+    });
+    vi.useFakeTimers();
+    server.holding = true;
+    askAtYou(CHANNEL, ROOT);
+    await settle();
+    expect(server.held.length).toBe(1);
+    applyThreadMuted(queryClient, CHANNEL, ROOT, false);
+    // The follow-up ask fails, so only the stale answer could land.
+    server.holding = false;
+    listMessages.mockRejectedValueOnce(new Error("unavailable"));
+    await release();
+    await settle();
+    expect(asked()).toBe(2);
+    expect(read()?.muted).toBe(false);
+  });
+
   it("keeps a reply that lands while the answer is out, and asks again", async () => {
     const { read, change } = await setup({
       thread: summary({ participating: true, unreadCount: 1 }),
