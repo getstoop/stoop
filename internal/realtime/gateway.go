@@ -321,6 +321,9 @@ func (g *Gateway) deliver(ctx context.Context, conn *websocket.Conn, userID, ses
 	if revoked := ev.GetCredentialRevoked(); revoked != nil && revoked.CredentialId != sessionID {
 		return true, false
 	}
+	// Read before the event is sent, so someone who joins the call once the
+	// person has heard of their own join isn't sent twice.
+	others := g.callFor(ctx, userID, sub, ownCall, ev)
 	if err := g.send(ctx, conn, g.voiceSeenBy(userID, ev)); err != nil {
 		// A revocation that couldn't be written still ended the session.
 		return false, ev.GetCredentialRevoked() != nil
@@ -345,7 +348,7 @@ func (g *Gateway) deliver(ctx context.Context, conn *websocket.Conn, userID, ses
 	}
 	// The person joined or left a call: the others in it follow, as the
 	// person may see them now.
-	if err := g.sendInVoice(ctx, conn, g.callFor(ctx, userID, sub, ownCall, ev)); err != nil {
+	if err := g.sendInVoice(ctx, conn, others); err != nil {
 		return false, false
 	}
 	// The session this socket was opened with is gone: the client has been
