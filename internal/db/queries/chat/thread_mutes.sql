@@ -124,8 +124,11 @@ RETURNING tr.last_read_message_id;
 -- card's (ListActivityCards): an unread mention or reply item of theirs
 -- in the thread, or in a direct message (no space) any unread item but
 -- a dm item, which is the conversation's card's (ListActivityCards).
+-- root_seq is the root's seq, which a reply or a reply's delete moves:
+-- read in the same transaction as the rest, it says which thread changes
+-- the count takes in.
 -- name: ThreadViewerStates :many
-SELECT r.id AS root_id,
+SELECT r.id AS root_id, r.seq AS root_seq,
     (r.author_id = sqlc.arg(user_id)::uuid
      OR EXISTS (SELECT 1 FROM messages m
                 WHERE m.thread_root_id = r.id AND m.author_id = sqlc.arg(user_id)::uuid AND m.deleted_at IS NULL)

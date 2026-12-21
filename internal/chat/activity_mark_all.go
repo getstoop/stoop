@@ -17,15 +17,35 @@ type markerMoves struct {
 	threads       []threadMove
 }
 
-// threadMove is where a read in Activity left a thread's marker in a
-// conversation.
-type threadMove struct {
-	channelID, rootID, marker string
-}
-
 type conversationRead struct {
 	channelID string
-	read      channelRead
+	marker    string
+}
+
+// threadMove is a thread's marker a read in Activity moved in a
+// conversation, before (marker) and after threadMovesAfter counts it
+// (read).
+type threadMove struct {
+	channelID string
+	marker    threadMarker
+	read      threadRead
+}
+
+// threadMovesAfter counts every thread marker a read in Activity moved,
+// in one threadReadsAfter, once the request has moved them all.
+func threadMovesAfter(ctx context.Context, qtx *dbgen.Queries, userID string, moves []threadMove) ([]threadMove, error) {
+	markers := make([]threadMarker, len(moves))
+	for index, move := range moves {
+		markers[index] = move.marker
+	}
+	reads, err := threadReadsAfter(ctx, qtx, userID, markers)
+	if err != nil {
+		return nil, err
+	}
+	for index := range moves {
+		moves[index].read = reads[index]
+	}
+	return moves, nil
 }
 
 // markActivityTabRead is Mark all read: every unread item when tab is
@@ -88,6 +108,8 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 	var moved markerMoves
 	var passed []string
 	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
+		// Every thread marker the request moves, counted once at the end.
+		var pending []threadMove
 		channelIDs, err := qtx.ListActivityConversations(ctx, userID)
 		if err != nil {
 			return fmt.Errorf("list activity conversations: %w", err)
@@ -111,9 +133,10 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 				if err != nil {
 					return err
 				}
-				moved.conversations = append(moved.conversations, conversationRead{
-					channelID: row.ChannelID, read: channelRead{marker: row.LastReadMessageID, threads: threads},
-				})
+				moved.conversations = append(moved.conversations, conversationRead{channelID: row.ChannelID, marker: row.LastReadMessageID})
+				for _, thread := range threads {
+					pending = append(pending, threadMove{channelID: row.ChannelID, marker: threadMarker{rootID: thread.RootMessageID, marker: thread.LastReadMessageID}})
+				}
 				passed = append(passed, read...)
 			}
 		}
@@ -122,10 +145,11 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 			if err != nil {
 				return err
 			}
-			moved.threads = threads
+			pending = append(pending, threads...)
 			passed = append(passed, read...)
 		}
-		return nil
+		moved.threads, err = threadMovesAfter(ctx, qtx, userID, pending)
+		return err
 	})
 	return moved, passed, err
 }
@@ -150,8 +174,8 @@ func lockConversations(ctx context.Context, qtx *dbgen.Queries, channelIDs []str
 // conversations named, which the caller holds (lockConversations), to
 // the newest reply of each among messageIDs, the messages whose items the
 // request read, through markThreadRead, the step every move of a
-// thread's marker takes. It returns where each marker ended up and the
-// items the moves read.
+// thread's marker takes. It returns where each marker ended up, for
+// threadMovesAfter to count, and the items the moves read.
 func advanceConversationThreads(ctx context.Context, qtx *dbgen.Queries, userID string, messageIDs, channelIDs []string) ([]threadMove, []string, error) {
 	targets, err := qtx.ConversationThreadReadTargets(ctx, dbgen.ConversationThreadReadTargetsParams{
 		UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
@@ -167,7 +191,7 @@ func advanceConversationThreads(ctx context.Context, qtx *dbgen.Queries, userID 
 		if err != nil {
 			return nil, nil, err
 		}
-		moves = append(moves, threadMove{channelID: target.ChannelID, rootID: target.RootMessageID, marker: marker})
+		moves = append(moves, threadMove{channelID: target.ChannelID, marker: marker})
 		read = append(read, inThread...)
 	}
 	return moves, read, nil
@@ -214,8 +238,11 @@ func (s *Service) markActivityCardsRead(ctx context.Context, userID string, card
 			return nil
 		}
 		var passed []string
-		threads, passed, err = advanceConversationThreads(ctx, qtx, userID, messageIDs, channelIDs)
+		if threads, passed, err = advanceConversationThreads(ctx, qtx, userID, messageIDs, channelIDs); err != nil {
+			return err
+		}
 		read = append(read, passed...)
+		threads, err = threadMovesAfter(ctx, qtx, userID, threads)
 		return err
 	})
 	return read, threads, err
@@ -228,9 +255,11 @@ func (s *Service) publishMarkerMoves(userID string, moved markerMoves) {
 	for _, conversation := range moved.conversations {
 		// A conversation has no space, and publishChannelRead needs only
 		// the channel's id and space.
-		s.publishChannelRead(userID, dbgen.Channel{ID: conversation.channelID}, conversation.read)
+		s.publishChannelRead(userID, dbgen.Channel{ID: conversation.channelID}, channelRead{marker: conversation.marker})
 	}
+	// Each after its conversation's ChannelRead. Conversations have no
+	// space.
 	for _, thread := range moved.threads {
-		s.publishThreadRead(userID, dbgen.Channel{ID: thread.channelID}, thread.rootID, thread.marker)
+		s.publishThreadRead(userID, "", thread.channelID, thread.read)
 	}
 }

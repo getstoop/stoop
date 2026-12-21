@@ -1,5 +1,7 @@
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
+import type { View } from "./channelLog/types";
+import { withoutHiddenSystemRows } from "./systemMessages";
 
 // Badge pills are narrow, and past a hundred the exact number stops
 // telling you anything you'd act on.
@@ -69,4 +71,84 @@ export function channelReadPatch(
 
 export function isUnread(c: Channel): boolean {
   return c.lastMessageId !== "" && c.lastMessageId > c.lastReadMessageId;
+}
+
+// The row a read marker follows: the newest drawn that is not quiet. A
+// quiet row (a system message: the channel renamed, its topic set) marks
+// nothing unread, so moving the marker onto one would cost a call, and
+// the refetches its read brings, for nothing; the marker stays below it,
+// which reads as everything read.
+//
+// The channel's last message (`lastMessageId`, the header's, never a
+// quiet row) instead when it is newer than any message drawn but not
+// newer than the newest row the log holds (`newestHeld`, the view's
+// newestId, quiet and hidden rows included): then the reader is at the
+// newest of the channel and every row after its last message is quiet,
+// so marking up to it leaves nothing unread behind. That covers a newest
+// page of nothing but quiet rows, whose last message is on an older page.
+// It does not say the reader saw that message's words. A last message
+// beyond what the log holds (a header that answered before the rows, as
+// a reconnect's catch-up can) is never marked: the rows have not reached
+// the screen. "" when there is nothing to mark.
+export function newestToRead(
+  messages: Message[],
+  lastMessageId = "",
+  newestHeld = "",
+): string {
+  let newest = "";
+  for (let at = messages.length - 1; at >= 0 && !newest; at--) {
+    if (!messages[at].quiet) newest = messages[at].id;
+  }
+  return lastMessageId > newest && lastMessageId <= newestHeld
+    ? lastMessageId
+    : newest;
+}
+
+type ViewEdge = Pick<View, "newestId" | "hasNewer">;
+
+// What a view's read names: newestToRead over the rows it draws (its
+// items less the hidden system rows), and nothing while the view stops
+// short of the newest row (hasNewer, as before its first page), whose
+// newest row is not the channel's or the thread's.
+export function viewReadTarget(
+  items: Message[],
+  view: ViewEdge | undefined,
+  lastMessageId = "",
+): string {
+  if (!view || view.hasNewer) return "";
+  return newestToRead(
+    withoutHiddenSystemRows(items),
+    lastMessageId,
+    view.newestId ?? "",
+  );
+}
+
+// The reply an open thread reads up to: the newest its panel draws, the
+// root (first in its items, core/channelLog threadItems) aside. "" when
+// it draws none.
+export function threadReadTarget(
+  items: Message[],
+  rootId: string,
+  view: ViewEdge | undefined,
+): string {
+  return viewReadTarget(
+    items.filter((row) => row.id !== rootId),
+    view,
+  );
+}
+
+// What the channel on screen tells the server it read: its view's target
+// when that is past the reader's marker, or when a message shown read as
+// it landed (`arrived`, api/unreads.ts) has moved the marker here before
+// the server heard. "" when there is nothing to send.
+export function channelReadTarget(
+  channel: Pick<Channel, "lastMessageId" | "lastReadMessageId">,
+  items: Message[],
+  view: ViewEdge | undefined,
+  arrived: boolean,
+): string {
+  const target = viewReadTarget(items, view, channel.lastMessageId);
+  return target && (target > channel.lastReadMessageId || arrived)
+    ? target
+    : "";
 }

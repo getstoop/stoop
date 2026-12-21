@@ -34,6 +34,7 @@ import {
 import {
   applyEvent as applyToLog,
   forget,
+  isLive,
   readRow,
   reconnected,
 } from "./channelLog";
@@ -65,6 +66,7 @@ import {
   noteMentionInThread,
   openThreadRootId,
   recheckAfterChannelRead,
+  recheckAfterReconnect,
   recheckAtYou,
 } from "./threads";
 import { startTimeZoneReport } from "./timeZoneReport";
@@ -295,8 +297,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     case "ready":
       // Sent once this socket is subscribed: anything fetched before now
       // may have missed an event, so each query goes again, and each
-      // channel log held asks for the changes since the seq it holds.
+      // channel log held asks for the changes since the seq it holds,
+      // then about every thread line that shows unread.
       reconnected();
+      recheckAfterReconnect();
       refetchOlderThan(queryClient, Date.now());
       useConnectionStore.getState().setUserId(payload.value.userId);
       useConnectionStore
@@ -355,8 +359,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // open and being looked at. Our own reply from the app moved that
       // marker, and its ThreadRead came first.
       if (m.threadRootId && !m.inChannel) {
+        // Drawn only while the thread's view reaches its newest reply.
         const readingThread =
-          m.threadRootId === openThreadRootId() && hasAttention();
+          m.threadRootId === openThreadRootId() &&
+          hasAttention() &&
+          isLive({ channelId: m.channelId, rootId: m.threadRootId });
         if (
           addressesMe(m, userId) &&
           !readingThread &&
@@ -366,7 +373,12 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         }
         break;
       }
-      const reading = m.channelId === activeChannelId && hasAttention();
+      // Drawn only while the timeline reaches its newest row: past a range
+      // that stops short, the row waits on "Jump to latest" unshown.
+      const reading =
+        m.channelId === activeChannelId &&
+        hasAttention() &&
+        isLive({ channelId: m.channelId });
       // The channel's newest message moved. Read already when our marker
       // is at it: the server moved it for our own post from the app, and
       // its ChannelRead came first and did the rest. Else read if we're
@@ -529,7 +541,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     }
     case "threadRead": {
       const t = payload.value;
-      applyThreadRead(t.channelId, t.rootMessageId);
+      applyThreadRead(t);
       refetchActivityAfterRead(queryClient, t.channelId);
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;

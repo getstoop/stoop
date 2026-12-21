@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { isUnread } from "../core/unreads";
+import { channelReadPatch, isUnread } from "../core/unreads";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
@@ -48,10 +48,10 @@ export async function markChannelRead(
   await chatClient.markChannelRead({ channelId, messageId });
   clearReadOnArrival(channelId, messageId);
   // Only forward: two calls out at once may answer in either order.
+  // A read short of the channel's last message (the timeline had not
+  // drawn it yet) leaves the channel unread.
   patchChannel(queryClient, spaceId, channelId, (c) =>
-    c.lastReadMessageId >= messageId
-      ? {}
-      : { lastReadMessageId: messageId, unreadCount: 0 },
+    c.lastReadMessageId >= messageId ? {} : channelReadPatch(c, messageId),
   );
   recomputeSpaceUnread(queryClient, spaceId);
 }

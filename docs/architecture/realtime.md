@@ -256,6 +256,7 @@ the server side.
 | 31 | `space_muted` | user | Same, for a whole space's mute. |
 | 33 | `do_not_disturb_changed` | user | Do not disturb set on any device, so every other device holds alerts alike. Also how the gateway learns of it. |
 | 20 | `channel_read` | user | Same, for the read marker, moved by a read or by the person's own post from the app. A post's comes before its `message_created`, so a device holds the marker when the post lands and shows it read by the marker. Only a session moves a marker ([messaging.md](messaging.md#reads-and-unreads)). |
+| 36 | `thread_read` | user | Same, for a thread's read marker, by a read, Mark all read in a conversation, or the person's own reply from the app. It also carries their `unread_count` and `at_you` for the root after the read, worked out in the read's transaction as a page would show them, because a read can stop short of the newest reply, and `root_seq`, the root's seq they are as of: a send needs the channel row the read holds, so no reply commits in between. Events are published after their commits, so a reply's `thread_changed` (which carries the root's seq too) can arrive on either side of it; a client takes the count when `root_seq` is at or past the root it holds and then adds nothing for a `thread_changed` at or below it, and otherwise keeps its count: web then asks the server for the reader's half, and the mobile app records the root (`threadRechecks`) and asks nothing yet. Two reads at one `root_seq` are ordered by `last_read_message_id`, which only moves forward; an older one is dropped. Every device sets the thread line from it, the reading one included: that one changes nothing on the `MarkThreadRead` answer, which could land after a later reply's `thread_changed`. 0 and false for a thread the person is not in or has muted, or whose root is gone; a server from before these fields sends neither, which reads as all read. |
 | 13 | `space_joined` | user | Also the gateway's cue to subscribe. |
 | 16 | `space_updated` | space | |
 | 17 | `space_deleted` | space | |
@@ -405,6 +406,16 @@ refreshed, so a client that vanishes mid-keystroke doesn't leave a ghost.
 Who is in which voice channel is **client-reported**: after connecting to
 LiveKit, the client sends `VoiceState` over the gateway socket, and the
 gateway broadcasts `VoiceStateChanged` to the space.
+
+**Who is in a room is for everyone who may see it; how they are in it is
+for the people in the call.** Muted, deafened, camera and screen sharing
+are sent only to people in the same channel's voice, and to the person
+themself on all their connections. For anyone else the gateway turns them
+off in a copy as it writes to the socket (`seenBy` in `voice.go`), in live
+changes and in every snapshot. When a person joins, moves or leaves, by
+any path, each of their connections hears their own `VoiceStateChanged`
+and then the others in the channels involved again, as upserts: with
+their state on joining, without it on leaving.
 
 A private voice channel's roster goes to its people instead, each on
 their own topic: a report from someone not in it is ignored, the

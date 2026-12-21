@@ -6,8 +6,10 @@ import { chatClient } from "./clients";
 
 // A channel's catch-up: ListChanges from the log's seq, page after page
 // while the server has more, each fed to the log. One runs per channel at
-// a time; callers meanwhile share it. A failure leaves needsCatchUp set
-// and tries again with a growing wait, as long as the socket is open and
+// a time; callers meanwhile share it. A failure (a page unanswered after
+// REQUEST_TIMEOUT_MS among them, so one that hangs holds back no refresh)
+// leaves needsCatchUp set and tries again with a growing wait, as long as
+// the socket is open and
 // the refusal is one that can pass: once the socket is down, Ready's
 // reconnected() asks again; a refusal that won't change (no access, no
 // such channel, signed out, a bad request) ends the loop. A run asked
@@ -18,8 +20,13 @@ import { chatClient } from "./clients";
 
 // The server's largest page.
 const CATCH_UP_PAGE = 200;
-const RETRY_BASE_MS = 1000;
-const RETRY_CAP_MS = 15_000;
+export const RETRY_BASE_MS = 1000;
+export const RETRY_CAP_MS = 15_000;
+// A request that keeps the log current and has had no answer by then has
+// failed, and is retried: one sent on a connection that died while the
+// machine slept would otherwise hang and hold back what waits on it. A
+// slow connection that works answers a page in far less.
+export const REQUEST_TIMEOUT_MS = 15_000;
 
 const FINAL = new Set([
   Code.PermissionDenied,
@@ -64,17 +71,16 @@ async function catchUpUntilDone(channelId: string) {
   }
 }
 
-const retryable = (err: unknown) =>
+export const retryable = (err: unknown) =>
   !(err instanceof ConnectError && FINAL.has(err.code));
 
 async function catchUpPages(channelId: string, from: number, epoch: number) {
   let since = from;
   for (;;) {
-    const res = await chatClient.listChanges({
-      channelId,
-      sinceSeq: BigInt(since),
-      limit: CATCH_UP_PAGE,
-    });
+    const res = await chatClient.listChanges(
+      { channelId, sinceSeq: BigInt(since), limit: CATCH_UP_PAGE },
+      { timeoutMs: REQUEST_TIMEOUT_MS },
+    );
     if (epochOf(channelId) !== epoch) return;
     const after = updateLog(channelId, (log) => caughtUp(log, res));
     if (!after || !res.hasMore) return;

@@ -561,14 +561,24 @@ func markChannelRead(ctx context.Context, qtx *dbgen.Queries, userID string, cha
 	if err != nil {
 		return channelRead{}, err
 	}
-	return channelRead{marker: row.LastReadMessageID, threads: threads}, nil
+	markers := make([]threadMarker, len(threads))
+	for index, thread := range threads {
+		markers[index] = threadMarker{rootID: thread.RootMessageID, marker: thread.LastReadMessageID}
+	}
+	// Counted once the marker and the threads it carried have moved.
+	reads, err := threadReadsAfter(ctx, qtx, userID, markers)
+	if err != nil {
+		return channelRead{}, err
+	}
+	return channelRead{marker: row.LastReadMessageID, threads: reads}, nil
 }
 
 // channelRead is where a channel marker move left the marker ("" when
-// nothing moved, for a token) and the thread markers it moved with it.
+// nothing moved, for a token) and the thread markers it moved with it,
+// each with the reader's half of its thread after the move.
 type channelRead struct {
 	marker  string
-	threads []dbgen.AdvanceShownThreadReadsRow
+	threads []threadRead
 }
 
 // readBehindChannelMarker is what every move of a channel marker does
@@ -626,7 +636,7 @@ func (s *Service) publishChannelRead(userID string, channel dbgen.Channel, read 
 	}
 	defer func() {
 		for _, thread := range read.threads {
-			s.publishThreadRead(userID, channel, thread.RootMessageID, thread.LastReadMessageID)
+			s.publishThreadRead(userID, spaceOf(channel), channel.ID, thread)
 		}
 	}()
 	s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{

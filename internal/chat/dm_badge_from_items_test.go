@@ -409,3 +409,77 @@ func TestActivityThreadReadCrossesShownReplies(t *testing.T) {
 		})
 	}
 }
+
+// Every ThreadRead carries the reader's half of the thread after the
+// read, counted once the marker has crossed the shown run: from the
+// Threads tab with a cutoff, from a thread's card, and from a
+// conversation read that carries a thread's marker. R1 is kept in the
+// thread, R2 also sent to the conversation, R3 kept in the thread.
+func TestThreadReadEventsCarryTheLine(t *testing.T) {
+	type want struct {
+		marker func(r1, r2, r3 string) string
+		unread int32
+		atYou  bool
+	}
+	for name, path := range map[string]struct {
+		read func(fixture *cardsFixture, rootID, r1 string)
+		want want
+	}{
+		"threads tab with a cutoff": {
+			read: func(fixture *cardsFixture, _, r1 string) {
+				fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: threads, UpToItemId: fixture.itemOf(r1)})
+			},
+			want: want{marker: func(_, r2, _ string) string { return r2 }, unread: 1, atYou: true},
+		},
+		"thread card": {
+			read: func(fixture *cardsFixture, rootID, _ string) {
+				fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{"thread:" + rootID}})
+			},
+			want: want{marker: func(_, _, r3 string) string { return r3 }},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fixture := newCardsFixture(t)
+			root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+			r1 := fixture.reply(fixture.bea, root.Id, "kept", false)
+			r2 := fixture.reply(fixture.bea, root.Id, "shown", true)
+			r3 := fixture.reply(fixture.bea, root.Id, "kept again", false)
+			fixture.openTo(fixture.dm, r2.Id)
+			sub := fixture.bus.Subscribe("user:" + fixture.adaID)
+			defer sub.Close()
+			path.read(fixture, root.Id, r1.Id)
+			_, threadReads := readEvents(t, sub)
+			line := fixture.threadLine(fixture.dm, root.Id)
+			if len(threadReads) != 1 {
+				t.Fatalf("ThreadRead events = %v, want one", threadReads)
+			}
+			read := threadReads[0]
+			if want := path.want.marker(r1.Id, r2.Id, r3.Id); read.LastReadMessageId != want {
+				t.Errorf("marker = %s, want %s", read.LastReadMessageId, want)
+			}
+			if read.UnreadCount != path.want.unread || read.AtYou != path.want.atYou || read.RootSeq == 0 {
+				t.Errorf("event: %d new, at you %v, root seq %d; want %d, %v and the root's seq", read.UnreadCount, read.AtYou, read.RootSeq, path.want.unread, path.want.atYou)
+			}
+			if line.UnreadCount != read.UnreadCount || line.AtYou != read.AtYou {
+				t.Errorf("event says %d new, at you %v; the line says %d and %v", read.UnreadCount, read.AtYou, line.UnreadCount, line.AtYou)
+			}
+		})
+	}
+
+	t.Run("conversation read", func(t *testing.T) {
+		fixture := newCardsFixture(t)
+		root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+		shown := fixture.reply(fixture.bea, root.Id, "shown", true)
+		fixture.reply(fixture.bea, root.Id, "kept", false)
+		sub := fixture.bus.Subscribe("user:" + fixture.adaID)
+		defer sub.Close()
+		fixture.openTo(fixture.dm, shown.Id)
+		reads := threadReadsOn(sub)
+		if len(reads) != 1 || reads[0].LastReadMessageId != shown.Id {
+			t.Fatalf("ThreadRead events = %v, want one at %s", reads, shown.Id)
+		}
+		if read := reads[0]; read.UnreadCount != 1 || !read.AtYou || read.RootSeq == 0 {
+			t.Errorf("event: %d new, at you %v, root seq %d; want 1, true and the root's seq", read.UnreadCount, read.AtYou, read.RootSeq)
+		}
+	})
+}

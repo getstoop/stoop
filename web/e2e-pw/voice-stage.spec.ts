@@ -162,8 +162,8 @@ test("a room's row opens its stage without joining", async ({
   await expect(stage).toHaveClass(/\btiles-only\b/);
   await expect(stage).not.toHaveClass(/\bnot-joined\b/);
 
-  // B opens the room A is in: A's tile from the roster, muted, with no
-  // video, no ring, and Join voice; B is in no call and opened nothing.
+  // B opens the room A is in: A's tile from the roster, with no video, no
+  // ring, and Join voice; B is in no call and opened nothing.
   const { page: B, voiceCalls: callsB } = await watchedPage(browser);
   await signIn(B, tokens.bea);
   await voiceRoom(B).locator(".channel-link.voice").click();
@@ -171,17 +171,28 @@ test("a room's row opens its stage without joining", async ({
   await expect(stageB.locator(".stage-tile")).toHaveCount(1);
   const tile = stageB.locator(".stage-tile");
   await expect(tile.locator(".tile-label")).toHaveText(ada);
-  await expect(tile.locator(".tile-muted"), "A joined muted").toHaveCount(1);
   await expect(stageB.locator(".stage-bar.centred .stage-join")).toBeVisible();
 
-  // A's camera and a deafen show as marks, never as video.
+  // B, not in the call, sees who is in it and not how: nothing says that
+  // A is muted, deafened or has the camera on, on the tile or in the
+  // sidebar.
   await A.locator('.voice-bar button[aria-label="Turn camera on"]').click();
   await A.locator('.voice-bar [aria-label="Deafen"]').click();
-  await expect(tile.locator('.tile-flag[title="Camera on"]')).toHaveCount(1);
-  await expect(tile.locator('.tile-flag[title="Deafened"]')).toHaveCount(1);
   await expect(A.locator(".voice-stage video")).toHaveCount(1);
-  // Give a picture time to arrive; none may.
+  await expect(
+    A.locator('.voice-participant .voice-flag[title="Deafened"]'),
+    "A sees their own state",
+  ).toHaveCount(1);
+  // Give a mark or a picture time to arrive; none may.
   await B.waitForTimeout(1_500);
+  await expect(
+    tile.locator(".tile-name svg"),
+    "no marks on A's tile before joining",
+  ).toHaveCount(0);
+  await expect(
+    B.locator(".voice-participant .voice-flag"),
+    "…nor in the sidebar",
+  ).toHaveCount(0);
   await expect(stageB.locator("video"), "no video before joining").toHaveCount(
     0,
   );
