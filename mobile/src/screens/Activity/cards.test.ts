@@ -326,6 +326,13 @@ describe("chipOf", () => {
     expect(chipOf(thread("t", 1, { newCount: 2, atYou: true }))).toMatchObject({ at: true, alert: true });
   });
 
+  // At you there for any unread item: nobody need have been named.
+  it("is red with no @ on a conversation's thread that is at you, chip and spoken words alike", () => {
+    const card = thread("t", 1, { spaceId: "", channelId: "conversation", newCount: 2, atYou: true });
+    expect(chipOf(card)).toEqual({ label: "2 new", at: false, alert: true });
+    expect(chipWords(card)).toBe("2 new");
+  });
+
   it("is a stack's count, red while its mentions are new", () => {
     expect(chipOf(mentions("s", 1, [item("2"), item("1")]))).toEqual({ label: "2", at: false, alert: true });
     expect(chipOf(mentions("s", 1, [item("2"), item("1")], false))).toMatchObject({ alert: false });
