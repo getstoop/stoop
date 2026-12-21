@@ -1320,6 +1320,21 @@ is exact already and ignores it. It is optional for now, and without it
 a read takes whatever is unread when the request arrives; a value that
 is not an id is refused.
 
+The phone's Activity screen sends it on every read but one by `ids` (a
+tapped notification): Mark all read and a section's button name the
+newest item the tab's list on screen holds, and a card read as it is
+opened or swiped the newest that card holds; a list that holds no items
+reads nothing. Mark all read and the sections' buttons show only over
+the tab's current list, cards from a load that landed since the tab was
+shown and since the app last came back from the background, never over
+the spinner, the notice that the server couldn't be reached, or the
+copy held from before while the tab loads again
+(`mobile/src/activity/feed.ts` `showsCurrentList`). A swipe on a
+conversation's or a thread's card moves its marker rather than reading
+items, up to the newest message among the card's items
+(`MarkChannelRead`'s `message_id`, `MarkThreadRead`'s `reply_id`), so
+what came after the card was drawn stays unread.
+
 Reading the direct messages (everything, For you, or its Direct
 messages section) also reads those conversations, so the Messages
 badge and the app icon clear with Activity's dot. In one transaction,
@@ -1442,6 +1457,23 @@ however far down the feed it sits; `MarkActivityRead` remains for the
 feed itself. Clients learn of it from the `ChannelRead` or `ThreadRead`
 event, and refetch the feed when it holds an unread item there or the
 server counts unread items past the cached page.
+
+**The phone names what it drew.** Every marker the phone app moves
+names the newest row it has drawn, and the server reads up to that and
+no further, however much came after it that the screen has not reached
+yet. The channel screen marks the newest message it shows, while its
+range reaches the channel's newest (`mobile/src/screens/Channel/readPass.ts`).
+The thread screen sends `MarkThreadRead` with `reply_id`, the newest
+reply it draws, again for each newer one drawn, while it is on screen
+with the app open, and again, naming the same reply, when the root's
+unread count comes back above nothing; never the root alone, which
+reads to the newest reply that exists (`mobile/src/screens/Thread/threadReadDue.ts`).
+So coming back to the app on a thread whose socket closed meanwhile, or
+a read retried after a failure before the catch-up lands, reads only
+what was on screen, and a mention among the replies still to come stays
+unread. A reply by someone the reader blocked counts as drawn, as its
+placeholder is, the same as in the channel; a deleted reply is not in
+the list, so it is never named.
 
 ### Alert counts
 

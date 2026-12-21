@@ -22,6 +22,7 @@ import {
   kindWord,
   placeTarget,
   rowsOf,
+  newestItemId,
   stackId,
   swipeRead,
 } from "./cards";
@@ -186,8 +187,8 @@ describe("where a card opens", () => {
 describe("cardReadByOpening", () => {
   const card = mentions("s", 1, [item("3"), item("2", { readAt: timestampFromMs(1) }), item("1")]);
 
-  it("reads the whole card by its key when the newest is opened", () => {
-    expect(cardReadByOpening(card, card.items[0])).toEqual({ cardKeys: ["s"] });
+  it("reads the whole card by its key when the newest is opened, up to the newest item it held", () => {
+    expect(cardReadByOpening(card, card.items[0])).toEqual({ cardKeys: ["s"], upToItemId: "3" });
   });
 
   it("reads nothing for an older line, so the stack holds still", () => {
@@ -203,18 +204,34 @@ describe("cardReadByOpening", () => {
 });
 
 describe("swipeRead", () => {
-  it("moves a conversation's read marker", () => {
-    expect(swipeRead(dm("d", 1, [item("2"), item("1")]))).toEqual({ channelId: "conversation" });
+  it("moves a conversation's read marker up to the newest message the card showed", () => {
+    expect(swipeRead(dm("d", 1, [item("2"), item("1")]))).toEqual({ channelId: "conversation", messageId: "m-2" });
   });
 
-  it("reads a whole mention card by its key", () => {
+  it("reads a whole mention card by its key, up to the newest item it held", () => {
     expect(swipeRead(mentions("s", 1, [item("2"), item("1", { readAt: timestampFromMs(1) })]))).toEqual({
       cardKeys: ["s"],
+      upToItemId: "2",
     });
   });
 
-  it("moves a thread card's marker", () => {
-    expect(swipeRead(thread("t", 1))).toEqual({ threadRootId: "root" });
+  it("moves a thread card's marker up to its newest reply", () => {
+    expect(swipeRead(thread("t", 1))).toEqual({ threadRootId: "root", replyId: "reply9" });
+  });
+
+  // Two replies sent at once can have their items in the other order.
+  it("names the newest message, not the newest item's", () => {
+    const items = [
+      item("r9", { kind: ActivityKind.THREAD_REPLY, messageId: "reply8" }),
+      item("r8", { kind: ActivityKind.THREAD_REPLY, messageId: "reply9" }),
+    ];
+    expect(swipeRead(thread("t", 1, { items }))).toEqual({ threadRootId: "root", replyId: "reply9" });
+  });
+
+  it("does nothing for a card that holds nothing", () => {
+    expect(swipeRead(thread("t", 1, { items: [] }))).toBeNull();
+    expect(swipeRead(dm("d", 1, []))).toBeNull();
+    expect(swipeRead(mentions("s", 1, []))).toBeNull();
   });
 
   it("does nothing under Seen", () => {
@@ -283,5 +300,25 @@ describe("goToLabel", () => {
     expect(goToLabel(dm("d", 1, []))).toBe("Go to direct message");
     expect(goToLabel(thread("t", 1))).toBe("Go to thread");
     expect(goToLabel(mentions("s", 1, []))).toBe("Go to channel");
+  });
+});
+
+describe("newestItemId", () => {
+  it("is the newest item of every card a tab or section holds", () => {
+    const cards = [
+      mentions("a", 3, [item("0193a"), item("01920")]),
+      dm("d", 2, [item("0194b"), item("01931")]),
+      thread("t", 1, { items: [item("01945", { kind: ActivityKind.THREAD_REPLY })] }),
+    ];
+    expect(newestItemId(cards)).toBe("0194b");
+  });
+
+  it("is a card's own newest for a read of that card", () => {
+    expect(newestItemId([mentions("a", 3, [item("0193a"), item("01920")])])).toBe("0193a");
+  });
+
+  it("is nothing for a list that holds no items, so nothing is read", () => {
+    expect(newestItemId([])).toBe("");
+    expect(newestItemId([mentions("a", 1, [])])).toBe("");
   });
 });

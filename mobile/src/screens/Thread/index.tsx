@@ -37,6 +37,7 @@ import MessageRow from "../Channel/MessageRow";
 import ScreenHeader, { useHeaderClearance, useHeaderReach } from "../Channel/ScreenHeader";
 import SystemRow from "../Channel/SystemRow";
 import { readOnlyPartner } from "../Channel/readOnlyPartner";
+import { newestToRead } from "../Channel/readPass";
 import { threadMute } from "../Channel/headerActions";
 import { useChannelLinks } from "../Channel/useChannelLinks";
 import Unavailable from "../Channel/Unavailable";
@@ -50,7 +51,7 @@ import { useScrollRetry } from "../Channel/useScrollRetry";
 import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
 import ThreadHead from "./ThreadHead";
 import ThreadTitle from "./ThreadTitle";
-import { threadReadDue } from "./threadReadDue";
+import { readThreadShown } from "./threadReadDue";
 
 // A thread, pushed over its channel: the root at the top, ruled off, how
 // many replies it has, and the replies under it, newest at the bottom,
@@ -61,8 +62,8 @@ import { threadReadDue } from "./threadReadDue";
 // replies live stays as the channel's placeholder. It opens at the "New"
 // line above the replies the reader hadn't read (the root's unread
 // count, as the server gave it when the thread opened) and marks the
-// thread read while it is on screen with the app open, again for each
-// new reply not the reader's own; opened on a reply (`focusId`: one also sent to the channel,
+// thread read up to the newest reply it draws while it is on screen with
+// the app open, again for each newer one; opened on a reply (`focusId`: one also sent to the channel,
 // or one the channel was opened at), it lands on that reply instead,
 // ringed for a moment (useFlash), when it is among the replies loaded.
 // The composer replies in the thread, and to the channel as well when
@@ -162,29 +163,49 @@ export default function Thread({
     setFirstNew(firstUnreadReplyId(replies, root.thread?.unreadCount ?? 0, header.myUserId));
   }
 
-  // Read while on screen, again for each new reply, and again whenever
-  // the count comes back above nothing (a page read on the server before
-  // the read landed after it), so the read wins. A read that fails is
-  // asked for again after a moment, or on the next change (threadReadDue).
-  const replyCount = root?.thread?.replyCount ?? 0;
+  // Whether the screen is still mounted, for answers that land later,
+  // and the read asked for again after a failure.
+  const mounted = useRef(true);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(retryTimer.current);
+    };
+  }, []);
+  // Read while on screen, up to the newest reply drawn and no further
+  // (threadReadDue.ts), again for each newer one drawn, and again
+  // whenever the count comes back above nothing, so the read wins. A read
+  // that fails is asked for again after a moment, naming what is drawn
+  // by then. Another thread shown in place starts afresh.
   const unread = root?.thread?.unreadCount ?? 0;
-  const readAt = useRef(-1);
+  const newestReply = useMemo(() => newestToRead(replies), [replies]);
+  const marked = useRef("");
+  const shownRoot = useRef(rootId);
+  if (shownRoot.current !== rootId) {
+    shownRoot.current = rootId;
+    marked.current = "";
+  }
   const [retries, setRetries] = useState(0);
   useEffect(() => {
-    if (!decided || replyCount === 0 || !focused || !active) return;
-    if (threadReadDue(readAt.current, replyCount, unread) === "done") return;
-    readAt.current = replyCount;
-    let left = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    engine.readThread(rootId).catch(() => {
-      readAt.current = -1;
-      if (!left) timer = setTimeout(() => setRetries((count) => count + 1), READ_RETRY_MS);
+    void readThreadShown(
+      { marked },
+      {
+        ready: decided,
+        newestId: newestReply,
+        unread,
+        onScreen: focused && active,
+        hasNewer: view?.hasNewer ?? true,
+      },
+      (replyId) => engine.readThread(rootId, replyId),
+    )?.then((took) => {
+      if (took || !mounted.current) return;
+      clearTimeout(retryTimer.current);
+      retryTimer.current = setTimeout(() => setRetries((count) => count + 1), READ_RETRY_MS);
     });
-    return () => {
-      left = true;
-      clearTimeout(timer);
-    };
-  }, [decided, replyCount, unread, focused, active, engine, rootId, retries]);
+  }, [decided, newestReply, unread, focused, active, view?.hasNewer, engine, rootId, retries]);
 
   // Newest first, for a list drawn from the bottom up.
   const rows = useMemo(
@@ -285,13 +306,6 @@ export default function Thread({
   // nothing closes twice. A refusal is said here alone, never on a
   // screen the reader has moved to.
   const deletingThread = useRef(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   const onTop = useRef({ focused, rootId });
   onTop.current = { focused, rootId };
   const { removeThread } = engine;
