@@ -2,10 +2,11 @@ import type { QueryClient } from "@tanstack/react-query";
 import { refreshed } from "../core/channelLog";
 import {
   asksAtYou,
+  countedByRead,
   mutedOverlay,
   namesMe,
-  readOverlay,
   viewerHalfAfter,
+  withThreadRead,
 } from "../core/threadUnread";
 import type { GetMeResponse } from "../gen/stoop/auth/v1/auth_pb";
 import type { ListMessagesResponse } from "../gen/stoop/chat/v1/chat_pb";
@@ -25,7 +26,7 @@ import {
   useChannelLogStore,
 } from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
-import { epochOf, updateLog } from "./channelLogStore";
+import { epochOf, logOf, updateLog } from "./channelLogStore";
 import { chatClient } from "./clients";
 
 // A thread's summary as this person sees it: the shared half comes from
@@ -54,7 +55,8 @@ export function noteMentionInThread(
 // A new summary from ThreadChanged: the log takes the shared half at the
 // event's seq, keeping this person's half; then that half moves on. A
 // reply by someone else adds to the count of a thread they are in and
-// haven't muted; reading it (MarkThreadRead → ThreadRead) clears it. A
+// haven't muted, unless a ThreadRead that came first counted it; a read
+// sets the count as the server says (applyThreadRead). A
 // reply gone while the line is at them asks the server (asksAtYou). An
 // event the log did not apply (stale, or the root not held) changes
 // nothing, so a catch-up's copy of the root is never counted twice.
@@ -65,6 +67,9 @@ export function applyThreadChanged(
 ) {
   const { channelId, rootMessageId: rootId, thread: next } = change;
   const root = readRow(channelId, rootId);
+  const held = logOf(channelId);
+  // A ThreadRead that came first may have counted this change already.
+  const counted = !!held && countedByRead(held, rootId, change.seq);
   applyEvent(event);
   const after = readRow(channelId, rootId);
   const applied = !!root && !!after && after !== root;
@@ -73,7 +78,7 @@ export function applyThreadChanged(
     return;
   }
   const me = queryClient.getQueryData<GetMeResponse>(["me"])?.user?.id;
-  const half = viewerHalfAfter(root, next, me, namedIn.has(rootId));
+  const half = viewerHalfAfter(root, next, me, namedIn.has(rootId), counted);
   namedIn.delete(rootId);
   patchThread(channelId, rootId, half);
   // A lookup out may have been answered before the replies changed.
@@ -102,9 +107,22 @@ export function applyThreadMuted(
 // stop short of the newest reply. This device's own read changes the line
 // only through its event, which comes in order with the thread's other
 // events; the MarkThreadRead answer could come after a later reply's.
+//
+// Its count is as of the root's seq. Below the held root's, the log has
+// taken a thread change the count does not include (the two events
+// crossed between the server's commits and its publishing): the count
+// stays as held and the server is asked. Either way a lookup out was
+// worked out before the read, and its answer is dropped.
 export function applyThreadRead(read: ThreadRead) {
-  patchThread(read.channelId, read.rootMessageId, readOverlay(read));
-  noteChanged(read.channelId, read.rootMessageId);
+  const { channelId, rootMessageId: rootId } = read;
+  let recheck = false;
+  updateLog(channelId, (log) => {
+    const taken = withThreadRead(log, read);
+    recheck = taken.recheck;
+    return taken.log;
+  });
+  noteChanged(channelId, rootId);
+  if (recheck) askAtYou(channelId, rootId);
 }
 
 // Whether the server says a held root's line is at the reader: an unread

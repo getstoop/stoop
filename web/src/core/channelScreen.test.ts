@@ -988,7 +988,7 @@ describe("a thread over the channel", () => {
 
   // The ThreadRead the server publishes, with the reader's half after it.
   const readOf = (
-    half: { unreadCount: number; atYou?: boolean },
+    half: { unreadCount: number; atYou?: boolean; rootSeq?: bigint },
     channelId = CHANNEL,
   ) =>
     event({
@@ -1337,6 +1337,38 @@ describe("a thread over the channel", () => {
   // Events come in the order the server published them: a reply's
   // ThreadChanged after the read counts on from the read's count, and one
   // before it is in the read's.
+  // The events cross when the server publishes them: root_seq says which.
+  it("counts a reply once when a read that counted it comes first", () => {
+    const state = run(
+      [
+        { type: "event", event: readOf({ unreadCount: 2, rootSeq: 11n }) },
+        { type: "event", event: changed(3, "them", 11) },
+      ],
+      ready,
+    );
+    expect(state.log.rows.get(root)?.thread?.unreadCount).toBe(2);
+    expect(state.threadRechecks).toEqual({});
+  });
+
+  it("keeps its count and asks for a recheck when a read comes after a reply it left out", () => {
+    const before = ready.log.rows.get(root)?.seq ?? 0n;
+    const crossed = run(
+      [
+        { type: "event", event: changed(3, "them", 11) },
+        { type: "event", event: readOf({ unreadCount: 0, rootSeq: before }) },
+      ],
+      ready,
+    );
+    expect(crossed.log.rows.get(root)?.thread?.unreadCount).toBe(2);
+    expect(crossed.threadRechecks).toEqual({ [root]: true });
+    const settled = screenReducer(crossed, {
+      type: "event",
+      event: readOf({ unreadCount: 1, rootSeq: 11n }),
+    });
+    expect(settled.log.rows.get(root)?.thread?.unreadCount).toBe(1);
+    expect(settled.threadRechecks).toEqual({});
+  });
+
   it("ends at the server's count with a reply before or after the read", () => {
     const replyFirst = run(
       [

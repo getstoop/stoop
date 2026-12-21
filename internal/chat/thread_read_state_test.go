@@ -74,10 +74,35 @@ func TestThreadReadCarriesTheLine(t *testing.T) {
 
 	root := send(ada, "who has the ladder?", "")
 	first := send(bea, "mine, in the garage", root.Id)
-	second := send(bea, mentionOf(ada)+" come and get it", root.Id)
+	send(bea, mentionOf(ada)+" come and get it", root.Id)
 
-	expect("a read short of a mention", read(root.Id, first.Id), first.Id, 1, true)
-	expect("a read to the newest", read(root.Id, ""), second.Id, 0, false)
+	// The root's seq as a page shows it.
+	rootSeq := func() int64 {
+		t.Helper()
+		res, err := svc.ListMessages(ada, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: channelID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, message := range res.Msg.Messages {
+			if message.Id == root.Id {
+				return message.Seq
+			}
+		}
+		t.Fatal("root not on the page")
+		return 0
+	}
+
+	short := read(root.Id, first.Id)
+	expect("a read short of a mention", short, first.Id, 1, true)
+	// The count is as of the root's seq, which the next reply moves on.
+	if got := rootSeq(); short.RootSeq != got || got == 0 {
+		t.Errorf("root_seq = %d, want the root's %d", short.RootSeq, got)
+	}
+	still := send(bea, "still there?", root.Id)
+	if later := rootSeq(); later <= short.RootSeq {
+		t.Errorf("a later reply left the root at seq %d, not past %d", later, short.RootSeq)
+	}
+	expect("a read to the newest", read(root.Id, ""), still.Id, 0, false)
 
 	// The author's own reply reads the thread to it.
 	third := send(bea, "or I can bring it", root.Id)

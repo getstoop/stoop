@@ -47,6 +47,10 @@ export type ChannelLog = {
   // A gap was seen in the sequence, or the socket reconnected: a
   // ListChanges from seq is owed.
   needsCatchUp: boolean;
+  // By root: the root's seq through which a ThreadRead's count of the
+  // reader's unread replies is known (core/threadUnread withThreadRead).
+  // A ThreadChanged at or below it is in that count already.
+  threadReads: Record<string, number>;
 };
 
 // A view before its first page: nothing shown, and not live until a page
@@ -70,5 +74,6 @@ export function emptyLog(channelId: string): ChannelLog {
     threads: {},
     floor: "",
     needsCatchUp: false,
+    threadReads: {},
   };
 }

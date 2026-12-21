@@ -354,6 +354,11 @@ message ThreadRead {
   // The reader's ThreadSummary.at_you after the read: false unless
   // unread_count is set.
   bool at_you = 6;
+  // The root's seq when unread_count and at_you were worked out, in the
+  // same transaction: they take in every ThreadChanged up to this seq and
+  // none after it (ThreadChanged.seq is the root's seq too). 0 from a
+  // server before it, or for a root no longer there.
+  int64 root_seq = 7;
 }
 
 // ActivityItemCreated is delivered on the recipient's personal topic.

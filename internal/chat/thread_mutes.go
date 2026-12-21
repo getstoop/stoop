@@ -131,6 +131,8 @@ type threadRead struct {
 	marker      string
 	unreadCount int32
 	atYou       bool
+	// The root's seq as of the count (ThreadRead.root_seq).
+	rootSeq int64
 }
 
 // markThreadRead is markChannelRead for a thread in channelID, and returns
@@ -179,6 +181,7 @@ func threadReadsAfter(ctx context.Context, qtx *dbgen.Queries, userID string, re
 	for index := range reads {
 		if state, ok := byRoot[reads[index].rootID]; ok {
 			reads[index].unreadCount, reads[index].atYou = viewerCount(state)
+			reads[index].rootSeq = state.RootSeq
 		}
 	}
 	return nil
@@ -204,6 +207,7 @@ func (s *Service) publishThreadRead(userID, spaceID, channelID string, read thre
 			ThreadRead: &realtimev1.ThreadRead{
 				SpaceId: spaceID, ChannelId: channelID, RootMessageId: read.rootID,
 				LastReadMessageId: read.marker, UnreadCount: read.unreadCount, AtYou: read.atYou,
+				RootSeq: read.rootSeq,
 			},
 		},
 	}))

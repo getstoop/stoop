@@ -2503,7 +2503,12 @@ type ThreadRead struct {
 	UnreadCount int32 `protobuf:"varint,5,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
 	// The reader's ThreadSummary.at_you after the read: false unless
 	// unread_count is set.
-	AtYou         bool `protobuf:"varint,6,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
+	AtYou bool `protobuf:"varint,6,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
+	// The root's seq when unread_count and at_you were worked out, in the
+	// same transaction: they take in every ThreadChanged up to this seq and
+	// none after it (ThreadChanged.seq is the root's seq too). 0 from a
+	// server before it, or for a root no longer there.
+	RootSeq       int64 `protobuf:"varint,7,opt,name=root_seq,json=rootSeq,proto3" json:"root_seq,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2578,6 +2583,13 @@ func (x *ThreadRead) GetAtYou() bool {
 		return x.AtYou
 	}
 	return false
+}
+
+func (x *ThreadRead) GetRootSeq() int64 {
+	if x != nil {
+		return x.RootSeq
+	}
+	return 0
 }
 
 // ActivityItemCreated is delivered on the recipient's personal topic.
@@ -3331,7 +3343,7 @@ const file_stoop_realtime_v1_realtime_proto_rawDesc = "" +
 	"\fActivityRead\x12\"\n" +
 	"\rfor_you_alert\x18\x01 \x01(\bR\vforYouAlert\x12#\n" +
 	"\rthreads_alert\x18\x02 \x01(\bR\fthreadsAlert\x12%\n" +
-	"\x0ethreads_unread\x18\x03 \x01(\bR\rthreadsUnread\"\xd9\x01\n" +
+	"\x0ethreads_unread\x18\x03 \x01(\bR\rthreadsUnread\"\xf4\x01\n" +
 	"\n" +
 	"ThreadRead\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
@@ -3340,7 +3352,8 @@ const file_stoop_realtime_v1_realtime_proto_rawDesc = "" +
 	"\x0froot_message_id\x18\x03 \x01(\tR\rrootMessageId\x12/\n" +
 	"\x14last_read_message_id\x18\x04 \x01(\tR\x11lastReadMessageId\x12!\n" +
 	"\funread_count\x18\x05 \x01(\x05R\vunreadCount\x12\x15\n" +
-	"\x06at_you\x18\x06 \x01(\bR\x05atYou\"_\n" +
+	"\x06at_you\x18\x06 \x01(\bR\x05atYou\x12\x19\n" +
+	"\broot_seq\x18\a \x01(\x03R\arootSeq\"_\n" +
 	"\x13ActivityItemCreated\x12/\n" +
 	"\x04item\x18\x01 \x01(\v2\x1b.stoop.chat.v1.ActivityItemR\x04item\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\"B\n" +

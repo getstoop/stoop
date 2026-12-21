@@ -3470,8 +3470,10 @@ in the root's thread and not in the channel's timeline
   reader's `unread_count` and `at_you` as they stand once the read
   commits, worked out in its transaction with the query pages use
   (`threadReadsAfter`); every `ThreadRead` does, the author's own reply's
-  and Mark all read's included. Each device, the reading one too, sets
-  the thread line from it instead of clearing it.
+  and Mark all read's included, with `root_seq`, the root's seq the
+  count is as of. Each device, the reading one too, sets the thread line
+  from it instead of clearing it, unless it already holds a reply past
+  that seq ([realtime.md](realtime.md)).
 - **Deleting a reply** tombstones it and recounts its root's summary
   over the live replies, under a lock on the `threads` row so a
   concurrent send's increment and the recount can't miss each other. The

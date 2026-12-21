@@ -7,6 +7,7 @@ import type { Reaction } from "../gen/stoop/chat/v1/reaction_pb";
 import type {
   ServerEvent,
   ThreadChanged,
+  ThreadRead,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import {
   type ChannelHeader,
@@ -33,10 +34,11 @@ import {
   withThreadOverlay,
 } from "./channelLog";
 import {
+  countedByRead,
   mutedOverlay,
   namesMe,
-  readOverlay,
   viewerHalfAfter,
+  withThreadRead,
 } from "./threadUnread";
 
 // A channel screen's state over its log: the log itself (channelLog owns
@@ -94,6 +96,10 @@ export type ChannelScreen = {
   // Threads a reply has named the reader in since its summary last moved
   // (core/threadUnread namesMe): its ThreadChanged counts them in.
   namedIn: Record<string, true>;
+  // Roots whose ThreadRead came after a thread change its count does not
+  // take in, so their line stays as held: the server is to be asked for
+  // the reader's half. A later read taken clears one.
+  threadRechecks: Record<string, true>;
 };
 
 export type ScreenAction =
@@ -236,6 +242,7 @@ export const emptyScreen = (channelId: string): ChannelScreen => ({
   threads: {},
   threadEpoch: 0,
   namedIn: {},
+  threadRechecks: {},
 });
 
 export function screenReducer(
@@ -337,15 +344,11 @@ export function screenReducer(
       const { header } = state;
       const payload = action.event.payload;
       // Read on another device, or by this one's MarkThreadRead: the line
-      // as the server left it, in order with the thread's other events.
+      // as the server left it, unless the screen already holds a thread
+      // change the read's count does not take in (withThreadRead).
       if (payload.case === "threadRead") {
         if (payload.value.channelId !== state.log.channelId) return state;
-        const log = withThreadOverlay(
-          state.log,
-          payload.value.rootMessageId,
-          readOverlay(payload.value),
-        );
-        return log === state.log ? state : { ...state, log };
+        return withRead(state, payload.value);
       }
       // Muted or unmuted on another device, or by this one's
       // SetThreadMuted.
@@ -506,6 +509,23 @@ export function screenReducer(
   }
 }
 
+// A ThreadRead: the log takes it, or the root goes on threadRechecks
+// for the engine to ask the server about; a read taken clears it.
+function withRead(state: ChannelScreen, read: ThreadRead): ChannelScreen {
+  const rootId = read.rootMessageId;
+  const { log, recheck } = withThreadRead(state.log, read);
+  if (recheck) {
+    if (state.threadRechecks[rootId]) return state;
+    return {
+      ...state,
+      threadRechecks: { ...state.threadRechecks, [rootId]: true },
+    };
+  }
+  const { [rootId]: _asked, ...threadRechecks } = state.threadRechecks;
+  if (log === state.log && !(rootId in state.threadRechecks)) return state;
+  return { ...state, log, threadRechecks };
+}
+
 function withMuted(
   state: ChannelScreen,
   rootId: string,
@@ -555,6 +575,7 @@ function withThreadChanged(
         next,
         state.header?.myUserId,
         !!state.namedIn[rootId],
+        countedByRead(state.log, rootId, change.seq),
       ),
     );
   }
