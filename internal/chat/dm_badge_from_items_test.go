@@ -360,3 +360,52 @@ func TestMarkThreadsReadAndThreadReadDoNotDeadlock(t *testing.T) {
 		t.Errorf("item read %v, thread marker %q; want read and %s", fixture.itemRead(reply.Id), fixture.threadMarker(root.Id), reply.Id)
 	}
 }
+
+// A read of a conversation's thread in Activity moves its marker as
+// MarkThreadRead does, on across the replies the timeline already
+// showed. R1 is kept in the thread, R2 is also sent to the conversation;
+// opening the conversation reads R2 but leaves the thread's marker
+// before R1; reading R1 in Activity then carries the marker past R2, so
+// the thread line counts nothing, whether by the Threads tab, the
+// thread's card or with a cutoff at R1.
+func TestActivityThreadReadCrossesShownReplies(t *testing.T) {
+	for name, read := range map[string]func(fixture *cardsFixture, rootID, firstID string) *chatv1.MarkActivityReadRequest{
+		"threads tab": func(*cardsFixture, string, string) *chatv1.MarkActivityReadRequest {
+			return &chatv1.MarkActivityReadRequest{All: true, Tab: threads}
+		},
+		"thread card": func(_ *cardsFixture, rootID, _ string) *chatv1.MarkActivityReadRequest {
+			return &chatv1.MarkActivityReadRequest{CardKeys: []string{"thread:" + rootID}}
+		},
+		"cutoff": func(fixture *cardsFixture, _, firstID string) *chatv1.MarkActivityReadRequest {
+			return &chatv1.MarkActivityReadRequest{All: true, Tab: threads, UpToItemId: fixture.itemOf(firstID)}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fixture := newCardsFixture(t)
+			root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+			first := fixture.reply(fixture.bea, root.Id, "kept in the thread", false)
+			second := fixture.reply(fixture.bea, root.Id, "also in the timeline", true)
+			fixture.openTo(fixture.dm, second.Id)
+			if got := fixture.threadMarker(root.Id); got >= first.Id {
+				t.Fatalf("after opening: thread marker = %s, want before %s", got, first.Id)
+			}
+
+			sub := fixture.bus.Subscribe("user:" + fixture.adaID)
+			defer sub.Close()
+			fixture.markRead(read(fixture, root.Id, first.Id))
+			_, threadReads := readEvents(t, sub)
+			if len(threadReads) != 1 || threadReads[0].LastReadMessageId != second.Id {
+				t.Errorf("ThreadRead events = %v, want one at %s", threadReads, second.Id)
+			}
+			if got := fixture.threadMarker(root.Id); got != second.Id {
+				t.Errorf("thread marker = %s, want %s", got, second.Id)
+			}
+			if line := fixture.threadLine(fixture.dm, root.Id); line.UnreadCount != 0 || line.AtYou {
+				t.Errorf("thread line = %d new, at you %v; want 0 and false", line.UnreadCount, line.AtYou)
+			}
+			if got := fixture.unreadFor(fixture.ada, fixture.dm); got != 0 {
+				t.Errorf("unread = %d, want 0", got)
+			}
+		})
+	}
+}

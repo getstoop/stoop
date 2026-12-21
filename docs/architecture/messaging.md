@@ -1350,8 +1350,9 @@ conversation's count is its items ([Alert counts](#alert-counts)), and
 its markers say only where it opens and where its New line sits, so a
 read in Activity moves them to what it read. Reading the direct
 messages (everything, For you, or its Direct messages section) moves
-the conversations' markers; reading Threads (everything, or the
-Threads tab) moves the markers of the conversations' threads. In one transaction,
+the conversations' markers; reading the Threads tab moves the markers
+of the conversations' threads. A read of everything, with no tab,
+moves only the conversations' markers. In one transaction,
 holding the conversations' channel rows in id order against their
 other writers and readers (`LockChannelNoKey`, `seq.go`), so a send or
 a `MarkChannelRead` there waits for it, each conversation with an
@@ -1372,13 +1373,15 @@ the person's topic after the commit.
 
 Reading Threads moves each thread's marker in a conversation the same
 way, holding the same rows first: to the newest reply whose item on
-the thread's card (any kind but `dm`) the request read, so with `up_to_item_id` it stops at the cutoff's reply,
-never past it and never back (`AdvanceConversationThreadReads`). It
-then reads what the marker passed (`MarkThreadActivityRead`), as
-`MarkThreadRead` does, and goes out as `ThreadRead`. It does not go on
-across the shown replies after it (`ContinueShownThreadRead`): the
-marker stops where the read did. A muted conversation or thread keeps
-its marker. A thread's marker and its items are what a `MarkThreadRead`
+the thread's card (any kind but `dm`) the request read
+(`ConversationThreadReadTargets`), so with `up_to_item_id` it aims at
+the cutoff's reply, and never back. It moves it with the step every
+move of a thread's marker takes (`markThreadRead`): on across the
+replies the timeline already showed (`ContinueShownThreadRead`), so the
+thread line does not count a reply the conversation's marker passed,
+then reading what the marker passed (`MarkThreadActivityRead`), and it
+goes out as `ThreadRead`. A muted conversation or thread keeps its
+marker. A thread's marker and its items are what a `MarkThreadRead`
 writes too, after the channel's row it shares; holding that row first
 is what keeps the two from deadlocking, though Mark all read takes the
 items before the marker.

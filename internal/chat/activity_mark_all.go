@@ -14,7 +14,13 @@ import (
 // thread markers a read of threads moved on their own.
 type markerMoves struct {
 	conversations []conversationRead
-	threads       []dbgen.AdvanceConversationThreadReadsRow
+	threads       []threadMove
+}
+
+// threadMove is where a read in Activity left a thread's marker in a
+// conversation.
+type threadMove struct {
+	channelID, rootID, marker string
 }
 
 type conversationRead struct {
@@ -26,10 +32,10 @@ type conversationRead struct {
 // unspecified, else one tab's, or one For you section's. In a direct
 // message the read markers follow what it read, since a conversation's
 // marker is only where it opens and where its New line sits
-// (docs/architecture/messaging.md → Mark all read): reading For you, or
-// its Direct messages section, moves the conversations' markers, reading
-// Threads moves their threads' markers, and reading everything does both.
-// A space's markers never move here.
+// (docs/architecture/messaging.md → Mark all read): reading everything,
+// For you, or its Direct messages section moves the conversations'
+// markers, and reading Threads moves their threads' markers. A space's
+// markers never move here.
 //
 // A conversation's marker moves to the newest message its timeline shows
 // among those whose items this request read: never to a message that
@@ -37,8 +43,8 @@ type conversationRead struct {
 // Threads, except across replies the conversation's move passed in the
 // timeline, as every move of a conversation's marker moves them
 // (readBehindChannelMarker). A thread's marker on Threads moves to the
-// newest of its replies whose item this request read, never past it and
-// never back. Only conversations with an unread item Activity lists
+// newest of its replies whose item this request read, and on across the
+// replies the timeline already showed, as markThreadRead moves it. Only conversations with an unread item Activity lists
 // move; a muted one, or a muted thread, stays as it is. MarkActivityRead
 // is the app's alone, as every read is.
 //
@@ -72,10 +78,9 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 		}
 		return messageIDs, nil
 	}
-	everything := tab == chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED
-	readsConversations := everything ||
+	readsConversations := tab == chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED ||
 		(tab == chatv1.ActivityTab_ACTIVITY_TAB_FOR_YOU && section != chatv1.ActivitySection_ACTIVITY_SECTION_MENTIONS)
-	readsThreads := everything || tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS
+	readsThreads := tab == chatv1.ActivityTab_ACTIVITY_TAB_THREADS
 	if !readsConversations && !readsThreads {
 		_, err := read(s.q)
 		return markerMoves{}, nil, err
@@ -144,27 +149,28 @@ func lockConversations(ctx context.Context, qtx *dbgen.Queries, channelIDs []str
 // advanceConversationThreads moves the person's thread markers in the
 // conversations named, which the caller holds (lockConversations), to
 // the newest reply of each among messageIDs, the messages whose items the
-// request read, and reads what each moved marker passed, as
-// markThreadRead does. It returns the markers that moved and the items
-// it read.
-func advanceConversationThreads(ctx context.Context, qtx *dbgen.Queries, userID string, messageIDs, channelIDs []string) ([]dbgen.AdvanceConversationThreadReadsRow, []string, error) {
-	threads, err := qtx.AdvanceConversationThreadReads(ctx, dbgen.AdvanceConversationThreadReadsParams{
+// request read, through markThreadRead, the step every move of a
+// thread's marker takes. It returns where each marker ended up and the
+// items the moves read.
+func advanceConversationThreads(ctx context.Context, qtx *dbgen.Queries, userID string, messageIDs, channelIDs []string) ([]threadMove, []string, error) {
+	targets, err := qtx.ConversationThreadReadTargets(ctx, dbgen.ConversationThreadReadTargetsParams{
 		UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
 	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("advance conversation thread reads: %w", err)
+		return nil, nil, fmt.Errorf("conversation thread read targets: %w", err)
 	}
+	var moves []threadMove
 	var read []string
-	for _, thread := range threads {
-		inThread, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
-			UserID: userID, ChannelID: thread.ChannelID, RootID: thread.RootMessageID,
-		})
+	for _, target := range targets {
+		// A conversation: no space, which is all markThreadRead asks of it.
+		marker, inThread, err := markThreadRead(ctx, qtx, userID, dbgen.Channel{ID: target.ChannelID}, target.RootMessageID, target.ReplyID)
 		if err != nil {
-			return nil, nil, fmt.Errorf("mark thread activity read: %w", err)
+			return nil, nil, err
 		}
+		moves = append(moves, threadMove{channelID: target.ChannelID, rootID: target.RootMessageID, marker: marker})
 		read = append(read, inThread...)
 	}
-	return threads, read, nil
+	return moves, read, nil
 }
 
 // markActivityCardsRead reads the cards named. A thread's card in a
@@ -172,7 +178,7 @@ func advanceConversationThreads(ctx context.Context, qtx *dbgen.Queries, userID 
 // does, to the newest of its replies whose item it read, so it takes the
 // conversations' rows first (lockConversations); cards of anything else
 // move no marker.
-func (s *Service) markActivityCardsRead(ctx context.Context, userID string, cards dbgen.MarkActivityCardsReadParams) ([]string, []dbgen.AdvanceConversationThreadReadsRow, error) {
+func (s *Service) markActivityCardsRead(ctx context.Context, userID string, cards dbgen.MarkActivityCardsReadParams) ([]string, []threadMove, error) {
 	ids := func(rows []dbgen.MarkActivityCardsReadRow) (items, messages []string) {
 		for _, row := range rows {
 			items = append(items, row.ID)
@@ -189,7 +195,7 @@ func (s *Service) markActivityCardsRead(ctx context.Context, userID string, card
 		return read, nil, nil
 	}
 	var read []string
-	var threads []dbgen.AdvanceConversationThreadReadsRow
+	var threads []threadMove
 	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		channelIDs, err := qtx.ListThreadConversations(ctx, dbgen.ListThreadConversationsParams{UserID: userID, RootIds: cards.ThreadRootIds})
 		if err != nil {
@@ -225,6 +231,6 @@ func (s *Service) publishMarkerMoves(userID string, moved markerMoves) {
 		s.publishChannelRead(userID, dbgen.Channel{ID: conversation.channelID}, conversation.read)
 	}
 	for _, thread := range moved.threads {
-		s.publishThreadRead(userID, dbgen.Channel{ID: thread.ChannelID}, thread.RootMessageID, thread.LastReadMessageID)
+		s.publishThreadRead(userID, dbgen.Channel{ID: thread.channelID}, thread.rootID, thread.marker)
 	}
 }

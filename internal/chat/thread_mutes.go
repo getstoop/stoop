@@ -115,7 +115,7 @@ func (s *Service) MarkThreadRead(ctx context.Context, req *connect.Request[chatv
 		if _, err := qtx.ShareChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("share channel: %w", err)
 		}
-		marker, err = markThreadRead(ctx, qtx, userID, channel, root.ID, target)
+		marker, _, err = markThreadRead(ctx, qtx, userID, channel, root.ID, target)
 		return err
 	}); err != nil {
 		return nil, err
@@ -124,36 +124,49 @@ func (s *Service) MarkThreadRead(ctx context.Context, req *connect.Request[chatv
 	return connect.NewResponse(&chatv1.MarkThreadReadResponse{LastReadMessageId: marker}), nil
 }
 
-// markThreadRead is markChannelRead for a thread in channel, and returns
-// where the marker ends up, or "" for a token, for which nothing moves. In
-// a direct message the marker goes on across the replies the timeline
-// showed (ContinueShownThreadRead). The lock order is the one every read
-// keeps (readBehindChannelMarker): thread_reads, then activity_items.
-func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID string, channel dbgen.Channel, rootID, replyID string) (string, error) {
+// markThreadRead is markChannelRead for a thread in channel, and the
+// one step every move of a thread's marker to a reply goes through:
+// MarkThreadRead, the reader's own reply, and a read in Activity of a
+// conversation's threads. It moves the marker forward to replyID, in a
+// direct message goes on across the replies the timeline showed
+// (ContinueShownThreadRead), and reads the thread's items the marker
+// passed. It returns where the marker ends up, for ThreadRead, and the
+// items it read; "" and nothing for a token, for which nothing moves.
+//
+// The lock order is the one every read keeps (readBehindChannelMarker):
+// the channel's row, then thread_reads, then activity_items. A read in
+// Activity calls this after it has read its items, the other way round,
+// and that is safe only because it holds the conversation's row against
+// every writer and reader there first (lockConversations: FOR NO KEY
+// UPDATE, which MarkThreadRead's and a send's hold on the same row wait
+// for), so no transaction that takes these rows in the usual order can
+// be holding any of them meanwhile.
+func markThreadRead(ctx context.Context, qtx *dbgen.Queries, userID string, channel dbgen.Channel, rootID, replyID string) (string, []string, error) {
 	if !fromSession(ctx) {
-		return "", nil
+		return "", nil, nil
 	}
 	marker, err := qtx.MarkThreadRead(ctx, dbgen.MarkThreadReadParams{
 		UserID: userID, RootMessageID: rootID, LastReadMessageID: replyID,
 	})
 	if err != nil {
-		return "", fmt.Errorf("mark thread read: %w", err)
+		return "", nil, fmt.Errorf("mark thread read: %w", err)
 	}
 	if isDM(channel) {
 		continued, err := qtx.ContinueShownThreadRead(ctx, dbgen.ContinueShownThreadReadParams{UserID: userID, RootID: rootID})
 		if err != nil {
-			return "", fmt.Errorf("continue shown thread read: %w", err)
+			return "", nil, fmt.Errorf("continue shown thread read: %w", err)
 		}
 		if len(continued) > 0 {
 			marker = continued[0]
 		}
 	}
-	if _, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
+	read, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
 		UserID: userID, ChannelID: channel.ID, RootID: rootID,
-	}); err != nil {
-		return "", fmt.Errorf("mark thread activity read: %w", err)
+	})
+	if err != nil {
+		return "", nil, fmt.Errorf("mark thread activity read: %w", err)
 	}
-	return marker, nil
+	return marker, read, nil
 }
 
 // publishThreadRead is publishChannelRead for a thread: nothing when

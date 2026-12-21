@@ -534,9 +534,11 @@ type ChatServiceClient interface {
 	// item it read; that marker reads what it passed, as MarkChannelRead's
 	// does: the items about messages in its timeline, and each thread's
 	// marker there moves across the replies the timeline showed, up to the
-	// first reply sent only to the thread. A read of everything, of
-	// Threads, or of a thread's card by key moves the marker of each thread
-	// in a conversation it read to the newest reply whose item it read.
+	// first reply sent only to the thread. A read of Threads, or of a
+	// thread's card by key, moves the marker of each thread in a
+	// conversation it read to the newest reply whose item it read, and on
+	// across the replies the conversation's timeline already showed, as
+	// MarkThreadRead does.
 	// Never back; a muted conversation or thread keeps its marker, and no
 	// space's channel or thread marker moves. A token is refused, as for
 	// MarkChannelRead. Each moved marker goes out on the caller's personal
@@ -1880,9 +1882,11 @@ type ChatServiceHandler interface {
 	// item it read; that marker reads what it passed, as MarkChannelRead's
 	// does: the items about messages in its timeline, and each thread's
 	// marker there moves across the replies the timeline showed, up to the
-	// first reply sent only to the thread. A read of everything, of
-	// Threads, or of a thread's card by key moves the marker of each thread
-	// in a conversation it read to the newest reply whose item it read.
+	// first reply sent only to the thread. A read of Threads, or of a
+	// thread's card by key, moves the marker of each thread in a
+	// conversation it read to the newest reply whose item it read, and on
+	// across the replies the conversation's timeline already showed, as
+	// MarkThreadRead does.
 	// Never back; a muted conversation or thread keeps its marker, and no
 	// space's channel or thread marker moves. A token is refused, as for
 	// MarkChannelRead. Each moved marker goes out on the caller's personal

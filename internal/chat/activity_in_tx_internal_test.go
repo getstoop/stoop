@@ -85,7 +85,7 @@ func (f *systemRows) readPast(reader context.Context, channelID, rootID string) 
 			return err
 		}
 		if rootID != "" {
-			_, err := markThreadRead(reader, qtx, readerID, channel, rootID, rowid.New())
+			_, _, err := markThreadRead(reader, qtx, readerID, channel, rootID, rowid.New())
 			return err
 		}
 		_, err = markChannelRead(reader, qtx, readerID, channel, rowid.New())
@@ -181,7 +181,7 @@ func TestSendDuringAReadIsPastTheMarker(t *testing.T) {
 			var channel dbgen.Channel
 			if channel, err = dbgen.New(tx).GetChannel(ctx, req.ChannelId); err == nil {
 				if req.ThreadRootId != "" {
-					_, err = markThreadRead(fixture.bea, dbgen.New(tx), authctx.UserID(fixture.bea), channel, req.ThreadRootId, rowid.New())
+					_, _, err = markThreadRead(fixture.bea, dbgen.New(tx), authctx.UserID(fixture.bea), channel, req.ThreadRootId, rowid.New())
 				} else {
 					_, err = markChannelRead(fixture.bea, dbgen.New(tx), authctx.UserID(fixture.bea), channel, rowid.New())
 				}

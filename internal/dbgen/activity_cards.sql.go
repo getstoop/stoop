@@ -120,58 +120,48 @@ func (q *Queries) AdvanceConversationReads(ctx context.Context, arg AdvanceConve
 	return items, nil
 }
 
-const advanceConversationThreadReads = `-- name: AdvanceConversationThreadReads :many
-WITH moved AS (
-    INSERT INTO thread_reads AS tr (user_id, root_message_id, last_read_message_id)
-    SELECT DISTINCT ON (m.thread_root_id) $1::uuid, m.thread_root_id, m.id
-    FROM messages m
-    WHERE m.id = ANY($2::uuid[])
-      AND m.channel_id = ANY($3::uuid[])
-      AND m.thread_root_id IS NOT NULL
-      AND EXISTS (SELECT 1 FROM activity_items a WHERE a.user_id = $1::uuid AND a.message_id = m.id AND a.kind <> 'dm')
-      AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = $1::uuid AND tm.root_message_id = m.thread_root_id)
-    ORDER BY m.thread_root_id, m.id DESC
-    ON CONFLICT (user_id, root_message_id) DO UPDATE
-    SET last_read_message_id = EXCLUDED.last_read_message_id, updated_at = now()
-    WHERE tr.last_read_message_id < EXCLUDED.last_read_message_id
-    RETURNING tr.root_message_id, tr.last_read_message_id
-)
-SELECT root.channel_id, moved.root_message_id, moved.last_read_message_id
-FROM moved JOIN messages root ON root.id = moved.root_message_id
-ORDER BY root.channel_id, moved.root_message_id
+const conversationThreadReadTargets = `-- name: ConversationThreadReadTargets :many
+SELECT DISTINCT ON (m.thread_root_id) m.channel_id, m.thread_root_id::uuid AS root_message_id, m.id AS reply_id
+FROM messages m
+WHERE m.id = ANY($1::uuid[])
+  AND m.channel_id = ANY($2::uuid[])
+  AND m.thread_root_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM activity_items a WHERE a.user_id = $3::uuid AND a.message_id = m.id AND a.kind <> 'dm')
+  AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = $3::uuid AND tm.root_message_id = m.thread_root_id)
+ORDER BY m.thread_root_id, m.id DESC
 `
 
-type AdvanceConversationThreadReadsParams struct {
-	UserID     string
+type ConversationThreadReadTargetsParams struct {
 	MessageIds []string
 	ChannelIds []string
+	UserID     string
 }
 
-type AdvanceConversationThreadReadsRow struct {
-	ChannelID         string
-	RootMessageID     string
-	LastReadMessageID string
+type ConversationThreadReadTargetsRow struct {
+	ChannelID     string
+	RootMessageID string
+	ReplyID       string
 }
 
-// AdvanceConversationThreadReads is AdvanceConversationReads for the
-// threads of the named conversations: each thread's marker moves to the
-// newest of message_ids among its replies whose item is on the thread's
-// card (any kind but dm: a dm item is the conversation's, as
+// ConversationThreadReadTargets is where a read in Activity takes the
+// person's thread markers in the named conversations: for each thread,
+// the newest of message_ids among its replies whose item is on the
+// thread's card (any kind but dm: a dm item is the conversation's, as
 // ListActivityCards places it), leaving out a thread the person muted.
 // message_ids are the messages whose items the request read, so a reply
 // that arrived after it, or whose item came after the client's list,
-// stays unread. A marker never moves back, and only the
-// markers that moved come back, with their conversation.
-func (q *Queries) AdvanceConversationThreadReads(ctx context.Context, arg AdvanceConversationThreadReadsParams) ([]AdvanceConversationThreadReadsRow, error) {
-	rows, err := q.db.Query(ctx, advanceConversationThreadReads, arg.UserID, arg.MessageIds, arg.ChannelIds)
+// stays unread. chat.markThreadRead moves each marker there, only
+// forward.
+func (q *Queries) ConversationThreadReadTargets(ctx context.Context, arg ConversationThreadReadTargetsParams) ([]ConversationThreadReadTargetsRow, error) {
+	rows, err := q.db.Query(ctx, conversationThreadReadTargets, arg.MessageIds, arg.ChannelIds, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []AdvanceConversationThreadReadsRow
+	var items []ConversationThreadReadTargetsRow
 	for rows.Next() {
-		var i AdvanceConversationThreadReadsRow
-		if err := rows.Scan(&i.ChannelID, &i.RootMessageID, &i.LastReadMessageID); err != nil {
+		var i ConversationThreadReadTargetsRow
+		if err := rows.Scan(&i.ChannelID, &i.RootMessageID, &i.ReplyID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -372,7 +362,7 @@ ORDER BY 1
 // (chat.MarkActivityRead), and takes these rows first. A conversation
 // is never left (its members stay), and a reply in a thread they muted
 // moves no marker (AdvanceConversationReads and
-// AdvanceConversationThreadReads leave it out), so neither needs asking
+// ConversationThreadReadTargets leave it out), so neither needs asking
 // here.
 func (q *Queries) ListActivityConversations(ctx context.Context, userID string) ([]string, error) {
 	rows, err := q.db.Query(ctx, listActivityConversations, userID)
