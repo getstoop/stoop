@@ -21,6 +21,7 @@ import { ACTIVITY_REFETCH_MS } from "./activity";
 import {
   forget,
   openChannel,
+  openThread,
   setAtBottom,
   useChannelLogStore,
 } from "./channelLog";
@@ -293,6 +294,16 @@ describe("a message in a conversation", () => {
     expect(asked(queryClient)).toBe(true);
   });
 
+  // Scrolled up: the message is counted on the pill, not brought into
+  // view, so it is not read as it lands and nothing holds the count.
+  it("counts it unread while the open conversation is scrolled up", () => {
+    shown(false);
+    const queryClient = loaded();
+    arrives(queryClient);
+    expect(held(queryClient)).toMatchObject({ lastReadMessageId: "01" });
+    expect(asked(queryClient)).toBe(true);
+  });
+
   // Caught up or not, a read's count is the server's to say.
   it("takes a read's marker and asks for the count at once, zeroing nothing", () => {
     const queryClient = loaded();
@@ -458,6 +469,10 @@ describe("a conversation's count", () => {
         visibilityState: "visible",
         hasFocus: () => true,
       });
+    // The list showing the view at its bottom, following its newest row
+    // (channelLogStore followsNewest): only then is an arrival read.
+    const following = (rootId?: string) =>
+      setAtBottom({ channelId: CHANNEL, rootId }, true, {});
     // The conversation held at 2; the server says `count`.
     const holding = (count: number) => {
       const queryClient = new QueryClient();
@@ -501,6 +516,7 @@ describe("a conversation's count", () => {
 
     it("keeps the count through the timeline's read, then takes the server's", async () => {
       attention();
+      following();
       useConnectionStore.setState({ activeChannelId: CHANNEL });
       const queryClient = holding(3);
       lands(queryClient, id(460));
@@ -516,6 +532,8 @@ describe("a conversation's count", () => {
 
     it("keeps the count through the open thread's read", async () => {
       attention();
+      await openThread(CHANNEL, id(390));
+      following(id(390));
       useSidePanelStore.setState({
         open: { kind: "thread", params: { rootId: id(390) } },
       });
@@ -531,11 +549,23 @@ describe("a conversation's count", () => {
 
     it("lets go after a while if no read comes", async () => {
       attention();
+      following();
       useConnectionStore.setState({ activeChannelId: CHANNEL });
       const queryClient = holding(3);
       lands(queryClient, id(462));
       expect(await fetched(queryClient)).toBe(2);
       vi.advanceTimersByTime(5_000);
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    // Scrolled up, the arrival is counted on the pill, not read: nothing
+    // holds the count.
+    it("takes the server's count while the open list is scrolled up", async () => {
+      attention();
+      setAtBottom({ channelId: CHANNEL }, false, {});
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const queryClient = holding(3);
+      lands(queryClient, id(465));
       expect(await fetched(queryClient)).toBe(3);
     });
 
