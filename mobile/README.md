@@ -458,7 +458,14 @@ import a screen; the screens themselves live in `src/screens`, so
   list follows a new row from and past which the jump back shows
   (`Channel/markable.ts`), as the list's last scroll event says, and at
   it before any (`Channel/newestEdge.ts`, the channel's and the
-  thread's). Scrolled further up, a message that arrives stays out of
+  thread's). A row arriving while the list is there is scrolled to by
+  the screen itself, and read only once it has been
+  (`followArrival`): the list's own follow
+  (`maintainVisibleContentPosition`'s `autoscrollToTopThreshold`)
+  counts in points on iOS but in physical pixels on Android, where 80
+  of them covered only some 30 points of the band, so it is given the
+  band in pixels there (`FOLLOW_THRESHOLD`) and is not relied on.
+  Scrolled further up, a message that arrives stays out of
   view and unread, and its notification stays, until the reader is back
   there; the jump back shows no count. Opening still reads up to the
   newest row, wherever the list lands (its "New" line, a focused

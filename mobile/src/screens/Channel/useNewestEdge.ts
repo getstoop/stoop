@@ -1,5 +1,13 @@
-import { useCallback, useMemo, useState } from "react";
-import { edgeAt, edgeEvents, isAway } from "./newestEdge";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FlatList, PixelRatio, Platform } from "react-native";
+import { AT_LATEST } from "./markable";
+import { broughtIntoView, edgeAt, edgeEvents, type Followed, followArrival, isAway } from "./newestEdge";
+
+// The list's own follow of a row arriving at its edge
+// (maintainVisibleContentPosition's autoscrollToTopThreshold): in points
+// on iOS, in physical pixels on Android, where AT_LATEST alone covers
+// only some 30 of the 80 points the screen counts as at the edge.
+export const FOLLOW_THRESHOLD = Platform.OS === "android" ? Math.round(AT_LATEST * PixelRatio.get()) : AT_LATEST;
 
 // Whether the list mounted as `mount` is scrolled away from its newest
 // edge (newestEdge.ts): `events` for the list's scroll callbacks, and
@@ -19,4 +27,36 @@ export function useNewestEdge(mount: string) {
   const events = useMemo(() => edgeEvents(scrolledTo), [scrolledTo]);
   const atEdge = useCallback(() => scrolledTo(0), [scrolledTo]);
   return { away: isAway(edge, mount), events, atEdge };
+}
+
+// A row arriving while the list is at its edge: the screen scrolls the
+// list there itself, and says whether the newest row (`newest`, its id)
+// has been brought into view, which the read waits for (followArrival).
+export function useFollowArrivals<T>({
+  list,
+  mount,
+  newest,
+  away,
+  atEdge,
+}: {
+  list: RefObject<FlatList<T> | null>;
+  mount: string;
+  newest: string;
+  away: boolean;
+  atEdge: () => void;
+}): boolean {
+  const [followed, setFollowed] = useState<Followed>({ mount: "", newest: "" });
+  const latest = useRef(followed);
+  useEffect(() => {
+    const step = followArrival(latest.current, mount, newest, away);
+    if (step.scroll) {
+      list.current?.scrollToOffset({ offset: 0, animated: false });
+      atEdge();
+    }
+    if (step.followed !== latest.current) {
+      latest.current = step.followed;
+      setFollowed(step.followed);
+    }
+  }, [list, mount, newest, away, atEdge]);
+  return broughtIntoView(followed, mount, newest);
 }

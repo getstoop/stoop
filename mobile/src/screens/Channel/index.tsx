@@ -83,7 +83,7 @@ import { readOnlyPartner } from "./readOnlyPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
-import { AT_LATEST, markable } from "./markable";
+import { markable } from "./markable";
 import { readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
@@ -97,7 +97,7 @@ import { useLanding } from "./useLanding";
 import { useLeaveChannel } from "./useLeaveChannel";
 import { useMentionNames } from "./useMentionNames";
 import { useMessageActions } from "./useMessageActions";
-import { useNewestEdge } from "./useNewestEdge";
+import { FOLLOW_THRESHOLD, useFollowArrivals, useNewestEdge } from "./useNewestEdge";
 import { usePollActions } from "./usePollActions";
 import { useScrollRetry } from "./useScrollRetry";
 
@@ -345,7 +345,15 @@ export default function Channel({
   // What the read marks, and what the place's notifications clear to:
   // the same id (markable.ts), nothing while the list is not following.
   const followsNewest = isFollowing(log.channel, !away);
-  const markTo = markable(newestId, !!token && !!header && blocks.ready, followsNewest);
+  // An arrival at the edge is scrolled to first, and read once it is.
+  const broughtIn = useFollowArrivals({
+    list,
+    mount,
+    newest: messages[messages.length - 1]?.id ?? "",
+    away,
+    atEdge: edge.atEdge,
+  });
+  const markTo = markable(newestId, !!token && !!header && blocks.ready && broughtIn, followsNewest);
   // What arrives here while it is being read rings nothing, and what
   // waits in the system's list goes as the read reaches it.
   useFocusedPlace({ serverId: server.id, channelId, drawnTo: markTo }, focused && active);
@@ -954,7 +962,7 @@ export default function Channel({
               // the one that brought it (`following`).
               maintainVisibleContentPosition={{
                 minIndexForVisible: 0,
-                autoscrollToTopThreshold: following && !hasNewer ? AT_LATEST : undefined,
+                autoscrollToTopThreshold: following && !hasNewer ? FOLLOW_THRESHOLD : undefined,
               }}
               ListHeaderComponent={
                 state.loadingNewer ? (

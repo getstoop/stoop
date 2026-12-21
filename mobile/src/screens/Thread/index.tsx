@@ -28,7 +28,7 @@ import AccountClosed from "../Channel/AccountClosed";
 import BlockedMessage from "../Channel/BlockedMessage";
 import CallPill, { useCallPill } from "../Channel/CallPill";
 import { olderFits } from "../Channel/channelEngine";
-import { AT_LATEST, markable } from "../Channel/markable";
+import { markable } from "../Channel/markable";
 import ChannelOutcome from "../Channel/ChannelOutcome";
 import PageRetry from "../Channel/PageRetry";
 import Composer from "../Channel/Composer";
@@ -47,7 +47,7 @@ import { useFlash } from "../Channel/useFlash";
 import { useFollowSend } from "../Channel/useFollowSend";
 import { useMentionNames } from "../Channel/useMentionNames";
 import { useMessageActions } from "../Channel/useMessageActions";
-import { useNewestEdge } from "../Channel/useNewestEdge";
+import { FOLLOW_THRESHOLD, useFollowArrivals, useNewestEdge } from "../Channel/useNewestEdge";
 import { useRowPlacement } from "../Channel/useRowPlacement";
 import { useScrollRetry } from "../Channel/useScrollRetry";
 import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
@@ -191,7 +191,15 @@ export default function Thread({
   const newestReply = useMemo(() => newestToRead(replies), [replies]);
   // What the read names, and what the thread's notifications clear to:
   // the same id (markable.ts), nothing while the list is not following.
-  const markTo = markable(newestReply, decided, isFollowing(view, !away));
+  // A reply arriving at the edge is scrolled to first, and read once it is.
+  const broughtIn = useFollowArrivals({
+    list,
+    mount: rootId,
+    newest: replies[replies.length - 1]?.id ?? "",
+    away,
+    atEdge: edge.atEdge,
+  });
+  const markTo = markable(newestReply, decided && broughtIn, isFollowing(view, !away));
   // A reply arriving here while it is being read rings nothing, and one
   // in the system's list goes as the read reaches it.
   useFocusedPlace({ serverId: server.id, channelId, threadRootId: rootId, drawnTo: markTo }, focused && active);
@@ -481,7 +489,7 @@ export default function Thread({
               // Drawn upside down, so the top padding is the bottom edge, and
               // the bottom padding the top, under the floating header.
               contentContainerStyle={{ paddingTop: 12 + clearance, paddingBottom: 12 + headerHeight }}
-              maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: AT_LATEST }}
+              maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: FOLLOW_THRESHOLD }}
               ListFooterComponent={
                 thread?.loadingOlder ? (
                   <ActivityIndicator style={styles.edge} color={theme.textMuted} />

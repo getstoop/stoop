@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clears, readOfPlace } from "../../notifications/clear";
 import type { NotificationData } from "../../notifications/content";
 import { AT_LATEST, markable } from "./markable";
-import { edgeAt, edgeEvents, isAway } from "./newestEdge";
+import { broughtIntoView, edgeAt, edgeEvents, type Followed, followArrival, isAway } from "./newestEdge";
 
 const mention = (messageId: string): NotificationData => ({
   serverId: "a",
@@ -68,5 +68,45 @@ describe("the list's scroll callbacks", () => {
     events.onMomentumScrollEnd(at(0));
     expect(offsets).toEqual([120, 40, 0]);
     expect(isAway(edgeAt("c/1", offsets[offsets.length - 1]), "c/1")).toBe(false);
+  });
+});
+
+// An arrival while the list is at its edge: the screen scrolls there
+// itself, and the row is read once it has.
+describe("following an arrival", () => {
+  const NONE: Followed = { mount: "", newest: "" };
+  const opened: Followed = { mount: "c/1", newest: "m8" };
+
+  // Opening reads as before: the list is where its first rows are.
+  it("takes a list's first rows as in view, with no scroll", () => {
+    expect(broughtIntoView(NONE, "c/1", "m8")).toBe(true);
+    expect(followArrival(NONE, "c/1", "m8", false)).toEqual({ followed: opened, scroll: false });
+    // A replaced range is a list of its own.
+    expect(broughtIntoView(opened, "c/2", "m3")).toBe(true);
+    expect(followArrival(opened, "c/2", "m3", false).scroll).toBe(false);
+  });
+
+  // At 37 to 79 points up the platform did not follow on Android.
+  it("scrolls to the edge for an arrival at the edge, and reads only after", () => {
+    expect(broughtIntoView(opened, "c/1", "m9")).toBe(false);
+    const step = followArrival(opened, "c/1", "m9", false);
+    expect(step.scroll).toBe(true);
+    expect(broughtIntoView(step.followed, "c/1", "m9")).toBe(true);
+  });
+
+  it("neither scrolls nor reads for an arrival while away", () => {
+    const step = followArrival(opened, "c/1", "m9", true);
+    expect(step).toEqual({ followed: opened, scroll: false });
+    expect(broughtIntoView(step.followed, "c/1", "m9")).toBe(false);
+  });
+
+  // Back within the band by hand: the list comes the rest of the way.
+  it("follows on to the edge when the reader comes back", () => {
+    const step = followArrival(opened, "c/1", "m9", false);
+    expect(step.scroll).toBe(true);
+  });
+
+  it("does nothing more once followed", () => {
+    expect(followArrival(opened, "c/1", "m8", false)).toEqual({ followed: opened, scroll: false });
   });
 });
