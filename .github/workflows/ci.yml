@@ -355,7 +355,9 @@ jobs:
           RESULT: ${{ needs.e2e-run.result }}
           CODE: ${{ needs.changes.outputs.code }}
         run: |
-          if [ "$RESULT" = success ] || { [ "$RESULT" = skipped ] && [ "$CODE" != true ]; }; then
+          # Skipped passes only when "Changed files" said there is no code to
+          # test. If that job failed, CODE is empty and this must fail.
+          if [ "$RESULT" = success ] || { [ "$RESULT" = skipped ] && [ "$CODE" = false ]; }; then
             exit 0
           fi
           echo "the browser shards finished with: $RESULT"
