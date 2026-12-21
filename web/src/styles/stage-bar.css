@@ -29,6 +29,20 @@
   transition: opacity var(--dur) var(--ease);
 }
 
+/* Not in the room: held in the middle of the stage, where Join can't
+   be missed, floating over the tiles. Centred both ways by auto
+   margins, for the same reason as above. */
+.stage-bar.centred {
+  top: 0;
+  bottom: 0;
+  height: max-content;
+  margin: auto;
+  /* A soft drop shadow, so it reads as floating: the pill's own dark,
+     faded. (--shadow is the popovers', and heavier.) */
+  box-shadow: 0 4px 16px
+    color-mix(in srgb, var(--on-video-fill) 40%, transparent);
+}
+
 .stage-bar.idle {
   opacity: 0;
   pointer-events: none;

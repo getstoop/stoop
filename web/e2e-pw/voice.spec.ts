@@ -241,10 +241,12 @@ test("voice channels, the stage, and who is in them", async ({
   await signIn(B, tokens.bea);
   await B.locator(".composer .rich-editor-content").waitFor({ timeout: 8_000 });
 
-  // A opens the room and joins from its stage, which says "Connecting…"
-  // until the media path is up. Watched from before the click, since it
-  // can be gone in a moment.
-  const sawConnecting = A.locator(".voice-stage.connecting")
+  // A opens the room and joins from its stage, whose Join says
+  // "Connecting…" until the media path is up. Watched from before the
+  // click, since it can be gone in a moment.
+  const sawConnecting = A.locator(".voice-stage.connecting .stage-join", {
+    hasText: "Connecting…",
+  })
     .waitFor({ state: "attached", timeout: 15_000 })
     .then(
       () => true,
