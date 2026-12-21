@@ -172,12 +172,15 @@ export function activityReadFlags(event: ServerEvent): ActivityFlags | null {
 
 // Which notifications a read the server took clears: for items or whole
 // cards, the ids it says it read (every unread item of a card, not only
-// the five the card holds); for a tab or a section, its notifications.
+// the five the card holds); for a tab or a section, its notifications
+// no newer than the item the read stopped at.
 export function notificationsRead(
   what: ActivityRead,
   readIds: string[],
-): { itemIds: string[] } | { activityTab: ActivityTab; section?: ActivitySection } {
-  return "tab" in what ? { activityTab: what.tab, section: what.section } : { itemIds: readIds };
+): { itemIds: string[] } | { activityTab: ActivityTab; section?: ActivitySection; upToItemId: string } {
+  return "tab" in what
+    ? { activityTab: what.tab, section: what.section, upToItemId: what.upToItemId }
+    : { itemIds: readIds };
 }
 
 // What a screen reader hears for something marked with a dot: its name,

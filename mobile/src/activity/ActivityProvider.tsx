@@ -221,7 +221,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       // The marker read the thread's items; the flags come with the load.
       stamp({ threadRootId: rootId });
       // Its notifications go now, ahead of the ThreadRead event.
-      void dismissNotifications({ serverId: server.id, threadRootId: rootId });
+      void dismissNotifications({ serverId: server.id, threadRootId: rootId, upToMessageId: replyId });
     },
     [server.origin, server.id, token, stamp, end],
   );
@@ -238,7 +238,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       }
       stamp({ channelId });
       // The marker read the conversation's thread items too.
-      void dismissNotifications({ serverId: server.id, conversationId: channelId });
+      void dismissNotifications({ serverId: server.id, conversationId: channelId, upToMessageId: messageId });
     },
     [server.origin, server.id, token, stamp, end],
   );

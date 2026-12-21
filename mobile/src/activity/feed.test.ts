@@ -199,9 +199,13 @@ describe("notificationsRead", () => {
     expect(notificationsRead({ ids: ["1"] }, ["1"])).toEqual({ itemIds: ["1"] });
   });
 
-  it("clears a tab's or a section's by where they are", () => {
+  it("clears a tab's or a section's by where they are, no further than the cutoff sent", () => {
     const read = { tab: ActivityTab.FOR_YOU, section: ActivitySection.MENTIONS, upToItemId: "7" };
-    expect(notificationsRead(read, [])).toEqual({ activityTab: ActivityTab.FOR_YOU, section: ActivitySection.MENTIONS });
+    expect(notificationsRead(read, [])).toEqual({
+      activityTab: ActivityTab.FOR_YOU,
+      section: ActivitySection.MENTIONS,
+      upToItemId: "7",
+    });
   });
 });
 
