@@ -31,16 +31,34 @@ export function edgeEvents(scrolledTo: (offset: number) => void) {
 // happened. Held with the list it was said of: the first row a list shows
 // (its opening, a replaced range, an empty one's first message) is where
 // the list already is.
-export type Followed = { mount: string; newest: string };
+//
+// A newer page is not an arrival (`paging`: the range stopped short of
+// the newest message, the render that brought the last page included).
+// Its rows land beyond the edge the reader is at, and the scroll event
+// that says so comes after the render, so `away` is not yet true:
+// following would skip the page, land at the next edge and ask for the
+// page after, to the newest and a read of it all. They are noted as
+// `paged` and neither followed nor read until the reader has been away
+// and come back to the edge, or a message arrives after them with the
+// list at its edge.
+export type Followed = { mount: string; newest: string; paged?: { newest: string; left: boolean } };
 
 export function followArrival(
   was: Followed,
   mount: string,
   newest: string,
   away: boolean,
+  paging = false,
 ): { followed: Followed; follow: boolean } {
   if (!newest || (was.mount === mount && was.newest === newest)) return { followed: was, follow: false };
   if (was.mount !== mount || !was.newest) return { followed: { mount, newest }, follow: false };
+  if (paging || was.paged) {
+    const left = (was.paged?.left ?? false) || (away && !paging);
+    const arrival = !paging && !!was.paged && was.paged.newest !== newest;
+    if ((left || arrival) && !away && !paging) return { followed: { mount, newest }, follow: true };
+    if (was.paged?.newest === newest && was.paged.left === left) return { followed: was, follow: false };
+    return { followed: { ...was, paged: { newest, left } }, follow: false };
+  }
   if (away) return { followed: was, follow: false };
   return { followed: { mount, newest }, follow: true };
 }

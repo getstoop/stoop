@@ -34,24 +34,28 @@ export function useNewestEdge(mount: string) {
 // itself, since the platform's follow covers only part of the band; on
 // iOS the platform's own slide does it, which a scroll from here would cut
 // short. Says whether the newest row (`newest`, its id) may be read: from
-// the render after the follow was issued.
+// the render after the follow was issued. `paging` while the newest row
+// may have come by a newer page, which is neither followed nor read
+// until the reader has left the edge and come back (followArrival).
 export function useFollowArrivals<T>({
   list,
   mount,
   newest,
   away,
+  paging = false,
   atEdge,
 }: {
   list: RefObject<FlatList<T> | null>;
   mount: string;
   newest: string;
   away: boolean;
+  paging?: boolean;
   atEdge: () => void;
 }): boolean {
   const [followed, setFollowed] = useState<Followed>({ mount: "", newest: "" });
   const latest = useRef(followed);
   useEffect(() => {
-    const step = followArrival(latest.current, mount, newest, away);
+    const step = followArrival(latest.current, mount, newest, away, paging);
     if (step.follow && Platform.OS === "android") {
       list.current?.scrollToOffset({ offset: 0, animated: false });
       atEdge();
@@ -60,6 +64,6 @@ export function useFollowArrivals<T>({
       latest.current = step.followed;
       setFollowed(step.followed);
     }
-  }, [list, mount, newest, away, atEdge]);
+  }, [list, mount, newest, away, paging, atEdge]);
   return broughtIntoView(followed, mount, newest);
 }

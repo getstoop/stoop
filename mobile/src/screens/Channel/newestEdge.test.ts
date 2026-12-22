@@ -111,3 +111,56 @@ describe("following an arrival", () => {
     expect(followArrival(opened, "c/1", "m8", false)).toEqual({ followed: opened, follow: false });
   });
 });
+
+// A link to an old message, then a fling to the loaded edge while the
+// newer page is out: the page's rows land beyond the edge with the list
+// still said to be at it.
+describe("a newer page landing at the edge", () => {
+  const opened: Followed = { mount: "c/1", newest: "m8" };
+
+  it("is neither followed nor read, the last page included", () => {
+    const page = followArrival(opened, "c/1", "m58", false, true);
+    expect(page.follow).toBe(false);
+    expect(broughtIntoView(page.followed, "c/1", "m58")).toBe(false);
+    // The last page: the range reaches the newest from the render after.
+    const last = followArrival(page.followed, "c/1", "m90", false, true);
+    expect(last.follow).toBe(false);
+    expect(broughtIntoView(last.followed, "c/1", "m90")).toBe(false);
+    // That render, the scroll event still to come: nothing yet.
+    const after = followArrival(last.followed, "c/1", "m90", false, false);
+    expect(after.follow).toBe(false);
+    expect(broughtIntoView(after.followed, "c/1", "m90")).toBe(false);
+  });
+
+  it("is read once the reader has been away and come back to the edge", () => {
+    const page = followArrival(opened, "c/1", "m90", false, true).followed;
+    const away = followArrival(page, "c/1", "m90", true, false);
+    expect(away.follow).toBe(false);
+    expect(broughtIntoView(away.followed, "c/1", "m90")).toBe(false);
+    const back = followArrival(away.followed, "c/1", "m90", false, false);
+    expect(back.follow).toBe(true);
+    expect(broughtIntoView(back.followed, "c/1", "m90")).toBe(true);
+  });
+
+  // Away while the page was still out does not count: the page's rows
+  // were not there to scroll past.
+  it("does not count being away before the range reached the newest", () => {
+    const page = followArrival(opened, "c/1", "m58", true, true).followed;
+    const next = followArrival(page, "c/1", "m90", false, true).followed;
+    const after = followArrival(next, "c/1", "m90", false, false);
+    expect(after.follow).toBe(false);
+    expect(broughtIntoView(after.followed, "c/1", "m90")).toBe(false);
+  });
+
+  it("follows a message arriving after the pages, at the edge", () => {
+    const page = followArrival(opened, "c/1", "m90", false, true).followed;
+    const arrival = followArrival(page, "c/1", "m91", false, false);
+    expect(arrival.follow).toBe(true);
+    expect(broughtIntoView(arrival.followed, "c/1", "m91")).toBe(true);
+  });
+
+  it("leaves arrivals as they were when nothing was paged", () => {
+    expect(followArrival(opened, "c/1", "m9", false, false).follow).toBe(true);
+    expect(followArrival(opened, "c/1", "m9", true, false).follow).toBe(false);
+  });
+});

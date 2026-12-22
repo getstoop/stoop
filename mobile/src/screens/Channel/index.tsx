@@ -345,12 +345,19 @@ export default function Channel({
   // What the read marks, and what the place's notifications clear to:
   // the same id (markable.ts), nothing while the list is not following.
   const followsNewest = isFollowing(log.channel, !away);
-  // An arrival at the edge is scrolled to first, and read once it is.
+  // Whether the list follows new rows at its newest edge: while the range
+  // reaches the newest message, and not yet in the render that makes it
+  // so, whose rows are a page arriving at that edge and not a message.
+  const [following, setFollowing] = useState(!hasNewer);
+  useEffect(() => setFollowing(!hasNewer), [hasNewer]);
+  // An arrival at the edge is scrolled to first, and read once it is; a
+  // newer page's rows are not arrivals (newestEdge.ts followArrival).
   const broughtIn = useFollowArrivals({
     list,
     mount,
     newest: messages[messages.length - 1]?.id ?? "",
     away,
+    paging: !following,
     atEdge: edge.atEdge,
   });
   const markTo = markable(newestId, !!token && !!header && blocks.ready && broughtIn, followsNewest);
@@ -457,11 +464,6 @@ export default function Channel({
     onLanded: engine.landed,
   });
   const retryScroll = useScrollRetry(list, items, landing.placementOf);
-  // Whether the list follows new rows at its newest edge: while the range
-  // reaches the newest message, and not yet in the render that makes it
-  // so, whose rows are a page arriving at that edge and not a message.
-  const [following, setFollowing] = useState(!hasNewer);
-  useEffect(() => setFollowing(!hasNewer), [hasNewer]);
   const links = useChannelLinks(server, spaceId, channelId, header);
   const mentionNames = useMentionNames(header);
   // What the viewer steps through: not a hidden row's pictures.
