@@ -475,12 +475,17 @@ are testable and reusable:
   `ChannelRead` or `ThreadRead`, debounced on the rest. While a message
   is read as it lands in a conversation (`readAsItLands`,
   `api/landsRead.ts`), no answer of the list moves that conversation's
-  count until the server has the read (`holdCount`, `api/dms.ts`): any
-  answer meanwhile, from an item's event or a component mounting the
-  list, may predate the read and count the arrival. The read's
-  `ChannelRead` or `ThreadRead` lets go and asks at once; so does a read
-  that fails or is never sent (`useMarkChannelRead`,
-  `useMarkThreadRead`), and the hold ends by itself after 5 s. A message landing in the channel
+  count until the server has a read that covers it (`holdCount`,
+  `api/dms.ts`): any answer meanwhile, from an item's event or a
+  component mounting the list, may predate the read and count the
+  arrival. There is one hold for the conversation's timeline and one per
+  thread in it, each up to the newest arrival shown read there, so in a
+  burst an earlier read's answer leaves a later arrival held. A
+  `ChannelRead` or `ThreadRead` whose marker reaches it lets go and asks
+  at once (`confirmRead`); so does a read that fails or is never sent,
+  for the hold it would have covered (`readFailed`, from
+  `useMarkChannelRead` and `useMarkThreadRead`), and the hold ends by
+  itself after 5 s. A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the

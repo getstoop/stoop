@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useBlockedLoaded } from "../api/blocks";
 import { useChannelItems, useView } from "../api/channelLog";
-import { releaseCount, useChannelRecord } from "../api/dms";
+import { readFailed, useChannelRecord } from "../api/dms";
 import { hasAttention } from "../api/notifications";
 import { markChannelRead, readOnArrivalTarget } from "../api/unreads";
 import { channelReadTarget } from "../core/unreads";
@@ -22,9 +22,10 @@ import { useConnectionStore } from "../stores/connection";
 // hidden or replaced), and then the channel is not being read.
 //
 // A conversation's count holds while a message read as it landed waits
-// for this read (api/dms.ts holdCount), and the read's ChannelRead lets
-// it go. So a read that fails, or that the page leaves without sending,
-// lets it go itself, and the count then counts what is still unread.
+// for a read that covers it (api/dms.ts holdCount), and the ChannelRead
+// whose marker reaches it lets it go. So a read that fails, or that the
+// page leaves without sending, lets go of the hold it would have covered,
+// and the count then counts what is still unread.
 export function useMarkChannelRead(
   spaceId: string,
   channelId: string,
@@ -62,7 +63,8 @@ export function useMarkChannelRead(
       done = true;
       markChannelRead(queryClient, spaceId, channelId, target).catch(() => {
         done = false;
-        if (spaceId === "") releaseCount(queryClient, channelId);
+        if (spaceId === "")
+          readFailed(queryClient, channelId, undefined, target);
       });
     };
     run();
@@ -71,7 +73,8 @@ export function useMarkChannelRead(
     return () => {
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
-      if (!done && spaceId === "") releaseCount(queryClient, channelId);
+      if (!done && spaceId === "")
+        readFailed(queryClient, channelId, undefined, target);
     };
   }, [target, onScreen, channelId, spaceId, queryClient]);
 }

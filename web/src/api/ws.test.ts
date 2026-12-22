@@ -27,7 +27,7 @@ import {
   resetServer,
   server,
 } from "./channelLogTestServer";
-import { directMessagesQuery } from "./dms";
+import { directMessagesQuery, readFailed } from "./dms";
 import { BOT_ACCESS_KEY, botsQuery, linkedMessageKey } from "./queries";
 import { sendClientEvent, startRealtime } from "./ws";
 
@@ -503,8 +503,89 @@ describe("a conversation's count", () => {
       expect(await fetched(queryClient)).toBe(2);
       receive(queryClient, {
         case: "threadRead",
-        value: { spaceId: "", channelId: CHANNEL, rootMessageId: id(390) },
+        value: {
+          spaceId: "",
+          channelId: CHANNEL,
+          rootMessageId: id(390),
+          lastReadMessageId: id(461),
+        },
       });
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    // A burst: the ChannelRead of the first read lands while a later
+    // arrival waits on its own. The hold answers to the read that covers
+    // the newest arrival shown read.
+    it("keeps the count through an earlier read's ChannelRead", async () => {
+      attention();
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const queryClient = holding(3);
+      lands(queryClient, id(470));
+      lands(queryClient, id(471));
+      receive(queryClient, {
+        case: "channelRead",
+        value: { spaceId: "", channelId: CHANNEL, lastReadMessageId: id(470) },
+      });
+      expect(await fetched(queryClient)).toBe(2);
+      receive(queryClient, {
+        case: "channelRead",
+        value: { spaceId: "", channelId: CHANNEL, lastReadMessageId: id(471) },
+      });
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    it("keeps a thread's count through an earlier reply's ThreadRead", async () => {
+      attention();
+      useSidePanelStore.setState({
+        open: { kind: "thread", params: { rootId: id(390) } },
+      });
+      const queryClient = holding(3);
+      const reply = { threadRootId: id(390), inChannel: false };
+      lands(queryClient, id(472), reply);
+      lands(queryClient, id(473), reply);
+      const read = (marker: string) =>
+        receive(queryClient, {
+          case: "threadRead",
+          value: {
+            spaceId: "",
+            channelId: CHANNEL,
+            rootMessageId: id(390),
+            lastReadMessageId: marker,
+          },
+        });
+      read(id(472));
+      expect(await fetched(queryClient)).toBe(2);
+      read(id(473));
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    // The timeline's ChannelRead answers for the timeline, not for a
+    // thread there that is still waiting on its own read.
+    it("keeps a thread's hold through the timeline's ChannelRead", async () => {
+      attention();
+      useSidePanelStore.setState({
+        open: { kind: "thread", params: { rootId: id(390) } },
+      });
+      const queryClient = holding(3);
+      lands(queryClient, id(474), { threadRootId: id(390), inChannel: false });
+      receive(queryClient, {
+        case: "channelRead",
+        value: { spaceId: "", channelId: CHANNEL, lastReadMessageId: id(474) },
+      });
+      expect(await fetched(queryClient)).toBe(2);
+    });
+
+    // A read that fails, or is never sent, lets go only of the hold it
+    // would have covered: one for a newer arrival waits for its own.
+    it("lets go on a failed read only of the hold it covers", async () => {
+      attention();
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const queryClient = holding(3);
+      lands(queryClient, id(475));
+      lands(queryClient, id(476));
+      readFailed(queryClient, CHANNEL, undefined, id(475));
+      expect(await fetched(queryClient)).toBe(2);
+      readFailed(queryClient, CHANNEL, undefined, id(476));
       expect(await fetched(queryClient)).toBe(3);
     });
 

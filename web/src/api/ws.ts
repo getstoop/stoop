@@ -46,11 +46,11 @@ import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
 import { CUSTOM_EMOJI_KEY } from "./customEmoji";
 import {
+  confirmRead,
   holdCount,
   refetchConversationCounts,
   refetchDirectMessages,
   refetchIfPreviewShows,
-  releaseCount,
 } from "./dms";
 import { isSignedOut } from "./errors";
 import { groupsKey } from "./groups";
@@ -368,7 +368,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         const readingThread = readAsItLands(m);
         // A conversation's count holds until the read lands (api/dms.ts).
         if (readingThread && m.spaceId === "") {
-          holdCount(queryClient, m.channelId);
+          holdCount(queryClient, m.channelId, m.id, m.threadRootId);
         }
         if (
           addressesMe(m, userId) &&
@@ -410,7 +410,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         // what reads the activity and the alert the message may be.
         noteReadOnArrival(m.channelId, m.id);
         // A conversation's count holds until the read lands (api/dms.ts).
-        if (m.spaceId === "") holdCount(queryClient, m.channelId);
+        if (m.spaceId === "") holdCount(queryClient, m.channelId, m.id);
       } else {
         const muted = isMuted(queryClient, m.spaceId, m.channelId);
         if (muted === undefined) {
@@ -466,7 +466,12 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         patchChannel(queryClient, "", read.channelId, {
           lastReadMessageId: read.lastReadMessageId,
         });
-        releaseCount(queryClient, read.channelId);
+        confirmRead(
+          queryClient,
+          read.channelId,
+          undefined,
+          read.lastReadMessageId,
+        );
       } else {
         let behind = false;
         patchChannel(queryClient, read.spaceId, read.channelId, (c) => {
@@ -568,7 +573,14 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       applyThreadRead(t);
       refetchActivityAfterRead(queryClient, t.channelId);
       // A thread in a conversation: its items are in the count.
-      if (t.spaceId === "") releaseCount(queryClient, t.channelId);
+      if (t.spaceId === "") {
+        confirmRead(
+          queryClient,
+          t.channelId,
+          t.rootMessageId,
+          t.lastReadMessageId,
+        );
+      }
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;
     }
