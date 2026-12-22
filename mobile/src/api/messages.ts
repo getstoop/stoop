@@ -207,8 +207,9 @@ export function loadChanges(
   );
 }
 
-// Moves the reader's marker in the channel up to messageId.
-export async function markRead(origin: string, token: string, channelId: string, messageId: string): Promise<void> {
+// Moves the reader's marker in the channel up to messageId, or to the
+// channel's last message as the server has it when none is given.
+export async function markRead(origin: string, token: string, channelId: string, messageId = ""): Promise<void> {
   await chatClient(origin, token).markChannelRead({ channelId, messageId }, { timeoutMs: TIMEOUT_MS });
 }
 

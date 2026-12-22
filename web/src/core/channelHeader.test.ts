@@ -260,6 +260,19 @@ describe("withHeaderEvent", () => {
     ).toBe(held);
   });
 
+  it("follows the reader's marker forward, and not another channel's", () => {
+    const read = (channelId: string, lastReadMessageId: string) =>
+      event({
+        case: "channelRead",
+        value: { spaceId: "s1", channelId, lastReadMessageId },
+      });
+    const moved = withHeaderEvent(header(), read("c1", "m5"));
+    expect(moved.channel.lastReadMessageId).toBe("m5");
+    expect(withHeaderEvent(moved, read("c1", "m4"))).toBe(moved);
+    expect(withHeaderEvent(moved, read("c1", "m5"))).toBe(moved);
+    expect(withHeaderEvent(moved, read("c2", "m6"))).toBe(moved);
+  });
+
   it("follows the reader's mute of the space, and not of another", () => {
     const muted = withHeaderEvent(
       header(),
