@@ -278,9 +278,9 @@ test("a hidden window reads nothing until it is shown", async ({ browser }) => {
 
 // A burst at the bottom, read as it lands: the earlier reads' events never
 // take the marker back, so the row never goes bold.
-// fixme: an earlier read's ChannelRead takes the space marker back, so the
-// row goes bold ("channel-link active unread", 5 of 5 runs); the fix
-// (ChannelRead moves a space marker only forward) is not in this build.
+// Accepted for now, STOOP-752: an earlier read's ChannelRead moves the
+// local marker back for about one round trip; the fix lands with
+// STOOP-749.
 test.fixme("a burst at the bottom never makes its row bold", async ({
   browser,
 }) => {
