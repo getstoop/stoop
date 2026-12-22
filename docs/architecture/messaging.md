@@ -1374,6 +1374,13 @@ the `sweep_activity` job, on the file sweep's interval
 `channel_reads` holds one row per (user, channel): the newest message id
 they have seen. It only moves forward.
 
+On web, a channel on screen is read when the newest message loaded in its
+timeline is after the marker, and then all of it is: the marker moves to
+the channel's last message. Opening a channel at an old message, with
+everything loaded older than the marker, leaves it unread until the reader
+pages forward past the marker ([web.md](web.md#the-channel-log-store),
+When a channel is read).
+
 **Only the app reads.** A read marker, a channel's or a thread's, moves
 only for a sign-in session, and moving one always reads the activity it
 passes. `MarkChannelRead`, `MarkThreadRead` and `MarkActivityRead`

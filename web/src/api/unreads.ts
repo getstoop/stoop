@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { View } from "../core/channelLog";
 import { isUnread } from "../core/unreads";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
@@ -9,6 +10,14 @@ import { isMuted } from "./mutes";
 // Unread state lives on the server (channel_reads); the client keeps the
 // channels/spaces caches in step with realtime events so bolding is
 // instant without refetches.
+
+// Whether the channel's loaded window reaches past the reader's marker:
+// its newest message is after it. Only then is the channel read, and all
+// of it; a window wholly at or before the marker (a link to an old
+// message, history) reads nothing.
+export function passesMarker(view: View | undefined, markerId: string) {
+  return !!view?.newestId && view.newestId > markerId;
+}
 
 // A message shown read the moment it landed in the channel being read
 // (api/ws.ts), by channel, until useMarkChannelRead has told the server.
@@ -25,9 +34,22 @@ export function noteReadOnArrival(channelId: string, messageId: string) {
 // The message still to be sent for a channel, if its record still shows
 // it as the one read: a later own message, or a list fetched since,
 // has moved past it otherwise.
-export function readOnArrivalTarget(channel: Channel): string {
+function readOnArrivalTarget(channel: Channel): string {
   const pending = readOnArrival.get(channel.id);
   return pending && pending === channel.lastReadMessageId ? pending : "";
+}
+
+// The message to read the channel on screen up to, "" for nothing: its
+// newest one, once the window passes the marker, or one shown read as it
+// arrived.
+export function channelReadTarget(
+  channel: Channel,
+  view: View | undefined,
+): string {
+  if (!isUnread(channel)) return readOnArrivalTarget(channel);
+  return passesMarker(view, channel.lastReadMessageId)
+    ? channel.lastMessageId
+    : "";
 }
 
 export function clearReadOnArrival(channelId: string, messageId: string) {

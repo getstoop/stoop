@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { isBeingRead } from "./beingRead";
+
+const text = {
+  known: true,
+  stage: false,
+  chatShown: true,
+  jumpTarget: undefined,
+};
+
+describe("isBeingRead", () => {
+  it("is so for a channel opened with no link, or once its jump is over", () => {
+    expect(isBeingRead(text)).toBe(true);
+  });
+
+  it("waits for a followed link's jump", () => {
+    expect(isBeingRead({ ...text, jumpTarget: "m1" })).toBe(false);
+  });
+
+  it("waits for the channel's record", () => {
+    expect(isBeingRead({ ...text, known: false })).toBe(false);
+  });
+
+  it("is so for a voice room only while its chat shows", () => {
+    const room = { ...text, stage: true };
+    expect(isBeingRead(room)).toBe(true);
+    expect(isBeingRead({ ...room, chatShown: false })).toBe(false);
+  });
+});

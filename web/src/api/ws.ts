@@ -35,6 +35,7 @@ import {
   applyEvent as applyToLog,
   forget,
   readRow,
+  readView,
   reconnected,
 } from "./channelLog";
 import { allChannelsKey, channelPeopleKey } from "./channelPeople";
@@ -71,6 +72,7 @@ import {
 import { startTimeZoneReport } from "./timeZoneReport";
 import {
   noteReadOnArrival,
+  passesMarker,
   patchChannel,
   recomputeSpaceUnread,
   setSpaceUnread,
@@ -369,14 +371,18 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         }
         break;
       }
-      const reading = m.channelId === activeChannelId && hasAttention();
       // The channel's newest message moved. Read already when our marker
       // is at it: the server moved it for our own post from the app, and
       // its ChannelRead came first and did the rest. Else read if we're
-      // looking right at it, and otherwise it goes bold.
+      // looking at a window that reaches past our marker, as one the
+      // message joined does, and otherwise it goes bold.
+      const looking = m.channelId === activeChannelId && hasAttention();
+      const view = readView({ channelId: m.channelId });
       let alreadyRead = false;
+      let reading = false;
       patchChannel(queryClient, m.spaceId, m.channelId, (c) => {
         alreadyRead = m.id <= c.lastReadMessageId;
+        reading = looking && passesMarker(view, c.lastReadMessageId);
         return withArrival(c, m, reading);
       });
       // A conversation's preview line. Not while it is read as it lands:

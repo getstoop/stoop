@@ -146,6 +146,10 @@ sections, in this order:
 
   A longer timeout never fixes a failure here: focus never arrives.
 
+  A channel also needs a loaded window that passes the read marker: one
+  opened by a link to an old message stays unread
+  (`docs/architecture/web.md` → The channel log store).
+
 - **ProseMirror undoes a caret move to the document start made within
   200 ms of focus.** It takes a collapsed selection at position 0 arriving
   that soon after the editor gained focus for the browser's cursor-to-start
