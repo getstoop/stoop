@@ -7,17 +7,11 @@ import { askAtYou } from "./threads";
 
 export type { Place } from "./readLedger";
 
-// The ledger of arrivals shown read on this page (api/readLedger.ts has
-// the rule): api/ws.ts records each and its confirmations, the read hooks
-// (useMarkChannelRead, useMarkThreadRead) the reads they send and when
-// they stop or leave. A place it gives up on is asked of the server and
-// set as the server says:
-// - a space channel: the space's channel list (its marker, count and
-//   alert count) and the spaces list (its dot), refetched, any answer
-//   still out restarted;
-// - a conversation: its counts and marker (the ["dms"] list), at once;
-// - a thread: the reader's half of its line (askAtYou), and the alerts
-//   or the conversation's counts its reply was not counted in.
+// The ledger of arrivals shown read on this page (api/readLedger.ts):
+// api/ws.ts records each and its confirmations, the read hooks the reads
+// they send and when they stop or leave. A place it gives up on is asked
+// of the server and set as the server says (`correct`;
+// docs/architecture/web.md → The api/ layer).
 const ledger = readLedger<QueryClient>(correct);
 
 function correct(place: Place, queryClient: QueryClient) {

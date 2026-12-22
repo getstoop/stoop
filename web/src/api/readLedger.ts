@@ -1,32 +1,13 @@
 // The one rule for every message shown read as it lands
-// (api/landsRead.ts readAsItLands, taken by api/ws.ts messageCreated): in
-// a space channel's timeline, a conversation's, and a thread panel in
-// either. Showing it read moves local state ahead of the server (a space
-// channel's marker and count, a conversation's marker, an alert not
-// counted), so:
+// (api/landsRead.ts): anything shown read on arrival is either confirmed
+// by the server or corrected from the server within HOLD_MS. How an
+// expectation is met or falls due is in docs/architecture/web.md → The
+// api/ layer.
 //
-//   anything shown read on arrival is either confirmed by the server or
-//   corrected from the server within HOLD_MS.
-//
-// Each place (a channel's timeline, or a thread) keeps one expectation: up
-// to the newest arrival shown read there, raised by every later one,
-// which restarts the limit. It is met by a read confirmation for the
-// place that reaches it (a ChannelRead or a ThreadRead, from this device
-// or another: `confirmed`); one a confirmation already covers (the
-// reader's own post, whose read came first) is expected nothing. It falls
-// due when the limit passes unmet, or
-// when the read is known not to be coming: the reader left the bottom or
-// the place before a read covering it went out (`left`), the read
-// covering it stopped trying (`gaveUp`), or the server refused the
-// place's read for good (`refused`). A due expectation is dropped and
-// the place asked of the server (`correct`), whose answer is taken as it
-// stands, back or forward. Not while a read for the place is out
-// (`sending`): an answer worked out before that read lands would show
-// the arrival unread for a moment, so the correction waits for the read
-// to answer. While a conversation has an expectation, its count is held:
-// no answer of its list moves it (`holds`, api/dms.ts).
-//
-// Pure apart from its timers: the corrections are given (api/shownRead.ts).
+// No correction while a read for the place is out (`sending`): an answer
+// worked out before that read lands would show the arrival unread for a
+// moment. Pure apart from its timers: the corrections are given
+// (api/shownRead.ts).
 export const HOLD_MS = 5_000;
 
 export type Place = { spaceId: string; channelId: string; rootId?: string };
