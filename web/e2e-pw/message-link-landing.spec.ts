@@ -25,10 +25,10 @@ const QUIET = 2_000;
 type Channel = { id: string; lastReadMessageId: string };
 type Card = { channelId: string; unread: boolean; kind: string };
 
-// fixme: STOOP-751. With the linked message and the unread one in the
-// same page, the view stays on the link but MarkChannelRead names the
-// unread message and its item is read (3 of 3 runs, here and on main).
-test.fixme("a link to an earlier message lands there and reads nothing past it", async ({
+// The linked message and the unread one are in the same page: the view
+// stays on the link, short of its bottom, so nothing is read (the read
+// half of STOOP-751).
+test("a link to an earlier message lands there and reads nothing past it", async ({
   browser,
 }) => {
   const { tokens, ids, suffix, space, channels } = await seed();
