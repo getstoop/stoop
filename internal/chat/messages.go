@@ -346,12 +346,12 @@ func (s *Service) ListMessages(ctx context.Context, req *connect.Request[chatv1.
 
 	case req.Msg.AfterId != "":
 		// Forward paging: the oldest `limit` messages newer than after_id.
-		after, err := page.after(req.Msg.AfterId, false, limit)
+		after, err := page.after(req.Msg.AfterId, false, limit+1)
 		if err != nil {
 			return nil, fmt.Errorf("list messages: %w", err)
 		}
-		rows = after
-		hasOlder, hasNewer = true, int32(len(after)) == limit
+		rows, hasNewer = trimPage(after, limit)
+		hasOlder = true
 
 	case req.Msg.AroundId != "":
 		// A window centred on one message, which must be in this channel
@@ -371,17 +371,18 @@ func (s *Service) ListMessages(ctx context.Context, req *connect.Request[chatv1.
 		}
 		older := limit / 2
 		newer := limit - older // includes the target itself
-		before, err := page.before(&centre, older)
+		before, err := page.before(&centre, older+1)
 		if err != nil {
 			return nil, fmt.Errorf("list messages: %w", err)
 		}
-		after, err := page.after(centre, true, newer)
+		after, err := page.after(centre, true, newer+1)
 		if err != nil {
 			return nil, fmt.Errorf("list messages: %w", err)
 		}
+		before, hasOlder = trimPage(before, older)
+		after, hasNewer = trimPage(after, newer)
 		slices.Reverse(before)
 		rows = append(before, after...)
-		hasOlder, hasNewer = int32(len(before)) == older, int32(len(after)) == newer
 
 	default:
 		var before *string
@@ -389,11 +390,12 @@ func (s *Service) ListMessages(ctx context.Context, req *connect.Request[chatv1.
 			before = &req.Msg.BeforeId
 		}
 		var err error
-		rows, err = page.before(before, limit)
+		rows, err = page.before(before, limit+1)
 		if err != nil {
 			return nil, fmt.Errorf("list messages: %w", err)
 		}
-		hasOlder, hasNewer = int32(len(rows)) == limit, before != nil
+		rows, hasOlder = trimPage(rows, limit)
+		hasNewer = before != nil
 		slices.Reverse(rows)
 	}
 
@@ -408,6 +410,16 @@ func (s *Service) ListMessages(ctx context.Context, req *connect.Request[chatv1.
 		Messages: messages, HasOlder: hasOlder, HasNewer: hasNewer, ThreadRootId: openThread,
 		ChannelSeq: channel.Seq, RetentionFloorId: s.retentionFloorID(ctx, time.Now()),
 	}), nil
+}
+
+// trimPage cuts rows, read with a limit one above the page's, to the page,
+// and says whether there was a row beyond it: a page that is exactly full
+// has nothing after it unless that row came back.
+func trimPage(rows []dbgen.MessageWithReply, limit int32) ([]dbgen.MessageWithReply, bool) {
+	if int32(len(rows)) <= limit {
+		return rows, false
+	}
+	return rows[:limit], true
 }
 
 // pager pages one timeline: a channel's, or one thread's replies.
