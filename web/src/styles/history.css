@@ -165,6 +165,5 @@
 
 .jump-latest.unseen {
   border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+  color: var(--accent);
 }
