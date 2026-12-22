@@ -144,8 +144,8 @@ describe("opening", () => {
     expect(read.landOn).toBeNull();
   });
 
-  // A full page, which says there may be older rows, starting past the
-  // marker (id(3)), with the server's count of what is unread.
+  // A full page with older rows before it, starting past the marker
+  // (id(3)), with the server's count of what is unread.
   const fullPage = (unreadCount: number, messages = rows(4, 14)) =>
     opened(0, {
       rows: messages,

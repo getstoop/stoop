@@ -1618,7 +1618,7 @@ tables leave room for, none of it started:
 | --------- | ------- | ------------------------- |
 | *(none)* | The newest page. | measured / `false` |
 | `before_id` | The page older than this message. | measured / `true` |
-| `after_id` | The page newer than this message, oldest-first internally then reversed. | `true` / measured |
+| `after_id` | The page newer than this message: the oldest `limit` of them, oldest-first. | `true` / measured |
 | `around_id` | A page centred on one message: `limit/2` older, the rest newer including the target. | measured / measured |
 
 Measured means the query asks for one row more than the page holds and
