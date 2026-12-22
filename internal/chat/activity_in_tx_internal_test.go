@@ -80,11 +80,15 @@ func (f *systemRows) readPast(reader context.Context, channelID, rootID string) 
 		if _, err := qtx.ShareChannel(ctx, channelID); err != nil {
 			return err
 		}
-		if rootID != "" {
-			_, err := markThreadRead(reader, qtx, readerID, channelID, rootID, rowid.New())
+		channel, err := qtx.GetChannel(ctx, channelID)
+		if err != nil {
 			return err
 		}
-		_, err := markChannelRead(reader, qtx, readerID, channelID, rowid.New())
+		if rootID != "" {
+			_, _, err := markThreadRead(reader, qtx, readerID, channel, rootID, rowid.New())
+			return err
+		}
+		_, err = markChannelRead(reader, qtx, readerID, channel, rowid.New())
 		return err
 	})
 }
@@ -174,10 +178,13 @@ func TestSendDuringAReadIsPastTheMarker(t *testing.T) {
 				t.Error("the send did not wait for the read")
 			}
 			// The marker moves to an id made while the send waits.
-			if req.ThreadRootId != "" {
-				_, err = markThreadRead(fixture.bea, dbgen.New(tx), authctx.UserID(fixture.bea), req.ChannelId, req.ThreadRootId, rowid.New())
-			} else {
-				_, err = markChannelRead(fixture.bea, dbgen.New(tx), authctx.UserID(fixture.bea), req.ChannelId, rowid.New())
+			var channel dbgen.Channel
+			if channel, err = dbgen.New(tx).GetChannel(ctx, req.ChannelId); err == nil {
+				if req.ThreadRootId != "" {
+					_, _, err = markThreadRead(fixture.bea, dbgen.New(tx), authctx.UserID(fixture.bea), channel, req.ThreadRootId, rowid.New())
+				} else {
+					_, err = markChannelRead(fixture.bea, dbgen.New(tx), authctx.UserID(fixture.bea), channel, rowid.New())
+				}
 			}
 			if err != nil {
 				t.Fatal(err)

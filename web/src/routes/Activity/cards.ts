@@ -70,8 +70,11 @@ export const stacks = (card: ActivityCard) => card.items.length > 1;
 
 // A card's chip: "N new" on a new conversation or thread (with an @ on a
 // thread that names you), else a stack's count of items. `alert` draws it
-// in the badges' red: a new conversation, a thread that names you, a new
-// stack of mentions.
+// in the badges' red: a new conversation, a thread at you, a new stack of
+// mentions. A thread in a conversation is at you for any unread item,
+// because it is a conversation, so it is red with no "@", which means a
+// reply names or answers you and only a space can tell (as the thread's
+// line, routes/Channel/threadLine.ts).
 export interface Chip {
   label: string;
   at: boolean;
@@ -84,7 +87,11 @@ export function chipOf(card: ActivityCard): Chip | null {
     return { label: `${card.newCount} new`, at: false, alert: true };
   }
   if (counted && card.kind === ActivityCardKind.THREAD) {
-    return { label: `${card.newCount} new`, at: card.atYou, alert: card.atYou };
+    return {
+      label: `${card.newCount} new`,
+      at: card.atYou && card.spaceId !== "",
+      alert: card.atYou,
+    };
   }
   if (!stacks(card)) return null;
   return {
@@ -92,6 +99,17 @@ export function chipOf(card: ActivityCard): Chip | null {
     at: false,
     alert: card.unread && card.kind === ActivityCardKind.MENTIONS,
   };
+}
+
+// How a card names its place: a conversation's own card by the words
+// alone, as its title says who it is with; a card of something in a
+// conversation (a thread there) by the conversation, named as elsewhere
+// in Activity; anything else by its channel and space.
+export type CardPlace = "direct-message" | "conversation" | "channel";
+
+export function cardPlace(card: ActivityCard): CardPlace {
+  if (card.kind === ActivityCardKind.DM) return "direct-message";
+  return card.spaceId === "" ? "conversation" : "channel";
 }
 
 // Where something in the sidebar opens, as the router takes it. The
@@ -114,7 +132,9 @@ function target(
   at: { m?: string; t?: string },
 ): ActivityTarget {
   const search = { ...(tab === "for-you" ? {} : { tab }), ...at };
-  return card.kind === ActivityCardKind.DM
+  // A card with no space is in a direct message: the conversation's own
+  // card, or a thread's there.
+  return card.spaceId === ""
     ? {
         to: "/activity/dm/$channelId",
         params: { channelId: card.channelId },
@@ -128,9 +148,9 @@ function target(
 }
 
 // Where a card's place opens: a conversation at its first unread message
-// (the timeline's own landing), a channel likewise, a thread at its root
-// with the thread in the side panel at its first unread reply, or its
-// newest once read.
+// (the timeline's own landing), a channel likewise, a thread, in a space
+// or a conversation, at its root with the thread in the side panel at
+// its first unread reply, or its newest once read.
 export function placeTarget(card: ActivityCard, tab: TabName): ActivityTarget {
   if (card.kind !== ActivityCardKind.THREAD) return target(card, tab, {});
   return target(card, tab, {
@@ -179,6 +199,19 @@ export function cardsReadByOpening(
     return card.kind === ActivityCardKind.DM ? [card.key] : [];
   }
   return opened.id === card.items[0]?.id ? [card.key] : [];
+}
+
+// The bound a read of these cards sends (MarkActivityRead
+// up_to_item_id): the newest item they hold on screen, so one that
+// arrived after they were drawn stays unread. Only new cards carry unread
+// items; "" when they hold none, and there is nothing to read.
+export function newestUnreadItemId(cards: ActivityCard[]): string {
+  let newest = "";
+  for (const card of cards) {
+    if (!card.unread) continue;
+    for (const item of card.items) if (item.id > newest) newest = item.id;
+  }
+  return newest;
 }
 
 // A stack's identity across a read: a mention card's key names whether

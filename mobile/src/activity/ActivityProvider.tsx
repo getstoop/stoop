@@ -23,6 +23,7 @@ import {
   type BadgeMark,
   type CardsRead,
   cardsAfterRead,
+  type Feed,
   notificationsRead,
   refetchesActivity,
 } from "./feed";
@@ -37,26 +38,11 @@ import {
 // refetchesActivity), the last load asked for winning. Reading through
 // markRead takes the server's flags at once, loads the cards again,
 // and takes the read's notifications out of the system's list
-// (src/notifications/clear.ts). CredentialRevoked says the session has
-// ended.
-
-export type Feed =
-  | { state: "loading" }
-  | {
-      state: "ready";
-      token: string;
-      reader: Reader;
-      // Each tab's cards as last loaded; a tab not yet loaded has none.
-      cards: Partial<Record<ActivityTab, ActivityCard[]>>;
-      flags: ActivityFlags;
-      // A tab whose first load failed, so it has no cards to show.
-      failed?: ActivityTab;
-    }
-  // Only the server saying the session is over counts as signed out; it
-  // stays so until this server's stack mounts again.
-  | { state: "ended" }
-  // Never loaded; a later load that fails keeps what was held.
-  | { state: "failed" };
+// (src/notifications/clear.ts). The open tab's cards count as its
+// current list (feed.ts showsCurrentList) once a load for it lands after
+// it was shown and after the app last came back from the background; it
+// stops being so as the app goes to the background.
+// CredentialRevoked says the session has ended.
 
 type Store = {
   feed: Feed;
@@ -68,13 +54,16 @@ type Store = {
   // Reads items, whole cards, or one tab's or section's. Throws when the
   // server refuses.
   markRead: (what: ActivityRead) => Promise<void>;
-  // Moves a thread's read marker to its newest reply, which reads its
-  // activity. Throws when the server refuses.
-  readThread: (rootId: string) => Promise<void>;
-  // Moves a conversation's read marker to its newest message, which reads
-  // its activity, its threads' too, and its Messages count. Throws when
-  // the server refuses.
-  readConversation: (channelId: string) => Promise<void>;
+  // Moves a thread's read marker up to the reply named (the newest its
+  // card showed), which reads its activity that far. Throws when the
+  // server refuses.
+  readThread: (rootId: string, replyId: string) => Promise<void>;
+  // Moves a conversation's read marker up to the message named (the
+  // newest its card showed), which reads its timeline's activity that far
+  // and lowers its Messages count. Its threads keep their own reads: only
+  // replies also sent to the conversation, which its timeline showed, are
+  // read with it. Throws when the server refuses.
+  readConversation: (channelId: string, messageId: string) => Promise<void>;
 };
 
 const ActivityContext = createContext<Store | null>(null);
@@ -143,6 +132,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
               reader: me,
               cards: { ...(held.state === "ready" ? held.cards : {}), [open]: cards },
               flags,
+              current: open,
             },
       );
     } catch (err) {
@@ -167,14 +157,25 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
     timer.current = setTimeout(() => void refresh(), ACTIVITY_REFETCH_MS);
   }, [refresh]);
 
+  // From going to the background until the load that follows the return
+  // lands, the cards held are an old copy: hidden from the moment it goes,
+  // so the first frame back already says so, and a load still out from
+  // before either moment is dropped.
+  const stale = useCallback(() => {
+    loads.current++;
+    set((held) => (held.state === "ready" ? { ...held, current: undefined } : held));
+  }, [set]);
+
   const showTab = useCallback(
     (next: ActivityTab) => {
       if (next === tabRef.current) return;
       tabRef.current = next;
       setTab(next);
+      // Its cards as last loaded show until this load lands.
+      set((held) => (held.state === "ready" ? { ...held, current: undefined } : held));
       void refresh();
     },
-    [refresh],
+    [refresh, set],
   );
 
   // A read the server took, on the cards held (feed.ts cardsAfterRead)
@@ -213,11 +214,11 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
   );
 
   const readThread = useCallback(
-    async (rootId: string) => {
+    async (rootId: string, replyId: string) => {
       const session = await token();
       if (!session) throw new Error("Signed out.");
       try {
-        await markThreadRead(server.origin, session, rootId);
+        await markThreadRead(server.origin, session, rootId, replyId);
       } catch (err) {
         if (unauthenticated(err)) end();
         throw err;
@@ -225,31 +226,33 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       // The marker read the thread's items; the flags come with the load.
       stamp({ threadRootId: rootId });
       // Its notifications go now, ahead of the ThreadRead event.
-      void dismissNotifications({ serverId: server.id, threadRootId: rootId });
+      void dismissNotifications({ serverId: server.id, threadRootId: rootId, upToMessageId: replyId });
     },
     [server.origin, server.id, token, stamp, end],
   );
 
   const readConversation = useCallback(
-    async (channelId: string) => {
+    async (channelId: string, messageId: string) => {
       const session = await token();
       if (!session) throw new Error("Signed out.");
       try {
-        await markChannelRead(server.origin, session, channelId, "");
+        await markChannelRead(server.origin, session, channelId, messageId);
       } catch (err) {
         if (unauthenticated(err)) end();
         throw err;
       }
       stamp({ channelId });
-      // The marker read the conversation's thread items too.
-      void dismissNotifications({ serverId: server.id, conversationId: channelId });
+      // Its notifications about its timeline go now, ahead of the
+      // ChannelRead event; a thread's go with the ThreadRead the server
+      // sends for each thread marker the read moved.
+      void dismissNotifications({ serverId: server.id, channelId, upToMessageId: messageId });
     },
     [server.origin, server.id, token, stamp, end],
   );
 
   // Loaded on mounting and on coming back from the background, unless
   // the socket's Ready loads it first.
-  const readyCame = useLoadOnReturn(refresh);
+  const readyCame = useLoadOnReturn(refresh, stale);
 
   useServerEvents(server.id, (event: ServerEvent) => {
     switch (event.payload.case) {

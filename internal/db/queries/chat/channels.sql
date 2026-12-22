@@ -40,14 +40,19 @@ UPDATE channels SET seq = seq + 1 WHERE id = $1 RETURNING seq;
 
 -- UpsertChannelRead moves a user's marker forward; it never goes backwards
 -- (UUIDv7 IDs are time-ordered, so GREATEST is "newest"). It returns
--- where the marker ends up.
+-- where the marker ends up, and where it was before (the nil id with none):
+-- the sub-select sees the statement's starting snapshot, so it reads the
+-- row as it stood before this write.
 -- name: UpsertChannelRead :one
-INSERT INTO channel_reads (user_id, channel_id, last_read_message_id)
+INSERT INTO channel_reads AS cr (user_id, channel_id, last_read_message_id)
 VALUES ($1, $2, $3)
 ON CONFLICT (user_id, channel_id) DO UPDATE
-SET last_read_message_id = GREATEST(channel_reads.last_read_message_id, EXCLUDED.last_read_message_id),
+SET last_read_message_id = GREATEST(cr.last_read_message_id, EXCLUDED.last_read_message_id),
     updated_at = now()
-RETURNING last_read_message_id;
+RETURNING cr.last_read_message_id,
+    COALESCE((SELECT before.last_read_message_id FROM channel_reads before
+              WHERE before.user_id = cr.user_id AND before.channel_id = cr.channel_id),
+             '00000000-0000-0000-0000-000000000000')::uuid AS previous_message_id;
 
 -- name: UpdateChannel :one
 UPDATE channels

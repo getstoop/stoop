@@ -5,6 +5,7 @@ import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import {
   isAlerting,
+  markChannelRead,
   patchChannel,
   recomputeSpaceUnread,
   setSpaceUnread,
@@ -17,6 +18,9 @@ vi.hoisted(() => {
     "http://localhost/",
   );
 });
+vi.mock("./clients", () => ({
+  chatClient: { markChannelRead: vi.fn(async () => ({})) },
+}));
 
 const channel = (
   id: string,
@@ -181,5 +185,34 @@ describe("recomputeSpaceUnread", () => {
     const invalidate = vi.spyOn(qc, "invalidateQueries").mockResolvedValue();
     recomputeSpaceUnread(qc, "");
     expect(invalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe("markChannelRead", () => {
+  // A conversation's count is its unread items, which its ChannelRead
+  // asks the server for; a space channel's is from its marker.
+  it("moves a conversation's marker and leaves its count", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(
+      ["dms"],
+      [dm({ ...channel("d1", "05", "01"), unreadCount: 4 })],
+    );
+    await markChannelRead(qc, "", "d1", "05");
+    expect(
+      qc.getQueryData<DirectMessage[]>(["dms"])?.[0]?.channel,
+    ).toMatchObject({ lastReadMessageId: "05", unreadCount: 4 });
+  });
+
+  it("clears a space channel caught up to its newest message", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(
+      ["channels", "s1"],
+      [{ ...channel("c1", "05", "01"), unreadCount: 4 }],
+    );
+    await markChannelRead(qc, "s1", "c1", "05");
+    expect(qc.getQueryData<Channel[]>(["channels", "s1"])?.[0]).toMatchObject({
+      lastReadMessageId: "05",
+      unreadCount: 0,
+    });
   });
 });

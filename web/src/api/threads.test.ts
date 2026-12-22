@@ -7,8 +7,17 @@ import {
   type ThreadSummary,
   ThreadSummarySchema,
 } from "../gen/stoop/chat/v1/message_pb";
-import { ServerEventSchema } from "../gen/stoop/realtime/v1/realtime_pb";
-import { forget, holdRow, openChannel, reconnected } from "./channelLog";
+import {
+  ServerEventSchema,
+  ThreadReadSchema,
+} from "../gen/stoop/realtime/v1/realtime_pb";
+import {
+  applyEvent,
+  forget,
+  holdRow,
+  openChannel,
+  reconnected,
+} from "./channelLog";
 import {
   CHANNEL,
   id,
@@ -21,17 +30,25 @@ import {
   applyThreadMuted,
   applyThreadRead,
   askAtYou,
+  markThreadRead,
   noteMentionInThread,
   recheckAfterChannelRead,
   recheckAfterReconnect,
   recheckAtYou,
 } from "./threads";
 
-const { listMessages, listChanges } = vi.hoisted(() => ({
+const { listMessages, listChanges, markThreadReadRpc } = vi.hoisted(() => ({
   listMessages: vi.fn(),
   listChanges: vi.fn(),
+  markThreadReadRpc: vi.fn(),
 }));
-vi.mock("./clients", () => ({ chatClient: { listMessages, listChanges } }));
+vi.mock("./clients", () => ({
+  chatClient: {
+    listMessages,
+    listChanges,
+    markThreadRead: markThreadReadRpc,
+  },
+}));
 vi.mock("./origin", () => ({ serverOrigin: () => "http://test" }));
 
 const ME = "me";
@@ -94,6 +111,23 @@ async function setup(over: Partial<Message> = {}) {
 }
 
 const me = create(MessageAuthorSchema, { id: ME });
+
+// ROOT's ThreadRead, with the reader's half after the read as of the
+// root's seq rootSeq (0: a server that sends none).
+const threadRead = (
+  unreadCount = 0,
+  atYou = false,
+  rootSeq = 0,
+  lastReadMessageId = "",
+) =>
+  create(ThreadReadSchema, {
+    channelId: CHANNEL,
+    rootMessageId: ROOT,
+    unreadCount,
+    atYou,
+    rootSeq: BigInt(rootSeq),
+    lastReadMessageId,
+  });
 
 describe("applyThreadChanged", () => {
   it("counts a first reply on my own message", async () => {
@@ -187,14 +221,34 @@ describe("applyThreadChanged", () => {
 });
 
 describe("mute and read", () => {
-  it("a mute clears the count, a read clears it too", async () => {
+  it("a mute clears the count, a read sets it as the server says", async () => {
     const { queryClient, read } = await setup({
       thread: summary({ participating: true, unreadCount: 2 }),
     });
-    applyThreadRead(CHANNEL, ROOT);
-    expect(read()?.unreadCount).toBe(0);
+    // Read short of a newer reply that names the reader.
+    applyThreadRead(threadRead(1, true));
+    expect(read()).toMatchObject({ unreadCount: 1, atYou: true });
+    applyThreadRead(threadRead());
+    expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
     applyThreadMuted(queryClient, CHANNEL, ROOT, true);
     expect(read()?.muted).toBe(true);
+  });
+
+  // The answer could land after a later reply's ThreadChanged and lose
+  // it; the event comes in order with the thread's others.
+  it("leaves the line to the read's event, not its answer", async () => {
+    const { read } = await setup({
+      thread: summary({ participating: true, unreadCount: 2 }),
+    });
+    markThreadReadRpc.mockResolvedValue({ lastReadMessageId: "r1" });
+    await markThreadRead(ROOT, "r1");
+    expect(markThreadReadRpc).toHaveBeenCalledWith({
+      messageId: ROOT,
+      replyId: "r1",
+    });
+    expect(read()?.unreadCount).toBe(2);
+    applyThreadRead(threadRead(1));
+    expect(read()?.unreadCount).toBe(1);
   });
 });
 
@@ -316,7 +370,7 @@ describe("at you, from the server", () => {
     server.holding = true;
     askAtYou(CHANNEL, ROOT);
     await settle();
-    applyThreadRead(CHANNEL, ROOT);
+    applyThreadRead(threadRead());
     await release();
     expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
   });
@@ -445,7 +499,7 @@ describe("the count after a reconnect", () => {
     recheckAfterReconnect();
     await settle();
     expect(server.held.length).toBe(1);
-    applyThreadRead(CHANNEL, ROOT);
+    applyThreadRead(threadRead());
     await release();
     expect(read()?.unreadCount).toBe(0);
   });
@@ -501,5 +555,148 @@ describe("the count after a reconnect", () => {
     expect(read()).toMatchObject({ replyCount: 2, unreadCount: 2 });
     change({ replyCount: 2 });
     expect(read()?.unreadCount).toBe(2);
+  });
+});
+
+// The server publishes after each commit, so a read's ThreadRead and a
+// reply's ThreadChanged can come in either order; the read's root_seq
+// says which thread changes its count takes in.
+describe("a thread read and a reply that cross", () => {
+  const asked = () =>
+    listMessages.mock.calls.filter(([req]) => req.aroundId === ROOT).length;
+  const heldSeq = () => Number(logOf().rows.get(ROOT)?.seq ?? 0);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const inThread = { participating: true, unreadCount: 1, replyCount: 1 };
+
+  it("counts a reply once when the read that counted it lands first", async () => {
+    const { read, change } = await setup({ thread: summary(inThread) });
+    // The reply commits first, at the root's next seq; the read after it
+    // counted it, but its event is published first.
+    applyThreadRead(threadRead(2, true, server.seq + 1));
+    expect(read()).toMatchObject({ unreadCount: 2, atYou: true });
+    change({ replyCount: 2 });
+    expect(read()).toMatchObject({ unreadCount: 2, atYou: true });
+  });
+
+  it("asks once when the read lands after a reply its count left out", async () => {
+    const { read, change } = await setup({ thread: summary(inThread) });
+    const before = heldSeq();
+    vi.useFakeTimers();
+    change({ replyCount: 2 });
+    expect(read()?.unreadCount).toBe(2);
+    // What the server holds once both have committed.
+    server.rows = server.rows.map((row) =>
+      row.id === ROOT
+        ? { ...row, thread: summary({ ...inThread, replyCount: 2 }) }
+        : row,
+    );
+    applyThreadRead(threadRead(0, false, before));
+    expect(read()?.unreadCount, "a count from before the reply").toBe(2);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(asked()).toBe(1);
+    expect(read()?.unreadCount).toBe(1);
+  });
+
+  // Two reads with no reply between share a seq; their markers order them.
+  it("ends at the newer of two reads at one seq, in either order", async () => {
+    for (const order of [
+      ["r1", "r2"],
+      ["r2", "r1"],
+    ]) {
+      const { read } = await setup({ thread: summary(inThread) });
+      const counts: Record<string, number> = { r1: 1, r2: 0 };
+      for (const marker of order) {
+        applyThreadRead(threadRead(counts[marker], false, heldSeq(), marker));
+      }
+      expect(read()?.unreadCount, order.join(" then ")).toBe(0);
+    }
+  });
+
+  // The read counted two replies and read one; the summary arrives with
+  // the replies' ThreadChanged, at or below its seq.
+  it("gives a root with no summary yet the read's count when it arrives", async () => {
+    const { read, change } = await setup({ author: me, thread: undefined });
+    applyThreadRead(threadRead(1, true, server.seq + 1, "r1"));
+    expect(read()).toBeUndefined();
+    change({ replyCount: 2 });
+    expect(read()).toMatchObject({ unreadCount: 1, atYou: true });
+    change({ replyCount: 3 });
+    expect(read()?.unreadCount).toBe(2);
+  });
+
+  // A reaction on the root moves its seq too: the read cannot say whether
+  // it missed a reply, so the server is asked, once.
+  it("asks once when a reaction on the root moved its seq past the read", async () => {
+    const { read } = await setup({ thread: summary(inThread) });
+    const before = heldSeq();
+    vi.useFakeTimers();
+    applyEvent(
+      create(ServerEventSchema, {
+        payload: {
+          case: "reactionsChanged",
+          value: {
+            channelId: CHANNEL,
+            messageId: ROOT,
+            seq: BigInt(++server.seq),
+          },
+        },
+      }),
+    );
+    expect(heldSeq()).toBeGreaterThan(before);
+    server.rows = server.rows.map((row) =>
+      row.id === ROOT
+        ? { ...row, thread: summary({ ...inThread, unreadCount: 0 }) }
+        : row,
+    );
+    applyThreadRead(threadRead(0, false, before, "r1"));
+    expect(read()?.unreadCount).toBe(1);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(asked()).toBe(1);
+    expect(read()?.unreadCount).toBe(0);
+  });
+
+  it("ends at the server's count with another reply while the recheck is out", async () => {
+    const { read, change } = await setup({ thread: summary(inThread) });
+    const before = heldSeq();
+    vi.useFakeTimers();
+    change({ replyCount: 2 });
+    server.holding = true;
+    applyThreadRead(threadRead(0, false, before, "r0"));
+    await vi.advanceTimersByTimeAsync(300);
+    // The answer is fixed as it goes: replies 1 and 2 read, none unread.
+    server.rows = server.rows.map((row) =>
+      row.id === ROOT
+        ? { ...row, thread: summary({ ...inThread, replyCount: 3 }) }
+        : row,
+    );
+    change({ replyCount: 3 });
+    expect(read()?.unreadCount).toBe(3);
+    for (const answer of server.held.splice(0)) answer();
+    await vi.advanceTimersByTimeAsync(300);
+    server.holding = false;
+    for (const answer of server.held.splice(0)) answer();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(read()?.unreadCount).toBe(1);
+  });
+
+  it("takes a second read after a reply that came between", async () => {
+    const { read, change } = await setup({ thread: summary(inThread) });
+    applyThreadRead(threadRead(1, false, heldSeq(), "r1"));
+    change({ replyCount: 2 });
+    expect(read()?.unreadCount).toBe(2);
+    applyThreadRead(threadRead(0, false, heldSeq(), "r2"));
+    expect(read()?.unreadCount).toBe(0);
+  });
+
+  it("takes reads and replies that come in order as they say", async () => {
+    const { read, change } = await setup({ thread: summary(inThread) });
+    change({ replyCount: 2 });
+    applyThreadRead(threadRead(0, false, heldSeq()));
+    expect(read()?.unreadCount).toBe(0);
+    change({ replyCount: 3 });
+    expect(read()?.unreadCount).toBe(1);
+    expect(asked()).toBe(0);
   });
 });

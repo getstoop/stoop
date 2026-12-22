@@ -9,7 +9,7 @@ import Avatar from "../../components/Avatar";
 import ConversationFaces from "../../components/ConversationFaces";
 import { ChevronDownIcon, ChevronUpIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
-import { chipOf, chipWords, kindWord } from "./cards";
+import { chipOf, chipWords, kindWord, placeOf } from "./cards";
 import ItemText from "./ItemText";
 import KindGlyph from "./KindGlyph";
 
@@ -17,8 +17,8 @@ const AVATAR = 40;
 
 // One card, as web's: who mentioned you (a thread: its root's opening
 // line; a conversation: who it is with, with their faces) and when; the
-// place, "#channel · Space" or "Direct message", with a chip (cards.ts
-// chipOf); then the newest line, with who said it in a thread or a
+// place, "#channel · Space" or "Direct message" (cards.ts placeOf), with
+// a chip (cards.ts chipOf); then the newest line, with who said it in a thread or a
 // group. A stack (a card of two or more items) has a chevron in its
 // chip; closed, its older items peek beneath as layers, and a press
 // opens it in place, its lines then listed under it (StackLine) and its
@@ -59,13 +59,10 @@ export default memo(function ActivityCard({
   const newest = card.items[0];
   const who = personName(newest?.actor) || "Someone";
   const thread = card.kind === ActivityCardKind.THREAD;
-  const conversation = card.kind === ActivityCardKind.DM;
   const title = thread ? card.rootPreview || "…" : dm ? dmTitle(dm, readerId) : who;
   const sayer = thread || (!!dm && dmIsGroup(dm));
   const when = card.latestAt ? activityTime(timestampDate(card.latestAt), true) : "";
-  const place = conversation
-    ? "Direct message"
-    : `${channelName ? `#${channelName}` : "…"}${spaceName ? ` · ${spaceName}` : ""}`;
+  const place = placeOf(card, channelName, spaceName);
   const chip = chipOf(card);
   const line = newest ? `${sayer ? `${who}: ` : ""}${newest.preview}` : "";
   const spoken = chipWords(card);

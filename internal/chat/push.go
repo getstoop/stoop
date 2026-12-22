@@ -77,8 +77,9 @@ func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*
 
 // WaitingTotal is what the apps put on the icon for this server: the
 // alerts over every space (CountAlerts leaves muted places out), plus one
-// per open, unmuted conversation with unread messages. It is web's
-// core/alerts alertingTotal, counted on the server.
+// per open conversation with an unread item, its threads' included
+// (ListDMChannelsByUser's count, nothing while it is muted). It is web's core/alerts
+// alertingTotal, counted on the server.
 func (s *Service) WaitingTotal(ctx context.Context, userID string) (int, error) {
 	alerts, err := s.countAlerts(ctx, userID, nil)
 	if err != nil {
@@ -93,7 +94,8 @@ func (s *Service) WaitingTotal(ctx context.Context, userID string) (int, error) 
 		return 0, fmt.Errorf("list dms: %w", err)
 	}
 	for _, dm := range dms {
-		if !dm.Muted && dm.ClosedAt == nil && dm.UnreadCount > 0 {
+		// A muted conversation counts nothing already.
+		if dm.ClosedAt == nil && dm.UnreadCount > 0 {
 			total++
 		}
 	}

@@ -11,6 +11,7 @@ import {
   forget,
   HISTORY_PAGE,
   holdRow,
+  holdView,
   isLive,
   jumpTo,
   jumpToLatest,
@@ -24,6 +25,7 @@ import {
   useChannelLogStore,
 } from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
+import { viewKey } from "./channelLogStore";
 import {
   answer,
   CHANNEL,
@@ -748,5 +750,27 @@ describe("forget", () => {
     await jumpToLatest({ channelId: "unopened" });
     expect(useChannelLogStore.getState().logs.unopened).toBeUndefined();
     expect(listMessages).not.toHaveBeenCalled();
+  });
+});
+
+describe("holdView", () => {
+  // A side panel remounting on the same thread: the old panel lets go
+  // and the new one holds in the same commit. The thread's view, and its
+  // status, stay.
+  it("keeps a thread taken over in the same commit", async () => {
+    await openChannel(CHANNEL);
+    const thread = { channelId: CHANNEL, rootId: id(TOTAL - 1) };
+    const page = holdView(VIEW);
+    const oldPanel = holdView(thread);
+    await openThread(CHANNEL, thread.rootId);
+    expect(statusOf(viewKey(thread))).toBeDefined();
+    oldPanel();
+    const newPanel = holdView(thread);
+    await Promise.resolve();
+    expect(statusOf(viewKey(thread))).toBeDefined();
+    newPanel();
+    await Promise.resolve();
+    expect(statusOf(viewKey(thread))).toBeUndefined();
+    page();
   });
 });

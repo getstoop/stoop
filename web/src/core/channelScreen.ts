@@ -7,6 +7,7 @@ import type { Reaction } from "../gen/stoop/chat/v1/reaction_pb";
 import type {
   ServerEvent,
   ThreadChanged,
+  ThreadRead,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import {
   type ChannelHeader,
@@ -35,8 +36,9 @@ import {
 import {
   mutedOverlay,
   namesMe,
-  readOverlay,
+  readCovering,
   viewerHalfAfter,
+  withThreadRead,
 } from "./threadUnread";
 
 // A channel screen's state over its log: the log itself (channelLog owns
@@ -94,6 +96,10 @@ export type ChannelScreen = {
   // Threads a reply has named the reader in since its summary last moved
   // (core/threadUnread namesMe): its ThreadChanged counts them in.
   namedIn: Record<string, true>;
+  // Roots whose ThreadRead came after a thread change its count does not
+  // take in, so their line stays as held: the server is to be asked for
+  // the reader's half. A later read taken clears one.
+  threadRechecks: Record<string, true>;
 };
 
 export type ScreenAction =
@@ -218,11 +224,15 @@ export type ScreenAction =
     }
   // The thread screen has gone: the view goes with the rows only it kept.
   | { type: "threadClosed"; rootId: string }
-  // The reader's own MarkThreadRead, answered: nothing in it is new.
-  | { type: "threadRead"; rootId: string }
   // The reader's own SetThreadMuted, answered (the ThreadMuted event
   // that follows says the same).
-  | { type: "threadMuted"; rootId: string; muted: boolean };
+  | { type: "threadMuted"; rootId: string; muted: boolean }
+  // The server's answer for a held root's line, ListMessages around it
+  // with limit 1 (as web's api/threads.ts lookup): asked for by the
+  // mobile app's engine for a root on threadRechecks, and when an item
+  // about a reply in a conversation's thread arrives. The engine drops
+  // an answer a read or a mute applied meanwhile outdates (withLookup).
+  | { type: "threadLookedUp"; rootId: string; res: ListMessagesResponse };
 
 export const emptyScreen = (channelId: string): ChannelScreen => ({
   log: emptyLog(channelId),
@@ -238,6 +248,7 @@ export const emptyScreen = (channelId: string): ChannelScreen => ({
   threads: {},
   threadEpoch: 0,
   namedIn: {},
+  threadRechecks: {},
 });
 
 export function screenReducer(
@@ -338,15 +349,12 @@ export function screenReducer(
       if (loses(state, action.event)) return { ...state, outcome: "gone" };
       const { header } = state;
       const payload = action.event.payload;
-      // Read on another device, or by this one's MarkThreadRead.
+      // Read on another device, or by this one's MarkThreadRead: the line
+      // as the server left it, unless the screen already holds a thread
+      // change the read's count does not take in (withThreadRead).
       if (payload.case === "threadRead") {
         if (payload.value.channelId !== state.log.channelId) return state;
-        const log = withThreadOverlay(
-          state.log,
-          payload.value.rootMessageId,
-          readOverlay,
-        );
-        return log === state.log ? state : { ...state, log };
+        return withRead(state, payload.value);
       }
       // Muted or unmuted on another device, or by this one's
       // SetThreadMuted.
@@ -502,13 +510,69 @@ export function screenReducer(
         threads,
       };
     }
-    case "threadRead": {
-      const log = withThreadOverlay(state.log, action.rootId, readOverlay);
-      return log === state.log ? state : { ...state, log };
-    }
     case "threadMuted":
       return withMuted(state, action.rootId, action.muted);
+    case "threadLookedUp":
+      return withLookup(state, action.rootId, action.res);
   }
+}
+
+// The server's root into the held one, as web's settleAnswer: a root
+// the server holds at a higher seq is newer than the log's (its
+// ThreadChanged is on the way), so the page is taken whole; otherwise
+// atYou is taken, and the rest of the reader's half (the count, a mute
+// from another device) only when the answer counts the replies the held
+// root does. That settles a recheck; an answer that counts other
+// replies (a ThreadChanged landed while it was out) leaves the root on
+// threadRechecks, to be asked again. A root no longer held, or one the
+// server no longer has, has nothing to settle.
+function withLookup(
+  state: ChannelScreen,
+  rootId: string,
+  res: ListMessagesResponse,
+): ChannelScreen {
+  const held = state.log.rows.get(rootId);
+  const answer = res.messages.find((row) => row.id === rootId);
+  let log = state.log;
+  let settled = true;
+  if (held && answer) {
+    const thread = answer.thread;
+    if (answer.seq > held.seq) log = refreshed(log, res);
+    else if (!thread || thread.replyCount !== held.thread?.replyCount) {
+      log = withThreadOverlay(log, rootId, { atYou: !!thread?.atYou });
+      settled = !thread || !held.thread;
+    } else {
+      const { participating, muted, unreadCount, atYou } = thread;
+      log = withThreadOverlay(log, rootId, {
+        participating,
+        muted,
+        unreadCount,
+        atYou,
+      });
+    }
+  }
+  const asked = settled && rootId in state.threadRechecks;
+  if (log === state.log && !asked) return state;
+  if (!asked) return { ...state, log };
+  const { [rootId]: _settled, ...threadRechecks } = state.threadRechecks;
+  return { ...state, log, threadRechecks };
+}
+
+// A ThreadRead: the log takes it, or the root goes on threadRechecks
+// for the engine to ask the server about; a read taken clears it.
+function withRead(state: ChannelScreen, read: ThreadRead): ChannelScreen {
+  const rootId = read.rootMessageId;
+  const { log, recheck } = withThreadRead(state.log, read);
+  if (recheck) {
+    if (state.threadRechecks[rootId]) return state;
+    return {
+      ...state,
+      threadRechecks: { ...state.threadRechecks, [rootId]: true },
+    };
+  }
+  const { [rootId]: _asked, ...threadRechecks } = state.threadRechecks;
+  if (log === state.log && !(rootId in state.threadRechecks)) return state;
+  return { ...state, log, threadRechecks };
 }
 
 function withMuted(
@@ -560,6 +624,7 @@ function withThreadChanged(
         next,
         state.header?.myUserId,
         !!state.namedIn[rootId],
+        readCovering(state.log, rootId, change.seq),
       ),
     );
   }
