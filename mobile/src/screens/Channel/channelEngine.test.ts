@@ -123,7 +123,7 @@ describe("the socket saying the session has ended", () => {
 });
 
 describe("opening on a page short of the newest", () => {
-  it("lands on the New line, with no newer page until it has", async () => {
+  it("lands on the New line, with no newer page until it has and is asked for one", async () => {
     const unread = create(ChannelSchema, { id: CHANNEL, lastReadMessageId: id(14), unreadCount: 200 });
     const { engine } = await openEngine(undefined, {
       header: { ...header, channel: unread },
@@ -131,16 +131,10 @@ describe("opening on a page short of the newest", () => {
     });
     expect(engine.current().landOn).toEqual({ newLine: true });
     await engine.newer();
-    expect(asked(loadNewer)).toBe(0);
-    // The list does not ask again for the length it has.
     engine.landed();
+    expect(asked(loadNewer)).toBe(0);
+    await engine.newer();
     expect(asked(loadNewer)).toBe(1);
-  });
-
-  it("asks for no newer page on landing when the range reaches the newest", async () => {
-    const { engine } = await openEngine();
-    engine.landed();
-    expect(asked(loadNewer)).toBe(0);
   });
 });
 
@@ -302,9 +296,9 @@ describe("a page refused for good", () => {
     const { engine: newer } = await openEngine();
     vi.mocked(loadAround).mockResolvedValue(page(rows(30, 40), { hasOlder: true, hasNewer: true }));
     await newer.jumpTo(id(35));
-    vi.mocked(loadNewer).mockRejectedValue(refused(Code.NotFound));
     newer.landed();
-    await flush();
+    vi.mocked(loadNewer).mockRejectedValue(refused(Code.NotFound));
+    await newer.newer();
     expect(newer.current().outcome).toBe("gone");
     expect(newer.current().loadingNewer).toBe(false);
   });
@@ -313,9 +307,9 @@ describe("a page refused for good", () => {
     const { engine } = await openEngine();
     vi.mocked(loadAround).mockResolvedValue(page(rows(30, 40), { hasOlder: true, hasNewer: true }));
     await engine.jumpTo(id(35));
-    vi.mocked(loadNewer).mockRejectedValue(refused(Code.Unauthenticated));
     engine.landed();
-    await flush();
+    vi.mocked(loadNewer).mockRejectedValue(refused(Code.Unauthenticated));
+    await engine.newer();
     expect(engine.current().outcome).toBe("ended");
   });
 
@@ -332,9 +326,9 @@ describe("a page refused for good", () => {
     const { engine: newer } = await openEngine();
     vi.mocked(loadAround).mockResolvedValue(page(rows(30, 40), { hasOlder: true, hasNewer: true }));
     await newer.jumpTo(id(35));
-    vi.mocked(loadNewer).mockRejectedValue(refused(Code.PermissionDenied));
     newer.landed();
-    await flush();
+    vi.mocked(loadNewer).mockRejectedValue(refused(Code.PermissionDenied));
+    await newer.newer();
     expect(newer.current().outcome).toBe("gone");
     expect(newer.current().loadingNewer).toBe(false);
   });
@@ -348,9 +342,9 @@ describe("a page refused for good", () => {
 
     vi.mocked(loadAround).mockResolvedValue(page(rows(30, 40), { hasOlder: true, hasNewer: true }));
     await engine.jumpTo(id(35));
-    vi.mocked(loadNewer).mockRejectedValue(refused(Code.Unavailable));
     engine.landed();
-    await flush();
+    vi.mocked(loadNewer).mockRejectedValue(refused(Code.Unavailable));
+    await engine.newer();
     expect(engine.current().outcome).toBeNull();
     expect(engine.current().newerFailedAt).toBe(Date.now());
   });

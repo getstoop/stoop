@@ -744,13 +744,9 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       }
     },
 
-    // The list has landed where the state said. It asks for a newer page
-    // once for the length it has, and did while the landing was owed
-    // (retryNewer), so near its newest edge it would not ask again: the
-    // page is asked for here.
+    // The list has landed where the state said.
     landed() {
       dispatch({ type: "landed" });
-      void self.newer();
     },
 
     // The thread's list reached its oldest edge, the same way.

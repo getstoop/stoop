@@ -497,8 +497,12 @@ import a screen; the screens themselves live in `src/screens`, so
   is owed, since the list reports that edge reached as a replaced range
   lays out, before the landing scroll: the landing is owed until the
   list has told of that scroll, as otherwise the next page came at once
-  and its rows moved the one landed on out of view), nothing is marked
-  read, what
+  and its rows moved the one landed on out of view). Nor for having
+  landed near that edge: the page after is asked for once the reader
+  scrolls toward the newest from there (`newerAsk.ts`), and is asked for
+  then even where the list, having asked while the landing was owed,
+  would not ask again. Nothing is marked read until the range reaches the
+  newest message, what
   arrives is held for the pill rather than shown (`core/channelLog`
   `pendingNewer`), and the pill, or the
   reader's own send (as web's composer does, so they see it), reloads

@@ -82,6 +82,7 @@ import { readOnlyPartner } from "./readOnlyPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
+import { createNewerAsk, NEAR } from "./newerAsk";
 import { newestToRead, readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
@@ -422,6 +423,9 @@ export default function Channel({
   // moment, or on the "New" line as the channel opens (useLanding). A
   // replaced range is a list of its own (`mount`).
   const mount = `${channelId}/${log.channel.generation}`;
+  // Newer pages load as the reader scrolls down from where the list
+  // landed (newerAsk); each list has its own.
+  const newerAsk = useMemo(() => createNewerAsk(() => void newer()), [newer, mount]);
   const landedBottom = useCallback(() => setAway(false), []);
   const landing = useLanding({
     list,
@@ -434,7 +438,10 @@ export default function Channel({
     shows: showsLanding,
     flash,
     onBottom: landedBottom,
-    onLanded: engine.landed,
+    onLanded: () => {
+      engine.landed();
+      newerAsk.landed();
+    },
   });
   const retryScroll = useScrollRetry(list, items, landing.placementOf);
   // Whether the list follows new rows at its newest edge: while the range
@@ -899,15 +906,17 @@ export default function Channel({
               onEndReachedThreshold={0.5}
               // Upside down, the start is the newest edge: the page below it
               // while the range stops short of the newest message.
-              onStartReached={focused ? newer : undefined}
-              onStartReachedThreshold={0.5}
+              onStartReached={focused ? newerAsk.reached : undefined}
+              onStartReachedThreshold={NEAR}
               onScrollToIndexFailed={retryScroll}
               // Away from the newest message once scrolled further from the
               // bottom edge than the list follows new rows from.
               // Every frame: Android drops a throttled event for good, and the
               // last one, back at the edge after a row arrives, must get here.
               onScroll={(event) => {
-                setAway(event.nativeEvent.contentOffset.y > AT_LATEST);
+                const { contentOffset, layoutMeasurement } = event.nativeEvent;
+                setAway(contentOffset.y > AT_LATEST);
+                newerAsk.scrolled(contentOffset.y, layoutMeasurement.height);
                 landing.onScrolled();
               }}
               scrollEventThrottle={16}
