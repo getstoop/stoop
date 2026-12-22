@@ -792,6 +792,8 @@ export function MessageList({
   // The newest message seen, EMPTY once the view landed holding nothing
   // (edges.ts newestChange): undefined until the first page has landed.
   const seenNewest = useRef<string | undefined>(undefined);
+  // Whether the range reached the newest message as of the last commit.
+  const wasLive = useRef(live);
 
   // An empty view is at its bottom once its first page has come: with no
   // row to land on nothing else would say so, and the first message to
@@ -824,6 +826,11 @@ export function MessageList({
     const change = newestChange(seen, messages);
     seenNewest.current = newestId;
     if (change !== "first" && change !== "arrival") return;
+    // Rows added at the end of a range that stopped short of the newest
+    // are a newer page of history, its last page included, not messages
+    // arriving: nothing to count on the pill, and no reason to move, even
+    // when the page ends with one of the reader's own.
+    if (change === "arrival" && !wasLive.current) return;
     const first = change === "first";
     // A deep link is landing instead.
     if (first && (jumpTarget || jumping.current)) return;
@@ -856,6 +863,10 @@ export function MessageList({
       if (fresh.length > 0) setUnseen((count) => count + fresh.length);
     }
   }, [newestId, firstNewId]);
+  // After the effect above, so it sees the commit before's.
+  useLayoutEffect(() => {
+    wasLive.current = live;
+  });
 
   // One message's row: in the timeline (positioned by the virtualiser),
   // and a thread's root on the head. shownBlocked for one by someone
