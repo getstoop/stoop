@@ -1,0 +1,46 @@
+// Holding a list at its newest edge on Android while what has arrived there
+// is drawn. The list follows a row by itself, sliding it in, but only from
+// near the edge, and another row drawn stops the slide under way for good.
+// So rows in quick succession, or a long run of them, which is drawn in
+// several passes, could leave the list partway up rows already read. One
+// scroll to the edge as they arrive is no use: it runs before they are
+// drawn. For a moment from such an arrival, then, the list is put at the
+// edge each time its content changes size, unless the reader has a finger
+// on it or it is sent somewhere else. A row on its own is left to slide in.
+
+// Long enough for a run of rows to be drawn.
+const HOLD_MS = 1000;
+// Longer than the list's own slide takes.
+const SLIDE_MS = 300;
+
+export function createEdgeHold(toEdge: () => void, now: () => number = Date.now) {
+  let until = 0;
+  let lastArrival = Number.NEGATIVE_INFINITY;
+  let dragging = false;
+  return {
+    // Rows arrived with the reader at the edge: one, or `several` at once.
+    arrived(several: boolean) {
+      const at = now();
+      const sliding = at - lastArrival < SLIDE_MS;
+      lastArrival = at;
+      if (!dragging && (several || sliding)) until = at + HOLD_MS;
+    },
+    // The list's content changed size.
+    resized() {
+      if (now() < until) toEdge();
+    },
+    dragStarted() {
+      dragging = true;
+      until = 0;
+    },
+    dragEnded() {
+      dragging = false;
+    },
+    // The list is going to a row, or the app has left the front, where a
+    // drag under way ends unsaid.
+    release() {
+      dragging = false;
+      until = 0;
+    },
+  };
+}

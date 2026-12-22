@@ -457,11 +457,11 @@ import a screen; the screens themselves live in `src/screens`, so
   stays unread, here and on the reader's other devices, until they tap it
   or scroll back to the newest message, which moves the marker and takes
   the count away. One that arrives while the reader is at the newest
-  message is shown and read at once; on Android the list is put at that
-  edge for it as well as following it, since its own following stops when
-  rows land in quick succession. Known gap there: coming back to the app
-  with a long run of missed messages can leave the list partway up them,
-  all of them read. Nothing is read while the screen is
+  message is shown and read at once. Android's
+  list follows a row by itself but stops partway when rows land in quick
+  succession or many are drawn at once, as on coming back to the app, so
+  there it is held at that edge while they are drawn (`edgeHold.ts`),
+  unless the reader drags it. Nothing is read while the screen is
   covered or the app is away. A channel opens at its "New" line, in the middle with the
   first new message under it, or lower where the newest message is nearer
   than that; at the newest message when nothing is new. When more is new
