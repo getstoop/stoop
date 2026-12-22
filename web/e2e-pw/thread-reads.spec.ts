@@ -157,10 +157,7 @@ test("after a reconnect, lines read elsewhere clear, far up the channel too", as
   await expect(newCount(A, near), "and the near one's").toHaveCount(0);
 });
 
-// fixme: following the link leaves the panel on its loading skeleton and
-// the reply is never drawn (5 of 5 runs): the old panel's close drops the
-// view the new one took over. The fix (holdView) is not in this build.
-test.fixme("a thread panel opened again by a link to its reply still reads", async ({
+test("a thread panel opened again by a link to its reply still reads", async ({
   browser,
 }) => {
   const { tokens, space, channels } = await seed({ channels: ["general"] });

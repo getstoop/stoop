@@ -403,7 +403,11 @@ each open thread holds its channel too; the log is forgotten when the
 last holder leaves, so what is held is what is on screen, as the old
 store forgot a window when the cache let go of it, and a thread that
 closes while its channel stays held drops only its own view
-(`closeThread`). Memory is bounded by
+(`closeThread`). Holders are counted per channel and per view
+(`holdView`), and what the last holder lets go goes after the commit,
+so the same channel on another route, or a side panel remounting on the
+same thread (a link to one of its own replies), takes it over rather
+than finding it gone under the rows it already drew. Memory is bounded by
 `LOG_CAP` per view, with rows outside every view bounded only by the
 retention floor until the log goes (the proposal's known leftovers).
 
