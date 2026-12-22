@@ -501,8 +501,14 @@ import a screen; the screens themselves live in `src/screens`, so
   landed near that edge: the page after is asked for once the reader
   scrolls toward the newest from there (`newerAsk.ts`), and is asked for
   then even where the list, having asked while the landing was owed,
-  would not ask again. Nothing is marked read until the range reaches the
-  newest message, what
+  would not ask again. A landing at the very edge leaves nowhere to
+  scroll, so it asks for the page after at once. The whole channel is
+  marked read, up to its last message, once the newest message in the
+  range is after the reader's marker (`readPass.ts`): so on opening at
+  the "New" line, however much is new beyond the page, and not from a page
+  wholly before the marker until scrolling down loads one that passes it.
+  What arrives beyond the range after that is unread until a page passes
+  the marker again. What
   arrives is held for the pill rather than shown (`core/channelLog`
   `pendingNewer`), and the pill, or the
   reader's own send (as web's composer does, so they see it), reloads
@@ -2024,10 +2030,10 @@ not the message menu): the row as a card over a sheet with Delete alone
 from the channel?") and says "Couldn't delete it" over the composer
 when the server refuses. Anyone else's long press does nothing. The
 channel screen leaves out quiet rows of a kind the app does not know
-before grouping, and moves the reader's marker to the newest row that
-is not quiet (`readPass.ts` `newestToRead`): a quiet row marks nothing
-unread, so marking read up to one would cost a call and the refetches
-its `channelRead` brings for nothing. A system message recording the
+before grouping, and compares the reader's marker with the newest row
+that is not quiet (`readPass.ts` `newestToRead`): a quiet row marks
+nothing unread, so marking the channel read for one would cost a call and
+the refetches its `channelRead` brings for nothing. A system message recording the
 reader's own action is not a send, so the activity feed does not treat
 it as one (`ActivityProvider`); a poll and its closing row are not
 quiet, and the server moves their author's marker, so those are.

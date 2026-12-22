@@ -1,8 +1,9 @@
 // When a list whose range stops short of the newest message asks for the
 // page beyond its newest edge: as the reader scrolls toward that edge, and
-// not for having landed near it. The page that reaches the newest message
-// is what marks the channel read (readPass), so one that loaded with
-// nobody scrolling would read messages nobody has come to.
+// not for having landed near it. A page that passes the reader's marker
+// marks the channel read (readPass), so where the reader landed on an old
+// message, one that loaded with nobody scrolling could read the channel
+// unprompted.
 //
 // The list's own ask (onStartReached) can't be left to it after a landing.
 // It comes once for the length the list has, while the landing is still

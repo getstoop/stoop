@@ -103,14 +103,15 @@ import { useScrollRetry } from "./useScrollRetry";
 // older pages loading as the reader scrolls up, and the realtime socket
 // adding, changing and removing messages as they happen. It opens at the
 // "New" line when there is one, on the page around it when that is far
-// back (api/openingPage), and keeps the reader's marker at the
-// newest message while it is on screen. Opened at a message (`focusId`,
-// the search's row), it opens on the page around it instead, the row
+// back (api/openingPage), and marks the whole channel read while it is on
+// screen once what it has loaded passes the reader's marker (readPass).
+// Opened at a message (`focusId`, the search's row), it opens on the
+// page around it instead, the row
 // scrolled to the middle, or by its top under the header when it is too
 // tall for that (useLanding), and ringed for a moment (useFlash), or on its
 // root for a reply that shows only in its thread, which is pushed on the
 // reply; from either the range stops short of the newest message: newer
-// pages load as the reader scrolls down, nothing is marked read, what
+// pages load as the reader scrolls down, what
 // arrives is held for the pill rather than shown, and the pill (shown
 // the while) or the reader's own send reloads the newest page and lands
 // at the bottom. The composer floats over the
@@ -253,9 +254,9 @@ export default function Channel({
   // jump back to it.
   const [away, setAway] = useState(false);
   const followSend = useFollowSend(list);
-  // What this screen remembers about the channel shown: the marker it
-  // moved, and the message it jumped to on which log. Another channel
-  // starts afresh.
+  // What this screen remembers about the channel shown: the newest
+  // message it marked the channel read for, and the message it jumped to
+  // on which log. Another channel starts afresh.
   const marked = useRef("");
   const jumped = useRef<FocusAsk | null>(null);
   const shownChannel = useRef(channelId);
@@ -319,16 +320,16 @@ export default function Channel({
     (message: Message) => pushThread(message.threadRootId, message.id),
     [pushThread],
   );
-  // The reader's marker follows the newest message while the channel is
-  // on screen with the app open, as on web; not while the range stops
-  // short of the newest message, whose newest row is not the channel's.
-  // Moving it reads the activity it passes, on the server, and its
-  // channelRead event is what reloads the badges (src/alerts, the
-  // space's screen). It follows the newest row that is not quiet: a
-  // system message marks nothing unread (readPass newestToRead).
-  // The channel's last message stands in when the rows after it are all
-  // quiet, and only within what the log holds: a header that answered
-  // before the rows names a message not on screen yet.
+  // The whole channel is marked read while it is on screen with the app
+  // open, once the newest message in the range is after the reader's
+  // marker, even where the range stops short of the newest (readPass).
+  // The server is asked to read up to the channel's last message rather
+  // than to one named here: the header's is as old as its last load, and
+  // no event moves it. Moving the marker reads the activity it passes, on
+  // the server, and its channelRead event is what reloads the badges
+  // (src/alerts, the space's screen) and moves the header's marker, so
+  // what arrives beyond the range afterwards is unread until a page
+  // passes the marker again.
   const lastMessageId = header?.channel.lastMessageId ?? "";
   const newestHeld = log.channel.newestId ?? "";
   const newestId = useMemo(
@@ -343,11 +344,10 @@ export default function Channel({
         newestId,
         readTo: header?.channel.lastReadMessageId ?? "",
         onScreen: focused && active,
-        hasNewer,
       },
-      () => markRead(server.origin, token, channelId, newestId),
+      () => markRead(server.origin, token, channelId),
     );
-  }, [newestId, token, focused, active, server.origin, channelId, header, hasNewer, blocks.ready]);
+  }, [newestId, token, focused, active, server.origin, channelId, header, blocks.ready]);
 
   // Newest first, for a list drawn from the bottom up. Of the header only
   // who is reading matters here, so a member joining doesn't regroup. The

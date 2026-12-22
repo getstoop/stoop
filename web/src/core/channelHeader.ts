@@ -147,7 +147,7 @@ export function changesMentionNames(
 
 // The header after a live event: a rename of the channel or its space, a
 // channel in the space made, changed or deleted, a member coming or going, the reader's own role changing, or their mute
-// of the channel (from another device too). The same
+// of the channel or their read marker in it (from another device too). The same
 // object when the event is about something else. A count is applied only as the event arrives; a header
 // fetched afterwards has counted the member already, so it replaces this
 // one rather than being patched.
@@ -242,6 +242,21 @@ export function withHeaderEvent(
       return {
         ...header,
         channel: { ...channel, muted: payload.value.muted },
+      };
+    // The reader's marker moved, by this device or another. It only moves
+    // forward, whatever order the events come in.
+    case "channelRead":
+      if (
+        payload.value.channelId !== channel.id ||
+        payload.value.lastReadMessageId <= channel.lastReadMessageId
+      )
+        return header;
+      return {
+        ...header,
+        channel: {
+          ...channel,
+          lastReadMessageId: payload.value.lastReadMessageId,
+        },
       };
     case "memberJoined":
     case "memberRemoved":

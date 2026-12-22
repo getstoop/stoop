@@ -31,8 +31,8 @@ describe("newestToRead", () => {
     expect(newestToRead([message("4"), message("6"), systemRow("7")], "5", "7")).toBe("6");
   });
 
-  // A header that answered before the rows (a reconnect's catch-up): its
-  // last message has not reached the screen, so it is never marked.
+  // A range that stops short of the channel's last message, or a header
+  // that answered before the rows: that message is not in the range.
   it("never passes the newest row the log holds", () => {
     expect(newestToRead([message("4"), systemRow("5")], "8", "5")).toBe("4");
     expect(newestToRead([systemRow("5"), systemRow("6")], "8", "6")).toBe("");
@@ -67,7 +67,7 @@ function reader() {
   const memory = { marked: { current: "" } };
   const moveMarker = vi.fn<() => Promise<unknown>>(async () => {});
   const pass = (shown: Partial<Shown>) =>
-    readShown(memory, { loaded: true, newestId: "5", readTo: "5", onScreen: true, hasNewer: false, ...shown }, moveMarker);
+    readShown(memory, { loaded: true, newestId: "5", readTo: "5", onScreen: true, ...shown }, moveMarker);
   return { memory, moveMarker, pass };
 }
 
@@ -92,12 +92,32 @@ describe("readShown", () => {
     expect(moveMarker).toHaveBeenCalledTimes(1);
   });
 
-  it("asks for nothing until it is loaded, off screen, or short of the newest message", async () => {
+  it("asks for nothing until it is loaded, or off screen", async () => {
     const { pass, moveMarker } = reader();
     await pass({ loaded: false, readTo: "", newestId: "6" });
     await pass({ onScreen: false, newestId: "6" });
-    await pass({ hasNewer: true, newestId: "6" });
     expect(moveMarker).not.toHaveBeenCalled();
+  });
+
+  it("marks nothing while the range ends before the marker, then once a page passes it", async () => {
+    const { pass, moveMarker } = reader();
+    await pass({ newestId: "3" });
+    await pass({ newestId: "5" });
+    expect(moveMarker).not.toHaveBeenCalled();
+    await pass({ newestId: "6" });
+    expect(moveMarker).toHaveBeenCalledTimes(1);
+  });
+
+  // The whole channel was read, to "9": the pages between are read, and
+  // so is a range back before it.
+  it("marks nothing more until a page passes where the marker went", async () => {
+    const { pass, moveMarker } = reader();
+    await pass({ newestId: "6" });
+    await pass({ newestId: "8", readTo: "9" });
+    await pass({ newestId: "4", readTo: "9" });
+    expect(moveMarker).toHaveBeenCalledTimes(1);
+    await pass({ newestId: "91", readTo: "9" });
+    expect(moveMarker).toHaveBeenCalledTimes(2);
   });
 
   it("can move the marker again after a failure", async () => {
