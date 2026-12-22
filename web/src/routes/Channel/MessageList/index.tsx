@@ -308,6 +308,8 @@ export function MessageList({
   const bodyRef = useRef<HTMLDivElement>(null);
   // What this list last told the view's status.
   const told = useRef<Said | undefined>(undefined);
+  // The height of all the rows by the virtualiser's account, set below.
+  const totalSize = useRef<(() => number) | null>(null);
   const noteBottom = useCallback(
     (cause: Cause) => {
       const list = listRef.current;
@@ -317,7 +319,23 @@ export function MessageList({
         top: list.scrollTop,
         footShown: !!bodyRef.current?.querySelector(".message-list-foot"),
       });
-      const reading = read();
+      // The rows a commit mounts are measured as they mount, but the
+      // height they give the body reaches the document only on the render
+      // after. Until then the end is where the estimates put it, which for
+      // a few tall rows under a landing is within reach when the real end
+      // is far below: a reading taken now would start following, the next
+      // would scroll to the end, and the channel would be read. So nothing
+      // is taken from such a reading, which the render after replaces; a
+      // landing on a row still ends following, and is near only when a
+      // reading the document has caught up with says so.
+      const body = bodyRef.current;
+      const behind =
+        !!body &&
+        !!totalSize.current &&
+        `${totalSize.current()}px` !== body.style.height;
+      if (behind && cause === "seen") return;
+      const reading =
+        behind && cause === "toRow" ? { ...read(), footShown: false } : read();
       const next = bottomAfter(bottom.current, reading, cause);
       bottom.current = next;
       // Not before the first landing (the list renders at its top first),
@@ -520,6 +538,7 @@ export function MessageList({
   // moves with it so the rows under it stay put, as far as the top
   // allows. A head that grows in view (a thread's root gaining a preview,
   // the first-run card filling in) is being read, and stays where it is.
+  totalSize.current = () => virtualizer.getTotalSize();
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (
     item,
     delta,
