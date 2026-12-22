@@ -701,3 +701,27 @@ export async function wheelToBottom(page: Page, list: Locator) {
     expect(await atListBottom(list)).toBe(true);
   }, "the list is scrolled to its end").toPass();
 }
+
+// Notes every class #name's row in the channel list ever has from here
+// on, so a flash of unread between two events is caught.
+export async function recordRowClasses(page: Page, name: string) {
+  await page.evaluate((name) => {
+    const seen: string[] = [];
+    (window as unknown as { __rowClasses: string[] }).__rowClasses = seen;
+    const link = [...document.querySelectorAll(".channel-link")].find((row) =>
+      row.textContent?.includes(name),
+    );
+    if (!link) throw new Error(`no #${name} row`);
+    seen.push(link.className);
+    new MutationObserver(() => seen.push(link.className)).observe(link, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+  }, name);
+}
+
+// What recordRowClasses has seen.
+export const rowClasses = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __rowClasses: string[] }).__rowClasses,
+  );

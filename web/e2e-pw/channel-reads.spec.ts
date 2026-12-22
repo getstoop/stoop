@@ -8,7 +8,9 @@ import {
   mention,
   pastGate,
   post,
+  recordRowClasses,
   rowByText,
+  rowClasses,
   seed,
   setHidden,
   signIn,
@@ -52,28 +54,6 @@ async function postMany(
 // Three lines each, so a few dozen make a list several screens tall.
 const tall = (n: number) => `line ${n}\nand more of ${n}\nand the end of ${n}`;
 
-// Notes every class #name's row ever has from here on, so a flash of
-// unread between two events is caught (reads.spec.ts does the same).
-async function recordRowClasses(p: Page, name: string) {
-  await p.evaluate((name) => {
-    const seen: string[] = [];
-    (window as unknown as { __rowClasses: string[] }).__rowClasses = seen;
-    const link = [...document.querySelectorAll(".channel-link")].find((row) =>
-      row.textContent?.includes(name),
-    );
-    if (!link) throw new Error(`no #${name} row`);
-    seen.push(link.className);
-    new MutationObserver(() => seen.push(link.className)).observe(link, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-  }, name);
-}
-const rowClasses = (p: Page) =>
-  p.evaluate(
-    () => (window as unknown as { __rowClasses: string[] }).__rowClasses,
-  );
-
 test("at the bottom, an arrival is read once and its row never goes bold", async ({
   browser,
 }) => {
@@ -104,11 +84,12 @@ test("at the bottom, an arrival is read once and its row never goes bold", async
   ).toEqual([]);
 });
 
-// The same in a channel with nothing in it yet: the first message is
-// read, but #general's row goes bold for a moment first. Every run here
-// (6 of 6) recorded "channel-link active unread" on the row before the
-// read, with the page focused and nothing scrolled; with five messages
-// already in the channel it never does.
+// The same in a channel with nothing in it yet. An empty list lands at
+// its bottom once its first page has come, and its first message is an
+// arrival like any other, not an opening: shown read as it lands,
+// followed and read, so #general's row is never bold, not even for the
+// moment before the read (web.md → The message list, "Following ends at
+// the bottom").
 test("in an empty channel, the first arrival never makes its row bold", async ({
   browser,
 }) => {
