@@ -21,8 +21,11 @@ const fake = vi.hoisted(() => {
     follows: true,
     leftPlace: vi.fn(),
   };
-  const changed = (a?: unknown[], b?: unknown[]) =>
-    !a || !b || a.length !== b.length || a.some((x, i) => !Object.is(x, b[i]));
+  const changed = (before?: unknown[], after?: unknown[]) =>
+    !before ||
+    !after ||
+    before.length !== after.length ||
+    before.some((value, index) => !Object.is(value, after[index]));
   const react = {
     useRef: (initial: unknown) => {
       const at = state.cursor++;
