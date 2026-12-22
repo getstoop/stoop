@@ -87,11 +87,14 @@ function readOnArrivalTarget(channel: Channel): string {
 
 // The message to read the channel on screen up to, "" for nothing: once
 // what the reader reached is past the marker, the channel's newest, short
-// of what arrived out of view since. Else one shown read as it arrived. A window wholly at or before the marker (a
-// link to an old message, history) reads nothing.
+// of what arrived out of view since. Else one shown read as it arrived. A
+// window wholly at or before the marker (a link to an old message, history)
+// reads nothing. A channel never opened has no marker to be past: only a
+// window that reaches its newest message reads it.
 export function channelReadTarget(channel: Channel, reached: Reached): string {
   if (!isUnread(channel)) return readOnArrivalTarget(channel);
   if (reached.id <= channel.lastReadMessageId) return "";
+  if (!channel.lastReadMessageId && reached.hasNewer) return "";
   if (reached.id < reached.newestId) return reached.id;
   return (reached.hasNewer && reached.readTo) || channel.lastMessageId;
 }

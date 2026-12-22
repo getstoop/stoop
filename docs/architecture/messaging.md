@@ -1382,8 +1382,9 @@ moves nothing: the channel is unread, in the sidebar and on their other
 devices, until they get to the bottom, by scrolling or by the "N new
 messages" pill. Opening a channel at an old message, with
 everything loaded older than the marker, leaves it unread until the reader
-pages forward past the marker ([web.md](web.md#the-channel-log-store),
-When a channel is read).
+pages forward past the marker. A channel never opened has no marker, and
+stays unread there until the reader gets to its newest message
+([web.md](web.md#the-channel-log-store), When a channel is read).
 
 **Only the app reads.** A read marker, a channel's or a thread's, moves
 only for a sign-in session, and moving one always reads the activity it

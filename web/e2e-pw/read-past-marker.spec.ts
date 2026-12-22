@@ -1,3 +1,4 @@
+import type { Browser } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
 import {
   channelLink,
@@ -15,7 +16,8 @@ import {
 // read marker, and then all of it is (docs/architecture/web.md → The
 // channel log store). A link to a message far older than the marker loads
 // a window that ends before it, so the channel stays unread until paging
-// forward passes the marker.
+// forward passes the marker. A channel never opened has no marker, and is
+// read once the window holds its newest message.
 const VIEWPORT = { width: 1100, height: 700 };
 
 async function rpc(token: string, proc: string, body: object) {
@@ -31,9 +33,10 @@ async function rpc(token: string, proc: string, body: object) {
   return res.json();
 }
 
-// #general with `read` messages Bea has read and `unread` she has not.
+// #general with `read` messages Bea has read, 0 for a channel she has never
+// opened, and `unread` she has not.
 async function seedUnread(read: number, unread: number) {
-  const { tokens, space, channels } = await seed();
+  const { tokens, ids: userIds, suffix, space, channels } = await seed();
   const channelId = channels.general;
   const ids: string[] = [];
   const post = async (content: string) => {
@@ -46,17 +49,21 @@ async function seedUnread(read: number, unread: number) {
   for (let number = 1; number <= read + unread; number++) {
     await post(`message ${number}`);
   }
-  await rpc(tokens.bea, "MarkChannelRead", {
-    channelId,
-    messageId: ids[read - 1],
-  });
-  // Bea's marker as the server has it.
+  if (read > 0) {
+    await rpc(tokens.bea, "MarkChannelRead", {
+      channelId,
+      messageId: ids[read - 1],
+    });
+  }
+  // Bea's marker as the server has it, "" for none.
   const marker = async (): Promise<string> => {
     const { channels: listed } = await rpc(tokens.bea, "ListChannels", {
       spaceId: space.id,
     });
-    return listed.find((row: { id: string }) => row.id === channelId)
-      .lastReadMessageId;
+    return (
+      listed.find((row: { id: string }) => row.id === channelId)
+        .lastReadMessageId ?? ""
+    );
   };
   return {
     tokens,
@@ -64,6 +71,7 @@ async function seedUnread(read: number, unread: number) {
     ids,
     post,
     marker,
+    mentionBea: `<@u:${userIds.bea}:bea${suffix}> look`,
     path: `/s/${space.id}/c/${channelId}`,
   };
 }
@@ -212,5 +220,125 @@ test("a link followed while a thread holds the channel is judged by where it lan
   await expect(general, "a window past the marker reads").not.toHaveClass(
     /unread/,
   );
+  await expect.poll(marker).toBe(ids[ids.length - 1]);
+});
+
+// #general, which Bea has never opened, with more than two pages in it and
+// a mention of her near the end, opened at a link to its tenth message.
+async function openNeverOpenedAtLink(browser: Browser) {
+  const seeded = await seedUnread(0, 140);
+  const { tokens, ids, post, marker, mentionBea, path } = seeded;
+  await post(mentionBea);
+  await post("the last one");
+  const page = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  await signIn(page, tokens.bea, "/profile");
+  await gotoShared(page, `${path}?m=${ids[9]}`);
+  await focus(page);
+  await expect(page.locator(`#msg-${ids[9]}`)).toBeVisible();
+  const general = channelLink(page, "general");
+  const badge = general.locator(".channel-badge");
+  // Staying unread needs time to pass.
+  const expectUnread = async (why: string) => {
+    await page.waitForTimeout(700);
+    await expect(general, why).toHaveClass(/unread/);
+    await expect(badge, why).toHaveText("1");
+    expect(await marker(), why).toBe("");
+  };
+  const expectRead = async () => {
+    await expect(general).not.toHaveClass(/unread/);
+    await expect(badge).toHaveCount(0);
+    await expect.poll(marker).toBe(ids[ids.length - 1]);
+  };
+  await expectUnread("the old window reads nothing");
+  return { ...seeded, page, general, expectUnread, expectRead };
+}
+
+test("a channel never opened, opened at an old message, is read by paging to its newest", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { page, post, marker, expectUnread, expectRead } =
+    await openNeverOpenedAtLink(browser);
+  await post("while in history");
+  await expect(page.locator(".jump-latest")).toHaveText("1 new message ↓");
+  await expectUnread("nor does an arrival");
+
+  const toBottom = () =>
+    page.locator(".message-list").evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+  const nextPage = page.waitForResponse(/ChatService\/ListMessages/);
+  await toBottom();
+  await nextPage;
+  await expectUnread("nor does a page short of the newest");
+
+  await expect
+    .poll(
+      async () => {
+        await toBottom();
+        return marker();
+      },
+      { message: "the page with the newest reads it", timeout: 20_000 },
+    )
+    .not.toBe("");
+  await expectRead();
+});
+
+test("a channel never opened, opened at an old message, is read by jumping to the latest", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { page, expectRead } = await openNeverOpenedAtLink(browser);
+  await page.locator(".jump-latest").click();
+  await expect(rowByText(page, "the last one")).toBeInViewport();
+  await expectRead();
+});
+
+test("a channel never opened, opened at an old message, is read by opening it again", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { page, general, expectUnread, expectRead } =
+    await openNeverOpenedAtLink(browser);
+  await channelLink(page, "random").click();
+  await expect(page.locator(".channel-title")).toHaveText("random");
+  await expectUnread("nor does leaving it");
+  await general.click();
+  await expect(page.locator(".channel-title")).toHaveText("general");
+  await expectRead();
+});
+
+test("a normal open of a channel never opened reads it", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { tokens, ids, marker, path } = await seedUnread(0, 120);
+  const page = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  expect(await marker()).toBe("");
+  await signIn(page, tokens.bea, path);
+  await pastGate(page);
+  await focus(page);
+  // The newest page, which such a channel opens at the first message of.
+  await expect(rowByText(page, "message 71")).toBeInViewport();
+  await expect(channelLink(page, "general")).not.toHaveClass(/unread/);
+  await expect.poll(marker).toBe(ids[ids.length - 1]);
+});
+
+test("a link into a never-opened channel of less than a page reads it", async ({
+  browser,
+}) => {
+  const { tokens, ids, marker, path } = await seedUnread(0, 12);
+  const page = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  await signIn(page, tokens.bea, "/profile");
+  await gotoShared(page, `${path}?m=${ids[0]}`);
+  await focus(page);
+  await expect(page.locator(`#msg-${ids[0]}`)).toBeInViewport();
+  await expect(channelLink(page, "general")).not.toHaveClass(/unread/);
   await expect.poll(marker).toBe(ids[ids.length - 1]);
 });

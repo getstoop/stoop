@@ -15,10 +15,11 @@ import { useConnectionStore } from "../stores/connection";
 // While a channel's timeline is on screen and the window has attention,
 // move the server-side read marker to the channel's newest message once
 // what the reader reached is past the marker (channelReadTarget): a page
-// loaded, or the bottom of the list. Runs when the channel changes, when
-// a page or a new message moves the window's end, when the list gets to
-// the bottom, when the timeline comes back on screen, and when focus
-// returns. A message that arrives out of view waits for the bottom. One
+// loaded, or the bottom of the list. Without a marker (a channel never
+// opened) the window has to hold the newest message. Runs when the channel
+// changes, when a page or a new message moves the window's end, when the
+// list gets to the bottom, when the timeline comes back on screen, and when
+// focus returns. A message that arrives out of view waits for the bottom. One
 // that lands with the list at the bottom and attention is shown read as
 // it arrives (api/ws.ts), and the server hears of it from here,
 // the one place that speaks for the channel on screen: the record it left
