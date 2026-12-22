@@ -1348,8 +1348,10 @@ reads nothing. Mark all read and the sections' buttons show only over
 the tab's current list, cards from a load that landed since the tab was
 shown and since the app last came back from the background, never over
 the spinner, the notice that the server couldn't be reached, or the
-copy held from before while the tab loads again
-(`mobile/src/activity/feed.ts` `showsCurrentList`). A swipe on a
+copy held from before while the tab loads again; they go as the app
+goes to the background, whose closed socket owes a load, and come back
+when that load lands after the return (`mobile/src/activity/feed.ts`
+`showsCurrentList`). A swipe on a
 conversation's or a thread's card moves its marker rather than reading
 items, up to the newest message among the card's items
 (`MarkChannelRead`'s `message_id`, `MarkThreadRead`'s `reply_id`), so

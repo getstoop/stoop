@@ -40,7 +40,8 @@ import {
 // and takes the read's notifications out of the system's list
 // (src/notifications/clear.ts). The open tab's cards count as its
 // current list (feed.ts showsCurrentList) once a load for it lands after
-// it was shown and after the app last came back from the background.
+// it was shown and after the app last came back from the background; it
+// stops being so as the app goes to the background.
 // CredentialRevoked says the session has ended.
 
 type Store = {
@@ -154,9 +155,11 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
     timer.current = setTimeout(() => void refresh(), ACTIVITY_REFETCH_MS);
   }, [refresh]);
 
-  // Back from the background, the cards held are an old copy until the
-  // load that follows lands; one still out from before is dropped.
-  const returned = useCallback(() => {
+  // From going to the background until the load that follows the return
+  // lands, the cards held are an old copy: hidden from the moment it goes,
+  // so the first frame back already says so, and a load still out from
+  // before either moment is dropped.
+  const stale = useCallback(() => {
     loads.current++;
     set((held) => (held.state === "ready" ? { ...held, current: undefined } : held));
   }, [set]);
@@ -247,7 +250,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
 
   // Loaded on mounting and on coming back from the background, unless
   // the socket's Ready loads it first.
-  const readyCame = useLoadOnReturn(refresh, returned);
+  const readyCame = useLoadOnReturn(refresh, stale);
 
   useServerEvents(server.id, (event: ServerEvent) => {
     switch (event.payload.case) {
