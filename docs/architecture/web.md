@@ -979,7 +979,15 @@ window" is what the view's range holds.
   Otherwise a landing on a row (the New messages line, a link) with a
   few rows after it much taller than their estimates would find the end
   within reach, start following, scroll there and be read; a landing on
-  a row ends following whatever such a reading says. A message taller than the view is followed to its end
+  a row ends following whatever such a reading says. Nor is one taken
+  while a landing on a row is settling: the rows it brings in above the
+  view are measured after its scroll, and those shorter than their
+  estimates take their height off the body at once while the
+  virtualiser puts the row back in place a frame later, so in between
+  the end reads that much nearer than it is. A landing on a row is never
+  near by its own reading, and the bottom is read once neither the
+  scroll nor the rows' height has changed for a few frames
+  (`settleLanding`). A message taller than the view is followed to its end
   like any other, so the reader stays at the bottom and later arrivals
   are followed and read; a "New messages" line that appears with an
   arrival is not landed on (only an opening lands on it), so a tall

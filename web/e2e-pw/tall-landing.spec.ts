@@ -153,3 +153,53 @@ for (const { count, tall, height } of shapes) {
     expect(found.jumpToLatest, "Jump to latest shows").toBe(1);
   });
 }
+
+// The unread run ends only a little below the view: the New line near
+// the top of a tall window, the newest row 150 to 220px past the fold.
+// Close enough that a reading short of some of the rows' height is
+// within reach of the end. At 1040px the end is further off.
+for (const height of [1040, 1100, 1160]) {
+  test(`a channel opened at its New line a little short of its end reads nothing (${height}px)`, async ({
+    browser,
+  }) => {
+    const { tokens, channels } = await seed({ users: ["ada", "bea", "cy"] });
+    for (let n = 1; n <= 25; n++) {
+      await post(tokens.ada, channels.general, `read ${n}`);
+    }
+    const unread: string[] = [];
+    for (let n = 1; n <= 6; n++) {
+      unread.push(
+        await post(
+          n % 2 ? tokens.bea : tokens.cy,
+          channels.general,
+          n % 3 === 2 ? lines(8, `tall ${n}`) : `short ${n}`,
+        ),
+      );
+    }
+    const A = await (
+      await browser.newContext({ viewport: { width: 1280, height } })
+    ).newPage();
+    const reads = await watchReads(A);
+    await signIn(A, tokens.ada);
+    await focus(A);
+    await expect(A.locator(".channel-view .new-divider")).toContainText(
+      "New messages",
+    );
+    await A.waitForTimeout(QUIET);
+
+    const sent = await reads.channel(channels.general);
+    const found = {
+      height,
+      newLineInView: await inView(A, ".channel-view .new-divider"),
+      gap: await list(A).evaluate(
+        (el) => el.scrollHeight - el.scrollTop - el.clientHeight,
+      ),
+      markChannelRead: sent.map((id) => unread.indexOf(id) + 1),
+    };
+    console.log(JSON.stringify(found));
+    expect(found.gap, "the end is below the view").toBeGreaterThan(120);
+    expect(sent, "opening it read nothing").toEqual([]);
+    expect(found.newLineInView, "the view is on the New line").toBe(true);
+    await expect(channelLink(A, "general")).toHaveClass(/unread/);
+  });
+}

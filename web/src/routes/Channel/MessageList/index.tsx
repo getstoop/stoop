@@ -104,6 +104,8 @@ const OVERSCAN = 8;
 // How far a channel's list runs on behind the composer's box
 // (styles/history.css keeps the same number).
 const UNDER_COMPOSER = 12;
+// A landing on a row is at rest after this many frames with no change.
+const LANDED_FRAMES = 3;
 // Within this many rows of the view's end, the next page is asked for.
 const EDGE_LEAD = 4;
 const NO_MESSAGES: Message[] = [];
@@ -311,6 +313,9 @@ export function MessageList({
   // The height of all the rows by the virtualiser's account, set below,
   // and the one the body was last drawn with.
   const totalSize = useRef<(() => number) | null>(null);
+  // A landing on a row that has yet to come to rest: where the list
+  // stood at the last frame, and for how many frames it has stood there.
+  const landing = useRef<{ at: string; still: number } | null>(null);
   const renderedTotal = useRef(0);
   const drawnTotal = useRef(0);
   const noteBottom = useCallback(
@@ -341,9 +346,19 @@ export function MessageList({
       // from the element's style in another notation.
       const behind =
         !!totalSize.current && totalSize.current() !== drawnTotal.current;
-      if (behind && cause === "seen") return;
+      // Nor while a landing on a row is still settling. The rows it
+      // brought in above the view are measured after its scroll, and those
+      // shorter than their estimates take their height off the body at
+      // once, while the virtualiser puts the row back in place a frame
+      // later: in between the end reads that much nearer than it is (96px
+      // for a screen of one-line rows), which near a short unread run is
+      // within reach, and the channel was read. So a landing on a row is
+      // never near by its own reading, and no reading is taken until the
+      // list has come to rest (settleLanding, below), which reads then.
+      if (cause === "toEnd") landing.current = null;
+      if ((behind || landing.current) && cause === "seen") return;
       const reading =
-        behind && cause === "toRow" ? { ...read(), footShown: false } : read();
+        cause === "toRow" ? { ...read(), footShown: false } : read();
       const next = bottomAfter(bottom.current, reading, cause);
       bottom.current = next;
       // Not before the first landing (the list renders at its top first),
@@ -373,6 +388,9 @@ export function MessageList({
         told.current = said;
         setAtBottom(view, said.atBottom, thisList, said.atEnd);
       }
+      // Not from a landing on a row's own reading, which is never near:
+      // one that is at the bottom would show the pill until it settles.
+      if (landing.current) return;
       setFollowing(next.following);
       if (next.following) setUnseen(0);
     },
@@ -587,12 +605,33 @@ export function MessageList({
     virtualizer.scrollToEnd();
     landedAt("toEnd");
   }, [virtualizer, landedAt]);
+  // A landing on a row has come to rest once neither the scroll nor the
+  // rows' height has changed for a few frames: the virtualiser goes on
+  // putting the row in place, frame by frame, while the rows it brought
+  // in are measured. The bottom is read then, and not before (noteBottom).
+  const settleLanding = useCallback(() => {
+    const list = listRef.current;
+    const held = landing.current;
+    if (!list || !held) return;
+    const at = `${list.scrollTop}/${virtualizer.getTotalSize()}`;
+    if (at !== held.at) landing.current = { at, still: 0 };
+    else held.still += 1;
+    if (held.still >= LANDED_FRAMES) {
+      landing.current = null;
+      noteBottom("seen");
+      return;
+    }
+    requestAnimationFrame(settleLanding);
+  }, [virtualizer, noteBottom]);
   const scrollToItem = useCallback(
     (index: number) => {
       virtualizer.scrollToIndex(index, { align: "center" });
+      const settling = landing.current !== null;
+      landing.current = { at: "", still: 0 };
       landedAt("toRow");
+      if (!settling) requestAnimationFrame(settleLanding);
     },
-    [virtualizer, landedAt],
+    [virtualizer, landedAt, settleLanding],
   );
 
   // The row a jump landed on flashes once it is rendered: at once when it
