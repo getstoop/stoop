@@ -1,7 +1,7 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type FlatList, PixelRatio, Platform } from "react-native";
 import { AT_LATEST } from "./markable";
-import { broughtIntoView, edgeAt, edgeEvents, type Followed, followArrival, isAway } from "./newestEdge";
+import { broughtIntoView, edgeAt, edgeEvents, type Followed, followArrival, isAway, pagedUnseen } from "./newestEdge";
 
 // The list's own follow of a row arriving at its edge
 // (maintainVisibleContentPosition's autoscrollToTopThreshold): in points
@@ -36,7 +36,8 @@ export function useNewestEdge(mount: string) {
 // short. Says whether the newest row (`newest`, its id) may be read: from
 // the render after the follow was issued. `paging` while the newest row
 // may have come by a newer page, which is neither followed nor read
-// until the reader has left the edge and come back (followArrival).
+// until the reader has left the edge and come back (followArrival);
+// `paged` while the newest row is such a page's (pagedUnseen).
 export function useFollowArrivals<T>({
   list,
   mount,
@@ -51,7 +52,7 @@ export function useFollowArrivals<T>({
   away: boolean;
   paging?: boolean;
   atEdge: () => void;
-}): boolean {
+}): { broughtIn: boolean; paged: boolean } {
   const [followed, setFollowed] = useState<Followed>({ mount: "", newest: "" });
   const latest = useRef(followed);
   useEffect(() => {
@@ -65,5 +66,5 @@ export function useFollowArrivals<T>({
       setFollowed(step.followed);
     }
   }, [list, mount, newest, away, paging, atEdge]);
-  return broughtIntoView(followed, mount, newest);
+  return { broughtIn: broughtIntoView(followed, mount, newest), paged: pagedUnseen(followed, mount, newest) };
 }

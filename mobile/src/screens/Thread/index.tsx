@@ -192,7 +192,7 @@ export default function Thread({
   // What the read names, and what the thread's notifications clear to:
   // the same id (markable.ts), nothing while the list is not following.
   // A reply arriving at the edge is scrolled to first, and read once it is.
-  const broughtIn = useFollowArrivals({
+  const { broughtIn } = useFollowArrivals({
     list,
     mount: rootId,
     newest: replies[replies.length - 1]?.id ?? "",

@@ -63,6 +63,19 @@ export function followArrival(
   return { followed: { mount, newest }, follow: true };
 }
 
+// Whether the newest row is a newer page's, still waiting beyond the
+// edge the list was at, neither followed nor read (`paged`). Android's
+// platform follow is kept off the while (Channel/index.tsx): its
+// keeping of the rows in view for the page can run after the render
+// that turns the follow back on, and it then scrolls to the edge when
+// the list was within the follow's reach before the page, as it was
+// when the last page landed: over the unseen page, to a read of it.
+// Not in the render that brings a message after the
+// page: at the edge the platform's follow takes the list to it, as it
+// does any arrival.
+export const pagedUnseen = (was: Followed, mount: string, newest: string): boolean =>
+  was.mount === mount && was.paged?.newest === newest;
+
 // Whether the newest row may be read: the first a list shows, or one
 // whose follow to the edge has been issued.
 export const broughtIntoView = (was: Followed, mount: string, newest: string): boolean =>

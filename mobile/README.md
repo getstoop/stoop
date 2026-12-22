@@ -509,7 +509,11 @@ import a screen; the screens themselves live in `src/screens`, so
   page after it (`afterId`, `onStartReached` on the upside-down list,
   with the rows in view kept in place; the list's snap to its newest
   edge is off the while, and through the render that brings the last
-  such page, and no newer page is asked for while a landing
+  such page, and on Android while that page's rows are the newest and
+  not yet followed (`newestEdge.ts` `pagedUnseen`: the platform's
+  keeping of the rows in view for the page can run after the snap is
+  back on, and it then took the list over the unseen page to the newest
+  message and a read of it), and no newer page is asked for while a landing
   is owed, since the list reports that edge reached as a replaced range
   lays out, before the landing scroll: the landing is owed until the
   list has told of that scroll, as otherwise the next page came at once

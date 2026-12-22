@@ -352,7 +352,7 @@ export default function Channel({
   useEffect(() => setFollowing(!hasNewer), [hasNewer]);
   // An arrival at the edge is scrolled to first, and read once it is; a
   // newer page's rows are not arrivals (newestEdge.ts followArrival).
-  const broughtIn = useFollowArrivals({
+  const { broughtIn, paged } = useFollowArrivals({
     list,
     mount,
     newest: messages[messages.length - 1]?.id ?? "",
@@ -961,10 +961,13 @@ export default function Channel({
               // stops short of the newest message, where a newer page landing
               // at that edge would snap to its end and ask for the next. The
               // last such page too: the list follows only from the render after
-              // the one that brought it (`following`).
+              // the one that brought it (`following`), and on Android not while
+              // that page's rows wait unseen (newestEdge.ts pagedUnseen), where
+              // the screen issues the follow itself.
               maintainVisibleContentPosition={{
                 minIndexForVisible: 0,
-                autoscrollToTopThreshold: following && !hasNewer ? FOLLOW_THRESHOLD : undefined,
+                autoscrollToTopThreshold:
+                  following && !hasNewer && !(Platform.OS === "android" && paged) ? FOLLOW_THRESHOLD : undefined,
               }}
               ListHeaderComponent={
                 state.loadingNewer ? (

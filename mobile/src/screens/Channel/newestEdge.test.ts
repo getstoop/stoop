@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { clears, readOfPlace } from "../../notifications/clear";
 import type { NotificationData } from "../../notifications/content";
 import { AT_LATEST, markable } from "./markable";
-import { broughtIntoView, edgeAt, edgeEvents, type Followed, followArrival, isAway } from "./newestEdge";
+import { broughtIntoView, edgeAt, edgeEvents, type Followed, followArrival, isAway, pagedUnseen } from "./newestEdge";
 
 const mention = (messageId: string): NotificationData => ({
   serverId: "a",
@@ -162,5 +162,46 @@ describe("a newer page landing at the edge", () => {
   it("leaves arrivals as they were when nothing was paged", () => {
     expect(followArrival(opened, "c/1", "m9", false, false).follow).toBe(true);
     expect(followArrival(opened, "c/1", "m9", true, false).follow).toBe(false);
+  });
+
+  // Android's platform follow stays off while a page's rows wait unseen
+  // (Channel/index.tsx): the last page lands with the list at the edge
+  // it had, the platform keeps the rows in view where they were, and
+  // with its follow on it would then scroll over the page to the newest.
+  it("says a page's rows wait unseen until they are followed", () => {
+    expect(pagedUnseen(opened, "c/1", "m8")).toBe(false);
+    const last = followArrival(opened, "c/1", "m90", false, true).followed;
+    expect(pagedUnseen(last, "c/1", "m90")).toBe(true);
+    // The render after, the range at the newest; then the scroll event
+    // the platform's keeping of the rows in view raises: still unseen.
+    const after = followArrival(last, "c/1", "m90", false, false).followed;
+    expect(pagedUnseen(after, "c/1", "m90")).toBe(true);
+    const kept = followArrival(after, "c/1", "m90", true, false).followed;
+    expect(pagedUnseen(kept, "c/1", "m90")).toBe(true);
+    // A message arriving while the reader is still short of the edge
+    // waits with the page.
+    const held = followArrival(kept, "c/1", "m91", true, false);
+    expect(held.follow).toBe(false);
+    expect(pagedUnseen(held.followed, "c/1", "m91")).toBe(true);
+    // Back at the edge: followed, and the platform's follow returns.
+    const back = followArrival(held.followed, "c/1", "m91", false, false);
+    expect(back.follow).toBe(true);
+    expect(pagedUnseen(back.followed, "c/1", "m91")).toBe(false);
+  });
+
+  // A page too short to take the list out of the band: the next message
+  // is followed by the platform as any arrival is, so its follow is back
+  // on in the render that brings it, before the app's own is issued.
+  it("lets the platform follow a message arriving after the page", () => {
+    const last = followArrival(opened, "c/1", "m90", false, true).followed;
+    expect(pagedUnseen(last, "c/1", "m91")).toBe(false);
+    const arrival = followArrival(last, "c/1", "m91", false, false);
+    expect(arrival.follow).toBe(true);
+    expect(pagedUnseen(arrival.followed, "c/1", "m91")).toBe(false);
+  });
+
+  it("says nothing of a list mounted since", () => {
+    const last = followArrival(opened, "c/1", "m90", false, true).followed;
+    expect(pagedUnseen(last, "c/2", "m90")).toBe(false);
   });
 });
