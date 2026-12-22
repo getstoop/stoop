@@ -105,9 +105,9 @@ export type ScreenAction =
   // failure or a reconnect that found the screen still loading. The
   // newest page, or the page around a message the screen opens at, which
   // then says where to land; without that the first opening lands on the
-  // "New" line, if there is one. Under the channel view's generation when
-  // it was asked for: an answer from before a later open replaced the
-  // range is dropped, header and all.
+  // "New" line, if the page holds the first new message. Under the
+  // channel view's generation when it was asked for: an answer from
+  // before a later open replaced the range is dropped, header and all.
   | {
       type: "opened";
       header: ChannelHeader;
@@ -262,9 +262,15 @@ export function screenReducer(
       const newAfter = state.header
         ? state.newAfter
         : action.header.channel.lastReadMessageId;
-      // By the rule that draws the line (core/grouping groupedRows).
+      // By the rule that draws the line (core/grouping groupedRows). Not
+      // where the page starts past the marker with older rows before it:
+      // the first new message may be one of those, and the line would move
+      // up to it as they load.
+      const { hasOlder, oldestId } = log.channel;
+      const startsPastMarker = hasOlder && (oldestId ?? "") > (newAfter ?? "");
       const atNew =
         !state.header &&
+        !startsPastMarker &&
         firstNewMessageId(
           channelItems(log),
           newAfter,

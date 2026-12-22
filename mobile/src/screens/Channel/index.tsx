@@ -926,13 +926,14 @@ export default function Channel({
               // stops short of the newest message, where a newer page landing
               // at that edge would snap to its end and ask for the next. The
               // last such page too: the list follows only from the render after
-              // the one that brought it (`following`). Nor while a landing is
-              // owed: the composer's height as first measured moves that
-              // padding, and Android would then scroll the list to its newest
-              // edge over some frames, undoing the landing made meanwhile.
+              // the one that brought it (`following`). Nor while a list opening
+              // on a row is unseen: the composer's height as first measured
+              // moves that padding, and Android would then scroll the list to
+              // its newest edge over some frames, undoing the landing made
+              // meanwhile.
               maintainVisibleContentPosition={{
                 minIndexForVisible: 0,
-                autoscrollToTopThreshold: following && !hasNewer && landOn === null ? AT_LATEST : undefined,
+                autoscrollToTopThreshold: following && !hasNewer && !landing.unseen ? AT_LATEST : undefined,
               }}
               ListHeaderComponent={
                 state.loadingNewer ? (

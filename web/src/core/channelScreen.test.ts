@@ -54,12 +54,16 @@ const opened = (
     rows?: ReturnType<typeof rows>;
     header?: ChannelHeader;
     landOn?: Landing;
+    hasOlder?: boolean;
   } = {},
 ): ScreenAction => ({
   type: "opened",
   generation,
   header: init.header ?? header(),
-  res: page(init.rows ?? rows(0, 10), { hasOlder: true, channelSeq: 10 }),
+  res: page(init.rows ?? rows(0, 10), {
+    hasOlder: init.hasOlder ?? true,
+    channelSeq: 10,
+  }),
   token: "t1",
   landOn: init.landOn,
 });
@@ -140,10 +144,13 @@ describe("opening", () => {
     expect(read.landOn).toBeNull();
   });
 
-  it("lands on the New line above a page with nothing read in it", () => {
-    expect(run([opened(0, { rows: rows(5, 15) })]).landOn).toEqual({
-      newLine: true,
-    });
+  it("opens at the newest edge when the first new message may be before the page", () => {
+    expect(run([opened(0, { rows: rows(5, 15) })]).landOn).toBeNull();
+  });
+
+  it("lands on the New line above a whole channel with nothing read in it", () => {
+    const whole = opened(0, { rows: rows(5, 15), hasOlder: false });
+    expect(run([whole]).landOn).toEqual({ newLine: true });
   });
 
   it("lands where a screen opened at a message says, not on the New line", () => {
