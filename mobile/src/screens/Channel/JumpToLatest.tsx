@@ -10,8 +10,8 @@ import Surface from "./Surface";
 // iOS has it, else the panel) with an arrow pointing down. It fades in
 // while the reader is away from the newest message and out once they
 // are back, and takes no taps while it is out of sight. With messages
-// arrived out of view it widens to say how many ("3 new"), and says so
-// until it has faded out.
+// arrived out of view it widens to say how many ("3 new"), outlined and
+// written in the accent, and says so until it has faded out.
 export default function JumpToLatest({
   shown,
   count,
@@ -30,6 +30,7 @@ export default function JumpToLatest({
   const said = useRef(count);
   if (shown) said.current = count;
   const label = said.current > 0 ? `${said.current} new` : "";
+  const color = label ? theme.accent : theme.text;
   return (
     <Animated.View style={{ opacity }} pointerEvents={shown ? "auto" : "none"}>
       <Pressable
@@ -38,9 +39,13 @@ export default function JumpToLatest({
         onPress={onPress}
         style={({ pressed }) => pressed && styles.down}
       >
-        <Surface glass={glass} style={label ? { ...styles.round, ...styles.wide } : styles.round}>
-          {label ? <Text style={[styles.count, { color: theme.text }]}>{label}</Text> : null}
-          <ArrowDownIcon color={theme.text} size={22} />
+        <Surface
+          glass={glass}
+          outline={label ? theme.accent : undefined}
+          style={label ? { ...styles.round, ...styles.wide } : styles.round}
+        >
+          {label ? <Text style={[styles.count, { color }]}>{label}</Text> : null}
+          <ArrowDownIcon color={color} size={22} />
         </Surface>
       </Pressable>
     </Animated.View>

@@ -452,7 +452,7 @@ import a screen; the screens themselves live in `src/screens`, so
   the newest message and takes them back to it; while the page shown
   stops short of the newest message (below) it stays, and reloads the
   newest page. Messages that arrive while it shows are counted on it
-  ("3 new", `unseen.ts`; not quiet rows, the reader's own, a blocked
+  ("3 new", in the accent, `unseen.ts`; not quiet rows, the reader's own, a blocked
   person's, or any the read marker is past) and are not read: the channel
   stays unread, here and on the reader's other devices, until they tap it
   or scroll back to the newest message, which moves the marker and takes
