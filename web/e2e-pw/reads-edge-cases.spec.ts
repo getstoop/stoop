@@ -19,6 +19,7 @@ import {
   signIn,
   tall3,
   test,
+  untilServerRead,
   watch,
 } from "./lib";
 
@@ -156,7 +157,7 @@ for (const zoom of [1.25]) {
     expect(Math.max(...delays), "no read took over a second").toBeLessThan(
       1_000,
     );
-    expect(server.isRead).toBe(true);
+    await untilServerRead(tokens.ada, space.id, channels.general);
     expect(log.log.some((entry) => /\bunread\b/.test(entry.cls))).toBe(false);
   });
 }
@@ -207,7 +208,9 @@ test("a read that hangs is corrected from the server within 5 s, and goes out on
     });
   }
   release();
-  await A.waitForTimeout(6_000);
+  // Once the way is clear the read lands: tried again after the request's
+  // 15 s limit, so within a few seconds of that.
+  await untilServerRead(tokens.ada, space.id, channels.general, 20_000);
   const log = await rowLog();
   const server = await serverChannel(tokens.ada, space.id, channels.general);
   const reads = await seen.reads(channels.general);
@@ -227,8 +230,9 @@ test("a read that hangs is corrected from the server within 5 s, and goes out on
       unread: /\bunread\b/.test(entry.cls),
     })),
   });
-  expect(server.isRead, "once the way is clear the read lands").toBe(true);
-  expect(await rowUnread(A), "and the row shows read").toBe(false);
+  await expect
+    .poll(() => rowUnread(A), { message: "and the row shows read" })
+    .toBe(false);
 });
 
 // 7. A muted channel: an arrival at the bottom asks the server nothing
@@ -282,7 +286,7 @@ test("a muted channel at the bottom: arrivals raise no refetch and no badge", as
   };
   sayFound("muted", found);
   expect(found.listChannelsDuring, "no refetch storm").toBeLessThanOrEqual(1);
-  expect(server.isRead, "the read still reaches the server").toBe(true);
+  await untilServerRead(tokens.ada, space.id, channels.general);
   expect(found.gap).toBeLessThan(2);
   expect(
     log.log.filter((entry) => /\bunread\b/.test(entry.cls) || entry.badge),

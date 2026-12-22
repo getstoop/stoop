@@ -18,6 +18,7 @@ import {
   signIn,
   tall3,
   test,
+  untilServerRead,
   watch,
   wheelToBottom,
 } from "./lib";
@@ -111,7 +112,7 @@ for (const up of [130]) {
         server: after,
       });
       expect(reads.length, "one read").toBe(1);
-      expect(after.isRead).toBe(true);
+      await untilServerRead(tokens.ada, space.id, channels.general);
       expect(after.alerts).toBe(0);
     });
   }
@@ -313,6 +314,8 @@ test("scrolled up with a thread open, another channel and back lands at the bott
   await expect(A.locator(".channel-title")).toHaveText("random");
   await channelLink(A, "general").click();
   await expect(A.locator(".channel-title")).toHaveText("general");
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  // And stays: nothing takes it away again.
   await A.waitForTimeout(QUIET);
   const back = {
     up,

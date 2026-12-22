@@ -22,6 +22,7 @@ import {
   signIn,
   tall3,
   test,
+  untilServerRead,
   watch,
   wheelToBottom,
 } from "./lib";
@@ -157,7 +158,7 @@ test("an arrival whose preview card grows it after landing, at the bottom: follo
       bare,
     );
     expect(found.gap, "followed to the grown row's end").toBeLessThan(2);
-    expect(server.isRead).toBe(true);
+    await untilServerRead(tokens.ada, space.id, channels.general);
     expect(found.reads).toBe(1);
     expect(found.everUnread).toBe(false);
   });
@@ -206,7 +207,7 @@ test("an image arrival at the bottom is followed to its end and read", async ({
   };
   sayFound("image-bottom", found);
   expect(found.gap, "followed to the image's end").toBeLessThan(2);
-  expect(server.isRead).toBe(true);
+  await untilServerRead(tokens.ada, space.id, channels.general);
   expect(found.pill).toBe("(none)");
 });
 
@@ -254,9 +255,7 @@ for (const count of [10]) {
       const reads = await seen.reads(channels.general);
       sayFound("burst-up-return", { count, run, reads: reads.length });
       expect(reads.map((read) => read.id)).toEqual([newest]);
-      expect(
-        (await serverChannel(tokens.ada, space.id, channels.general)).isRead,
-      ).toBe(true);
+      await untilServerRead(tokens.ada, space.id, channels.general);
     });
   }
 }

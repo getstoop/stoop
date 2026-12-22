@@ -894,6 +894,21 @@ export async function serverChannel(
   };
 }
 
+// Waits for the server to hold the channel read up to its newest
+// message for the token's account.
+export const untilServerRead = (
+  token: string,
+  spaceId: string,
+  channelId: string,
+  timeout?: number,
+) =>
+  expect
+    .poll(async () => (await serverChannel(token, spaceId, channelId)).isRead, {
+      message: "the server has the channel read",
+      timeout,
+    })
+    .toBe(true);
+
 // Samples a channel row's class and badge on every animation frame and
 // on every class mutation, from here on.
 export async function sampleRow(page: Page, name: string) {

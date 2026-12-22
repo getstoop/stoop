@@ -18,6 +18,7 @@ import {
   signIn,
   tall3,
   test,
+  untilServerRead,
   watch,
 } from "./lib";
 
@@ -104,7 +105,7 @@ for (const missed of [10]) {
       ).toEqual([]);
       if (found.newestInView && found.gap < 120) {
         // Followed: read up to the newest, nothing left showing unread.
-        expect(server.isRead, "followed to the end, so read").toBe(true);
+        await untilServerRead(tokens.ada, space.id, channels.general);
         expect(found.rowUnread).toBe(false);
         expect(found.pill).toBe("(none)");
       } else {

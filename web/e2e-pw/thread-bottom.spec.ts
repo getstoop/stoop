@@ -201,7 +201,12 @@ for (const [name, count, apart] of [
       expect(found.gap).toBeLessThan(2);
       expect(found.lastReadIsNewest).toBe(true);
       expect(found.notDrawn).toBe(0);
-      expect(found.server.unread).toBe(0);
+      await expect
+        .poll(
+          async () =>
+            (await serverThread(tokens.ada, channels.general, root)).unread,
+        )
+        .toBe(0);
       expect(
         found.paintedFrames,
         "no frame was painted with the line saying new",
@@ -268,7 +273,13 @@ for (const missed of [4]) {
         "every read named a reply drawn and in view",
       ).toEqual([]);
       if (found.newestInView && found.gap < 120) {
-        expect(server.unread, "followed to the end, so read").toBe(0);
+        await expect
+          .poll(
+            async () =>
+              (await serverThread(tokens.ada, channels.general, root)).unread,
+            { message: "followed to the end, so read" },
+          )
+          .toBe(0);
         expect(found.line).toBe("(clear)");
       } else {
         expect(server.unread, "short of the end: all unread").toBe(missed);

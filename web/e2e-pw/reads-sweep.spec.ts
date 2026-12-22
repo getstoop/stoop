@@ -330,7 +330,12 @@ test("cases 17 and 18: a thread read on one device clears on the other, and thre
   sayFound("case17-18", found);
   expect(found.here, "case 18: zero here").toEqual([]);
   expect(found.second, "case 18: zero on the second device").toEqual([]);
-  expect(found.server.unread).toBe(0);
+  await expect
+    .poll(
+      async () =>
+        (await serverThread(tokens.ada, channels.general, root)).unread,
+    )
+    .toBe(0);
 });
 
 for (const place of ["a space"] as ("a space" | "a conversation")[]) {

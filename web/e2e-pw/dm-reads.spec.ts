@@ -94,7 +94,7 @@ test.fixme("a conversation opened at its New line keeps its count until the bott
   await expect(messagesBadge(A)).toHaveCount(0);
   await A.waitForTimeout(QUIET);
   expect((await seen.reads(dm)).length, "one read").toBe(1);
-  expect(await serverCount(tokens.ada, dm)).toBe(0);
+  await expect.poll(() => serverCount(tokens.ada, dm)).toBe(0);
 });
 
 for (const missed of [10]) {
@@ -144,7 +144,11 @@ for (const missed of [10]) {
       sayFound("dm-reconnect", found);
       expect(reads.filter((read) => !read.drawn || !read.inView)).toEqual([]);
       if (found.newestInView && found.gap < 120) {
-        expect(found.server, "followed to the end: read").toBe(0);
+        await expect
+          .poll(() => serverCount(tokens.ada, dm), {
+            message: "followed to the end: read",
+          })
+          .toBe(0);
         expect(found.badge).toEqual([]);
       } else {
         expect(found.server, "short of the end: all counted").toBe(missed);

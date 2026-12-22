@@ -17,6 +17,7 @@ import {
   signIn,
   test,
   topInList,
+  untilServerRead,
   watch,
 } from "./lib";
 
@@ -210,9 +211,7 @@ for (const shape of shapes) {
         })),
       });
       expect(after.map((read) => read.id)).toEqual([newest]);
-      expect(
-        (await serverChannel(tokens.ada, space.id, channels.general)).isRead,
-      ).toBe(true);
+      await untilServerRead(tokens.ada, space.id, channels.general);
     }
   });
 }
