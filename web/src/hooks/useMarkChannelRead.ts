@@ -16,8 +16,9 @@ import { useConnectionStore } from "../stores/connection";
 // the one place that speaks for the channel on screen: the record it left
 // is read during the same render as the cache patch that re-ran this.
 // `onScreen` is false while the page shows the channel without its
-// timeline (a voice room's stage with its chat hidden or replaced), and
-// then the channel is not being read.
+// timeline (a voice room's stage with its chat hidden or replaced) or a
+// followed link's jump is still out, and then the channel is not being
+// read (routes/Channel/beingRead.ts).
 export function useMarkChannelRead(
   spaceId: string,
   channelId: string,

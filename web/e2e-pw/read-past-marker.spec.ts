@@ -5,6 +5,7 @@ import {
   focus,
   gotoShared,
   pastGate,
+  rowByText,
   seed,
   signIn,
   test,
@@ -57,7 +58,14 @@ async function seedUnread(read: number, unread: number) {
     return listed.find((row: { id: string }) => row.id === channelId)
       .lastReadMessageId;
   };
-  return { tokens, ids, post, marker, path: `/s/${space.id}/c/${channelId}` };
+  return {
+    tokens,
+    channels,
+    ids,
+    post,
+    marker,
+    path: `/s/${space.id}/c/${channelId}`,
+  };
 }
 
 test("a link to an old message leaves the channel unread until paged past the marker", async ({
@@ -124,4 +132,83 @@ test("opening a channel with more unread than a page reads all of it", async ({
     page.locator(".jump-latest"),
     "with the newest message not loaded yet",
   ).toHaveText("Jump to latest ↓");
+});
+
+// A thread open in the side panel keeps its channel's log while the page is
+// elsewhere, so new messages are in the window held when a link is
+// followed. That window is not the one the link asks for.
+test("a link followed while a thread holds the channel is judged by where it lands", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const READ = 150;
+  const { tokens, channels, ids, post, marker, path } = await seedUnread(
+    READ,
+    0,
+  );
+  const postLink = (id: string) =>
+    rpc(tokens.ada, "SendMessage", {
+      channelId: channels.random,
+      content: `${BASE}${path}?m=${id}`,
+    });
+  await postLink(ids[9]);
+  await postLink(ids[69]);
+
+  const page = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  await signIn(page, tokens.bea);
+  await gotoShared(page, path);
+  await focus(page);
+  const general = channelLink(page, "general");
+  const last = rowByText(page, `message ${READ}`);
+  await last.hover();
+  await last.getByRole("button", { name: "Reply in thread" }).click();
+  await expect(page.locator(".side-panel .composer")).toBeVisible();
+
+  const toRandom = async () => {
+    await channelLink(page, "random").click();
+    await expect(page.locator(".channel-title")).toHaveText("random");
+  };
+  const follow = async (id: string) => {
+    await page
+      .locator(`.channel-view .message-content a[href*="${id}"]`)
+      .first()
+      .click();
+    await expect(page.locator(".channel-title")).toHaveText("general");
+  };
+  await toRandom();
+  for (let number = 1; number <= 5; number++) await post(`new ${number}`);
+  await expect(general).toHaveClass(/unread/);
+
+  await follow(ids[9]);
+  await expect(page.locator(`#msg-${ids[9]}`)).toBeVisible();
+  // Staying unread needs time to pass.
+  await page.waitForTimeout(700);
+  await expect(general, "the old window reads nothing").toHaveClass(/unread/);
+  expect(await marker(), "nor on the server").toBe(ids[READ - 1]);
+
+  // A jump that fails falls back to the newest page, which reads it.
+  await toRandom();
+  await page.route("**/*ChatService/ListMessages", (route) =>
+    route.request().postDataBuffer()?.includes(ids[69])
+      ? route.abort()
+      : route.continue(),
+  );
+  await follow(ids[69]);
+  await expect(general, "a failed jump does not hold it").not.toHaveClass(
+    /unread/,
+  );
+  await expect.poll(marker).toBe(ids[ids.length - 1]);
+
+  // A link into a window that passes the marker reads it.
+  await toRandom();
+  await post("one more");
+  await expect(general).toHaveClass(/unread/);
+  await postLink(ids[ids.length - 1]);
+  await follow(ids[ids.length - 1]);
+  await expect(general, "a window past the marker reads").not.toHaveClass(
+    /unread/,
+  );
+  await expect.poll(marker).toBe(ids[ids.length - 1]);
 });

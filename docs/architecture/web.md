@@ -436,7 +436,11 @@ channel opens on always passes the marker when something is unread, so
 opening it reads it all, however much is unread. A window wholly at or
 before the marker (a link to an old message) reads nothing, and the
 channel stays unread until a page loaded forward passes the marker or
-"Jump to latest" replaces the window. A message arriving while such a
+"Jump to latest" replaces the window. While a followed link's jump is out
+the channel is not being read at all (`isBeingRead`,
+`routes/Channel/beingRead.ts`): the rows drawn meanwhile may be a window
+an open thread kept, and the rule is for the one the jump loads. A jump
+that finds nothing ends the wait too. A message arriving while such a
 window is on screen does not join it, so it makes the channel unread as
 one landing anywhere else does (`ws.ts`). That goes for a channel opened
 far back too: it was read to its newest message on opening, so its

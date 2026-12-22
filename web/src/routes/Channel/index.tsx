@@ -21,6 +21,7 @@ import { useMarkChannelRead } from "../../hooks/useMarkChannelRead";
 import { tabFromSearch, tabSearch } from "../Activity/cards";
 import { DMTitle } from "../DirectMessages/DMTitle";
 import { AccountClosed } from "./AccountClosed";
+import { isBeingRead } from "./beingRead";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { PostingClosed } from "./PostingClosed";
@@ -132,8 +133,13 @@ export function ChannelView() {
   };
   // The channel is read only while its timeline is on screen: here, or
   // in the side panel beside the stage. A stage whose chat is hidden,
-  // replaced (a thread in the panel) or covered leaves it unread.
-  useMarkChannelRead(spaceId, channelId, known && (!stage || chatShown));
+  // replaced (a thread in the panel) or covered leaves it unread, and so
+  // does a link's jump until it lands.
+  useMarkChannelRead(
+    spaceId,
+    channelId,
+    isBeingRead({ known, stage, chatShown, jumpTarget }),
+  );
   // The message being replied to, if any; cleared on send or Esc.
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
