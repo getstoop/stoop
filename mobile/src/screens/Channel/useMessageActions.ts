@@ -51,6 +51,7 @@ export function useMessageActions({
   composing = true,
   list,
   items,
+  onScrollToRow,
 }: {
   scope: string;
   // The messages a menu can be open on.
@@ -67,6 +68,8 @@ export function useMessageActions({
   list: RefObject<FlatList<GroupedRow> | null>;
   // The list's rows, newest first.
   items: GroupedRow[];
+  // The list is about to be scrolled to the quoted or edited row.
+  onScrollToRow?: () => void;
 }) {
   const { react, remove, pin, dismissPreview: dismissCard } = engine;
   const [menuFor, setMenuFor] = useState<string | null>(null);
@@ -258,7 +261,9 @@ export function useMessageActions({
         timer = undefined;
         scrollOnce.current = false;
         const index = itemsRef.current.findIndex((item) => item.kind === "message" && item.message.id === targetId);
-        if (index >= 0) list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+        if (index < 0) return;
+        onScrollToRow?.();
+        list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
       }, KEYBOARD_SETTLE_MS);
     };
     // Put away before it settled: the scroll is still owed to the next
@@ -276,7 +281,7 @@ export function useMessageActions({
       hidden.remove();
       clearTimeout(timer);
     };
-  }, [targetId, focused, list]);
+  }, [targetId, focused, list, onScrollToRow]);
 
   // Which ring a row wears: the quote's or the edit's.
   const targetOf = useCallback(

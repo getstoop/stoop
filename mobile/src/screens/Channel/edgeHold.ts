@@ -7,6 +7,10 @@
 // drawn. For a moment from such an arrival, then, the list is put at the
 // edge each time its content changes size, unless the reader has a finger
 // on it or it is sent somewhere else. A row on its own is left to slide in.
+//
+// A tall row pushes the list well away from the edge while it slides in,
+// as a run of rows does while it is drawn. The reader has not left the
+// edge by that, so what arrives in the meantime counts as arriving there.
 
 // Long enough for a run of rows to be drawn.
 const HOLD_MS = 1000;
@@ -15,23 +19,32 @@ const SLIDE_MS = 300;
 
 export function createEdgeHold(toEdge: () => void, now: () => number = Date.now) {
   let until = 0;
+  // The last arrival at the edge, unless the list has left it since.
   let lastArrival = Number.NEGATIVE_INFINITY;
   let dragging = false;
+  const letGo = () => {
+    until = 0;
+    lastArrival = Number.NEGATIVE_INFINITY;
+  };
   return {
-    // Rows arrived with the reader at the edge: one, or `several` at once.
-    arrived(several: boolean) {
+    // Rows arrived, one or `several` at once, with the list at its edge or
+    // not as it last told.
+    arrived(several: boolean, atEdge: boolean) {
+      if (dragging) return;
       const at = now();
+      const holding = at < until;
       const sliding = at - lastArrival < SLIDE_MS;
+      if (!atEdge && !holding && !sliding) return;
       lastArrival = at;
-      if (!dragging && (several || sliding)) until = at + HOLD_MS;
+      if (several || holding || sliding) until = at + HOLD_MS;
     },
     // The list's content changed size.
     resized() {
       if (now() < until) toEdge();
     },
     dragStarted() {
+      letGo();
       dragging = true;
-      until = 0;
     },
     dragEnded() {
       dragging = false;
@@ -39,8 +52,8 @@ export function createEdgeHold(toEdge: () => void, now: () => number = Date.now)
     // The list is going to a row, or the app has left the front, where a
     // drag under way ends unsaid.
     release() {
+      letGo();
       dragging = false;
-      until = 0;
     },
   };
 }

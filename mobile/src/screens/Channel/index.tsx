@@ -397,6 +397,12 @@ export default function Channel({
   // event there either: the server refuses every write but a delete.
   const gonePartner = header ? readOnlyPartner(header.dm, header.myUserId) : undefined;
   const posting = !gonePartner && canPost(header?.space, header?.channel);
+  // Android's list held at its newest edge while what arrives there is
+  // drawn (edgeHold); each list has its own.
+  const edgeHold = useMemo(
+    () => createEdgeHold(() => list.current?.scrollToOffset({ offset: 0, animated: false })),
+    [mount],
+  );
   const actions = useMessageActions({
     scope: channelId,
     shown: messages,
@@ -408,6 +414,7 @@ export default function Channel({
     composing: posting,
     list,
     items,
+    onScrollToRow: edgeHold.release,
   });
   const { menuFor, menuMessage, notify } = actions;
   const polls = usePollActions({ scope: channelId, shown: messages, myUserId: readerId, engine, notify });
@@ -474,17 +481,12 @@ export default function Channel({
   const [following, setFollowing] = useState(!hasNewer);
   useEffect(() => setFollowing(!hasNewer), [hasNewer]);
   // What arrives with the reader at that edge is read, so it has to come
-  // into view, which Android's own following can't be left to (edgeHold);
-  // each list has its own.
-  const edgeHold = useMemo(
-    () => createEdgeHold(() => list.current?.scrollToOffset({ offset: 0, animated: false })),
-    [mount],
-  );
+  // into view, which Android's own following can't be left to (edgeHold).
   const lastHeld = useRef("");
   useEffect(() => {
     const several = (messages.at(-2)?.id ?? "") > lastHeld.current;
     lastHeld.current = newestHeld;
-    if (Platform.OS === "android" && following && !hasNewer && atEdge) edgeHold.arrived(several);
+    if (Platform.OS === "android" && following && !hasNewer) edgeHold.arrived(several, atEdge);
   }, [newestHeld]);
   useEffect(() => {
     if (landOn !== null || !active) edgeHold.release();
