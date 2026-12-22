@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
+import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
+import { chatClient } from "./clients";
 import {
   isAlerting,
   markChannelRead,
@@ -210,6 +212,11 @@ describe("markChannelRead", () => {
       [{ ...channel("c1", "05", "01"), unreadCount: 4 }],
     );
     await markChannelRead(qc, "s1", "c1", "05");
+    // With a limit: a read that hangs fails, and is tried again.
+    expect(chatClient.markChannelRead).toHaveBeenLastCalledWith(
+      { channelId: "c1", messageId: "05" },
+      { timeoutMs: REQUEST_TIMEOUT_MS },
+    );
     expect(qc.getQueryData<Channel[]>(["channels", "s1"])?.[0]).toMatchObject({
       lastReadMessageId: "05",
       unreadCount: 0,

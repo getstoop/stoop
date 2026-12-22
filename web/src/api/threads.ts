@@ -305,9 +305,13 @@ export async function setThreadMuted(
 
 // Reads a thread up to replyId, the newest reply its panel draws; the
 // server's marker never moves back. Its ThreadRead sets the line
-// (applyThreadRead).
+// (applyThreadRead). With no answer by REQUEST_TIMEOUT_MS it has failed,
+// as markChannelRead.
 export async function markThreadRead(rootId: string, replyId: string) {
-  await chatClient.markThreadRead({ messageId: rootId, replyId });
+  await chatClient.markThreadRead(
+    { messageId: rootId, replyId },
+    { timeoutMs: REQUEST_TIMEOUT_MS },
+  );
 }
 
 // The thread the side panel shows, if any.

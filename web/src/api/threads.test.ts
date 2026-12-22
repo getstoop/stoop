@@ -18,6 +18,7 @@ import {
   openChannel,
   reconnected,
 } from "./channelLog";
+import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
 import {
   CHANNEL,
   id,
@@ -242,10 +243,11 @@ describe("mute and read", () => {
     });
     markThreadReadRpc.mockResolvedValue({ lastReadMessageId: "r1" });
     await markThreadRead(ROOT, "r1");
-    expect(markThreadReadRpc).toHaveBeenCalledWith({
-      messageId: ROOT,
-      replyId: "r1",
-    });
+    // With a limit: a read that hangs fails, and is tried again.
+    expect(markThreadReadRpc).toHaveBeenCalledWith(
+      { messageId: ROOT, replyId: "r1" },
+      { timeoutMs: REQUEST_TIMEOUT_MS },
+    );
     expect(read()?.unreadCount).toBe(2);
     applyThreadRead(threadRead(1));
     expect(read()?.unreadCount).toBe(1);

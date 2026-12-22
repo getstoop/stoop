@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { channelReadPatch, isUnread } from "../core/unreads";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
+import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
 import { chatClient } from "./clients";
 import { patchDirectMessage } from "./dms";
 import { isMuted } from "./mutes";
@@ -38,14 +39,21 @@ export function clearReadOnArrival(channelId: string, messageId: string) {
 
 // Moves the server's read marker for a channel to messageId and shows it
 // read here at once; the ChannelRead event that follows is what refetches
-// the activity feed and the alert counts the marker passed.
+// the activity feed and the alert counts the marker passed. With no
+// answer by REQUEST_TIMEOUT_MS it has failed, as a catch-up's page: one
+// sent on a connection that died would otherwise hang, never be tried
+// again (api/readSender.ts) and hold back the place's correction
+// (api/readLedger.ts).
 export async function markChannelRead(
   queryClient: QueryClient,
   spaceId: string,
   channelId: string,
   messageId: string,
 ) {
-  await chatClient.markChannelRead({ channelId, messageId });
+  await chatClient.markChannelRead(
+    { channelId, messageId },
+    { timeoutMs: REQUEST_TIMEOUT_MS },
+  );
   clearReadOnArrival(channelId, messageId);
   // Only forward: two calls out at once may answer in either order.
   // A read short of the channel's last message (the timeline had not
