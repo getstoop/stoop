@@ -283,34 +283,3 @@ func TestThreadLineAtYouMatchesActivity(t *testing.T) {
 		t.Errorf("muted: line unread=%d at_you=%v, want 0 false", got.UnreadCount, got.AtYou)
 	}
 }
-
-// In a conversation a thread's line is at you for a plain reply, as its
-// Activity card is: everything there is addressed to the reader.
-func TestThreadLineAtYouInADirectMessage(t *testing.T) {
-	fixture := newCardsFixture(t)
-	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
-	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes", ThreadRootId: root.Id})
-	atYou := func() bool {
-		t.Helper()
-		res, err := fixture.svc.ListMessages(fixture.ada, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: fixture.dm}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, message := range res.Msg.Messages {
-			if message.Id == root.Id {
-				return message.Thread.AtYou
-			}
-		}
-		t.Fatalf("root %s not on the page", root.Id)
-		return false
-	}
-	if !atYou() {
-		t.Error("a plain reply in a conversation's thread: line not at you")
-	}
-	if _, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
-		t.Fatal(err)
-	}
-	if atYou() {
-		t.Error("read in the thread: line still at you")
-	}
-}

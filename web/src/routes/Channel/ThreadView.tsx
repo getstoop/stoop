@@ -1,11 +1,13 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
+  hasOpened,
   holdRow,
   patchRow,
   useOpenView,
   useRow,
   useThreadItems,
+  useView,
 } from "../../api/channelLog";
 import { channelNameText } from "../../api/channels";
 import { chatClient } from "../../api/clients";
@@ -71,6 +73,7 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
     if (fetched) holdRow(channelId, fetched);
   }, [channelId, fetched]);
   const replies = useThreadItems(channelId, rootId);
+  const view = useView(channelId, rootId);
   const { data: me } = useMe();
   const { data: spaces } = useSpaces();
   const space = spaces?.find((s) => s.id === spaceId);
@@ -108,12 +111,12 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
   const rootMessage = held && isShown(held) ? held : undefined;
   const rootGone = (held && !isShown(held)) || (root.data && !fetched);
   const summary = rootMessage?.thread;
+  // Nothing is read until the replies are on screen.
+  const shown = hasOpened(view);
+  useMarkThreadRead(channelId, rootId, shown ? summary : undefined);
   // A space that has gone leaves its queries as they were: the spaces
   // list is what says so.
   const spaceGone = !isDM && !!spaces && !space;
-  // Read only while the panel shows the thread, up to the newest reply
-  // its list draws.
-  useMarkThreadRead(spaceId, channelId, rootId, !!rootMessage && !spaceGone);
   if (spaceGone || root.isError || rootGone) {
     return (
       <SidePanelFrame title="Thread" subtitle={channelLabel}>

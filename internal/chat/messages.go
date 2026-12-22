@@ -171,9 +171,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	var linksToFetch []string
 	var thread dbgen.Thread
 	var rootSeq int64 // the root's position once its summary changed
-	var channelMarker channelRead
-	var movedThread threadMarker
-	var threadState threadRead
+	var threadMarker, channelMarker string
 	var threadRootID *string
 	var items []dbgen.ActivityItem
 	if threadRoot != nil {
@@ -230,7 +228,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 			if rootSeq, err = stampMessage(ctx, qtx, channel.ID, threadRoot.ID); err != nil {
 				return err
 			}
-			if movedThread, _, err = markThreadRead(ctx, qtx, userID, channel, threadRoot.ID, row.ID); err != nil {
+			if threadMarker, err = markThreadRead(ctx, qtx, userID, channel.ID, threadRoot.ID, row.ID); err != nil {
 				return err
 			}
 		}
@@ -241,17 +239,9 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 			if err := qtx.SetChannelLastMessage(ctx, dbgen.SetChannelLastMessageParams{ID: channel.ID, LastMessageID: &row.ID}); err != nil {
 				return fmt.Errorf("bump channel: %w", err)
 			}
-			if channelMarker, err = markChannelRead(ctx, qtx, userID, channel, row.ID); err != nil {
+			if channelMarker, err = markChannelRead(ctx, qtx, userID, channel.ID, row.ID); err != nil {
 				return err
 			}
-		}
-		// The reply's thread, counted after every marker this send moved.
-		if threadRoot != nil {
-			reads, err := threadReadsAfter(ctx, qtx, userID, []threadMarker{movedThread})
-			if err != nil {
-				return err
-			}
-			threadState = reads[0]
 		}
 		// Last: at the most people this is the longest part of the
 		// transaction.
@@ -302,7 +292,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	// lands and show it read.
 	s.publishChannelRead(userID, channel, channelMarker)
 	if threadRoot != nil {
-		s.publishThreadRead(userID, spaceOf(channel), channel.ID, threadState)
+		s.publishThreadRead(userID, channel, threadRoot.ID, threadMarker)
 	}
 	// Everyone who can see the channel receives the event; clients filter
 	// by channel_id. The sender's own client receives it too — one code path.

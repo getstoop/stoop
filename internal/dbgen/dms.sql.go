@@ -154,23 +154,15 @@ func (q *Queries) ListDMCandidates(ctx context.Context, arg ListDMCandidatesPara
 }
 
 const listDMChannelsByUser = `-- name: ListDMChannelsByUser :many
-WITH waiting AS (
-    SELECT a.channel_id, count(*) AS unread_count
-    FROM activity_items a
-    JOIN messages m ON m.id = a.message_id
-    WHERE a.user_id = $1 AND a.read_at IS NULL
-      AND a.space_id IS NULL AND a.channel_id IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = a.user_id AND tm.root_message_id = m.thread_root_id)
-    GROUP BY a.channel_id
-)
 SELECT c.id, c.space_id, c.name, c.kind, c.position, c.created_at, c.last_message_id, c.dm_key, c.topic, c.post_policy, c.private, c.seq, r.last_read_message_id, d.closed_at,
     EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.channel_id = c.id AND cm.user_id = $1) AS muted,
-    (CASE WHEN EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.channel_id = c.id AND cm.user_id = $1) THEN 0
-          ELSE COALESCE(w.unread_count, 0) END)::bigint AS unread_count
+    (SELECT count(*) FROM messages m
+     WHERE m.channel_id = c.id AND m.in_channel AND NOT m.quiet
+       AND (m.deleted_at IS NULL OR EXISTS (SELECT 1 FROM threads t WHERE t.root_message_id = m.id))
+       AND (r.last_read_message_id IS NULL OR m.id > r.last_read_message_id)) AS unread_count
 FROM channels c
 JOIN dm_members d ON d.channel_id = c.id AND d.user_id = $1
 LEFT JOIN channel_reads r ON r.channel_id = c.id AND r.user_id = $1
-LEFT JOIN waiting w ON w.channel_id = c.id
 WHERE c.kind = 3
   -- A conversation holding somebody you blocked is not yours to see.
   AND NOT EXISTS (
@@ -190,17 +182,7 @@ type ListDMChannelsByUserRow struct {
 }
 
 // ListDMChannelsByUser is the caller's DM list, newest activity first,
-// with their read marker and their unread count. The count is not the
-// marker's: it is how many of their activity items in the conversation
-// are unread, about its timeline and its threads alike, since every
-// message there is addressed to them. The visibility rules are
-// Activity's (ListActivityCards): nothing in a conversation they muted
-// or a thread of it they muted, and only conversations they are in,
-// which the join to dm_members already says. A block deletes the items
-// it silences (DeleteActivityForBlocked) and a delete its message's, so
-// neither needs asking. The count reads the person's unread items
-// (activity_items_user_unread_idx), not any conversation's history.
-// docs/architecture/messaging.md → Alert counts.
+// with the same read marker and unread count ListChannelsBySpace gives.
 func (q *Queries) ListDMChannelsByUser(ctx context.Context, userID string) ([]ListDMChannelsByUserRow, error) {
 	rows, err := q.db.Query(ctx, listDMChannelsByUser, userID)
 	if err != nil {

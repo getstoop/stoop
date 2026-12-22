@@ -986,21 +986,6 @@ describe("a thread over the channel", () => {
       from,
     );
 
-  // The ThreadRead the server publishes, with the reader's half after it.
-  const readOf = (
-    half: {
-      unreadCount: number;
-      atYou?: boolean;
-      rootSeq?: bigint;
-      lastReadMessageId?: string;
-    },
-    channelId = CHANNEL,
-  ) =>
-    event({
-      case: "threadRead",
-      value: { channelId, rootMessageId: root, ...half },
-    });
-
   it("opens on its root and its replies, the channel's rows untouched", () => {
     const state = openThread();
     expect(ids(threadItems(state.log, root))).toEqual([root, "r1", "r2"]);
@@ -1160,28 +1145,27 @@ describe("a thread over the channel", () => {
     ).toBe("gone");
   });
 
-  it("sets its line as the read says, here or on another device", () => {
-    const full = screenReducer(openThread(), {
+  it("clears its unread count when read, here or on another device", () => {
+    const read = screenReducer(openThread(), {
+      type: "threadRead",
+      rootId: root,
+    });
+    expect(read.log.rows.get(root)?.thread?.unreadCount).toBe(0);
+    const elsewhere = screenReducer(ready, {
       type: "event",
-      event: readOf({ unreadCount: 0 }),
+      event: event({
+        case: "threadRead",
+        value: { channelId: CHANNEL, rootMessageId: root },
+      }),
     });
-    expect(full.log.rows.get(root)?.thread).toMatchObject({
-      unreadCount: 0,
-      atYou: false,
-    });
-    // Read up to the reply drawn, short of a newer one that names them.
-    const short = screenReducer(openThread(), {
-      type: "event",
-      event: readOf({ unreadCount: 1, atYou: true }),
-    });
-    expect(short.log.rows.get(root)?.thread).toMatchObject({
-      unreadCount: 1,
-      atYou: true,
-    });
+    expect(elsewhere.log.rows.get(root)?.thread?.unreadCount).toBe(0);
     expect(
       screenReducer(ready, {
         type: "event",
-        event: readOf({ unreadCount: 0 }, "c2"),
+        event: event({
+          case: "threadRead",
+          value: { channelId: "c2", rootMessageId: root },
+        }),
       }),
     ).toBe(ready);
   });
@@ -1329,208 +1313,11 @@ describe("a thread over the channel", () => {
       unreadCount: 2,
       atYou: true,
     });
-    const read = screenReducer(more, {
-      type: "event",
-      event: readOf({ unreadCount: 0 }),
-    });
+    const read = screenReducer(more, { type: "threadRead", rootId: root });
     expect(read.log.rows.get(root)?.thread).toMatchObject({
       unreadCount: 0,
       atYou: false,
     });
-  });
-
-  // Events come in the order the server published them: a reply's
-  // ThreadChanged after the read counts on from the read's count, and one
-  // before it is in the read's.
-  // The events cross when the server publishes them: root_seq says which.
-  it("ends at the newer of two reads at one seq, in either order", () => {
-    const seq = ready.log.rows.get(root)?.seq ?? 0n;
-    const older = readOf({
-      unreadCount: 1,
-      rootSeq: seq,
-      lastReadMessageId: "r1",
-    });
-    const newer = readOf({
-      unreadCount: 0,
-      rootSeq: seq,
-      lastReadMessageId: "r2",
-    });
-    for (const order of [
-      [older, newer],
-      [newer, older],
-    ]) {
-      const state = run(
-        order.map((read) => ({ type: "event" as const, event: read })),
-        ready,
-      );
-      expect(state.log.rows.get(root)?.thread?.unreadCount).toBe(0);
-    }
-  });
-
-  it("counts a reply once when a read that counted it comes first", () => {
-    const state = run(
-      [
-        { type: "event", event: readOf({ unreadCount: 2, rootSeq: 11n }) },
-        { type: "event", event: changed(3, "them", 11) },
-      ],
-      ready,
-    );
-    expect(state.log.rows.get(root)?.thread?.unreadCount).toBe(2);
-    expect(state.threadRechecks).toEqual({});
-  });
-
-  it("keeps its count and asks for a recheck when a read comes after a reply it left out", () => {
-    const before = ready.log.rows.get(root)?.seq ?? 0n;
-    const crossed = run(
-      [
-        { type: "event", event: changed(3, "them", 11) },
-        { type: "event", event: readOf({ unreadCount: 0, rootSeq: before }) },
-      ],
-      ready,
-    );
-    expect(crossed.log.rows.get(root)?.thread?.unreadCount).toBe(2);
-    expect(crossed.threadRechecks).toEqual({ [root]: true });
-    const settled = screenReducer(crossed, {
-      type: "event",
-      event: readOf({ unreadCount: 1, rootSeq: 11n }),
-    });
-    expect(settled.log.rows.get(root)?.thread?.unreadCount).toBe(1);
-    expect(settled.threadRechecks).toEqual({});
-  });
-
-  // The server's root for the line (ListMessages around it, limit 1).
-  const lookedUp = (
-    seq: number,
-    thread: { replyCount: number; unreadCount: number; atYou?: boolean },
-  ) =>
-    page(
-      [
-        message(root, {
-          seq: BigInt(seq),
-          thread: create(ThreadSummarySchema, {
-            participating: true,
-            ...thread,
-          }),
-        }),
-      ],
-      { hasOlder: false },
-    );
-
-  it("settles a recheck with the server's line for the replies it holds", () => {
-    const before = ready.log.rows.get(root)?.seq ?? 0n;
-    const crossed = run(
-      [
-        { type: "event", event: changed(3, "them", 11) },
-        { type: "event", event: readOf({ unreadCount: 0, rootSeq: before }) },
-      ],
-      ready,
-    );
-    const settled = screenReducer(crossed, {
-      type: "threadLookedUp",
-      rootId: root,
-      res: lookedUp(11, { replyCount: 3, unreadCount: 1, atYou: true }),
-    });
-    expect(settled.log.rows.get(root)?.thread).toMatchObject({
-      replyCount: 3,
-      unreadCount: 1,
-      atYou: true,
-    });
-    expect(settled.threadRechecks).toEqual({});
-  });
-
-  it("keeps a recheck when the answer counts other replies, taking only at-you", () => {
-    const before = ready.log.rows.get(root)?.seq ?? 0n;
-    const crossed = run(
-      [
-        { type: "event", event: changed(3, "them", 11) },
-        { type: "event", event: readOf({ unreadCount: 0, rootSeq: before }) },
-        { type: "event", event: changed(4, "them", 12) },
-      ],
-      ready,
-    );
-    const answered = screenReducer(crossed, {
-      type: "threadLookedUp",
-      rootId: root,
-      res: lookedUp(11, { replyCount: 3, unreadCount: 1, atYou: true }),
-    });
-    expect(answered.log.rows.get(root)?.thread).toMatchObject({
-      replyCount: 4,
-      unreadCount: 3,
-      atYou: true,
-    });
-    expect(answered.threadRechecks).toEqual({ [root]: true });
-  });
-
-  it("takes a newer root from the answer whole", () => {
-    const answered = screenReducer(ready, {
-      type: "threadLookedUp",
-      rootId: root,
-      res: lookedUp(30, { replyCount: 5, unreadCount: 2 }),
-    });
-    expect(answered.log.rows.get(root)?.thread).toMatchObject({
-      replyCount: 5,
-      unreadCount: 2,
-    });
-  });
-
-  // In a pair both people are in every thread; the local step for a
-  // reply knows only who wrote and who was named.
-  it("takes the server's count in a thread the local step left the reader out of", () => {
-    const outside = run([
-      opened(0, {
-        rows: rows(0, 10).map((row) =>
-          row.id === root
-            ? {
-                ...row,
-                thread: create(ThreadSummarySchema, { replyCount: 2 }),
-              }
-            : row,
-        ),
-      }),
-    ]);
-    const replied = screenReducer(outside, {
-      type: "event",
-      event: changed(3, "them", 11),
-    });
-    expect(replied.log.rows.get(root)?.thread?.unreadCount).toBe(0);
-    const answered = screenReducer(replied, {
-      type: "threadLookedUp",
-      rootId: root,
-      res: lookedUp(11, { replyCount: 3, unreadCount: 1, atYou: true }),
-    });
-    expect(answered.log.rows.get(root)?.thread).toMatchObject({
-      participating: true,
-      unreadCount: 1,
-      atYou: true,
-    });
-  });
-
-  it("changes nothing for a root it doesn't hold", () => {
-    const answered = screenReducer(ready, {
-      type: "threadLookedUp",
-      rootId: "m-elsewhere",
-      res: page([], { hasOlder: false }),
-    });
-    expect(answered).toBe(ready);
-  });
-
-  it("ends at the server's count with a reply before or after the read", () => {
-    const replyFirst = run(
-      [
-        { type: "event", event: changed(3, "them", 11) },
-        { type: "event", event: readOf({ unreadCount: 1 }) },
-      ],
-      ready,
-    );
-    expect(replyFirst.log.rows.get(root)?.thread?.unreadCount).toBe(1);
-    const readFirst = run(
-      [
-        { type: "event", event: readOf({ unreadCount: 0 }) },
-        { type: "event", event: changed(3, "them", 11) },
-      ],
-      ready,
-    );
-    expect(readFirst.log.rows.get(root)?.thread?.unreadCount).toBe(1);
   });
 
   it("counts nothing while muted, here or on another device, and stays muted through a reply of the reader's", () => {
@@ -1582,10 +1369,7 @@ describe("a thread over the channel", () => {
   });
 
   it("takes the reader's half from a page asked for again", () => {
-    const read = screenReducer(ready, {
-      type: "event",
-      event: readOf({ unreadCount: 0 }),
-    });
+    const read = screenReducer(ready, { type: "threadRead", rootId: root });
     const again = screenReducer(read, {
       type: "refreshed",
       res: page(withSummary, { channelSeq: 10 }),

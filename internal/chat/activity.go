@@ -35,10 +35,7 @@ const (
 
 // recordActivity writes the items that tell the people a new message
 // concerns: mentions, then the reply target, then a thread's root author
-// and earlier repliers, then DM participants. A reply only in its thread
-// in a direct message tells the thread's people, as in a space (in a
-// conversation of two both are in every thread, ThreadParticipants), and
-// nobody else. It runs inside the
+// and earlier repliers, then DM participants. It runs inside the
 // transaction that posts the message, which holds the channel row
 // (seq.go), and a read takes that row too before it moves a marker: so
 // the items are there for any read that can see the message, and a write
@@ -63,7 +60,6 @@ func recordActivity(ctx context.Context, qtx *dbgen.Queries, known resolvedRecip
 		items = append(items, replied...)
 		told[parent.AuthorID] = true
 	}
-	threadOnly := msg.ThreadRootID != nil && !msg.InChannel
 	if msg.ThreadRootID != nil {
 		inThread, err := recordThreadReply(ctx, qtx, known, msg, channel, told)
 		if err != nil {
@@ -71,7 +67,7 @@ func recordActivity(ctx context.Context, qtx *dbgen.Queries, known resolvedRecip
 		}
 		items = append(items, inThread...)
 	}
-	if isDM(channel) && !threadOnly {
+	if isDM(channel) {
 		inConversation, err := recordDM(ctx, qtx, known, msg, channel, participants, told)
 		if err != nil {
 			return nil, err
@@ -101,13 +97,12 @@ func recordMentions(ctx context.Context, qtx *dbgen.Queries, known resolvedRecip
 	return writeActivity(ctx, qtx, known, activityKindMention, msg, channel, mentioned)
 }
 
-// recordDM tells a direct message's participants about a new message in
-// its timeline, less the ones in told: recordActivity puts the author
-// there, and anyone an earlier step told about the same message (one
-// alert is enough). A reply only in a thread is not the timeline's, and
-// recordActivity does not ask. A delivered reminder passes only the
-// people it mentions, so the person who set it is told with the rest.
-// See messaging.md → One item per message.
+// recordDM tells a direct message's participants about a new message,
+// less the ones in told: recordActivity puts the author there, and
+// anyone an earlier step told about the same message (one alert is
+// enough). A delivered reminder passes only the people it mentions, so
+// the person who set it is told with the rest. See messaging.md → One
+// item per message.
 func recordDM(ctx context.Context, qtx *dbgen.Queries, known resolvedRecipients, msg messageRow, channel dbgen.Channel, participants []string, told map[string]bool) ([]dbgen.ActivityItem, error) {
 	return writeActivity(ctx, qtx, known, activityKindDM, msg, channel, notTold(participants, told))
 }
@@ -282,14 +277,13 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 		upToID = &req.Msg.UpToItemId
 	}
 	// What a read by id or by card read, for the answer; a read of
-	// everything, a tab or a section names only what a conversation's
-	// marker it moved read beyond it.
+	// everything, a tab or a section names none.
 	var readIDs []string
-	var moved markerMoves
+	var moved conversationReads
 	switch {
 	case req.Msg.All:
 		var err error
-		if moved, readIDs, err = s.markActivityTabRead(ctx, userID, req.Msg.Tab, req.Msg.Section, upToID); err != nil {
+		if moved, err = s.markActivityTabRead(ctx, userID, req.Msg.Tab, req.Msg.Section, upToID); err != nil {
 			return nil, err
 		}
 	default:
@@ -302,19 +296,18 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 		}
 		if cards := activityCardsNamed(userID, req.Msg.CardKeys); cards != nil {
 			cards.UpToID = upToID
-			read, threads, err := s.markActivityCardsRead(ctx, userID, *cards)
+			read, err := s.q.MarkActivityCardsRead(ctx, *cards)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("mark cards read: %w", err)
 			}
 			readIDs = append(readIDs, read...)
-			moved.threads = threads
 		}
 	}
 	alerts, err := s.q.ActivityAlerts(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("activity alerts: %w", err)
 	}
-	s.publishMarkerMoves(userID, moved)
+	s.publishConversationReads(userID, moved)
 	// The person's other tabs and devices fetch Activity again; a call that
 	// only asked what the badges show changed nothing for them.
 	if req.Msg.All || len(req.Msg.Ids) > 0 || len(req.Msg.CardKeys) > 0 {

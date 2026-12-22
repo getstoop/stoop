@@ -4,11 +4,7 @@ import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
 import { isAnswerOnly, isEventCard } from "../core/scheduledEvents";
-import {
-  channelReadPatch,
-  markerOnArrival,
-  withArrival,
-} from "../core/unreads";
+import { channelReadPatch, withArrival } from "../core/unreads";
 import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message, MessageAuthor } from "../gen/stoop/chat/v1/message_pb";
@@ -46,16 +42,13 @@ import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
 import { CUSTOM_EMOJI_KEY } from "./customEmoji";
 import {
-  confirmRead,
-  holdCount,
-  refetchConversationCounts,
   refetchDirectMessages,
+  refetchIfPreviewBehind,
   refetchIfPreviewShows,
 } from "./dms";
 import { isSignedOut } from "./errors";
 import { groupsKey } from "./groups";
 import { INSTANCE_STATUS_KEY } from "./instanceStatus";
-import { readAsItLands } from "./landsRead";
 import { isMuted } from "./mutes";
 import { hasAttention, maybeDesktopNotify } from "./notifications";
 import { socketUrl } from "./origin";
@@ -358,18 +351,15 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // more: it marks nothing read or unread and alerts no one.
       if (m.quiet) break;
       noteMentionInThread(queryClient, m);
-      const { userId } = useConnectionStore.getState();
+      const { userId, activeChannelId } = useConnectionStore.getState();
       // A reply that stays in its thread is not in the channel's timeline
       // and does not make the channel unread. Addressed to us, it is an
       // alert against the thread's marker, unless the thread is the one
       // open and being looked at. Our own reply from the app moved that
       // marker, and its ThreadRead came first.
       if (m.threadRootId && !m.inChannel) {
-        const readingThread = readAsItLands(m);
-        // A conversation's count holds until the read lands (api/dms.ts).
-        if (readingThread && m.spaceId === "") {
-          holdCount(queryClient, m.channelId, m.id, m.threadRootId);
-        }
+        const readingThread =
+          m.threadRootId === openThreadRootId() && hasAttention();
         if (
           addressesMe(m, userId) &&
           !readingThread &&
@@ -379,21 +369,15 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         }
         break;
       }
-      // Drawn only while the timeline reaches its newest row: past a range
-      // that stops short, the row waits on "Jump to latest" unshown.
-      const reading = readAsItLands(m);
+      const reading = m.channelId === activeChannelId && hasAttention();
       // The channel's newest message moved. Read already when our marker
       // is at it: the server moved it for our own post from the app, and
       // its ChannelRead came first and did the rest. Else read if we're
-      // looking right at it, and otherwise a space channel goes bold; a
-      // conversation's count is its items, which their
-      // ActivityItemCreated asks for.
+      // looking right at it, and otherwise it goes bold.
       let alreadyRead = false;
       patchChannel(queryClient, m.spaceId, m.channelId, (c) => {
         alreadyRead = m.id <= c.lastReadMessageId;
-        return m.spaceId
-          ? withArrival(c, m, reading)
-          : markerOnArrival(c, m, reading);
+        return withArrival(c, m, reading);
       });
       // A conversation's preview line. Not while it is read as it lands:
       // the list could answer from before the read and show it unread
@@ -409,8 +393,6 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         // server (useMarkChannelRead), and the ChannelRead that answers is
         // what reads the activity and the alert the message may be.
         noteReadOnArrival(m.channelId, m.id);
-        // A conversation's count holds until the read lands (api/dms.ts).
-        if (m.spaceId === "") holdCount(queryClient, m.channelId, m.id);
       } else {
         const muted = isMuted(queryClient, m.spaceId, m.channelId);
         if (muted === undefined) {
@@ -432,8 +414,6 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       const c = payload.value;
       patchChannel(queryClient, c.spaceId, c.channelId, { muted: c.muted });
       recomputeSpaceUnread(queryClient, c.spaceId);
-      // A muted conversation counts nothing; unmuted, its items again.
-      if (c.spaceId === "") refetchConversationCounts(queryClient);
       // A muted place leaves Activity; an unmuted one comes back.
       refetchActivity(queryClient);
       // The alert counts apply the mute: a mute can only lower them, an
@@ -458,32 +438,23 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // Read on another device (or this one); clear it everywhere, or
       // ask again when the marker stopped short of the newest message.
       const read = payload.value;
-      if (read.spaceId === "") {
-        // A conversation: the marker here, and its count, which is its
-        // unread items, from the server, with the preview a message read
-        // as it landed left behind. After the patch: writing to the list
-        // clears the mark that asks an unmounted list to refetch.
-        patchChannel(queryClient, "", read.channelId, {
-          lastReadMessageId: read.lastReadMessageId,
+      let behind = false;
+      patchChannel(queryClient, read.spaceId, read.channelId, (c) => {
+        behind = c.lastMessageId > read.lastReadMessageId;
+        return channelReadPatch(c, read.lastReadMessageId);
+      });
+      if (behind && read.spaceId === "") refetchDirectMessages(queryClient);
+      else if (behind) {
+        queryClient.invalidateQueries({
+          queryKey: ["channels", read.spaceId],
+          exact: true,
         });
-        confirmRead(
-          queryClient,
-          read.channelId,
-          undefined,
-          read.lastReadMessageId,
-        );
-      } else {
-        let behind = false;
-        patchChannel(queryClient, read.spaceId, read.channelId, (c) => {
-          behind = c.lastMessageId > read.lastReadMessageId;
-          return channelReadPatch(c, read.lastReadMessageId);
-        });
-        if (behind) {
-          queryClient.invalidateQueries({
-            queryKey: ["channels", read.spaceId],
-            exact: true,
-          });
-        }
+      }
+      // A message read as it landed left its conversation's preview
+      // behind. After the patch: writing to the list clears the mark that
+      // asks an unmounted list to refetch.
+      if (payload.value.spaceId === "") {
+        refetchIfPreviewBehind(queryClient, payload.value.channelId);
       }
       // The marker reads items about replies it passed, so a line may be
       // at the reader no longer.
@@ -530,11 +501,6 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       if (payload.value.deleted) {
         refetchActivity(queryClient);
-        // A root deleted with replies stays as a placeholder; its items
-        // went with it, and a conversation's count is its items.
-        if (payload.value.spaceId === "") {
-          refetchConversationCounts(queryClient);
-        }
         refetchAlertsIfAny(
           queryClient,
           payload.value.spaceId,
@@ -551,8 +517,6 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     case "threadMuted": {
       const t = payload.value;
       applyThreadMuted(queryClient, t.channelId, t.rootMessageId, t.muted);
-      // A muted thread's items count for nothing in its conversation.
-      if (t.spaceId === "") refetchConversationCounts(queryClient);
       if (t.muted) refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       else refetchAlerts(queryClient, t.spaceId);
       break;
@@ -563,24 +527,13 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       setActivityFlags(queryClient, payload.value);
       recheckAtYou();
       refetchActivity(queryClient);
-      // It may have read items in conversations, which their counts are.
-      refetchConversationCounts(queryClient);
       refetchEveryAlertIfAny(queryClient);
       break;
     }
     case "threadRead": {
       const t = payload.value;
-      applyThreadRead(t);
+      applyThreadRead(t.channelId, t.rootMessageId);
       refetchActivityAfterRead(queryClient, t.channelId);
-      // A thread in a conversation: its items are in the count.
-      if (t.spaceId === "") {
-        confirmRead(
-          queryClient,
-          t.channelId,
-          t.rootMessageId,
-          t.lastReadMessageId,
-        );
-      }
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;
     }
@@ -614,12 +567,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       applyToLog(event);
       refetchCopy(queryClient, d.channelId, d.messageId);
       // The channel's newest message may have changed; refetch the list.
-      // A conversation's count, its items, may have lost some too.
-      if (d.spaceId) {
-        queryClient.invalidateQueries({ queryKey: ["channels", d.spaceId] });
-      } else {
-        refetchConversationCounts(queryClient);
-      }
+      queryClient.invalidateQueries({
+        queryKey: d.spaceId ? ["channels", d.spaceId] : ["dms"],
+      });
       refetchActivity(queryClient);
       // The tombstone does not say what the row was: an event's card
       // takes its event off the space's list.
@@ -714,18 +664,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       const item = payload.value.item;
       if (item) {
         refetchActivity(queryClient);
-        // A conversation's count is its unread items; one read as it
-        // lands keeps its count until the read does (api/dms.ts).
-        if (item.spaceId === "" && item.channelId !== "") {
-          refetchConversationCounts(queryClient);
-        }
         // A mention of us or reply to us in a thread: its line may be red.
-        // In a conversation any item is, and who is in its threads is the
-        // server's to say, so its line is asked for whatever the item.
         if (
           item.threadRootId &&
-          (item.spaceId === "" ||
-            item.kind === ActivityKind.MENTION ||
+          (item.kind === ActivityKind.MENTION ||
             item.kind === ActivityKind.REPLY)
         ) {
           askAtYou(item.channelId, item.threadRootId);

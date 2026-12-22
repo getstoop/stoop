@@ -108,17 +108,16 @@ func TestMarkActivityReadCardsStopAtTheCutoff(t *testing.T) {
 }
 
 // Reading the direct messages up to a cutoff moves the conversation's
-// marker no further than the messages whose items it read, and its
-// thread's no further than the replies that marker passed in the
-// timeline. A reply kept in the thread is Threads' and stays unread.
+// marker, and its thread's, no further than the messages whose items it
+// read.
 func TestMarkActivityReadConversationStopsAtTheCutoff(t *testing.T) {
 	fixture := newCardsFixture(t)
 	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "dinner?"})
-	seenReply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "bread", ThreadRootId: root.Id, AlsoSendToChannel: true})
 	seen := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes"})
-	cutoff := fixture.itemOf(seen.Id)
+	seenReply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "bread", ThreadRootId: root.Id})
+	cutoff := fixture.itemOf(seenReply.Id)
 	unseen := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "at eight"})
-	unseenReply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "and wine", ThreadRootId: root.Id, AlsoSendToChannel: true})
+	unseenReply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "and wine", ThreadRootId: root.Id})
 
 	sub := fixture.bus.Subscribe("user:" + fixture.adaID)
 	defer sub.Close()
@@ -130,13 +129,13 @@ func TestMarkActivityReadConversationStopsAtTheCutoff(t *testing.T) {
 	if len(threadReads) != 1 || threadReads[0].LastReadMessageId != seenReply.Id {
 		t.Errorf("ThreadRead events = %v, want one at %s", threadReads, seenReply.Id)
 	}
-	if conversation := fixture.conversation(fixture.dm); conversation.LastReadMessageId != seen.Id || conversation.UnreadCount != 2 {
-		t.Errorf("conversation marker %s, unread %d; want %s and 2 (%s and the reply after it)", conversation.LastReadMessageId, conversation.UnreadCount, seen.Id, unseen.Id)
+	if conversation := fixture.conversation(fixture.dm); conversation.LastReadMessageId != seen.Id || conversation.UnreadCount != 1 {
+		t.Errorf("conversation marker %s, unread %d; want %s and 1 (%s)", conversation.LastReadMessageId, conversation.UnreadCount, seen.Id, unseen.Id)
 	}
 	if got := fixture.threadMarker(root.Id); got != seenReply.Id {
 		t.Errorf("thread marker = %s, want %s (not %s)", got, seenReply.Id, unseenReply.Id)
 	}
-	fixture.expectRead("For you up to the cutoff", []string{cutoff, fixture.itemOf(seenReply.Id)},
+	fixture.expectRead("For you up to the cutoff", []string{fixture.itemOf(seen.Id), cutoff},
 		[]string{fixture.itemOf(unseen.Id), fixture.itemOf(unseenReply.Id)})
 	if !read.ForYouAlert {
 		t.Errorf("after For you up to the cutoff: %+v, want for_you_alert", read)

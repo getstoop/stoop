@@ -74,16 +74,14 @@ describe("touchesAlerts", () => {
     );
   });
 
-  // A reply kept in a conversation's thread raises the conversation's
-  // count with its item, and its message moves no space's.
-  it("asks again on an activity item, a conversation's thread's too", () => {
-    for (const spaceId of ["s1", ""]) {
-      const payload = {
-        case: "activityItemCreated",
-        value: create(ActivityItemCreatedSchema, { item: create(ActivityItemSchema, { spaceId, threadRootId: "r" }) }),
-      } as const;
-      expect(touchesAlerts(event(payload))).toBe(true);
-    }
+  // The counts come from the server, not the feed: a mention reaches
+  // the store as the message that carries it, which already asks.
+  it("leaves an activity item: its message already asked", () => {
+    const payload = {
+      case: "activityItemCreated",
+      value: create(ActivityItemCreatedSchema, { item: create(ActivityItemSchema, { spaceId: "s1" }) }),
+    } as const;
+    expect(touchesAlerts(event(payload))).toBe(false);
   });
 
   // Every vote is a poll's whole row as an update; a vote marks nothing

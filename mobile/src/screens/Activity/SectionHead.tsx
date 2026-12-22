@@ -4,16 +4,14 @@ import { type Theme, tokens, useTheme } from "../../theme";
 
 // A section's heading on the Activity tab: the word, and on a section of
 // For you that holds something new, an envelope at its end that reads
-// that section (onRead, named readLabel to a screen reader). Null keeps
-// the envelope's room with nothing in it, while the list on screen is
-// not yet the tab's current one, so the heading holds still as it comes.
+// that section (onRead, named readLabel to a screen reader).
 export default function SectionHead({
   title,
   onRead,
   readLabel,
 }: {
   title: string;
-  onRead?: (() => void) | null;
+  onRead?: () => void;
   readLabel?: string;
 }) {
   const theme = useTheme();
@@ -35,7 +33,6 @@ export default function SectionHead({
           <MailIcon color={theme.textMuted} size={18} />
         </Pressable>
       )}
-      {onRead === null && <View style={styles.read} />}
     </View>
   );
 }

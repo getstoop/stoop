@@ -92,16 +92,7 @@ ALTER TABLE channels DROP COLUMN swept_seq;            -- 00070, 0.16.0
 - **Per-viewer fields stay an overlay.** A thread's `unread_count`,
   `at_you`, `muted` and `participating` are not row facts; the server
   adds them per request (`addThreadViewerStates`) and the client applies
-  its own read and mute events on top. A `ThreadRead` carries the
-  reader's `unread_count` and `at_you` after the read, since a read can
-  stop short of the newest reply, and `root_seq`, the root's seq they
-  are as of. The client sets the line to them rather than clearing it
-  when that seq is at or past the root it holds, and remembers it
-  (`ChannelLog.threadReads`, with the read's marker and count) so a
-  `thread_changed` at or below it takes the read's count instead of
-  adding, and a read behind it (an older marker, or the same marker at a
-  lower seq) is dropped; below the held root it keeps its count and asks the server
-  (`withThreadRead`, `core/threadUnread.ts`).
+  its own read and mute events on top.
 
 Gaps in the sequence are fine (a rolled-back transaction, a hard delete
 during a rollback to an older binary). The client rule needs monotonic,

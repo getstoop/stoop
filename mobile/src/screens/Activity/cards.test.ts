@@ -20,10 +20,8 @@ import {
   itemTarget,
   itemWords,
   kindWord,
-  placeOf,
   placeTarget,
   rowsOf,
-  newestItemId,
   stackId,
   swipeRead,
 } from "./cards";
@@ -167,25 +165,14 @@ describe("where a card opens", () => {
     expect(placeTarget(card)).toEqual(cardTarget(card));
   });
 
-  // A dm item about a reply also sent to the conversation.
   it("opens a stack's line in its thread when it is a reply in one", () => {
-    const card = dm("d", 1, [item("2", { kind: ActivityKind.DM, threadRootId: "root" }), item("1")]);
+    const card = dm("d", 1, [item("2", { threadRootId: "root" }), item("1")]);
     expect(itemTarget(card, card.items[0])).toEqual({
       kind: "thread",
       spaceId: "",
       channelId: "conversation",
       rootId: "root",
       messageId: "m-2",
-    });
-  });
-
-  it("opens a conversation's thread on the conversation's thread screen, at its first unread reply", () => {
-    expect(cardTarget(thread("t", 1, { spaceId: "", channelId: "conversation" }))).toEqual({
-      kind: "thread",
-      spaceId: "",
-      channelId: "conversation",
-      rootId: "root",
-      messageId: "reply1",
     });
   });
 
@@ -196,23 +183,11 @@ describe("where a card opens", () => {
   });
 });
 
-describe("placeOf", () => {
-  it("says a conversation's card, and a thread's in one, as a direct message", () => {
-    expect(placeOf(dm("d", 1, []))).toBe("Direct message");
-    expect(placeOf(thread("t", 1, { spaceId: "", channelId: "conversation" }), "conversation")).toBe("Direct message");
-  });
-
-  it("says a space's channel and space, or … while the name isn't known", () => {
-    expect(placeOf(thread("t", 1), "general", "The Porch")).toBe("#general · The Porch");
-    expect(placeOf(mentions("s", 1, []))).toBe("…");
-  });
-});
-
 describe("cardReadByOpening", () => {
   const card = mentions("s", 1, [item("3"), item("2", { readAt: timestampFromMs(1) }), item("1")]);
 
-  it("reads the whole card by its key when the newest is opened, up to the newest item it held", () => {
-    expect(cardReadByOpening(card, card.items[0])).toEqual({ cardKeys: ["s"], upToItemId: "3" });
+  it("reads the whole card by its key when the newest is opened", () => {
+    expect(cardReadByOpening(card, card.items[0])).toEqual({ cardKeys: ["s"] });
   });
 
   it("reads nothing for an older line, so the stack holds still", () => {
@@ -228,48 +203,18 @@ describe("cardReadByOpening", () => {
 });
 
 describe("swipeRead", () => {
-  it("moves a conversation's read marker up to the newest message the card showed", () => {
-    expect(swipeRead(dm("d", 1, [item("2"), item("1")]))).toEqual({ channelId: "conversation", messageId: "m-2" });
+  it("moves a conversation's read marker", () => {
+    expect(swipeRead(dm("d", 1, [item("2"), item("1")]))).toEqual({ channelId: "conversation" });
   });
 
-  it("reads a whole mention card by its key, up to the newest item it held", () => {
+  it("reads a whole mention card by its key", () => {
     expect(swipeRead(mentions("s", 1, [item("2"), item("1", { readAt: timestampFromMs(1) })]))).toEqual({
       cardKeys: ["s"],
-      upToItemId: "2",
     });
   });
 
-  it("moves a thread card's marker up to its newest reply", () => {
-    expect(swipeRead(thread("t", 1))).toEqual({ threadRootId: "root", replyId: "reply9" });
-  });
-
-  it("moves a conversation's thread's marker, not the conversation's", () => {
-    expect(swipeRead(thread("t", 1, { spaceId: "", channelId: "conversation" }))).toEqual({
-      threadRootId: "root",
-      replyId: "reply9",
-    });
-  });
-
-  // A dm item about a reply also sent to the conversation names a
-  // message its timeline shows.
-  it("names a timeline message for a conversation, a dm item on an also-sent reply included", () => {
-    const card = dm("d", 1, [item("3", { kind: ActivityKind.DM, threadRootId: "root", messageId: "m-3" }), item("1")]);
-    expect(swipeRead(card)).toEqual({ channelId: "conversation", messageId: "m-3" });
-  });
-
-  // Two replies sent at once can have their items in the other order.
-  it("names the newest message, not the newest item's", () => {
-    const items = [
-      item("r9", { kind: ActivityKind.THREAD_REPLY, messageId: "reply8" }),
-      item("r8", { kind: ActivityKind.THREAD_REPLY, messageId: "reply9" }),
-    ];
-    expect(swipeRead(thread("t", 1, { items }))).toEqual({ threadRootId: "root", replyId: "reply9" });
-  });
-
-  it("does nothing for a card that holds nothing", () => {
-    expect(swipeRead(thread("t", 1, { items: [] }))).toBeNull();
-    expect(swipeRead(dm("d", 1, []))).toBeNull();
-    expect(swipeRead(mentions("s", 1, []))).toBeNull();
+  it("moves a thread card's marker", () => {
+    expect(swipeRead(thread("t", 1))).toEqual({ threadRootId: "root" });
   });
 
   it("does nothing under Seen", () => {
@@ -326,13 +271,6 @@ describe("chipOf", () => {
     expect(chipOf(thread("t", 1, { newCount: 2, atYou: true }))).toMatchObject({ at: true, alert: true });
   });
 
-  // At you there for any unread item: nobody need have been named.
-  it("is red with no @ on a conversation's thread that is at you, chip and spoken words alike", () => {
-    const card = thread("t", 1, { spaceId: "", channelId: "conversation", newCount: 2, atYou: true });
-    expect(chipOf(card)).toEqual({ label: "2 new", at: false, alert: true });
-    expect(chipWords(card)).toBe("2 new");
-  });
-
   it("is a stack's count, red while its mentions are new", () => {
     expect(chipOf(mentions("s", 1, [item("2"), item("1")]))).toEqual({ label: "2", at: false, alert: true });
     expect(chipOf(mentions("s", 1, [item("2"), item("1")], false))).toMatchObject({ alert: false });
@@ -345,25 +283,5 @@ describe("goToLabel", () => {
     expect(goToLabel(dm("d", 1, []))).toBe("Go to direct message");
     expect(goToLabel(thread("t", 1))).toBe("Go to thread");
     expect(goToLabel(mentions("s", 1, []))).toBe("Go to channel");
-  });
-});
-
-describe("newestItemId", () => {
-  it("is the newest item of every card a tab or section holds", () => {
-    const cards = [
-      mentions("a", 3, [item("0193a"), item("01920")]),
-      dm("d", 2, [item("0194b"), item("01931")]),
-      thread("t", 1, { items: [item("01945", { kind: ActivityKind.THREAD_REPLY })] }),
-    ];
-    expect(newestItemId(cards)).toBe("0194b");
-  });
-
-  it("is a card's own newest for a read of that card", () => {
-    expect(newestItemId([mentions("a", 3, [item("0193a"), item("01920")])])).toBe("0193a");
-  });
-
-  it("is nothing for a list that holds no items, so nothing is read", () => {
-    expect(newestItemId([])).toBe("");
-    expect(newestItemId([mentions("a", 1, [])])).toBe("");
   });
 });

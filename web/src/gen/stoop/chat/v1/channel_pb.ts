@@ -68,14 +68,7 @@ export type Channel = Message<"stoop.chat.v1.Channel"> & {
   lastReadMessageId: string;
 
   /**
-   * In a channel of a space, the messages newer than the caller's read
-   * marker. In a direct message, the caller's unread activity items in
-   * it, about its timeline and its threads alike: every message there is
-   * addressed to them, so this is what the Messages badge sums. 0 while
-   * they have muted it, and a thread they muted adds nothing. The marker
-   * does not count here; it says only where the conversation opens and
-   * where its New line sits. See docs/architecture/messaging.md → Alert
-   * counts.
+   * Messages newer than the caller's read marker.
    *
    * @generated from field: int32 unread_count = 9;
    */
@@ -121,7 +114,7 @@ export type Channel = Message<"stoop.chat.v1.Channel"> & {
    * not muted.
    * What the badge shows; see docs/architecture/messaging.md → Alert
    * counts. Always 0 for a direct message, where every message is
-   * addressed to them and unread_count counts their unread items. A
+   * addressed to them and unread_count is the number that matters. A
    * voice channel's chat counts like a text channel's; a voice channel
    * hidden because voice is off counts nothing. Their own, like
    * unread_count; never set on broadcast events.

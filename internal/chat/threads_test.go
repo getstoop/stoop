@@ -263,10 +263,8 @@ func TestThreadReplyLeavesReadMarkerAlone(t *testing.T) {
 	}
 }
 
-// A reply kept in a thread of a one-to-one counts on the conversation
-// for the other person: everything there is addressed to them. It
-// leaves the conversation's marker where it was.
-func TestThreadReplyCountsOnADM(t *testing.T) {
+// A thread reply in a DM leaves the conversation's unread count alone.
+func TestThreadReplyLeavesDMUnreadAlone(t *testing.T) {
 	pool, _, svc := newTestService(t)
 	ada := newUser(t, pool, "ada", authctx.RoleMember)
 	bea := newUser(t, pool, "bea", authctx.RoleMember)
@@ -294,7 +292,7 @@ func TestThreadReplyCountsOnADM(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if listed := dms.Msg.DirectMessages; len(listed) != 1 || listed[0].Channel.UnreadCount != 1 || listed[0].Channel.LastReadMessageId != root.Msg.Message.Id {
-		t.Errorf("ada's DM after a thread reply = %+v, want unread 1 and her marker on the root", listed)
+	if listed := dms.Msg.DirectMessages; len(listed) != 1 || listed[0].Channel.UnreadCount != 0 {
+		t.Errorf("ada's DM unread count after a thread reply = %+v, want 0", listed)
 	}
 }

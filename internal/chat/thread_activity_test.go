@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/authctx"
@@ -172,107 +171,5 @@ func TestThreadActivityInADM(t *testing.T) {
 	}
 	if items := res; len(items) != 1 || items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY {
 		t.Errorf("ada's items = %+v, want one thread_reply item", items)
-	}
-}
-
-// toldAbout is who holds an item about a message, by username, with its
-// kind: "ada:thread_reply bea:mention".
-func toldAbout(t *testing.T, pool *pgxpool.Pool, messageID string) string {
-	t.Helper()
-	var told string
-	if err := pool.QueryRow(context.Background(),
-		`SELECT COALESCE(string_agg(u.username || ':' || a.kind, ' ' ORDER BY u.username), '')
-		 FROM activity_items a JOIN users u ON u.id = a.user_id WHERE a.message_id = $1`, messageID).Scan(&told); err != nil {
-		t.Fatal(err)
-	}
-	return told
-}
-
-// In a one-to-one conversation a reply only in a thread tells the other
-// person always, even when the thread is the replier's alone so far.
-func TestThreadReplyInAPairTellsTheOtherPerson(t *testing.T) {
-	fixture := newCardsFixture(t)
-	root := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "bread?"})
-	reply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "and wine", ThreadRootId: root.Id})
-	if got := toldAbout(t, fixture.pool, reply.Id); got != "ada:thread_reply" {
-		t.Errorf("told about bea's reply under her own message = %q, want ada's thread_reply", got)
-	}
-	if card := fixture.expect(threads, "thread:"+root.Id)[0]; !card.Unread || !card.AtYou {
-		t.Errorf("ada's thread card = %+v, want unread and at you", card)
-	}
-	// Bea's root is on For you; her reply is red on Threads.
-	fixture.alerts(true, true, true)
-	// In a pair both are in every thread, so her thread line says what
-	// her card says.
-	if line := fixture.threadLine(fixture.dm, root.Id); !line.Participating || line.UnreadCount != 1 || !line.AtYou {
-		t.Errorf("ada's thread line = %+v, want participating, 1 unread, at you", line)
-	}
-}
-
-// threadLine is ada's summary of a root, as her page of the channel shows it.
-func (fixture *cardsFixture) threadLine(channelID, rootID string) *chatv1.ThreadSummary {
-	fixture.t.Helper()
-	res, err := fixture.svc.ListMessages(fixture.ada, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: channelID}))
-	if err != nil {
-		fixture.t.Fatal(err)
-	}
-	for _, message := range res.Msg.Messages {
-		if message.Id == rootID {
-			return message.Thread
-		}
-	}
-	fixture.t.Fatalf("root %s not on the page", rootID)
-	return nil
-}
-
-// In a person's own notes a reply in a thread tells nobody.
-func TestThreadReplyInNotesTellsNobody(t *testing.T) {
-	fixture := newCardsFixture(t)
-	notes := openDM(t, fixture.svc, fixture.ada).Channel.Id
-	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: notes, Content: "groceries"})
-	reply := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: notes, Content: "bread", ThreadRootId: root.Id})
-	if got := toldAbout(t, fixture.pool, reply.Id); got != "" {
-		t.Errorf("told about a reply in notes = %q, want nobody", got)
-	}
-	fixture.alerts(false, false, false)
-}
-
-// In a group a reply only in a thread tells the people in the thread and
-// whoever it mentions, nobody else; one also sent to the conversation
-// tells everyone in it.
-func TestThreadReplyInAGroupTellsTheThread(t *testing.T) {
-	pool, _, svc := newTestService(t)
-	people := map[string]context.Context{}
-	for _, name := range []string{"ada", "bea", "casey", "dan", "eve"} {
-		people[name] = newUser(t, pool, name, authctx.RoleMember)
-	}
-	space, err := svc.CreateSpace(people["ada"], connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	joinSpace(t, svc, people["ada"], space.Msg.Space.Id, people["bea"], people["casey"], people["dan"], people["eve"])
-	group := openDM(t, svc, people["ada"], authctx.UserID(people["bea"]), authctx.UserID(people["casey"]),
-		authctx.UserID(people["dan"]), authctx.UserID(people["eve"])).Channel.Id
-	send := func(who string, req *chatv1.SendMessageRequest) *chatv1.Message {
-		t.Helper()
-		req.ChannelId = group
-		res, err := svc.SendMessage(people[who], connect.NewRequest(req))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res.Msg.Message
-	}
-	root := send("ada", &chatv1.SendMessageRequest{Content: "dinner saturday?"})
-	first := send("bea", &chatv1.SendMessageRequest{Content: "yes", ThreadRootId: root.Id})
-	if got := toldAbout(t, pool, first.Id); got != "ada:thread_reply" {
-		t.Errorf("told about the first reply = %q, want the root's author alone", got)
-	}
-	named := send("bea", &chatv1.SendMessageRequest{Content: mentionOf(people["casey"]) + " coming?", ThreadRootId: root.Id})
-	if got := toldAbout(t, pool, named.Id); got != "ada:thread_reply casey:mention" {
-		t.Errorf("told about a reply naming casey = %q, want ada's thread_reply and casey's mention", got)
-	}
-	everyone := send("bea", &chatv1.SendMessageRequest{Content: "eight o'clock", ThreadRootId: root.Id, AlsoSendToChannel: true})
-	if got := toldAbout(t, pool, everyone.Id); got != "ada:thread_reply casey:thread_reply dan:dm eve:dm" {
-		t.Errorf("told about a reply also sent to the conversation = %q, want the thread's people and everyone else", got)
 	}
 }

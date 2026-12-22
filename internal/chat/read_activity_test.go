@@ -355,16 +355,15 @@ func TestDMReadClearsActivity(t *testing.T) {
 		t.Errorf("ada read the conversation: unread %v, want none", got)
 	}
 
-	// bea answers herself in a thread: ada isn't in it, but in a pair
-	// she is told, with a thread_reply about a reply the conversation
-	// doesn't show.
+	// bea answers herself in a thread: ada isn't in it, so the new dm
+	// item points at a reply the conversation doesn't show.
 	reply := fx.send(fx.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "found it", ThreadRootId: newest.Id})
-	if got, _ := fx.unread(fx.ada); got[reply.Id] != chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY {
-		t.Fatalf("ada = %v, want a thread_reply item at bea's thread reply", got)
+	if got, _ := fx.unread(fx.ada); got[reply.Id] != chatv1.ActivityKind_ACTIVITY_KIND_DM {
+		t.Fatalf("ada = %v, want a dm item at bea's thread reply", got)
 	}
 	fx.readChannelIn(fx.ada, dmID, "")
 	if got, _ := fx.unread(fx.ada); len(got) != 1 {
-		t.Errorf("reading the conversation read an item about a reply kept in its thread")
+		t.Errorf("reading the conversation read a dm item about a reply kept in its thread")
 	}
 	fx.readThread(fx.ada, newest.Id, "")
 	if got, _ := fx.unread(fx.ada); len(got) != 0 {

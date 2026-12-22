@@ -518,7 +518,7 @@ func (s *Service) MarkChannelRead(ctx context.Context, req *connect.Request[chat
 		return connect.NewResponse(&chatv1.MarkChannelReadResponse{}), nil // nothing to read yet
 	}
 	userID := authctx.UserID(ctx)
-	var marker channelRead
+	var marker string
 	if err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		// The channel row first, as a send and a thread's deletion take it
 		// (seq.go): both write this marker or its activity too, and in
@@ -526,13 +526,13 @@ func (s *Service) MarkChannelRead(ctx context.Context, req *connect.Request[chat
 		if _, err := qtx.ShareChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("share channel: %w", err)
 		}
-		marker, err = markChannelRead(ctx, qtx, userID, channel, target)
+		marker, err = markChannelRead(ctx, qtx, userID, channel.ID, target)
 		return err
 	}); err != nil {
 		return nil, err
 	}
 	s.publishChannelRead(userID, channel, marker)
-	return connect.NewResponse(&chatv1.MarkChannelReadResponse{LastReadMessageId: marker.marker}), nil
+	return connect.NewResponse(&chatv1.MarkChannelReadResponse{LastReadMessageId: marker}), nil
 }
 
 // errReadingNeedsTheApp is the refusal of a token asking to read: to move
@@ -543,106 +543,39 @@ const errReadingNeedsTheApp = "marking read needs the app, not a token"
 // messageID and marks read their activity about what it has passed, so a
 // mention far down the feed clears as soon as its message is read. It
 // clears against the stored marker, not messageID, which may be behind it,
-// and returns that marker, with the thread markers it moved in a direct
-// message (readBehindChannelMarker). Only a session reads (messaging.md →
-// Reads and unreads): for a token, as when a token posts, nothing moves
-// and it returns an empty channelRead.
-func markChannelRead(ctx context.Context, qtx *dbgen.Queries, userID string, channel dbgen.Channel, messageID string) (channelRead, error) {
+// and returns that marker. Only a session reads (messaging.md → Reads and
+// unreads): for a token, as when a token posts, nothing moves and it
+// returns "".
+func markChannelRead(ctx context.Context, qtx *dbgen.Queries, userID, channelID, messageID string) (string, error) {
 	if !fromSession(ctx) {
-		return channelRead{}, nil
+		return "", nil
 	}
-	row, err := qtx.UpsertChannelRead(ctx, dbgen.UpsertChannelReadParams{
-		UserID: userID, ChannelID: channel.ID, LastReadMessageID: messageID,
+	marker, err := qtx.UpsertChannelRead(ctx, dbgen.UpsertChannelReadParams{
+		UserID: userID, ChannelID: channelID, LastReadMessageID: messageID,
 	})
 	if err != nil {
-		return channelRead{}, fmt.Errorf("mark read: %w", err)
+		return "", fmt.Errorf("mark read: %w", err)
 	}
-	threads, _, err := readBehindChannelMarker(ctx, qtx, userID, channel.ID, isDM(channel), row.PreviousMessageID, row.LastReadMessageID)
-	if err != nil {
-		return channelRead{}, err
-	}
-	markers := make([]threadMarker, len(threads))
-	for index, thread := range threads {
-		markers[index] = threadMarker{rootID: thread.RootMessageID, marker: thread.LastReadMessageID}
-	}
-	// Counted once the marker and the threads it carried have moved.
-	reads, err := threadReadsAfter(ctx, qtx, userID, markers)
-	if err != nil {
-		return channelRead{}, err
-	}
-	return channelRead{marker: row.LastReadMessageID, threads: reads}, nil
-}
-
-// channelRead is where a channel marker move left the marker ("" when
-// nothing moved, for a token) and the thread markers it moved with it,
-// each with the reader's half of its thread after the move.
-type channelRead struct {
-	marker  string
-	threads []threadRead
-}
-
-// readBehindChannelMarker is what every move of a channel marker does
-// after it, from since to until, in the move's transaction: in a direct
-// message it moves each thread's marker across the replies the timeline
-// showed (AdvanceShownThreadReads) and reads what those passed, and then
-// it reads the activity the channel's marker passed
-// (MarkChannelActivityRead). It returns the thread markers it moved and
-// every item it read.
-//
-// The lock order, which every read keeps: the channel's row (shared, or
-// held against writers by a send and Mark all read), then channel_reads,
-// then thread_reads, then activity_items. MarkThreadRead takes
-// thread_reads and then the items too (markThreadRead), so a channel's
-// read and a thread's read of the same person, which share the channel
-// row and so run at once, cannot each hold what the other waits for.
-// Mark all read reads its tab's items before the markers, but it holds
-// each conversation's row against those reads while it does.
-func readBehindChannelMarker(ctx context.Context, qtx *dbgen.Queries, userID, channelID string, conversation bool, since, until string) ([]dbgen.AdvanceShownThreadReadsRow, []string, error) {
-	var threads []dbgen.AdvanceShownThreadReadsRow
-	var read []string
-	if conversation && since < until {
-		var err error
-		if threads, err = qtx.AdvanceShownThreadReads(ctx, dbgen.AdvanceShownThreadReadsParams{
-			UserID: userID, ChannelID: channelID, Since: since, Until: until,
-		}); err != nil {
-			return nil, nil, fmt.Errorf("advance shown thread reads: %w", err)
-		}
-		for _, thread := range threads {
-			inThread, err := qtx.MarkThreadActivityRead(ctx, dbgen.MarkThreadActivityReadParams{
-				UserID: userID, ChannelID: channelID, RootID: thread.RootMessageID,
-			})
-			if err != nil {
-				return nil, nil, fmt.Errorf("mark thread activity read: %w", err)
-			}
-			read = append(read, inThread...)
-		}
-	}
-	passed, err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{
+	if err := qtx.MarkChannelActivityRead(ctx, dbgen.MarkChannelActivityReadParams{
 		UserID: userID, ChannelID: channelID,
-	})
-	if err != nil {
-		return nil, nil, fmt.Errorf("mark channel activity read: %w", err)
+	}); err != nil {
+		return "", fmt.Errorf("mark channel activity read: %w", err)
 	}
-	return threads, append(read, passed...), nil
+	return marker, nil
 }
 
 // publishChannelRead tells the person's tabs and devices that their
-// marker in a channel moved, when it did, and then each thread marker
-// that moved with it. A post publishes it before its message, so a
-// device hears the marker first and shows its own post read.
-func (s *Service) publishChannelRead(userID string, channel dbgen.Channel, read channelRead) {
-	if read.marker == "" {
+// marker in a channel moved, when it did: marker is "" when it did not.
+// A post publishes it before its message, so a device hears the marker
+// first and shows its own post read.
+func (s *Service) publishChannelRead(userID string, channel dbgen.Channel, marker string) {
+	if marker == "" {
 		return
 	}
-	defer func() {
-		for _, thread := range read.threads {
-			s.publishThreadRead(userID, spaceOf(channel), channel.ID, thread)
-		}
-	}()
 	s.bus.Publish(events.UserTopic(userID), events.Stamp(&realtimev1.ServerEvent{
 		Payload: &realtimev1.ServerEvent_ChannelRead{
 			ChannelRead: &realtimev1.ChannelRead{
-				SpaceId: spaceOf(channel), ChannelId: channel.ID, LastReadMessageId: read.marker,
+				SpaceId: spaceOf(channel), ChannelId: channel.ID, LastReadMessageId: marker,
 			},
 		},
 	}))

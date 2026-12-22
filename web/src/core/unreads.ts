@@ -1,7 +1,5 @@
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
-import type { View } from "./channelLog/types";
-import { withoutHiddenSystemRows } from "./systemMessages";
 
 // Badge pills are narrow, and past a hundred the exact number stops
 // telling you anything you'd act on.
@@ -33,48 +31,33 @@ export function isOwnSend(
 }
 
 // What a row arriving in a channel's timeline does to the reader's
-// marker, until the server's next answer: the row is the newest message,
-// and the marker moves onto it when the reader is looking at the channel
-// (reading) and it is not at or past it already (the server sends a
-// post's ChannelRead before the post). A conversation takes only this:
-// its count is its unread activity items, which the server counts
-// (api/dms.ts refetchConversationCounts).
-export function markerOnArrival(
-  channel: Pick<Channel, "lastReadMessageId">,
-  message: Message,
-  reading: boolean,
-): Pick<Channel, "lastMessageId"> &
-  Partial<Pick<Channel, "lastReadMessageId">> {
-  return reading && message.id > channel.lastReadMessageId
-    ? { lastMessageId: message.id, lastReadMessageId: message.id }
-    : { lastMessageId: message.id };
-}
-
-// What a row arriving in a space channel's timeline does to the reader's
-// record of it, until the server's next answer: markerOnArrival, and the
-// count, which a space channel keeps from its marker: none when the row
-// is read (the marker at or past it, or the reader looking), one more
-// otherwise.
+// record of the channel, until the server's next answer: it is the
+// newest message, read if the reader's marker is already at it (the
+// server sends a post's ChannelRead before the post) or they are looking
+// at the channel (reading), and one more unread otherwise.
 export function withArrival(
   channel: Pick<Channel, "unreadCount" | "lastReadMessageId">,
   message: Message,
   reading: boolean,
 ): Pick<Channel, "lastMessageId" | "unreadCount"> &
   Partial<Pick<Channel, "lastReadMessageId">> {
-  const read = reading || message.id <= channel.lastReadMessageId;
-  return {
-    ...markerOnArrival(channel, message, reading),
-    unreadCount: read ? 0 : channel.unreadCount + 1,
-  };
+  if (message.id <= channel.lastReadMessageId) {
+    return { lastMessageId: message.id, unreadCount: 0 };
+  }
+  return reading
+    ? {
+        lastMessageId: message.id,
+        lastReadMessageId: message.id,
+        unreadCount: 0,
+      }
+    : { lastMessageId: message.id, unreadCount: channel.unreadCount + 1 };
 }
 
-// What a read marker move does to a held space channel: the marker moves
-// to where it says, and the unread count goes to 0 when nothing held is
-// past it. A marker short of the newest message (read elsewhere up to a
-// point) leaves what is past it unread, and the count is left for a
-// refetch to say. A conversation takes only the marker: its count is its
-// unread items, which a marker does not say (api/dms.ts
-// refetchConversationCounts).
+// What a ChannelRead does to a held channel: the marker moves to where
+// it says, and the unread count goes to 0 when nothing held is past it.
+// A marker short of the newest message (read elsewhere up to a point, or
+// Activity reading a conversation up to the messages it listed) leaves
+// what is past it unread, and the count is left for a refetch to say.
 export function channelReadPatch(
   c: Channel,
   marker: string,
@@ -86,84 +69,4 @@ export function channelReadPatch(
 
 export function isUnread(c: Channel): boolean {
   return c.lastMessageId !== "" && c.lastMessageId > c.lastReadMessageId;
-}
-
-// The row a read marker follows: the newest drawn that is not quiet. A
-// quiet row (a system message: the channel renamed, its topic set) marks
-// nothing unread, so moving the marker onto one would cost a call, and
-// the refetches its read brings, for nothing; the marker stays below it,
-// which reads as everything read.
-//
-// The channel's last message (`lastMessageId`, the header's, never a
-// quiet row) instead when it is newer than any message drawn but not
-// newer than the newest row the log holds (`newestHeld`, the view's
-// newestId, quiet and hidden rows included): then the reader is at the
-// newest of the channel and every row after its last message is quiet,
-// so marking up to it leaves nothing unread behind. That covers a newest
-// page of nothing but quiet rows, whose last message is on an older page.
-// It does not say the reader saw that message's words. A last message
-// beyond what the log holds (a header that answered before the rows, as
-// a reconnect's catch-up can) is never marked: the rows have not reached
-// the screen. "" when there is nothing to mark.
-export function newestToRead(
-  messages: Message[],
-  lastMessageId = "",
-  newestHeld = "",
-): string {
-  let newest = "";
-  for (let at = messages.length - 1; at >= 0 && !newest; at--) {
-    if (!messages[at].quiet) newest = messages[at].id;
-  }
-  return lastMessageId > newest && lastMessageId <= newestHeld
-    ? lastMessageId
-    : newest;
-}
-
-type ViewEdge = Pick<View, "newestId" | "hasNewer">;
-
-// What a view's read names: newestToRead over the rows it draws (its
-// items less the hidden system rows), and nothing while the view stops
-// short of the newest row (hasNewer, as before its first page), whose
-// newest row is not the channel's or the thread's.
-export function viewReadTarget(
-  items: Message[],
-  view: ViewEdge | undefined,
-  lastMessageId = "",
-): string {
-  if (!view || view.hasNewer) return "";
-  return newestToRead(
-    withoutHiddenSystemRows(items),
-    lastMessageId,
-    view.newestId ?? "",
-  );
-}
-
-// The reply an open thread reads up to: the newest its panel draws, the
-// root (first in its items, core/channelLog threadItems) aside. "" when
-// it draws none.
-export function threadReadTarget(
-  items: Message[],
-  rootId: string,
-  view: ViewEdge | undefined,
-): string {
-  return viewReadTarget(
-    items.filter((row) => row.id !== rootId),
-    view,
-  );
-}
-
-// What the channel on screen tells the server it read: its view's target
-// when that is past the reader's marker, or when a message shown read as
-// it landed (`arrived`, api/unreads.ts) has moved the marker here before
-// the server heard. "" when there is nothing to send.
-export function channelReadTarget(
-  channel: Pick<Channel, "lastMessageId" | "lastReadMessageId">,
-  items: Message[],
-  view: ViewEdge | undefined,
-  arrived: boolean,
-): string {
-  const target = viewReadTarget(items, view, channel.lastMessageId);
-  return target && (target > channel.lastReadMessageId || arrived)
-    ? target
-    : "";
 }

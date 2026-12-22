@@ -81,9 +81,9 @@ WHERE m.id = sqlc.arg(root_id)::uuid OR m.thread_root_id = sqlc.arg(root_id)::uu
 -- ThreadParticipants are who a new reply's thread_reply activity goes
 -- to: the people in the thread before reply_id (its root's author,
 -- repliers whose reply still stands, and people @mentioned by name, as
--- ThreadViewerStates counts them; in a conversation of two, both of
--- them), less anyone who muted it and anyone who can no longer read the
--- channel: message rows outlive a leave or a kick.
+-- ThreadViewerStates counts them), less anyone who muted it and anyone
+-- who can no longer read the channel: message rows outlive a leave or a
+-- kick.
 -- name: ThreadParticipants :many
 WITH thread AS (
     SELECT m.id, m.channel_id, m.author_id, m.mentions_entire_channel, m.mentions_here FROM messages m
@@ -94,10 +94,6 @@ WITH thread AS (
     UNION
     SELECT mm.user_id FROM message_mentions mm JOIN thread t ON t.id = mm.message_id
     WHERE NOT t.mentions_entire_channel AND NOT t.mentions_here
-    UNION
-    SELECT d.user_id FROM dm_members d
-    WHERE d.channel_id = (SELECT channel_id FROM thread WHERE id = sqlc.arg(root_id)::uuid)
-      AND (SELECT count(*) FROM dm_members p WHERE p.channel_id = d.channel_id) = 2
 )
 SELECT p.user_id FROM people p
 WHERE EXISTS (SELECT 1 FROM channel_readers cr
