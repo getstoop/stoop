@@ -170,6 +170,24 @@ test("a link followed while a thread holds the channel is judged by where it lan
     await channelLink(page, "random").click();
     await expect(page.locator(".channel-title")).toHaveText("random");
   };
+  // Bea goes to #random and `count` messages land in #general. The link
+  // cards there ask for the channel list again as they mount, and an answer
+  // built before a message but landing after its event shows #general read;
+  // so that request reaches the server only once they are all posted.
+  const postWhileAway = async (count: number) => {
+    let posted = () => {};
+    const allPosted = new Promise<void>((resolve) => {
+      posted = resolve;
+    });
+    await page.route("**/*ChatService/ListChannels", async (route) => {
+      await allPosted;
+      await route.continue();
+    });
+    await toRandom();
+    for (let number = 1; number <= count; number++) await post(`new ${number}`);
+    posted();
+    await expect(general).toHaveClass(/unread/);
+  };
   const follow = async (id: string) => {
     await page
       .locator(`.channel-view .message-content a[href*="${id}"]`)
@@ -177,9 +195,7 @@ test("a link followed while a thread holds the channel is judged by where it lan
       .click();
     await expect(page.locator(".channel-title")).toHaveText("general");
   };
-  await toRandom();
-  for (let number = 1; number <= 5; number++) await post(`new ${number}`);
-  await expect(general).toHaveClass(/unread/);
+  await postWhileAway(5);
 
   await follow(ids[9]);
   await expect(page.locator(`#msg-${ids[9]}`)).toBeVisible();
@@ -202,9 +218,7 @@ test("a link followed while a thread holds the channel is judged by where it lan
   await expect.poll(marker).toBe(ids[ids.length - 1]);
 
   // A link into a window that passes the marker reads it.
-  await toRandom();
-  await post("one more");
-  await expect(general).toHaveClass(/unread/);
+  await postWhileAway(1);
   await postLink(ids[ids.length - 1]);
   await follow(ids[ids.length - 1]);
   await expect(general, "a window past the marker reads").not.toHaveClass(
