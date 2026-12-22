@@ -1021,7 +1021,11 @@ window" is what the view's range holds.
   reader is back at the bottom. Only the list that last set the reading
   clears it as it goes, so a list leaving after another of the same view
   has landed (a voice room's chat moving between the panel and the page)
-  leaves the new one's; a list tells again whenever the status was
+  leaves the new one's. A list away from its bottom also says which
+  message is at its middle (`place`), which stays when it goes: the
+  next list of the view (the chat moved, or hidden and shown again)
+  lands there rather than at the bottom, which would read what the
+  reader had not reached. A list tells again whenever the status was
   cleared under it, but never overrides another list's value on its own
   unchanged reading (`shouldTell`). A view's log and status that the
   last holder lets go go after the commit, so a thread panel remounting

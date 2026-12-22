@@ -36,6 +36,12 @@ export type ViewStatus = {
   // room's chat moving between the panel and the page) leaves the new
   // one's.
   atBottomBy?: object;
+  // The message at the middle of a list that is away from its bottom,
+  // kept when that list goes: the next list of the view (a voice room's
+  // chat moving between the panel and the page, or shown again) lands
+  // there, not at the bottom, which would read what the reader had not
+  // reached. Nothing while the list follows its bottom.
+  place?: string;
 };
 
 type LogsState = {
@@ -176,7 +182,14 @@ export const setAtBottom = (
   atBottom: boolean,
   by: object,
   atEnd = atBottom,
-) => setStatus(view, { atBottom, atEnd, atBottomBy: by });
+  place?: string,
+) =>
+  setStatus(view, {
+    atBottom,
+    atEnd,
+    atBottomBy: by,
+    place: atBottom ? undefined : place,
+  });
 
 // The list `by` has gone: its reading goes with it, unless another list
 // of the view has spoken since.
@@ -201,7 +214,8 @@ function setStatus(view: ViewRef, change: Partial<ViewStatus>) {
       next.landOn === current.landOn &&
       next.atBottom === current.atBottom &&
       next.atEnd === current.atEnd &&
-      next.atBottomBy === current.atBottomBy
+      next.atBottomBy === current.atBottomBy &&
+      next.place === current.place
     )
       return state;
     return { status: { ...state.status, [key]: next } };

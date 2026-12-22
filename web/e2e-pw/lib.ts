@@ -725,3 +725,264 @@ export const rowClasses = (page: Page) =>
   page.evaluate(
     () => (window as unknown as { __rowClasses: string[] }).__rowClasses,
   );
+
+// For the specs of where a list stands as it reads: what the page sent
+// (every ChatService call, with where the list stood as a read left),
+// what the server holds, and what the page shows.
+
+export type Call = {
+  proc: string;
+  // performance.now() in the page as fetch was called.
+  at: number;
+  // For MarkChannelRead / MarkThreadRead:
+  place?: string;
+  id?: string;
+  drawn?: boolean;
+  // The named row overlaps its list's box.
+  inView?: boolean;
+  // The row's bottom edge is inside the list's box (its end is seen).
+  endInView?: boolean;
+  // The list's distance from its end as the read left.
+  gap?: number;
+};
+
+type Watched = {
+  __calls: Call[];
+  __drawn: Record<string, number>;
+};
+
+// Notes every ChatService call the page makes, and when each message row
+// first entered the DOM. Call before the first navigation.
+export async function watch(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as Watched;
+    w.__calls = [];
+    w.__drawn = {};
+    const real = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      const proc = /ChatService\/(\w+)$/.exec(url)?.[1];
+      if (proc) {
+        const entry: Call = { proc, at: performance.now() };
+        if (proc === "MarkChannelRead" || proc === "MarkThreadRead") {
+          const raw = init?.body;
+          const text =
+            typeof raw === "string"
+              ? raw
+              : raw instanceof Uint8Array
+                ? new TextDecoder().decode(raw)
+                : "";
+          const body = text ? JSON.parse(text) : {};
+          const thread = proc === "MarkThreadRead";
+          entry.id = (thread ? body.replyId : body.messageId) ?? "";
+          entry.place = thread ? body.messageId : body.channelId;
+          const row = entry.id
+            ? document.getElementById(
+                `${thread ? "thread-msg" : "msg"}-${entry.id}`,
+              )
+            : null;
+          entry.drawn = !!row;
+          const list = row?.closest(".message-list");
+          if (row && list) {
+            const box = row.getBoundingClientRect();
+            const view = list.getBoundingClientRect();
+            entry.inView = box.bottom > view.top && box.top < view.bottom;
+            entry.endInView =
+              box.bottom <= view.bottom + 1 && box.bottom > view.top;
+            entry.gap = list.scrollHeight - list.scrollTop - list.clientHeight;
+          }
+        }
+        w.__calls.push(entry);
+      }
+      return real(input, init);
+    };
+    new MutationObserver(() => {
+      for (const row of document.querySelectorAll(
+        '[id^="msg-"], [id^="thread-msg-"]',
+      )) {
+        if (!(row.id in w.__drawn)) w.__drawn[row.id] = performance.now();
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const calls = () =>
+    page.evaluate(
+      () => (window as unknown as Watched).__calls ?? [],
+    ) as Promise<Call[]>;
+  return {
+    calls,
+    reads: async (place?: string) =>
+      (await calls()).filter(
+        (call) =>
+          (call.proc === "MarkChannelRead" || call.proc === "MarkThreadRead") &&
+          (place === undefined || call.place === place),
+      ),
+    count: async (proc: string) =>
+      (await calls()).filter((call) => call.proc === proc).length,
+    drawnAt: (elementId: string) =>
+      page.evaluate(
+        (id) => (window as unknown as Watched).__drawn[id] ?? -1,
+        elementId,
+      ),
+    now: () => page.evaluate(() => performance.now()),
+  };
+}
+
+export const gapOf = (list: Locator) =>
+  list.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+
+export const pillText = async (pill: Locator) =>
+  (await pill.count()) ? ((await pill.first().textContent()) ?? "") : "(none)";
+
+// Whether an element overlaps the list it sits in.
+export const inList = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((row) => {
+      const box = row.getBoundingClientRect();
+      const view = row.closest(".message-list")?.getBoundingClientRect();
+      return !!view && box.bottom > view.top && box.top < view.bottom;
+    })
+    .catch(() => false);
+
+// The row's top relative to its list's top, or null when not drawn.
+export const topInList = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((row) => {
+      const view = row.closest(".message-list")?.getBoundingClientRect();
+      return view
+        ? Math.round(row.getBoundingClientRect().top - view.top)
+        : null;
+    })
+    .catch(() => null);
+
+type ChannelRecord = {
+  id: string;
+  lastMessageId?: string;
+  lastReadMessageId?: string;
+  unreadCount?: number;
+  alertCount?: number;
+  muted?: boolean;
+};
+
+// What the server holds for the token's account in a space channel.
+export async function serverChannel(
+  token: string,
+  spaceId: string,
+  channelId: string,
+) {
+  const { channels } = await rpc<{ channels: ChannelRecord[] }>(
+    "chat.v1.ChatService/ListChannels",
+    { spaceId },
+    token,
+  );
+  const found = channels.find((channel) => channel.id === channelId);
+  if (!found) throw new Error("no such channel on the server");
+  return {
+    lastRead: found.lastReadMessageId ?? "",
+    last: found.lastMessageId ?? "",
+    unread: found.unreadCount ?? 0,
+    alerts: found.alertCount ?? 0,
+    isRead: (found.lastReadMessageId ?? "") >= (found.lastMessageId ?? ""),
+  };
+}
+
+// Samples a channel row's class and badge on every animation frame and
+// on every class mutation, from here on.
+export async function sampleRow(page: Page, name: string) {
+  await page.evaluate((name) => {
+    const w = window as unknown as {
+      __rowLog: { at: number; cls: string; badge: string; via: string }[];
+      __rowFrames: number;
+    };
+    w.__rowLog = [];
+    w.__rowFrames = 0;
+    const find = () =>
+      [...document.querySelectorAll(".channel-link")].find((row) =>
+        row.querySelector(".channel-name")
+          ? row.querySelector(".channel-name")?.textContent === name
+          : row.textContent?.includes(name),
+      );
+    let last = "";
+    const note = (via: string) => {
+      const link = find();
+      const cls = link?.className ?? "(gone)";
+      const badge = link?.querySelector(".channel-badge")?.textContent ?? "";
+      const key = `${cls}|${badge}`;
+      if (key !== last) {
+        last = key;
+        w.__rowLog.push({ at: performance.now(), cls, badge, via });
+      }
+    };
+    note("start");
+    const tick = () => {
+      w.__rowFrames++;
+      note("frame");
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    new MutationObserver(() => note("mutation")).observe(
+      document.querySelector(".sidebar, .channel-list, nav") ?? document.body,
+      { attributes: true, subtree: true, childList: true, characterData: true },
+    );
+  }, name);
+  return async () =>
+    page.evaluate(() => {
+      const w = window as unknown as {
+        __rowLog: { at: number; cls: string; badge: string; via: string }[];
+        __rowFrames: number;
+      };
+      return { frames: w.__rowFrames, log: w.__rowLog };
+    });
+}
+
+// Posts `count` messages one after another; the ids, oldest first.
+export async function postMany(
+  token: string,
+  channelId: string,
+  count: number,
+  words: (n: number) => string = (n) => `line ${n}`,
+  options: { threadRootId?: string } = {},
+) {
+  const ids: string[] = [];
+  for (let n = 1; n <= count; n++) {
+    ids.push(await post(token, channelId, words(n), options));
+  }
+  return ids;
+}
+
+// Posts `count` messages all at once; the ids sorted (ids are
+// time-ordered), and how long the burst took.
+export async function burst(
+  token: string,
+  channelId: string,
+  count: number,
+  words: (n: number) => string = (n) => `burst ${n}`,
+  options: { threadRootId?: string } = {},
+) {
+  const started = Date.now();
+  const ids = await Promise.all(
+    Array.from({ length: count }, (_, n) =>
+      post(token, channelId, words(n + 1), options),
+    ),
+  );
+  return { ids: ids.sort(), ms: Date.now() - started };
+}
+
+export const lines = (count: number, name: string) =>
+  Array.from({ length: count }, (_, n) => `${name} line ${n + 1}`).join("\n");
+
+// Three lines each, so a few dozen make a list several screens tall.
+export const tall3 = (n: number) =>
+  `line ${n}\nand more of ${n}\nand the end of ${n}`;
+
+// Prints one finding as a line a report can quote.
+export const sayFound = (label: string, found: unknown) =>
+  console.log(`FOUND ${label} ${JSON.stringify(found)}`);

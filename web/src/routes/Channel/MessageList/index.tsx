@@ -313,6 +313,11 @@ export function MessageList({
   // The height of all the rows by the virtualiser's account, set below,
   // and the one the body was last drawn with.
   const totalSize = useRef<(() => number) | null>(null);
+  // The message at the middle of the list, set below.
+  const middleRow = useRef<(() => string | undefined) | null>(null);
+  // Where the list of this view before this one was, away from its
+  // bottom (ViewStatus.place): this one's first rows land there.
+  const [keptPlace] = useState(() => readStatus(view).place);
   // A landing on a row that has yet to come to rest: where the list
   // stood at the last frame, and for how many frames it has stood there.
   const landing = useRef<{ at: string; still: number } | null>(null);
@@ -381,12 +386,17 @@ export function MessageList({
         isNear(reading),
         settled && liveRef.current && next.following,
       );
+      // With the row at its middle while it is away from the bottom,
+      // for the next list of the view to land on (ViewStatus.place).
+      const place = said.atBottom ? undefined : middleRow.current?.();
+      const status = readStatus(view);
       if (
         landedOnce.current &&
-        shouldTell(said, told.current, readStatus(view), thisList)
+        (shouldTell(said, told.current, status, thisList) ||
+          (status.atBottomBy === thisList && status.place !== place))
       ) {
         told.current = said;
-        setAtBottom(view, said.atBottom, thisList, said.atEnd);
+        setAtBottom(view, said.atBottom, thisList, said.atEnd, place);
       }
       // Not from a landing on a row's own reading, which is never near:
       // one that is at the bottom would show the pill until it settles.
@@ -569,6 +579,17 @@ export function MessageList({
   // allows. A head that grows in view (a thread's root gaining a preview,
   // the first-run card filling in) is being read, and stays where it is.
   totalSize.current = () => virtualizer.getTotalSize();
+  middleRow.current = () => {
+    const list = listRef.current;
+    if (!list) return undefined;
+    const middle = virtualizer.getVirtualItemForOffset(
+      list.scrollTop + list.clientHeight / 2,
+    );
+    // The message there, or the next one down past a day or New line.
+    const from = itemsRef.current.slice(middle?.index ?? 0);
+    for (const item of from) if ("message" in item) return item.message.id;
+    return undefined;
+  };
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = (
     item,
     delta,
@@ -904,6 +925,14 @@ export function MessageList({
       scrolledToDivider.current = true;
       onDividerLanded?.();
       scrollToItem(newLine);
+      return;
+    }
+    // A list taking over a view whose list before it was away from the
+    // bottom lands where that one was: at the bottom it would read what
+    // the reader had not reached.
+    const kept = first && keptPlace ? indexOfMessage(items, keptPlace) : -1;
+    if (kept >= 0) {
+      scrollToItem(kept);
       return;
     }
     if (first || bottom.current.following || newestMine) {
