@@ -451,7 +451,14 @@ import a screen; the screens themselves live in `src/screens`, so
   (`JumpToLatest.tsx`) fades in once the reader has scrolled away from
   the newest message and takes them back to it; while the page shown
   stops short of the newest message (below) it stays, and reloads the
-  newest page. A channel opens at its "New" line, in the middle with the
+  newest page. Messages that arrive while it shows are counted on it
+  ("3 new", `unseen.ts`; not quiet rows, the reader's own, a blocked
+  person's, or any the read marker is past) and are not read: the channel
+  stays unread, here and on the reader's other devices, until they tap it
+  or scroll back to the newest message, which moves the marker and takes
+  the count away. One that arrives while the reader is at the newest
+  message is shown and read at once. Nothing is read while the screen is
+  covered or the app is away. A channel opens at its "New" line, in the middle with the
   first new message under it, or lower where the newest message is nearer
   than that; at the newest message when nothing is new. When more is new
   than the newest page holds, it opens on the page around the read
@@ -508,9 +515,8 @@ import a screen; the screens themselves live in `src/screens`, so
   the "New" line, however much is new beyond the page, and not from a page
   wholly before the marker until scrolling down loads one that passes it.
   What arrives beyond the range after that is unread until a page passes
-  the marker again. What
-  arrives is held for the pill rather than shown (`core/channelLog`
-  `pendingNewer`), and the pill, or the
+  the marker again. It is counted on the jump button rather than shown,
+  and the button, or the
   reader's own send (as web's composer does, so they see it), reloads
   the newest page in the range's place and lands at the bottom. A page
   that fails at either edge, here or in a thread, leaves a "Couldn't load,

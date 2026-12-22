@@ -85,6 +85,7 @@ import { offersLeave } from "./leaveRules";
 import { createNewerAsk, NEAR } from "./newerAsk";
 import { newestToRead, readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
+import { newCount, nextSeen, type Seen } from "./unseen";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useConversationMenu } from "./useConversationMenu";
@@ -112,9 +113,11 @@ import { useScrollRetry } from "./useScrollRetry";
 // root for a reply that shows only in its thread, which is pushed on the
 // reply; from either the range stops short of the newest message: newer
 // pages load as the reader scrolls down, what
-// arrives is held for the pill rather than shown, and the pill (shown
+// arrives is counted on the pill rather than shown, and the pill (shown
 // the while) or the reader's own send reloads the newest page and lands
-// at the bottom. The composer floats over the
+// at the bottom. What arrives while the reader has scrolled away from
+// the newest message is counted there too, and stays unread until they
+// are back at it (unseen.ts). The composer floats over the
 // bottom of the list and rides up with the keyboard; what it sends
 // comes back as a row the same way an event does. A long press on a
 // message opens its menu over the channel (MessageMenu); a reaction, a
@@ -251,7 +254,7 @@ export default function Channel({
   const calendarAfterMenu = useRef<Message | null>(null);
   const list = useRef<FlatList<GroupedRow>>(null);
   // Whether the reader has scrolled up from the newest message, for the
-  // jump back to it.
+  // jump back to it, and for what arrives meanwhile being unseen.
   const [away, setAway] = useState(false);
   const followSend = useFollowSend(list);
   // What this screen remembers about the channel shown: the newest
@@ -331,10 +334,23 @@ export default function Channel({
   // what arrives beyond the range afterwards is unread until a page
   // passes the marker again.
   const lastMessageId = header?.channel.lastMessageId ?? "";
+  const readTo = header?.channel.lastReadMessageId ?? "";
+  // How far the reader has seen it: what arrives while they are away from
+  // the newest message is not seen, so not read, until they are back
+  // there (unseen.ts).
+  const mount = `${channelId}/${log.channel.generation}`;
   const newestHeld = log.channel.newestId ?? "";
+  const [heldSeen, setSeen] = useState<Seen>({ mount: "", live: false, to: "" });
+  const seenRange = nextSeen(heldSeen, {
+    mount,
+    live: !hasNewer,
+    newestId: newestHeld,
+    atEdge: !away && (landOn === null || landOn === "bottom"),
+  });
+  if (seenRange !== heldSeen) setSeen(seenRange);
   const newestId = useMemo(
-    () => newestToRead(messages, lastMessageId, newestHeld),
-    [messages, lastMessageId, newestHeld],
+    () => newestToRead(messages, lastMessageId, seenRange.to),
+    [messages, lastMessageId, seenRange.to],
   );
   useEffect(() => {
     void readShown(
@@ -342,7 +358,7 @@ export default function Channel({
       {
         loaded: !!newestId && !!token && !!header && blocks.ready,
         newestId,
-        readTo: header?.channel.lastReadMessageId ?? "",
+        readTo,
         onScreen: focused && active,
       },
       () => markRead(server.origin, token, channelId),
@@ -356,6 +372,11 @@ export default function Channel({
   // No rows before the block list has answered (useBlockedRows `ready`):
   // the screen waits as it does for the header.
   const readerId = blocks.ready ? header?.myUserId : undefined;
+  // What the jump control counts.
+  const unseen = useMemo(
+    () => (readerId !== undefined ? newCount(log.rows, seenRange.to, readTo, readerId, blocks.blocked) : 0),
+    [log.rows, seenRange.to, readTo, readerId, blocks.blocked],
+  );
   const today = new Date().toDateString();
   const items = useMemo(
     () =>
@@ -422,7 +443,6 @@ export default function Channel({
   // the bottom (the newest page back), on a row, placed and ringed for a
   // moment, or on the "New" line as the channel opens (useLanding). A
   // replaced range is a list of its own (`mount`).
-  const mount = `${channelId}/${log.channel.generation}`;
   // Newer pages load as the reader scrolls down from where the list
   // landed (newerAsk); each list has its own.
   const newerAsk = useMemo(() => createNewerAsk(() => void newer()), [newer, mount]);
@@ -969,12 +989,18 @@ export default function Channel({
         )}
         corner={
           // Back to the latest message: a scroll while the range reaches it,
-          // the newest page again while it doesn't.
+          // the newest page again while it doesn't. Either reads what
+          // arrived meanwhile: the scroll here, that page as it comes.
           <JumpToLatest
             shown={away || hasNewer}
+            count={unseen}
             onPress={() => {
-              if (hasNewer) void engine.jumpToLatest();
-              else list.current?.scrollToOffset({ offset: 0, animated: true });
+              if (hasNewer) {
+                void engine.jumpToLatest();
+                return;
+              }
+              setSeen({ ...seenRange, to: newestHeld });
+              list.current?.scrollToOffset({ offset: 0, animated: true });
             }}
           />
         }

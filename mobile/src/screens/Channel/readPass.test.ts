@@ -16,11 +16,11 @@ const systemRow = (id: string) =>
 
 describe("newestToRead", () => {
   it("is the newest row when it is a message", () => {
-    expect(newestToRead([message("4"), systemRow("5"), message("6")])).toBe("6");
+    expect(newestToRead([message("4"), systemRow("5"), message("6")], "", "6")).toBe("6");
   });
 
   it("passes over quiet rows to the newest message", () => {
-    expect(newestToRead([message("4"), systemRow("5"), systemRow("6")])).toBe("4");
+    expect(newestToRead([message("4"), systemRow("5"), systemRow("6")], "", "6")).toBe("4");
   });
 
   it("is the channel's last message when the page shown holds only quiet rows", () => {
@@ -33,19 +33,26 @@ describe("newestToRead", () => {
 
   // A range that stops short of the channel's last message, or a header
   // that answered before the rows: that message is not in the range.
-  it("never passes the newest row the log holds", () => {
+  it("never passes the newest row in the range", () => {
     expect(newestToRead([message("4"), systemRow("5")], "8", "5")).toBe("4");
     expect(newestToRead([systemRow("5"), systemRow("6")], "8", "6")).toBe("");
   });
 
+  // What arrived while the reader was away from the latest (unseen.ts).
+  it("leaves out what is not seen yet, the channel's last message too", () => {
+    const messages = [message("4"), message("5"), message("6")];
+    expect(newestToRead(messages, "", "4")).toBe("4");
+    expect(newestToRead(messages, "6", "4")).toBe("4");
+    expect(newestToRead(messages, "6", "6")).toBe("6");
+  });
+
   it("is nothing with no rows, whatever the channel's last message", () => {
     expect(newestToRead([], "4", "")).toBe("");
-    expect(newestToRead([], "4")).toBe("");
   });
 
   it("is nothing with no message to read", () => {
-    expect(newestToRead([systemRow("5")])).toBe("");
-    expect(newestToRead([])).toBe("");
+    expect(newestToRead([systemRow("5")], "", "5")).toBe("");
+    expect(newestToRead([], "", "")).toBe("");
   });
 });
 
