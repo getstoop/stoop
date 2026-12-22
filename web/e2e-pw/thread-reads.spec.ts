@@ -154,16 +154,16 @@ test("a thread read part way on another device keeps the rest at you", async ({
   await expect(newCount(A, root)).toHaveText(/@\s*·\s*2 new/);
   await expect(newCount(A, root)).toHaveClass(/alert/);
 
-  // Her phone reads the thread up to the plain reply only.
-  const phone = await secondSession(`ada${suffix}`, password);
-  await markThreadRead(phone, root, plain);
+  // Her mobile app reads the thread up to the plain reply only.
+  const mobile = await secondSession(`ada${suffix}`, password);
+  await markThreadRead(mobile, root, plain);
   await expect(
     newCount(A, root),
     "one new left, and it is still at her",
   ).toHaveText(/@\s*·\s*1 new/);
   await expect(newCount(A, root)).toHaveClass(/alert/);
 
-  await markThreadRead(phone, root, atYou);
+  await markThreadRead(mobile, root, atYou);
   await expect(newCount(A, root), "read to the end: clear").toHaveCount(0);
 });
 
@@ -202,9 +202,9 @@ test("after a reconnect, lines read elsewhere clear, far up the channel too", as
   await expect(newCount(A, far)).toHaveText(/1 new/);
 
   await socket.drop();
-  const phone = await secondSession(`ada${suffix}`, password);
-  await markThreadRead(phone, far);
-  await markThreadRead(phone, near);
+  const mobile = await secondSession(`ada${suffix}`, password);
+  await markThreadRead(mobile, far);
+  await markThreadRead(mobile, near);
   await socket.restore();
 
   await expect(

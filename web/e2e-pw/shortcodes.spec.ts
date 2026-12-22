@@ -108,4 +108,62 @@ test("emoji shortcodes and the suggestion list", async ({ browser }) => {
   await expect(lastMessage, "the inline editor converts on save").toHaveText(
     /^note: this 👍/,
   );
+
+  // The inline editor opens the same list. Esc shuts it and keeps the
+  // edit open, Enter picks from it without saving, and a click picks too.
+  const editor = A.locator(".message-editor .rich-editor-content");
+  await last.hover();
+  await last.locator('.message-action[aria-label="Edit"]').click();
+  await editor.pressSequentially(" :so");
+  await expect(
+    options.first().locator(".emoji-suggest-emoji"),
+    "the inline editor suggests emoji",
+  ).toHaveText("😭");
+  await expect(
+    options.last(),
+    "the whole list is in the window",
+  ).toBeInViewport({ ratio: 1 });
+  await A.keyboard.press("Escape");
+  await expect(options, "Esc closes the list").toHaveCount(0);
+  await expect(editor, "and leaves the edit open").toHaveText(/ :so$/);
+  await editor.pressSequentially("b");
+  await expect(options.first()).toHaveClass(/selected/);
+  await A.keyboard.press("Enter");
+  await expect(editor, "Enter picks and does not save").toHaveText(/ 😭 $/);
+  await expect(options).toHaveCount(0);
+  await editor.pressSequentially(":rocket");
+  await options.first().click();
+  await expect(editor, "a click picks").toHaveText(/ 😭 🚀 $/);
+  await A.keyboard.press("Enter");
+  await expect(editor, "Enter then saves").toHaveCount(0);
+  await expect(lastMessage).toHaveText(/ 😭 🚀/);
+
+  // Code keeps a :name: as typed, so no list opens in it; out of it, one
+  // does again.
+  await composer.press("ControlOrMeta+e");
+  await composer.pressSequentially("a :smile");
+  await expect(composer.locator("code")).toHaveText("a :smile");
+  await expect(options, "no list in the composer's code").toHaveCount(0);
+  await composer.press("ControlOrMeta+e");
+  await composer.pressSequentially(" :smile");
+  await expect(options.first(), "a list after the code").toBeVisible();
+  await A.keyboard.press("Escape");
+
+  await last.hover();
+  await last.locator('.message-action[aria-label="Edit"]').click();
+  const format = (name: string) =>
+    A.locator(".message-editor").getByRole("button", { name, exact: true });
+  await editor.pressSequentially(" ");
+  await format("Inline code").click();
+  await editor.pressSequentially("a :smile");
+  await expect(editor.locator("code")).toHaveText("a :smile");
+  await expect(options, "no list in the editor's code").toHaveCount(0);
+  await format("Inline code").click();
+  await editor.pressSequentially(" :smile");
+  await expect(options.first(), "a list after the code").toBeVisible();
+  await A.keyboard.press("Escape");
+  await format("Code block").click();
+  await editor.pressSequentially(" :smirk");
+  await expect(editor.locator("pre")).toHaveText(/ :smirk$/);
+  await expect(options, "no list in a code block").toHaveCount(0);
 });
