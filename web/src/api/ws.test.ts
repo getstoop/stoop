@@ -34,7 +34,7 @@ import {
   resetServer,
   server,
 } from "./channelLogTestServer";
-import { directMessagesQuery } from "./dms";
+import { directMessagesQuery, readSent, releaseUnsent } from "./dms";
 import { BOT_ACCESS_KEY, botsQuery, linkedMessageKey } from "./queries";
 import { sendClientEvent, startRealtime } from "./ws";
 
@@ -320,6 +320,44 @@ describe("a message in a conversation", () => {
   });
 });
 
+describe("a space channel's read", () => {
+  // Five shown read as they landed in a burst; the first read's
+  // ChannelRead comes back while the last one's is still out.
+  it("never takes the marker back to an earlier read's", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(
+      ["channels", "s1"],
+      [
+        {
+          id: "c1",
+          spaceId: "s1",
+          lastMessageId: "05",
+          lastReadMessageId: "05",
+          unreadCount: 0,
+        },
+      ],
+    );
+    const asks = vi.spyOn(queryClient, "invalidateQueries");
+    receive(queryClient, {
+      case: "channelRead",
+      value: { spaceId: "s1", channelId: "c1", lastReadMessageId: "01" },
+    });
+    expect(
+      queryClient.getQueryData<{ lastReadMessageId: string }[]>([
+        "channels",
+        "s1",
+      ])?.[0]?.lastReadMessageId,
+    ).toBe("05");
+    expect(
+      asks.mock.calls.some(
+        ([filters]) =>
+          filters?.queryKey?.[0] === "channels" && filters.exact === true,
+      ),
+      "nothing behind it to ask about",
+    ).toBe(false);
+  });
+});
+
 describe("a conversation's count", () => {
   type Payload = MessageInitShape<typeof ServerEventSchema>["payload"];
   const loaded = () => {
@@ -542,7 +580,12 @@ describe("a conversation's count", () => {
       expect(await fetched(queryClient)).toBe(2);
       receive(queryClient, {
         case: "threadRead",
-        value: { spaceId: "", channelId: CHANNEL, rootMessageId: id(390) },
+        value: {
+          spaceId: "",
+          channelId: CHANNEL,
+          rootMessageId: id(390),
+          lastReadMessageId: id(461),
+        },
       });
       expect(await fetched(queryClient)).toBe(3);
     });
@@ -555,6 +598,72 @@ describe("a conversation's count", () => {
       lands(queryClient, id(462));
       expect(await fetched(queryClient)).toBe(2);
       vi.advanceTimersByTime(5_000);
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    // A burst: the ChannelRead of the first read lands while a later
+    // arrival waits on its own. The hold answers to the read that covers
+    // the newest arrival shown read.
+    it("keeps the count through an earlier read's ChannelRead", async () => {
+      attention();
+      following();
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const queryClient = holding(3);
+      lands(queryClient, id(470));
+      lands(queryClient, id(471));
+      receive(queryClient, {
+        case: "channelRead",
+        value: { spaceId: "", channelId: CHANNEL, lastReadMessageId: id(470) },
+      });
+      expect(await fetched(queryClient)).toBe(2);
+      receive(queryClient, {
+        case: "channelRead",
+        value: { spaceId: "", channelId: CHANNEL, lastReadMessageId: id(471) },
+      });
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    it("keeps a thread's count through an earlier reply's ThreadRead", async () => {
+      attention();
+      useSidePanelStore.setState({
+        open: { kind: "thread", params: { rootId: id(390) } },
+      });
+      await openThread(CHANNEL, id(390));
+      following(id(390));
+      const queryClient = holding(3);
+      const reply = { threadRootId: id(390), inChannel: false };
+      lands(queryClient, id(472), reply);
+      lands(queryClient, id(473), reply);
+      const read = (marker: string) =>
+        receive(queryClient, {
+          case: "threadRead",
+          value: {
+            spaceId: "",
+            channelId: CHANNEL,
+            rootMessageId: id(390),
+            lastReadMessageId: marker,
+          },
+        });
+      read(id(472));
+      expect(await fetched(queryClient)).toBe(2);
+      read(id(473));
+      expect(await fetched(queryClient)).toBe(3);
+    });
+
+    // The page leaving lets go only of a hold no read sent covers: a tall
+    // arrival takes the list off its end before the read goes, and a read
+    // out answers for itself.
+    it("lets go on leaving only when no read covering it went out", async () => {
+      attention();
+      following();
+      useConnectionStore.setState({ activeChannelId: CHANNEL });
+      const queryClient = holding(3);
+      lands(queryClient, id(474));
+      readSent(CHANNEL, undefined, id(474));
+      releaseUnsent(queryClient, CHANNEL);
+      expect(await fetched(queryClient)).toBe(2);
+      lands(queryClient, id(475));
+      releaseUnsent(queryClient, CHANNEL);
       expect(await fetched(queryClient)).toBe(3);
     });
 

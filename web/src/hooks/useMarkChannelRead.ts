@@ -2,12 +2,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useBlockedLoaded } from "../api/blocks";
 import {
-  followsNewest,
-  useAtBottom,
+  readsNewest,
+  useAtEnd,
   useChannelItems,
   useView,
 } from "../api/channelLog";
-import { releaseCount, useChannelRecord } from "../api/dms";
+import {
+  readFailed,
+  readSent,
+  releaseUnsent,
+  useChannelRecord,
+} from "../api/dms";
 import { hasAttention } from "../api/notifications";
 import { readSender } from "../api/readSender";
 import { markChannelRead, readOnArrivalTarget } from "../api/unreads";
@@ -30,9 +35,11 @@ import { useConnectionStore } from "../stores/connection";
 // hidden or replaced), and then the channel is not being read.
 //
 // A conversation's count holds while a message read as it landed waits
-// for this read (api/dms.ts holdCount), and the read's ChannelRead lets
-// it go. So a read that fails, or that the page leaves without sending,
-// lets it go itself, and the count then counts what is still unread.
+// for this read (api/dms.ts holdCount), and a ChannelRead reaching it
+// lets it go. So a read that fails for good, or a page leaving the
+// conversation with no read sent for it, lets it go itself, and the
+// count then counts what is still unread; a reader who scrolls up before
+// the read went out falls to the hold's time limit.
 export function useMarkChannelRead(
   spaceId: string,
   channelId: string,
@@ -42,7 +49,7 @@ export function useMarkChannelRead(
   const { channel } = useChannelRecord(spaceId, channelId);
   const rows = useChannelItems(channelId);
   const view = useView(channelId);
-  const atBottom = useAtBottom({ channelId });
+  const atBottom = useAtEnd({ channelId });
   // A space's timeline draws no message before the block list has
   // answered (MessageList useBlockedRows); a conversation hides nobody.
   const blocksLoaded = useBlockedLoaded() || spaceId === "";
@@ -65,33 +72,39 @@ export function useMarkChannelRead(
   }, [channelId, onScreen, setActiveChannel]);
 
   // Each message read once (api/readSender.ts): the list coming back to
-  // its bottom, or a reload's settling, sends no second read for it.
-  const space = useRef(spaceId);
-  space.current = spaceId;
+  // its bottom, or a reload's settling, sends no second read for it. A
+  // read that fails is tried again while this channel is still on screen
+  // at its newest row with the window's attention.
+  const here = useRef({ spaceId, channelId, onScreen });
+  here.current = { spaceId, channelId, onScreen };
   const [send] = useState(() =>
-    readSender((channel, id) =>
-      markChannelRead(queryClient, space.current, channel, id),
+    readSender(
+      (channel, id) => {
+        if (here.current.spaceId === "") readSent(channel, undefined, id);
+        return markChannelRead(queryClient, here.current.spaceId, channel, id);
+      },
+      (channel) =>
+        here.current.channelId === channel &&
+        here.current.onScreen &&
+        hasAttention() &&
+        readsNewest({ channelId: channel }),
     ),
   );
   useEffect(() => {
     if (!target || !onScreen) return;
     let done = false;
-    // Sent from here, or out already from an earlier effect, which lets
-    // go of a held count itself if it fails: leaving then lets go of
-    // nothing, so a hold taken since for a newer arrival stays.
-    let spoken = false;
     const run = () => {
       // Where the list is now, not as this render saw it: rows that
-      // arrived since may have taken it off the bottom (MessageList).
-      if (done || !hasAttention() || !followsNewest({ channelId })) return;
+      // arrived since may have taken it off its end (MessageList).
+      if (done || !hasAttention() || !readsNewest({ channelId })) return;
       const out = send(channelId, target);
-      spoken = true;
       if (!out) return;
       done = true;
       void out.then((took) => {
         if (took) return;
         done = false;
-        if (spaceId === "") releaseCount(queryClient, channelId);
+        if (spaceId === "")
+          readFailed(queryClient, channelId, undefined, target);
       });
     };
     run();
@@ -100,7 +113,15 @@ export function useMarkChannelRead(
     return () => {
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
-      if (!spoken && spaceId === "") releaseCount(queryClient, channelId);
     };
   }, [target, onScreen, channelId, spaceId, queryClient, send]);
+
+  // Leaving the conversation, or its timeline leaving the screen, lets go
+  // of a held count no read sent covers (api/dms.ts releaseUnsent). Not
+  // the read target going: a tall arrival takes the list off its end
+  // until the follow scroll lands, with the read still to come.
+  useEffect(() => {
+    if (!onScreen || spaceId !== "") return;
+    return () => releaseUnsent(queryClient, channelId);
+  }, [channelId, onScreen, spaceId, queryClient]);
 }

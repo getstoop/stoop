@@ -23,11 +23,14 @@ export type ViewStatus = {
   // After a jump replaced the range: where the list lands once it has
   // rendered, cleared by the list through landed().
   landOn: { id: string } | "bottom" | null;
-  // Where the list showing the view is (MessageList's NEAR_BOTTOM): at
-  // its bottom or scrolled away from it, once it has landed; undefined
-  // before that and once it has gone. What following, the pill and the
-  // reads all go by (followsNewest).
+  // Where the list showing the view is, once it has landed; undefined
+  // before that and once it has gone. atBottom: following its newest
+  // row, at the end or with a follow scroll on the way to it (bottom.ts),
+  // which is what an arrival is shown read by (followsNewest). atEnd: at
+  // the end now (MessageList's NEAR_BOTTOM), which is what the reads wait
+  // for (readsNewest, useAtEnd), so nothing is read before it is in view.
   atBottom?: boolean;
+  atEnd?: boolean;
   // The list that said so: only it may take the reading back as it goes,
   // so a list leaving after another of the same view has landed (a voice
   // room's chat moving between the panel and the page) leaves the new
@@ -165,15 +168,25 @@ export const setLanding = (view: ViewRef, landOn: ViewStatus["landOn"]) =>
 // The list scrolled to where the jump asked.
 export const landed = (view: ViewRef) => setStatus(view, { landOn: null });
 
-// The list (`by`) told where it is: at its bottom or away from it.
-export const setAtBottom = (view: ViewRef, atBottom: boolean, by: object) =>
-  setStatus(view, { atBottom, atBottomBy: by });
+// The list (`by`) told where it is: following its bottom or away from
+// it, and whether it is at the end (the same unless a follow is under
+// way).
+export const setAtBottom = (
+  view: ViewRef,
+  atBottom: boolean,
+  by: object,
+  atEnd = atBottom,
+) => setStatus(view, { atBottom, atEnd, atBottomBy: by });
 
 // The list `by` has gone: its reading goes with it, unless another list
 // of the view has spoken since.
 export function leftBottom(view: ViewRef, by: object) {
   if (readStatus(view).atBottomBy !== by) return;
-  setStatus(view, { atBottom: undefined, atBottomBy: undefined });
+  setStatus(view, {
+    atBottom: undefined,
+    atEnd: undefined,
+    atBottomBy: undefined,
+  });
 }
 
 // A view's status lives only while its channel's log does.
@@ -187,6 +200,7 @@ function setStatus(view: ViewRef, change: Partial<ViewStatus>) {
       next.loading === current.loading &&
       next.landOn === current.landOn &&
       next.atBottom === current.atBottom &&
+      next.atEnd === current.atEnd &&
       next.atBottomBy === current.atBottomBy
     )
       return state;
@@ -200,26 +214,40 @@ const IDLE: ViewStatus = { loading: false, landOn: null };
 export const readStatus = (view: ViewRef): ViewStatus =>
   useChannelLogStore.getState().status[viewKey(view)] ?? IDLE;
 
-// At its bottom as its list last said, and not about to land elsewhere: a
-// jump's landing moves the view before the list reads where it is again.
-const settledAtBottom = (status: ViewStatus | undefined): boolean =>
-  status?.atBottom === true && !status.landOn;
+// Following its bottom, or at its end, as its list last said, and not
+// about to land elsewhere: a jump's landing moves the view before the
+// list reads where it is again.
+const settled = (
+  status: ViewStatus | undefined,
+  edge: "atBottom" | "atEnd",
+): boolean => status?.[edge] === true && !status.landOn;
 
 // Whether the view's list follows its newest row now (core/unreads
 // isFollowing), outside React: a message arriving is brought into view,
-// and read, only then.
+// and shown read, only then; a follow scroll still on its way to the
+// end counts, so a tall arrival is not taken for the reader leaving.
 export function followsNewest(view: ViewRef): boolean {
   const state = useChannelLogStore.getState();
   return isFollowing(
     readView(view),
-    settledAtBottom(state.status[viewKey(view)]),
+    settled(state.status[viewKey(view)], "atBottom"),
   );
 }
 
-// The list's bottom as the reads take it (settledAtBottom), for
-// core/unreads' read targets, which check the view's edge themselves.
-export const useAtBottom = (view: ViewRef): boolean =>
-  useChannelLogStore((state) => settledAtBottom(state.status[viewKey(view)]));
+// Whether the view's list is at its newest row now, outside React: what
+// a read waits for, so it names only what is in view.
+export function readsNewest(view: ViewRef): boolean {
+  const state = useChannelLogStore.getState();
+  return isFollowing(
+    readView(view),
+    settled(state.status[viewKey(view)], "atEnd"),
+  );
+}
+
+// The list at its end as the reads take it, for core/unreads' read
+// targets, which check the view's edge themselves.
+export const useAtEnd = (view: ViewRef): boolean =>
+  useChannelLogStore((state) => settled(state.status[viewKey(view)], "atEnd"));
 
 // One held row by id, shown or not; undefined when the channel, or the
 // row, isn't held.

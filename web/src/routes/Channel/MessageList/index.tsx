@@ -66,6 +66,8 @@ import {
   isNear,
   owesFollow,
   type Reading,
+  type Said,
+  saidOf,
   shouldTell,
 } from "./bottom";
 import { EventLineRow } from "./EventLineRow";
@@ -297,7 +299,7 @@ export function MessageList({
   const [thisList] = useState(() => ({}));
   const bodyRef = useRef<HTMLDivElement>(null);
   // What this list last told the view's status.
-  const told = useRef<boolean | undefined>(undefined);
+  const told = useRef<Said | undefined>(undefined);
   const noteBottom = useCallback(
     (cause: Cause) => {
       const list = listRef.current;
@@ -325,13 +327,18 @@ export function MessageList({
       // Told when this list's reading changed, or the status was cleared
       // under it (shouldTell): this runs after every commit, and two lists
       // of one view must not take turns.
-      const near = isNear(reading);
+      // Following through the gap between an arrival and the follow
+      // scroll reaching the end, which reads again when it gets there.
+      const said = saidOf(
+        isNear(reading),
+        settled && liveRef.current && next.following,
+      );
       if (
         landedOnce.current &&
-        shouldTell(near, told.current, readStatus(view), thisList)
+        shouldTell(said, told.current, readStatus(view), thisList)
       ) {
-        told.current = near;
-        setAtBottom(view, near, thisList);
+        told.current = said;
+        setAtBottom(view, said.atBottom, thisList, said.atEnd);
       }
       setFollowing(next.following);
       if (next.following) setUnseen(0);

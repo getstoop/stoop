@@ -12,7 +12,7 @@
 // bottom is the truth the reads go by: within NEAR_BOTTOM of the end with
 // the end's row drawn. While the list follows but is not there yet (rows
 // arrived or grew, the follow still under way), nothing is read; it is
-// read once the list arrives.
+// read once the list arrives. The view's status hears both (saidOf).
 
 // Within this of the end counts as at it.
 export const NEAR_BOTTOM = 120;
@@ -53,6 +53,18 @@ export function bottomAfter(
 export const owesFollow = (bottom: Bottom, reading: Reading): boolean =>
   bottom.following && !isNear(reading);
 
+// What a list tells the view's status (setAtBottom): whether it follows
+// its end, a follow scroll still on its way there included, and whether
+// it is at the end now. The reads wait for the end; an arrival is shown
+// read while the list follows, so a tall one, measured before the scroll
+// that follows it, is not taken for the reader leaving.
+export type Said = { atBottom: boolean; atEnd: boolean };
+
+export const saidOf = (near: boolean, followingOn: boolean): Said => ({
+  atBottom: near || followingOn,
+  atEnd: near,
+});
+
 // Whether a list tells the view's status where it is (setAtBottom): when
 // its own reading changed since it last told, or the status says
 // otherwise while nobody else holds it (it was cleared, or this list
@@ -60,12 +72,15 @@ export const owesFollow = (bottom: Bottom, reading: Reading): boolean =>
 // unchanged reading, so two lists of one view do not take turns; and a
 // cleared status is told again at once by a list that knows.
 export function shouldTell(
-  near: boolean,
-  told: boolean | undefined,
-  status: { atBottom?: boolean; atBottomBy?: object },
+  said: Said,
+  told: Said | undefined,
+  status: { atBottom?: boolean; atEnd?: boolean; atBottomBy?: object },
   me: object,
 ): boolean {
-  if (told !== near) return true;
+  if (told?.atBottom !== said.atBottom || told.atEnd !== said.atEnd)
+    return true;
   const free = status.atBottomBy === undefined || status.atBottomBy === me;
-  return free && status.atBottom !== near;
+  return (
+    free && (status.atBottom !== said.atBottom || status.atEnd !== said.atEnd)
+  );
 }

@@ -5,6 +5,7 @@ import {
   isNear,
   NEAR_BOTTOM,
   owesFollow,
+  saidOf,
   shouldTell,
 } from "./bottom";
 
@@ -78,36 +79,63 @@ describe("the list's bottom", () => {
 describe("telling the view's status", () => {
   const me = {};
   const other = {};
+  const AT = { atBottom: true, atEnd: true };
+  const AWAY = { atBottom: false, atEnd: false };
 
   it("tells when its own reading changed", () => {
     expect(
-      shouldTell(true, false, { atBottom: false, atBottomBy: other }, me),
+      shouldTell(AT, AWAY, { atBottom: false, atBottomBy: other }, me),
     ).toBe(true);
   });
 
   // A thread panel remounting on the same thread: the old view's close
   // cleared the status after the new list told it.
   it("tells again when the status was cleared under it", () => {
-    expect(shouldTell(true, true, {}, me)).toBe(true);
+    expect(shouldTell(AT, AT, {}, me)).toBe(true);
     expect(
-      shouldTell(true, true, { atBottom: false, atBottomBy: me }, me),
+      shouldTell(AT, AT, { atBottom: false, atEnd: false, atBottomBy: me }, me),
     ).toBe(true);
   });
 
   it("stays quiet when the status already says so", () => {
-    expect(shouldTell(true, true, { atBottom: true, atBottomBy: me }, me)).toBe(
-      false,
-    );
+    expect(
+      shouldTell(AT, AT, { atBottom: true, atEnd: true, atBottomBy: me }, me),
+    ).toBe(false);
   });
 
   // Two lists of one view (a voice room's chat between the panel and the
   // page): neither overrides the other on an unchanged reading.
   it("never overrides another list's value on an unchanged reading", () => {
     expect(
-      shouldTell(false, false, { atBottom: true, atBottomBy: other }, me),
+      shouldTell(
+        AWAY,
+        AWAY,
+        { atBottom: true, atEnd: true, atBottomBy: other },
+        me,
+      ),
     ).toBe(false);
     expect(
-      shouldTell(true, true, { atBottom: false, atBottomBy: other }, me),
+      shouldTell(
+        AT,
+        AT,
+        { atBottom: false, atEnd: false, atBottomBy: other },
+        me,
+      ),
     ).toBe(false);
+  });
+
+  // A tall arrival, measured before the scroll that follows it: still
+  // following, not at the end, so it is shown read and not read yet.
+  it("says following, not at the end, while a follow is on its way", () => {
+    const said = saidOf(false, true);
+    expect(said).toEqual({ atBottom: true, atEnd: false });
+    expect(
+      shouldTell(said, AT, { atBottom: true, atEnd: true, atBottomBy: me }, me),
+    ).toBe(true);
+  });
+
+  it("says away when neither near nor following", () => {
+    expect(saidOf(false, false)).toEqual(AWAY);
+    expect(saidOf(true, false)).toEqual(AT);
   });
 });
