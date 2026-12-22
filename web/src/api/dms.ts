@@ -20,7 +20,7 @@ export function useDirectMessages(enabled = true) {
 }
 
 // The list as every reader of ["dms"] fetches it, with the counts that
-// are held kept (holdCount).
+// are held kept (withHeldCounts).
 export const directMessagesQuery = (queryClient: QueryClient) => ({
   queryKey: ["dms"],
   queryFn: async () =>
