@@ -351,6 +351,10 @@ test("mentions notify, badge and read", async ({ browser }) => {
   // as they land in #random, where A is.
   await focus(A);
   await channelLink(A, "general").click();
+  // Sixty unread open on the New messages line, and a channel is read
+  // only once its list is at the bottom (docs/architecture/messaging.md
+  // → Reads and unreads), so the reader goes there.
+  await A.locator(".channel-view .jump-latest").click();
   await expect(
     channelLink(A, "general").locator(".channel-badge"),
     "reading #general clears the sixty",

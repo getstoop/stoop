@@ -4,6 +4,7 @@ import {
   expect,
   type Locator,
   type Page,
+  type WebSocketRoute,
 } from "@playwright/test";
 import pg from "pg";
 // Seeding lives in .mjs with a .d.mts beside it: it was shared with the
@@ -477,4 +478,226 @@ export async function skipReachability(page: Page) {
   await expect(current).toHaveText(/Email/);
   await page.getByRole("button", { name: "Set up later" }).click();
   await expect(current).toHaveText(/Invite people/);
+}
+
+// A call as the token's account, for what seed() does not make.
+export async function rpc<T = Record<string, unknown>>(
+  proc: string,
+  body: unknown,
+  token: string,
+): Promise<T> {
+  const res = await fetch(`${BASE}/stoop.${proc}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  const out = await res.json();
+  if (!res.ok) throw new Error(`${proc}: ${res.status} ${JSON.stringify(out)}`);
+  return out as T;
+}
+
+// Posts as the token's account, in a channel's timeline or, with
+// `threadRootId`, in that root's thread (`toChannel` sends the reply to
+// the timeline as well). For a spec whose subject is what an arrival
+// does, not the typing of it.
+export async function post(
+  token: string,
+  channelId: string,
+  content: string,
+  { threadRootId = "", toChannel = false } = {},
+): Promise<string> {
+  const { message } = await rpc<{ message: { id: string } }>(
+    "chat.v1.ChatService/SendMessage",
+    {
+      channelId,
+      content,
+      threadRootId,
+      alsoSendToChannel: toChannel,
+    },
+    token,
+  );
+  return message.id;
+}
+
+// A mention as the composer stores it: a token, not the typed text.
+export const mention = (id: string, handle: string) => `<@u:${id}:${handle}>`;
+
+// The conversation between the token's account and these people, opened
+// (or found) as Message on a card would; its channel's id.
+export async function conversation(token: string, userIds: string[]) {
+  const { directMessage } = await rpc<{
+    directMessage: { channel: { id: string } };
+  }>("chat.v1.ChatService/OpenDirectMessage", { userIds }, token);
+  return directMessage.channel.id;
+}
+
+// A second sign-in of the same account, as another device would have:
+// its own session, so what it reads is a read from elsewhere.
+export async function secondSession(username: string, password: string) {
+  const { token } = await rpc<{ token: string }>(
+    "auth.v1.AuthService/Login",
+    { username, password },
+    "",
+  );
+  return token;
+}
+
+type ReadSent = {
+  proc: "MarkChannelRead" | "MarkThreadRead";
+  // The channel, or the thread's root.
+  place: string;
+  // The message, or the reply, the read names.
+  id: string;
+  // Whether that row was in the DOM as the request left.
+  drawn: boolean;
+};
+
+// Every read the page sends, MarkChannelRead and MarkThreadRead, with
+// whether the row it names was drawn at that moment. Noted inside the
+// page as fetch is called, not from Playwright's request event, which
+// arrives after the DOM has moved on: a read sent ahead of its row would
+// find the row there by then. Call before the page's first navigation
+// (an init script). The api client calls the global fetch on each
+// request (api/clients.ts), so wrapping it sees every read.
+export async function watchReads(page: Page) {
+  await page.addInitScript(() => {
+    const sent: unknown[] = [];
+    (window as unknown as { __readsSent: unknown[] }).__readsSent = sent;
+    const real = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url;
+      const proc = /ChatService\/(MarkChannelRead|MarkThreadRead)$/.exec(
+        url,
+      )?.[1];
+      if (proc) {
+        const raw = init?.body;
+        const text =
+          typeof raw === "string"
+            ? raw
+            : raw instanceof Uint8Array
+              ? new TextDecoder().decode(raw)
+              : "";
+        const body = text ? JSON.parse(text) : {};
+        const thread = proc === "MarkThreadRead";
+        const id: string = (thread ? body.replyId : body.messageId) ?? "";
+        sent.push({
+          proc,
+          place: thread ? body.messageId : body.channelId,
+          id,
+          drawn:
+            id !== "" &&
+            !!document.getElementById(`${thread ? "thread-msg" : "msg"}-${id}`),
+        });
+      }
+      return real(input, init);
+    };
+  });
+  const all = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { __readsSent: ReadSent[] }).__readsSent ?? [],
+    ) as Promise<ReadSent[]>;
+  return {
+    all,
+    // The ids each MarkChannelRead of this channel named, in order.
+    channel: async (channelId: string) =>
+      (await all())
+        .filter((r) => r.proc === "MarkChannelRead" && r.place === channelId)
+        .map((r) => r.id),
+    // The reply ids each MarkThreadRead of this thread named, in order.
+    thread: async (rootId: string) =>
+      (await all())
+        .filter((r) => r.proc === "MarkThreadRead" && r.place === rootId)
+        .map((r) => r.id),
+  };
+}
+
+// A page's socket, routed through Playwright so a spec can drop it and
+// keep the next from connecting for as long as it needs: the page is
+// offline as far as realtime goes, as a laptop asleep or off the network
+// is. (context.setOffline does not close a socket already open.) Call
+// before the page's first navigation. `drop` waits for the rail's status
+// to say the socket is down; `restore` lets the next one through and
+// waits for it to be live, after which the gateway's Ready starts the
+// catch-up (docs/architecture/realtime.md → The client side).
+export async function droppableSocket(page: Page) {
+  let live: WebSocketRoute | null = null;
+  let held: Promise<void> | null = null;
+  let release = () => {};
+  await page.routeWebSocket(/\/ws(\?|$)/, async (ws) => {
+    if (held) await held;
+    ws.connectToServer();
+    live = ws;
+  });
+  return {
+    async drop() {
+      held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const now = live as WebSocketRoute | null;
+      if (!now) throw new Error("the page's socket was never routed");
+      // Closing the page's side closes the server's with it.
+      await now.close({ reason: "dropped by the spec" });
+      await expect(
+        page.locator(".status-icon.reconnecting"),
+        "the page's status shows the socket is down",
+      ).toBeAttached();
+    },
+    async restore() {
+      held = null;
+      release();
+      await expect(page.locator(".status-icon.connected")).toBeAttached();
+    },
+  };
+}
+
+// Hides the page, or shows it again, as far as the app can tell: a
+// minimised window or a tab in the background. The attention check
+// (api/notifications.ts hasAttention) reads document.visibilityState and
+// document.hasFocus(), and the read hooks re-check on visibilitychange
+// and the window's focus, so those two are overridden and those events
+// dispatched. A headless page cannot really be hidden, and bringToFront
+// on another context does not reliably blur this one.
+export async function setHidden(page: Page, hidden: boolean) {
+  await page.evaluate((hidden) => {
+    const w = window as unknown as { __hidden?: boolean };
+    if (w.__hidden === undefined) {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => (w.__hidden ? "hidden" : "visible"),
+      });
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => !!w.__hidden,
+      });
+      const hasFocus = document.hasFocus.bind(document);
+      document.hasFocus = () => !w.__hidden && hasFocus();
+    }
+    w.__hidden = hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event(hidden ? "blur" : "focus"));
+  }, hidden);
+}
+
+// A message list's distance from its end is within the list's own
+// reading of its bottom (NEAR_BOTTOM, 120px, MessageList/bottom.ts).
+export const atListBottom = (list: Locator) =>
+  list.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 120);
+
+// Scrolls a message list to its end the way a person does, with the
+// wheel, until it is there: rows measured on the way can grow it.
+export async function wheelToBottom(page: Page, list: Locator) {
+  await list.hover();
+  await expect(async () => {
+    await page.mouse.wheel(0, 20_000);
+    expect(await atListBottom(list)).toBe(true);
+  }, "the list is scrolled to its end").toPass();
 }
