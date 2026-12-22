@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import type { BlockedIds } from "@stoop/core/blocks";
-import { type ChannelLog, emptyLog, FROM_EVENT, opened, paged, withArrivals } from "@stoop/core/channelLog";
+import { type ChannelLog, emptyLog, FROM_EVENT, FROM_PAGE, opened, paged, withArrivals } from "@stoop/core/channelLog";
 import { ListMessagesResponseSchema } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import { type Message, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { describe, expect, it } from "vitest";
@@ -46,6 +46,11 @@ function screen(ids: string[], { hasNewer = false, marker = "" } = {}) {
         show();
       }
     },
+    // A reconnect's catch-up: every row missed, in one go.
+    caughtUp(...rows: Message[]) {
+      log = withArrivals(log, rows, FROM_PAGE);
+      show();
+    },
     pageNewer(res: ReturnType<typeof page>) {
       log = paged(log, "newer", { generation: log.channel.generation, res });
       show();
@@ -77,6 +82,18 @@ describe("a range that reaches the newest message", () => {
     channel.scroll(true);
     expect(channel.seenTo()).toBe("14");
     expect(channel.count()).toBe(0);
+  });
+
+  it("sees a caught-up batch at the latest, and counts one while scrolled away", () => {
+    const missed = Array.from({ length: 30 }, (_, index) => message(String(20 + index)));
+    const channel = screen(["10", "11"]);
+    channel.caughtUp(...missed.slice(0, 10));
+    expect(channel.seenTo()).toBe("29");
+    expect(channel.count()).toBe(0);
+    channel.scroll(false);
+    channel.caughtUp(...missed.slice(10));
+    expect(channel.seenTo()).toBe("29");
+    expect(channel.count()).toBe(20);
   });
 
   it("does not count what is quiet, the reader's own, a blocked person's, deleted or only in a thread", () => {

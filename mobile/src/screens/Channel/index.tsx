@@ -28,7 +28,7 @@ import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, PixelRatio, Platform, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../api/errors";
 import { useServerStatus } from "../../api/instance";
 import { markRead } from "../../api/messages";
@@ -326,9 +326,11 @@ export default function Channel({
   // The whole channel is marked read while it is on screen with the app
   // open, once the newest message in the range is after the reader's
   // marker, even where the range stops short of the newest (readPass).
-  // The server is asked to read up to the channel's last message rather
-  // than to one named here: the header's is as old as its last load, and
-  // no event moves it. Moving the marker reads the activity it passes, on
+  // In a range that reaches the newest the server is told which message
+  // that is, so one arriving meanwhile, out of view, is not read with it.
+  // In one that stops short it is asked to read up to the channel's last
+  // message, whichever that is: the header's is as old as its last load,
+  // and no event moves it. Moving the marker reads the activity it passes, on
   // the server, and its channelRead event is what reloads the badges
   // (src/alerts, the space's screen) and moves the header's marker, so
   // what arrives beyond the range afterwards is unread until a page
@@ -340,12 +342,13 @@ export default function Channel({
   // there (unseen.ts).
   const mount = `${channelId}/${log.channel.generation}`;
   const newestHeld = log.channel.newestId ?? "";
+  const atEdge = !away && (landOn === null || landOn === "bottom");
   const [heldSeen, setSeen] = useState<Seen>({ mount: "", live: false, to: "" });
   const seenRange = nextSeen(heldSeen, {
     mount,
     live: !hasNewer,
     newestId: newestHeld,
-    atEdge: !away && (landOn === null || landOn === "bottom"),
+    atEdge,
   });
   if (seenRange !== heldSeen) setSeen(seenRange);
   const newestId = useMemo(
@@ -361,7 +364,7 @@ export default function Channel({
         readTo,
         onScreen: focused && active,
       },
-      () => markRead(server.origin, token, channelId),
+      () => markRead(server.origin, token, channelId, hasNewer ? "" : newestId),
     );
   }, [newestId, token, focused, active, server.origin, channelId, header, blocks.ready]);
 
@@ -469,6 +472,15 @@ export default function Channel({
   // so, whose rows are a page arriving at that edge and not a message.
   const [following, setFollowing] = useState(!hasNewer);
   useEffect(() => setFollowing(!hasNewer), [hasNewer]);
+  // What arrives with the reader at that edge is read, so it has to be in
+  // view. Android's own following is a scroll over some frames, which
+  // another row landing meanwhile stops for good, so there the list is put
+  // at the edge as well, unless a finger is moving it.
+  const dragging = useRef(false);
+  useEffect(() => {
+    if (Platform.OS !== "android" || !following || hasNewer || !atEdge || dragging.current) return;
+    list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [newestHeld]);
   const links = useChannelLinks(server, spaceId, channelId, header);
   const mentionNames = useMentionNames(header);
   // What the viewer steps through: not a hidden row's pictures.
@@ -940,6 +952,12 @@ export default function Channel({
                 landing.onScrolled();
               }}
               scrollEventThrottle={16}
+              onScrollBeginDrag={() => {
+                dragging.current = true;
+              }}
+              onScrollEndDrag={() => {
+                dragging.current = false;
+              }}
               // Scrolling leaves the keyboard, and so the composer's card, in
               // place. On iOS a drag down into the keyboard puts it away,
               // the card riding down on it (ComposerDock's avoiding view
@@ -963,7 +981,7 @@ export default function Channel({
               // meanwhile.
               maintainVisibleContentPosition={{
                 minIndexForVisible: 0,
-                autoscrollToTopThreshold: following && !hasNewer && !landing.unseen ? AT_LATEST : undefined,
+                autoscrollToTopThreshold: following && !hasNewer && !landing.unseen ? FOLLOWS_WITHIN : undefined,
               }}
               ListHeaderComponent={
                 state.loadingNewer ? (
@@ -1198,8 +1216,12 @@ export default function Channel({
 
 // How far from the bottom edge the reader still counts as at the newest
 // message: the list follows a new row from this near, and the jump back
-// shows from further.
+// shows from further. Android compares the list's threshold with its
+// scroll position in pixels, not points as iOS does, so it is given the
+// same distance in pixels: otherwise it would follow only from much
+// nearer, and a row that arrived in between would be read out of sight.
 const AT_LATEST = 80;
+const FOLLOWS_WITHIN = Platform.OS === "android" ? PixelRatio.getPixelSizeForLayoutSize(AT_LATEST) : AT_LATEST;
 
 // The room between the list's first and last rows and what floats over
 // its ends.
