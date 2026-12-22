@@ -326,7 +326,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     }
   }
 
-  // The header and the first page: the newest, or the page around a jump
+  // The header and the first page: the newest, or the one with the first
+  // message new to the reader (api/openingPage), or the page around a jump
   // asked for before the header (the screen opened at a message), which
   // then lands on it, or on its root for a reply that shows only in its
   // thread; a message not in the channel lands the newest page at its
@@ -743,9 +744,13 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       }
     },
 
-    // The list has landed where the state said.
+    // The list has landed where the state said. It asks for a newer page
+    // once for the length it has, and did while the landing was owed
+    // (retryNewer), so near its newest edge it would not ask again: the
+    // page is asked for here.
     landed() {
       dispatch({ type: "landed" });
+      void self.newer();
     },
 
     // The thread's list reached its oldest edge, the same way.

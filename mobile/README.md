@@ -451,12 +451,15 @@ import a screen; the screens themselves live in `src/screens`, so
   (`JumpToLatest.tsx`) fades in once the reader has scrolled away from
   the newest message and takes them back to it; while the page shown
   stops short of the newest message (below) it stays, and reloads the
-  newest page. A channel opens at its "New" line when the page it opens
-  on holds the first new message, the line in the middle with that
-  message under it, or lower where the newest message is nearer than
-  that; at the newest message otherwise, as when more is new than the
-  page holds. It lands there once, as the first page comes
-  (`core/channelScreen` `landOn`), placed as a message opened at is
+  newest page. A channel opens at its "New" line, in the middle with the
+  first new message under it, or lower where the newest message is nearer
+  than that; at the newest message when nothing is new. When more is new
+  than the newest page holds, it opens on the page around the read
+  marker instead (`api/openingPage.ts`; the page after it when the
+  marker's message is gone), and from there goes on as when opened at a
+  message (below). A channel never opened, with more than a page in it,
+  opens at its newest message. It lands on the line once, as the first
+  page comes (`core/channelScreen` `landOn`), placed as a message opened at is
   (below) and not ringed. Opened at a message (`?focus=`, the search's
   row, or a link), the channel opens on the page around it (`ListMessages`
   `around_id`, through `channelEngine` `jumpTo`; a channel already

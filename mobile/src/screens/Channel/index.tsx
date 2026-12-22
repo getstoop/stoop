@@ -101,13 +101,14 @@ import { useScrollRetry } from "./useScrollRetry";
 // A channel, pushed over its space: its messages newest at the bottom,
 // older pages loading as the reader scrolls up, and the realtime socket
 // adding, changing and removing messages as they happen. It opens at the
-// "New" line when there is one, and keeps the reader's marker at the
+// "New" line when there is one, on the page around it when that is far
+// back (api/openingPage), and keeps the reader's marker at the
 // newest message while it is on screen. Opened at a message (`focusId`,
 // the search's row), it opens on the page around it instead, the row
 // scrolled to the middle, or by its top under the header when it is too
 // tall for that (useLanding), and ringed for a moment (useFlash), or on its
 // root for a reply that shows only in its thread, which is pushed on the
-// reply; from there the range stops short of the newest message: newer
+// reply; from either the range stops short of the newest message: newer
 // pages load as the reader scrolls down, nothing is marked read, what
 // arrives is held for the pill rather than shown, and the pill (shown
 // the while) or the reader's own send reloads the newest page and lands

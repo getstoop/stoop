@@ -167,6 +167,13 @@ describe("opening", () => {
     expect(run([fullPage(11)]).landOn).toBeNull();
   });
 
+  it("lands on the New line of a page after the marker, short of the newest", () => {
+    const res = page(rows(4, 14), { hasOlder: true, hasNewer: true });
+    const state = run([{ ...fullPage(200), res } as ScreenAction]);
+    expect(state.landOn).toEqual({ newLine: true });
+    expect(state.log.channel.hasNewer).toBe(true);
+  });
+
   it("leaves quiet rows out of what the page holds, as the server's count does", () => {
     const withQuiet = [
       ...rows(4, 13),
