@@ -1,16 +1,15 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Link } from "@tanstack/react-router";
 import { useCustomEmojiSet } from "../../api/customEmoji";
-import { useDirectMessages } from "../../api/dms";
-import { useMe } from "../../api/queries";
 import { Avatar } from "../../components/Avatar";
 import { SmileIcon } from "../../components/Icons";
 import { ReactionEmoji } from "../../components/ReactionEmoji";
 import { activityTime } from "../../core/activity";
 import { shownReactions } from "../../core/customEmoji";
 import { fullDateTime } from "../../core/dates";
-import { dmTitle, personName } from "../../core/dms";
+import { personName } from "../../core/dms";
 import type { ReactionCard as Card } from "../../gen/stoop/chat/v1/activity_pb";
+import { DirectMessagePlace } from "./DirectMessagePlace";
 import { Place } from "./Place";
 import { reactionChips, reactionTarget, reactorsLine } from "./reactions";
 
@@ -68,7 +67,7 @@ export function ReactionCard({
         {card.spaceId ? (
           <Place spaceId={card.spaceId} channelId={card.channelId} />
         ) : (
-          <DirectMessage channelId={card.channelId} />
+          <DirectMessagePlace channelId={card.channelId} />
         )}
       </span>
       <span className="activity-reaction-chips">
@@ -91,13 +90,4 @@ export function ReactionCard({
       <span className="activity-reaction-quote">{card.preview}</span>
     </Link>
   );
-}
-
-// A conversation's place: "Direct message" and who it is with, as its
-// row in Direct messages is titled.
-function DirectMessage({ channelId }: { channelId: string }) {
-  const { data: me } = useMe();
-  const { data: dms } = useDirectMessages();
-  const dm = dms?.find((d) => d.channel?.id === channelId);
-  return <>Direct message{dm && ` · ${dmTitle(dm, me?.id)}`}</>;
 }

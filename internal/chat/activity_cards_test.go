@@ -170,9 +170,11 @@ func idsOf(newestFirst ...*chatv1.Message) string {
 	return strings.Join(ids, " ")
 }
 
-// A direct message is one card under For you, whatever is in it: a
-// message, a mention, a reply in a thread there. A conversation read as
-// it arrives stays that one card, under Earlier.
+// A direct message is one card under For you for its timeline: a
+// message and a mention there. A reply in a thread there is the
+// thread's card, on Threads, as in a space, and at you whatever its kind:
+// everything in a conversation is addressed to the reader. A
+// conversation read as it arrives stays that one card, under Earlier.
 func TestActivityCardsDirectMessage(t *testing.T) {
 	fixture := newCardsFixture(t)
 	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
@@ -189,19 +191,29 @@ func TestActivityCardsDirectMessage(t *testing.T) {
 	}
 	key := "dm:" + fixture.dm
 	card := fixture.expect(forYou, key)[0]
-	if card.Kind != chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_DM || !card.Unread || card.NewCount != 3 || card.ItemCount != 3 ||
+	if card.Kind != chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_DM || !card.Unread || card.NewCount != 2 || card.ItemCount != 2 ||
 		card.SpaceId != "" || card.ChannelId != fixture.dm || card.ThreadRootId != "" || card.AtYou || card.FirstUnreadMessageId != "" ||
-		messageIDs(card) != idsOf(reply, named, plain) || card.Items[0].Preview != "yes" || card.Items[0].Actor.GetId() != fixture.beaID ||
+		messageIDs(card) != idsOf(named, plain) || card.Items[0].Actor.GetId() != fixture.beaID ||
 		!card.LatestAt.AsTime().Equal(card.Items[0].CreatedAt.AsTime()) {
-		t.Errorf("the conversation's card = %+v, want one unread card of its three items, newest first", card)
+		t.Errorf("the conversation's card = %+v, want one unread card of its two timeline items, newest first", card)
 	}
-	fixture.expect(threads)
+	thread := fixture.expect(threads, "thread:"+root.Id)[0]
+	if thread.Kind != chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_THREAD || !thread.Unread || !thread.AtYou || thread.NewCount != 1 ||
+		thread.SpaceId != "" || thread.ChannelId != fixture.dm || thread.ThreadRootId != root.Id || thread.RootPreview != "saturday?" ||
+		thread.FirstUnreadMessageId != reply.Id || messageIDs(thread) != idsOf(reply) || thread.Items[0].Preview != "yes" {
+		t.Errorf("the conversation's thread card = %+v, want an unread thread card at you, holding the plain reply", thread)
+	}
+	fixture.alerts(true, true, true)
+	// Reading For you leaves the thread; reading Threads leaves the timeline.
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: threads})
 	fixture.alerts(true, false, false)
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou})
+	fixture.alerts(false, false, false)
 
 	// Seven messages, five read as they arrived: the same card, unread, on
 	// its two unread items.
-	sent := []*chatv1.Message{plain, named, reply}
-	for _, content := range []string{"four", "five", "six", "seven"} {
+	sent := []*chatv1.Message{plain, named}
+	for _, content := range []string{"three", "four", "five", "six", "seven"} {
 		sent = append(sent, fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: content}))
 	}
 	fixture.forget()

@@ -4,8 +4,9 @@ import {
   asksAtYou,
   mutedOverlay,
   namesMe,
-  readOverlay,
+  readCovering,
   viewerHalfAfter,
+  withThreadRead,
 } from "../core/threadUnread";
 import type { GetMeResponse } from "../gen/stoop/auth/v1/auth_pb";
 import type { ListMessagesResponse } from "../gen/stoop/chat/v1/chat_pb";
@@ -13,6 +14,7 @@ import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type {
   ServerEvent,
   ThreadChanged,
+  ThreadRead,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useSidePanelStore } from "../stores/sidePanel";
 import { refetchActivity } from "./activity";
@@ -24,7 +26,7 @@ import {
   useChannelLogStore,
 } from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
-import { epochOf, updateLog } from "./channelLogStore";
+import { epochOf, logOf, updateLog } from "./channelLogStore";
 import { chatClient } from "./clients";
 
 // A thread's summary as this person sees it: the shared half comes from
@@ -53,7 +55,8 @@ export function noteMentionInThread(
 // A new summary from ThreadChanged: the log takes the shared half at the
 // event's seq, keeping this person's half; then that half moves on. A
 // reply by someone else adds to the count of a thread they are in and
-// haven't muted; reading it (MarkThreadRead → ThreadRead) clears it. A
+// haven't muted, unless a ThreadRead that came first counted it; a read
+// sets the count as the server says (applyThreadRead). A
 // reply gone while the line is at them asks the server (asksAtYou). An
 // event the log did not apply (stale, or the root not held) changes
 // nothing, so a catch-up's copy of the root is never counted twice.
@@ -64,6 +67,9 @@ export function applyThreadChanged(
 ) {
   const { channelId, rootMessageId: rootId, thread: next } = change;
   const root = readRow(channelId, rootId);
+  const held = logOf(channelId);
+  // A ThreadRead that came first may have counted this change already.
+  const covering = held && readCovering(held, rootId, change.seq);
   applyEvent(event);
   const after = readRow(channelId, rootId);
   const applied = !!root && !!after && after !== root;
@@ -72,7 +78,7 @@ export function applyThreadChanged(
     return;
   }
   const me = queryClient.getQueryData<GetMeResponse>(["me"])?.user?.id;
-  const half = viewerHalfAfter(root, next, me, namedIn.has(rootId));
+  const half = viewerHalfAfter(root, next, me, namedIn.has(rootId), covering);
   namedIn.delete(rootId);
   patchThread(channelId, rootId, half);
   // A lookup out may have been answered before the replies changed.
@@ -97,9 +103,26 @@ export function applyThreadMuted(
   refetchActivity(queryClient);
 }
 
-export function applyThreadRead(channelId: string, rootId: string) {
-  patchThread(channelId, rootId, readOverlay);
+// A ThreadRead: the line as the server left it after the read, which can
+// stop short of the newest reply. This device's own read changes the line
+// only through its event, which comes in order with the thread's other
+// events; the MarkThreadRead answer could come after a later reply's.
+//
+// Its count is as of the root's seq. Below the held root's, the log has
+// taken a thread change the count does not include (the two events
+// crossed between the server's commits and its publishing): the count
+// stays as held and the server is asked. Either way a lookup out was
+// worked out before the read, and its answer is dropped.
+export function applyThreadRead(read: ThreadRead) {
+  const { channelId, rootMessageId: rootId } = read;
+  let recheck = false;
+  updateLog(channelId, (log) => {
+    const taken = withThreadRead(log, read);
+    recheck = taken.recheck;
+    return taken.log;
+  });
   noteChanged(channelId, rootId);
+  if (recheck) askAtYou(channelId, rootId);
 }
 
 // Whether the server says a held root's line is at the reader: an unread
@@ -280,9 +303,11 @@ export async function setThreadMuted(
   applyThreadMuted(queryClient, channelId, rootId, muted);
 }
 
-export async function markThreadRead(channelId: string, rootId: string) {
-  await chatClient.markThreadRead({ messageId: rootId });
-  applyThreadRead(channelId, rootId);
+// Reads a thread up to replyId, the newest reply its panel draws; the
+// server's marker never moves back. Its ThreadRead sets the line
+// (applyThreadRead).
+export async function markThreadRead(rootId: string, replyId: string) {
+  await chatClient.markThreadRead({ messageId: rootId, replyId });
 }
 
 // The thread the side panel shows, if any.

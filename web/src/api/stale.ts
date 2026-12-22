@@ -44,3 +44,38 @@ export function refetchOlderThan(queryClient: QueryClient, at: number) {
       .map((q) => refetch(queryClient, q)),
   );
 }
+
+// A refetch of every query under a key that waits for the events asking
+// for it to pause: each call puts it off by `pause` ms, but never longer
+// than `max` ms after the first call still waiting, so a burst is one
+// request and a steady stream still refreshes. `now` asks at once, for
+// an event whose answer the reader is waiting on, and takes any wait
+// still pending with it. Either way a fetch still out is restarted, so
+// the answer is from after the latest event.
+export function pausedRefetch(
+  queryKey: readonly unknown[],
+  pause: number,
+  max: number,
+): ((queryClient: QueryClient) => void) & {
+  now: (queryClient: QueryClient) => void;
+} {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // When the first call still waiting asked.
+  let firstAsked: number | undefined;
+  const now = (queryClient: QueryClient) => {
+    clearTimeout(timer);
+    timer = undefined;
+    firstAsked = undefined;
+    // A first load still out may have read the server before the event:
+    // it is fetched again once it lands (refetch).
+    void refetchMatching(queryClient, queryKey);
+  };
+  const later = (queryClient: QueryClient) => {
+    clearTimeout(timer);
+    const at = Date.now();
+    firstAsked ??= at;
+    const wait = Math.min(pause, firstAsked + max - at);
+    timer = setTimeout(() => now(queryClient), wait);
+  };
+  return Object.assign(later, { now });
+}

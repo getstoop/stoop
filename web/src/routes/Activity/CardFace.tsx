@@ -12,6 +12,8 @@ import {
   type ActivityCard,
   ActivityCardKind,
 } from "../../gen/stoop/chat/v1/activity_pb";
+import { cardPlace } from "./cards";
+import { DirectMessagePlace } from "./DirectMessagePlace";
 import { ItemText } from "./ItemText";
 import { KindGlyph } from "./KindGlyph";
 import { Place } from "./Place";
@@ -37,10 +39,12 @@ export function CardFace({
   const who = personName(actor) || "Someone";
   // A thread is named by its root; a conversation by who it is with, like
   // its row in Direct messages; a mention card by who mentioned. A thread
-  // and a group conversation say who said the line.
+  // and a group conversation say who said the line. A thread in a
+  // conversation names the conversation as its place (cardPlace).
   const thread = card.kind === ActivityCardKind.THREAD;
   const title = thread ? card.rootPreview : dm ? dmTitle(dm, me?.id) : who;
   const sayer = thread || (dm && dmIsGroup(dm));
+  const place = cardPlace(card);
   const when = card.latestAt ? timestampDate(card.latestAt) : undefined;
 
   return (
@@ -75,8 +79,10 @@ export function CardFace({
         {when ? activityTime(when, true) : ""}
       </span>
       <span className="muted activity-place">
-        {isDM ? (
+        {place === "direct-message" ? (
           "Direct message"
+        ) : place === "conversation" ? (
+          <DirectMessagePlace channelId={card.channelId} />
         ) : (
           <Place spaceId={card.spaceId} channelId={card.channelId} />
         )}

@@ -4,13 +4,20 @@ import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import {
   MessageAuthorSchema,
   MessageSchema,
+  SystemEventSchema,
+  TopicChangedSchema,
 } from "../gen/stoop/chat/v1/message_pb";
 import {
   badgeCount,
   channelReadPatch,
+  channelReadTarget,
   isOwnSend,
   isPostedForAuthor,
   isUnread,
+  markerOnArrival,
+  newestToRead,
+  threadReadTarget,
+  viewReadTarget,
   withArrival,
 } from "./unreads";
 
@@ -139,6 +146,24 @@ describe("withArrival", () => {
   });
 });
 
+describe("markerOnArrival", () => {
+  // A conversation's record takes only this: no count.
+  const held = { lastReadMessageId: "m5" };
+
+  it("moves the newest message, and the marker only while reading", () => {
+    expect(markerOnArrival(held, row(), false)).toEqual({
+      lastMessageId: "m9",
+    });
+    expect(markerOnArrival(held, row(), true)).toEqual({
+      lastMessageId: "m9",
+      lastReadMessageId: "m9",
+    });
+    expect(markerOnArrival({ lastReadMessageId: "m9" }, row(), true)).toEqual({
+      lastMessageId: "m9",
+    });
+  });
+});
+
 const channel = (
   id: string,
   lastMessageId = "",
@@ -194,5 +219,230 @@ describe("channelReadPatch", () => {
 
   it("leaves the count to a refetch when the marker stops short", () => {
     expect(channelReadPatch(held, "m3")).toEqual({ lastReadMessageId: "m3" });
+  });
+});
+
+const message = (id: string) => create(MessageSchema, { id, content: "hi" });
+// A topic set: quiet, as every system message is so far.
+const systemRow = (id: string) =>
+  create(MessageSchema, {
+    id,
+    quiet: true,
+    event: create(SystemEventSchema, {
+      kind: {
+        case: "topicChanged",
+        value: create(TopicChangedSchema, { topic: "Friday nights" }),
+      },
+    }),
+  });
+
+describe("newestToRead", () => {
+  it("is the newest row when it is a message", () => {
+    expect(newestToRead([message("4"), systemRow("5"), message("6")])).toBe(
+      "6",
+    );
+  });
+
+  it("passes over quiet rows to the newest message", () => {
+    expect(newestToRead([message("4"), systemRow("5"), systemRow("6")])).toBe(
+      "4",
+    );
+  });
+
+  it("is the channel's last message when the page shown holds only quiet rows", () => {
+    expect(newestToRead([systemRow("5"), systemRow("6")], "4", "6")).toBe("4");
+  });
+
+  it("is the newest shown message when the channel's last message is older", () => {
+    expect(
+      newestToRead([message("4"), message("6"), systemRow("7")], "5", "7"),
+    ).toBe("6");
+  });
+
+  // A header that answered before the rows (a reconnect's catch-up): its
+  // last message has not reached the screen, so it is never marked.
+  it("never passes the newest row the log holds", () => {
+    expect(newestToRead([message("4"), systemRow("5")], "8", "5")).toBe("4");
+    expect(newestToRead([systemRow("5"), systemRow("6")], "8", "6")).toBe("");
+  });
+
+  it("is nothing with no rows, whatever the channel's last message", () => {
+    expect(newestToRead([], "4", "")).toBe("");
+    expect(newestToRead([], "4")).toBe("");
+  });
+
+  it("is nothing with no message to read", () => {
+    expect(newestToRead([systemRow("5")])).toBe("");
+    expect(newestToRead([])).toBe("");
+  });
+});
+
+describe("viewReadTarget", () => {
+  const live = { newestId: "6", hasNewer: false };
+
+  it("names the newest row the view draws", () => {
+    expect(viewReadTarget([message("4"), message("6")], live)).toBe("6");
+  });
+
+  // A thread opened around an older reply, or a timeline scrolled back
+  // past its pruned newest end: what is beyond is not on screen.
+  it("names nothing while the view stops short of the newest row", () => {
+    expect(
+      viewReadTarget([message("4"), message("6")], {
+        newestId: "6",
+        hasNewer: true,
+      }),
+    ).toBe("");
+  });
+
+  it("names nothing before the view is open", () => {
+    expect(viewReadTarget([message("4")], undefined)).toBe("");
+  });
+});
+
+describe("channelReadTarget", () => {
+  const view = { newestId: "6", hasNewer: false };
+  const channel = (lastMessageId: string, lastReadMessageId: string) => ({
+    lastMessageId,
+    lastReadMessageId,
+  });
+
+  it("names the newest row drawn past the marker", () => {
+    expect(
+      channelReadTarget(
+        channel("6", "4"),
+        [message("4"), message("6")],
+        view,
+        false,
+      ),
+    ).toBe("6");
+  });
+
+  // The channels query answered after a wake, before the log's catch-up:
+  // its last message is not on screen, so the read stops at what is.
+  it("never names a last message the log does not hold yet", () => {
+    expect(
+      channelReadTarget(
+        channel("9", "4"),
+        [message("4"), message("6")],
+        view,
+        false,
+      ),
+    ).toBe("6");
+    expect(
+      channelReadTarget(
+        channel("9", "6"),
+        [message("4"), message("6")],
+        view,
+        false,
+      ),
+    ).toBe("");
+  });
+
+  it("sends nothing while newer rows are not loaded", () => {
+    expect(
+      channelReadTarget(
+        channel("9", "4"),
+        [message("4"), message("6")],
+        { newestId: "6", hasNewer: true },
+        false,
+      ),
+    ).toBe("");
+  });
+
+  it("reads to the last message under a newest page of only quiet rows", () => {
+    expect(
+      channelReadTarget(
+        channel("4", "3"),
+        [systemRow("5"), systemRow("6")],
+        view,
+        false,
+      ),
+    ).toBe("4");
+    expect(
+      channelReadTarget(
+        channel("4", "4"),
+        [systemRow("5"), systemRow("6")],
+        view,
+        false,
+      ),
+    ).toBe("");
+  });
+
+  // ws.ts showed it read as it landed; the server has not heard yet.
+  it("names a message shown read on arrival", () => {
+    expect(
+      channelReadTarget(
+        channel("6", "6"),
+        [message("4"), message("6")],
+        view,
+        true,
+      ),
+    ).toBe("6");
+  });
+
+  it("sends nothing for a channel already read", () => {
+    expect(
+      channelReadTarget(
+        channel("6", "6"),
+        [message("4"), message("6")],
+        view,
+        false,
+      ),
+    ).toBe("");
+  });
+});
+
+describe("threadReadTarget", () => {
+  const root = message("1");
+  const reply = (id: string) =>
+    create(MessageSchema, { id, content: "hi", threadRootId: "1" });
+
+  it("names the newest reply the panel draws, never the root", () => {
+    expect(
+      threadReadTarget([root, reply("2"), reply("3")], "1", {
+        newestId: "3",
+        hasNewer: false,
+      }),
+    ).toBe("3");
+    expect(
+      threadReadTarget([root], "1", { newestId: null, hasNewer: false }),
+    ).toBe("");
+  });
+
+  // On a resume the root's refresh can land first, its summary counting a
+  // reply the list has not drawn: the read stays at the list's newest,
+  // whatever the summary says, and a reply the server has beyond the list
+  // is never named.
+  it("stays at the list's newest when the server holds a newer reply", () => {
+    const resumed = create(MessageSchema, {
+      id: "1",
+      thread: { replyCount: 3, unreadCount: 1 },
+    });
+    expect(
+      threadReadTarget([resumed, reply("2"), reply("3")], "1", {
+        newestId: "3",
+        hasNewer: false,
+      }),
+    ).toBe("3");
+  });
+
+  it("names nothing for a thread opened around an older reply", () => {
+    expect(
+      threadReadTarget([root, reply("2"), reply("3")], "1", {
+        newestId: "3",
+        hasNewer: true,
+      }),
+    ).toBe("");
+  });
+
+  it("names nothing before the replies' first page", () => {
+    expect(
+      threadReadTarget([root], "1", {
+        newestId: null,
+        hasNewer: true,
+      }),
+    ).toBe("");
+    expect(threadReadTarget([root], "1", undefined)).toBe("");
   });
 });

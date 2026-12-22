@@ -103,9 +103,9 @@ type ActivityTab int32
 
 const (
 	ActivityTab_ACTIVITY_TAB_UNSPECIFIED ActivityTab = 0
-	// Direct messages, and mentions and replies in channels.
+	// Direct messages' cards, and mentions and replies in channels.
 	ActivityTab_ACTIVITY_TAB_FOR_YOU ActivityTab = 1
-	// Threads in channels.
+	// Threads, in channels and direct messages.
 	ActivityTab_ACTIVITY_TAB_THREADS ActivityTab = 2
 )
 
@@ -208,9 +208,11 @@ type ActivityCardKind int32
 const (
 	ActivityCardKind_ACTIVITY_CARD_KIND_UNSPECIFIED ActivityCardKind = 0
 	// One direct-message conversation, group DMs included: every item from
-	// it, a mention or a reply in a thread there too.
+	// its timeline, a mention there too, and every dm item, which is told
+	// to someone outside a thread about a reply also sent to the
+	// conversation. A thread there is otherwise its own card.
 	ActivityCardKind_ACTIVITY_CARD_KIND_DM ActivityCardKind = 1
-	// One thread in a space's channel.
+	// One thread, in a space's channel or a direct message.
 	ActivityCardKind_ACTIVITY_CARD_KIND_THREAD ActivityCardKind = 2
 	// Mentions and replies from one person in one channel, unread and read apart.
 	ActivityCardKind_ACTIVITY_CARD_KIND_MENTIONS ActivityCardKind = 3
@@ -425,7 +427,7 @@ type ActivityCard struct {
 	// "mentions:<channel>:<actor>:unread" or "...:read".
 	Key  string           `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	Kind ActivityCardKind `protobuf:"varint,2,opt,name=kind,proto3,enum=stoop.chat.v1.ActivityCardKind" json:"kind,omitempty"`
-	// Empty for a DM.
+	// Empty in a direct message: a conversation's card or one of its threads'.
 	SpaceId   string `protobuf:"bytes,3,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
 	ChannelId string `protobuf:"bytes,4,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	// A thread card only.
@@ -436,7 +438,8 @@ type ActivityCard struct {
 	Unread bool `protobuf:"varint,7,opt,name=unread,proto3" json:"unread,omitempty"`
 	// Unread items on the card: "4 new".
 	NewCount int32 `protobuf:"varint,8,opt,name=new_count,json=newCount,proto3" json:"new_count,omitempty"`
-	// A thread card: an unread mention of, or reply to, the caller inside it.
+	// A thread card: an unread mention of, or reply to, the caller inside
+	// it, or in a direct message any unread item on it.
 	AtYou bool `protobuf:"varint,9,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
 	// When items[0] was made.
 	LatestAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=latest_at,json=latestAt,proto3" json:"latest_at,omitempty"`

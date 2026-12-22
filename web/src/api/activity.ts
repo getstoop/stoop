@@ -4,7 +4,7 @@ import {
   ActivityTab,
 } from "../gen/stoop/chat/v1/activity_pb";
 import type { ListActivityCardsResponse } from "../gen/stoop/chat/v1/chat_pb";
-import { refetchMatching } from "./stale";
+import { pausedRefetch, refetchMatching } from "./stale";
 
 // The Activity sidebar's cache: one ListActivityCards answer per tab, under
 // ["activity", "cards", tab]. Both answers carry both tabs' counts, and
@@ -21,28 +21,13 @@ export const activityCardsKey = (tab: ActivityTab) =>
 export const ACTIVITY_REFETCH_MS = 300;
 export const ACTIVITY_REFETCH_MAX_MS = 1500;
 
-let timer: ReturnType<typeof setTimeout> | undefined;
-// When the first event still waiting asked.
-let firstAsked: number | undefined;
-
 // Asks for the open tab and the counts again, once the events asking for
 // it have paused.
-export function refetchActivity(queryClient: QueryClient) {
-  clearTimeout(timer);
-  const now = Date.now();
-  firstAsked ??= now;
-  const wait = Math.min(
-    ACTIVITY_REFETCH_MS,
-    firstAsked + ACTIVITY_REFETCH_MAX_MS - now,
-  );
-  timer = setTimeout(() => {
-    timer = undefined;
-    firstAsked = undefined;
-    // A first load still out may have read the server before the event:
-    // it is fetched again once it lands (stale.ts refetch).
-    void refetchMatching(queryClient, ["activity"]);
-  }, wait);
-}
+export const refetchActivity = pausedRefetch(
+  ["activity"],
+  ACTIVITY_REFETCH_MS,
+  ACTIVITY_REFETCH_MAX_MS,
+);
 
 // What the badges go by, as the server says it after a read.
 export interface ActivityFlags {
@@ -103,19 +88,29 @@ export function refetchActivityAfterRead(
 
 // Marks activity read: one tab's items with Mark all read, one For you
 // section's with its heading's button, or whole cards when one is
-// opened. The badge flags the server answers with go into every tab's
-// answer at once, so the dots move before the refetch lands.
+// opened, each up to upToItemId, the newest item the cards read held on
+// screen (Activity/cards newestUnreadItemId); without one there is
+// nothing to read and nothing is sent. The badge flags the server
+// answers with go into every tab's answer at once, so the dots move
+// before the refetch lands.
 export async function markActivityRead(
   queryClient: QueryClient,
-  what:
+  what: (
     | { tab: ActivityTab; section?: ActivitySection }
-    | { cardKeys: string[] },
+    | { cardKeys: string[] }
+  ) & { upToItemId: string },
 ) {
+  if (!what.upToItemId) return;
   const { chatClient } = await import("./clients");
   const res = await chatClient.markActivityRead(
     "tab" in what
-      ? { all: true, tab: what.tab, section: what.section }
-      : { cardKeys: what.cardKeys },
+      ? {
+          all: true,
+          tab: what.tab,
+          section: what.section,
+          upToItemId: what.upToItemId,
+        }
+      : { cardKeys: what.cardKeys, upToItemId: what.upToItemId },
   );
   setActivityFlags(queryClient, res);
   await refetchMatching(queryClient, ["activity"]);

@@ -145,20 +145,25 @@ export function dmFaces(
   return (others.length > 0 ? others : dm.participants).slice(0, 2);
 }
 
-// What the rail's DM pill shows: the same numbers the rows do, added up.
-// It cannot come from the activity feed — a conversation holds one unread
-// entry there however many messages arrive (recordDM refreshes it rather
-// than adding rows), so the feed counts conversations while a row counts
-// messages, and two identical-looking pills disagree. The predicate is
-// the row's own, so the pill is the sum of what you can see.
+// The number a conversation's row shows, and with it whether the row is
+// bold: the reader's unread activity items there, thread items included,
+// as the server counts them (ListDirectMessages unread_count, which no
+// event moves on the client). None while it is muted: the server counts
+// none then, and a mute set here shows before the list answers again.
+export function dmUnreadCount(dm: DirectMessage): number {
+  return dm.channel && !dm.channel.muted ? dm.channel.unreadCount : 0;
+}
+
+// What the rail's Messages badge shows: the rows' numbers added up, so
+// the badge is the sum of what you can see. It counts items as the rows
+// do, a direct message's or a thread reply's, so a thread-only reply
+// raises it too.
 export function dmUnreadTotal(dms: DirectMessage[] | undefined): number {
   let total = 0;
   for (const dm of dms ?? []) {
     // A closed conversation has no row to open, so it counts for nothing
     // until a message brings it back.
-    if (dm.channel && !dm.channel.muted && !dm.closed) {
-      total += dm.channel.unreadCount;
-    }
+    if (!dm.closed) total += dmUnreadCount(dm);
   }
   return total;
 }

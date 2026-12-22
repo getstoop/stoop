@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { isMuted } from "../../api/mutes";
 import { useMe } from "../../api/queries";
-import { isAlerting } from "../../api/unreads";
 import { AvatarStack } from "../../components/AvatarStack";
 import { ChannelMenu } from "../../components/ChannelMenu";
 import { DeletedMark } from "../../components/DeletedMark";
@@ -17,6 +16,7 @@ import {
   dmRowPreview,
   dmTime,
   dmTitle,
+  dmUnreadCount,
 } from "../../core/dms";
 import { presenceClass, presenceLabel } from "../../core/presence";
 import { badgeCount } from "../../core/unreads";
@@ -43,7 +43,9 @@ export function DMRow({ dm }: { dm: DirectMessage }) {
   const preview = dmRowPreview(dm, me?.id);
   const sent = dm.lastMessage?.createdAt;
   const when = sent ? dmTime(timestampDate(sent)) : "";
-  const unread = isAlerting(queryClient, "", channel) ? "unread" : "";
+  // One state: a number, and bold with it, or neither (dmUnreadCount).
+  const count = dmUnreadCount(dm);
+  const unread = count > 0 ? "unread" : "";
   const muted = isMuted(queryClient, "", channel.id) ? "muted" : "";
 
   return (
@@ -82,10 +84,8 @@ export function DMRow({ dm }: { dm: DirectMessage }) {
             </span>
             <span className="dm-row-line">
               <span className="dm-row-preview">{preview}</span>
-              {channel.unreadCount > 0 && !channel.muted && (
-                <span className="channel-badge">
-                  {badgeCount(channel.unreadCount)}
-                </span>
+              {count > 0 && (
+                <span className="channel-badge">{badgeCount(count)}</span>
               )}
             </span>
           </span>

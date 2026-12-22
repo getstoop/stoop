@@ -1,28 +1,49 @@
-import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
+import { useBlockedLoaded } from "../api/blocks";
+import { useThreadItems, useView } from "../api/channelLog";
+import { releaseCount } from "../api/dms";
 import { hasAttention } from "../api/notifications";
 import { markThreadRead } from "../api/threads";
-import type { ThreadSummary } from "../gen/stoop/chat/v1/message_pb";
+import { threadReadTarget } from "../core/unreads";
 
 // An open thread is read once the window has the user's attention, as
-// useMarkChannelRead reads a channel: again for each new reply, and
-// muted or not, so unmuting later doesn't bring back replies already
-// seen. The ThreadRead that answers is what reads the thread's activity
-// and clears the alerts counted against its marker. summary is undefined
-// until the replies are on screen.
+// useMarkChannelRead reads a channel: up to the newest reply the panel
+// draws (core/unreads threadReadTarget), again for each newer one,
+// and muted or not, so unmuting later doesn't bring back replies already
+// seen. Nothing while the panel stops short of the newest reply, or
+// draws none. The ThreadRead that follows sets the thread line as the
+// server left it and refetches the activity and alerts the marker read
+// (api/threads.ts applyThreadRead). `onScreen`
+// is false until the panel shows the thread. In a conversation a read
+// that fails, or that the panel leaves without sending, lets go of the
+// conversation's held count (api/dms.ts holdCount), as useMarkChannelRead
+// does.
 export function useMarkThreadRead(
+  spaceId: string,
   channelId: string,
   rootId: string,
-  summary: ThreadSummary | undefined,
+  onScreen: boolean,
 ) {
-  const key = summary ? `${summary.replyCount}:${summary.unreadCount}` : "";
+  const queryClient = useQueryClient();
+  const items = useThreadItems(channelId, rootId);
+  const view = useView(channelId, rootId);
+  // As the channel's: no reply is drawn before the block list answers.
+  const blocksLoaded = useBlockedLoaded() || spaceId === "";
+  const replyId = useMemo(
+    () =>
+      onScreen && blocksLoaded ? threadReadTarget(items, rootId, view) : "",
+    [onScreen, blocksLoaded, items, rootId, view],
+  );
   useEffect(() => {
-    if (!key || !rootId) return;
+    if (!replyId) return;
     let done = false;
     const run = () => {
       if (done || !hasAttention()) return;
       done = true;
-      markThreadRead(channelId, rootId).catch(() => {
+      markThreadRead(rootId, replyId).catch(() => {
         done = false;
+        if (spaceId === "") releaseCount(queryClient, channelId);
       });
     };
     run();
@@ -31,6 +52,7 @@ export function useMarkThreadRead(
     return () => {
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
+      if (!done && spaceId === "") releaseCount(queryClient, channelId);
     };
-  }, [key, channelId, rootId]);
+  }, [replyId, rootId, spaceId, channelId, queryClient]);
 }

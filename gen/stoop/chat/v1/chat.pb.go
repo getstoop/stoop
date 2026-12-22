@@ -881,7 +881,8 @@ type ListActivityCardsResponse struct {
 	// however many cards are listed.
 	// A For you card is unread: a direct message, a mention or a reply.
 	ForYouAlert bool `protobuf:"varint,2,opt,name=for_you_alert,json=forYouAlert,proto3" json:"for_you_alert,omitempty"`
-	// A thread holds an unread mention of, or reply to, the caller.
+	// A thread holds an unread mention of, or reply to, the caller, or a
+	// thread in a direct message holds anything unread.
 	ThreadsAlert bool `protobuf:"varint,3,opt,name=threads_alert,json=threadsAlert,proto3" json:"threads_alert,omitempty"`
 	// A Threads card is unread, with or without such an item.
 	ThreadsUnread bool `protobuf:"varint,4,opt,name=threads_unread,json=threadsUnread,proto3" json:"threads_unread,omitempty"`
@@ -1131,9 +1132,12 @@ type MarkActivityReadResponse struct {
 	ForYouAlert   bool `protobuf:"varint,2,opt,name=for_you_alert,json=forYouAlert,proto3" json:"for_you_alert,omitempty"`
 	ThreadsAlert  bool `protobuf:"varint,3,opt,name=threads_alert,json=threadsAlert,proto3" json:"threads_alert,omitempty"`
 	ThreadsUnread bool `protobuf:"varint,4,opt,name=threads_unread,json=threadsUnread,proto3" json:"threads_unread,omitempty"`
-	// The items this call read by ids and card_keys: the ones that were
-	// unread, so a client can clear what it shows for each. Empty for a
-	// read with all, which a client clears by tab or section.
+	// The items this call read by ids and card_keys, with any a thread's
+	// marker the call moved read beyond them: the ones that were unread, so
+	// a client can clear what it shows for each. A read with all, which a
+	// client clears by tab or section, names only the items beyond what it
+	// was asked that a moved marker read: ones on a thread's card about
+	// replies the conversation's timeline showed, say.
 	ReadIds       []string `protobuf:"bytes,5,rep,name=read_ids,json=readIds,proto3" json:"read_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
