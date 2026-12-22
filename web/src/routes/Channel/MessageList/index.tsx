@@ -321,6 +321,8 @@ export function MessageList({
   // A landing on a row that has yet to come to rest: where the list
   // stood at the last frame, and for how many frames it has stood there.
   const landing = useRef<{ at: string; still: number } | null>(null);
+  // The frame its settling waits for, if one is queued.
+  const settleFrame = useRef<number | null>(null);
   const renderedTotal = useRef(0);
   const drawnTotal = useRef(0);
   const noteBottom = useCallback(
@@ -631,6 +633,7 @@ export function MessageList({
   // putting the row in place, frame by frame, while the rows it brought
   // in are measured. The bottom is read then, and not before (noteBottom).
   const settleLanding = useCallback(() => {
+    settleFrame.current = null;
     const list = listRef.current;
     const held = landing.current;
     if (!list || !held) return;
@@ -642,15 +645,18 @@ export function MessageList({
       noteBottom("seen");
       return;
     }
-    requestAnimationFrame(settleLanding);
+    settleFrame.current = requestAnimationFrame(settleLanding);
   }, [virtualizer, noteBottom]);
+  useEffect(() => () => cancelAnimationFrame(settleFrame.current ?? 0), []);
   const scrollToItem = useCallback(
     (index: number) => {
       virtualizer.scrollToIndex(index, { align: "center" });
-      const settling = landing.current !== null;
       landing.current = { at: "", still: 0 };
       landedAt("toRow");
-      if (!settling) requestAnimationFrame(settleLanding);
+      // One loop at a time: a landing at the end may have ended the last
+      // one with its frame still queued.
+      if (settleFrame.current === null)
+        settleFrame.current = requestAnimationFrame(settleLanding);
     },
     [virtualizer, landedAt, settleLanding],
   );
