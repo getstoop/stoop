@@ -199,7 +199,8 @@ thread, and the timeline opens it in the side panel at that reply.
 `?t=<root>` (with `?m=` for one reply) is a thread's own link: the side
 panel opens it and then takes both out of the address. A link is landed
 on once: returning to the channel later (a plain click, the browser's
-Back, coming back from Activity) opens it at its newest page
+Back, coming back from Activity) opens it as if no link had been followed:
+at the "New messages" line, or the bottom when nothing is unread
 (`routes/Channel/useLanding.ts`).
 
 **A person's profile page has two addresses, so the sidebar the reader
@@ -392,11 +393,12 @@ seen above where the pass settled); a refusal that won't change (no
 access, not found, signed out, a bad request) ends it with `needsCatchUp`
 still set.
 
-**Who holds a log.** `useOpenView(view, landing?)` in `api/channelLog.ts`
+**Who holds a log.** `useOpenView(view, landing?, reader?)` in `api/channelLog.ts`
 is how a page or a panel takes a channel: it holds the log while mounted
-and opens the view on its newest page (asked for again a few times when
-the request fails, as the query it replaced was), unless the caller is
-landing on a message (a `?m=` link, a thread's focused reply), in which
+and opens the view on its newest page, or a channel on the page with the
+reader's first unread message (next paragraph), asked for again a few
+times when the request fails, as the query it replaced was, unless the
+caller is landing on a message (a `?m=` link, a thread's focused reply), in which
 case the list's jump brings the page around it instead, so no second
 page races the first. The channel page holds the channel it shows and
 each open thread holds its channel too; the log is forgotten when the
@@ -406,6 +408,23 @@ closes while its channel stays held drops only its own view
 (`closeThread`). Memory is bounded by
 `LOG_CAP` per view, with rows outside every view bounded only by the
 retention floor until the log goes (the proposal's known leftovers).
+
+**Which page a channel opens on.** The channel page passes `useOpenView`
+where the reader stood (`Reader`: the read marker `useLanding` took as the
+channel opened, and whose it is), or null until the channel's record has
+arrived, and no page is asked for until then. `openingPage`
+(`api/channelLogOpening.ts`) keeps the newest page unless the
+marker is older than all of it (`startsPastMarker` in
+`core/channelLog/pages.ts`). Then it asks for the page around the marker,
+or the page after it when the marker's message is gone or shows only in a
+thread. When that page has nothing new to the reader (quiet rows, their own
+posts), the newest page is kept: there is no second try. Only the page
+chosen goes into the log, so the newest is never drawn and then replaced.
+The range stops short of the newest row, as after a jump: newer pages load
+on scroll, and the "Jump to latest" pill is offered. A channel never opened
+has no marker and opens on its newest page. A channel whose log a thread
+in the side panel kept has rows drawn before the answer, so its list is
+told to land on the line again (`landOn: "new"`).
 
 **What goes where.** `MessageList` draws `useChannelItems` or
 `useThreadItems` and reads `useView` for the edges and the pill's count
@@ -869,6 +888,11 @@ window" is what the view's range holds.
   A deep link is the same jump: the view is not opened on its newest page
   for it (`useOpenView`), so the page around the message is the first
   the reader sees; a message that isn't there opens the newest page.
+  Without a link, the first page a list draws lands on its "New messages"
+  line, or at the bottom when it has none. A list mounted later in the same
+  opening (a voice room's chat shown again) lands at the bottom, or on the
+  line again when the window stops short of the newest message
+  (`landsOnNewLine` in `MessageList/edges.ts`).
 - **Edge loading is by the rows on screen** (`MessageList/edges.ts`): on
   each of the virtualiser's changes, the rows at the list's own
   `scrollTop` and its bottom edge are looked up, and when they come within

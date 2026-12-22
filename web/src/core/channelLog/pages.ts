@@ -55,6 +55,17 @@ export function opened(log: ChannelLog, answer: PageAnswer): ChannelLog {
 // A page around a message replaces the range the same way.
 export const jumped = opened;
 
+// Whether the first message past the read marker may be older than
+// everything on the newest page: the marker is, and the page has older
+// rows. Not for a channel never opened, which has no marker ("").
+export function startsPastMarker(
+  newest: ListMessagesResponse,
+  markerId: string,
+): boolean {
+  const oldest = newest.messages[0];
+  return markerId !== "" && newest.hasOlder && !!oldest && oldest.id > markerId;
+}
+
 // The page beyond one end of the range: the range grows over it, the
 // edge's flag is the page's, and past the cap the far end is pruned.
 export function paged(

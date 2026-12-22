@@ -569,8 +569,10 @@ is pinned, and a reply whose root is below it unless the root is pinned
 a view's range, since a pinned row may still lie below it.
 
 **Views.** Opening a channel asks for the newest page and makes it the
-channel view's range; `before_id` and `after_id` pages grow it one page
-per direction at a time; a jump (a reply quote, an activity row, `?m=`)
+channel view's range, or the page around the read marker when the first
+unread message is older than that
+([web.md](web.md#the-channel-log-store)); `before_id` and `after_id`
+pages grow it one page per direction at a time; a jump (a reply quote, an activity row, `?m=`)
 asks `around_id` and *replaces* the range, moving the view's generation
 so a page out for the old range is dropped when it answers. **Liveness is
 derived, not tracked**: `isLive = !hasNewer`. While a view stops short of

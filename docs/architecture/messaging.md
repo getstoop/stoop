@@ -1612,7 +1612,11 @@ tables leave room for, none of it started:
 
 `around_id` exists so that reply quotes, activity rows and `?m=<id>` links
 open at the right place **in one round trip**, rather than fetching the
-newest page and then paging backwards until the message appears.
+newest page and then paging backwards until the message appears. The web
+app also opens a channel around the read marker when the first unread
+message is older than the newest page, and with `after_id` the marker when
+that message is gone, since `after_id` need not exist
+([web.md](web.md#the-channel-log-store)).
 
 Combining parameters is an `InvalidArgument`, and `around_id` on a message
 in another channel is a `NotFound` — the same answer as a message that

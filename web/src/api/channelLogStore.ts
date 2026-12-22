@@ -19,9 +19,10 @@ export type ViewRef = { channelId: string; rootId?: string };
 export type ViewStatus = {
   // A page or a jump is out for the view.
   loading: boolean;
-  // After a jump replaced the range: where the list lands once it has
-  // rendered, cleared by the list through landed().
-  landOn: { id: string } | "bottom" | null;
+  // After a jump, or a channel opened again, replaced the range: where the
+  // list lands once it has rendered ("new" is the "New messages" line),
+  // cleared by the list through landed().
+  landOn: { id: string } | "bottom" | "new" | null;
 };
 
 type LogsState = {

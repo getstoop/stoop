@@ -915,7 +915,9 @@ once and the line is landed on once per opening, counted from the list
 that did it while it was still mounted: a list mounted later (the chat
 shown again, back from a thread opened in it, a channel returned to by
 a plain click) neither jumps nor scrolls to the line again, though it
-still draws the line. The page holds the
+still draws the line. The exception is a window that stops short of the
+newest message, whose bottom is nowhere in particular: there it lands on
+the line again (`landsOnNewLine`). The page holds the
 room's log (`useOpenView`); the panel shows only beside it. Until the
 channel's record has arrived the page does not know a room is a voice
 room, so it draws no timeline at all for a space's channel until then:

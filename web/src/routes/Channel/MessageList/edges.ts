@@ -54,3 +54,19 @@ export function newestChange(
   if (newest === seen) return "same";
   return messages[messages.length - 2]?.id === seen ? "arrival" : "replaced";
 }
+
+// Whether the list lands on its "New messages" line: once per opening, on
+// its first rows or while reading at the bottom (a line appearing while
+// someone is deep in history must not move them). A list mounted later in
+// the same opening goes to the bottom instead, unless the window stops
+// short of the newest message: its bottom is nowhere in particular then,
+// so it lands on the line again.
+export function landsOnNewLine(at: {
+  first: boolean;
+  live: boolean;
+  atBottom: boolean;
+  landedBefore: boolean;
+}): boolean {
+  if (at.landedBefore) return at.first && !at.live;
+  return at.first || at.atBottom;
+}
