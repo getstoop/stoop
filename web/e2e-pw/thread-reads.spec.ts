@@ -21,7 +21,6 @@ import {
 // (docs/architecture/messaging.md → Reads and unreads, Threads).
 
 const panel = (p: Page) => p.locator(".side-panel");
-const panelList = (p: Page) => panel(p).locator(".message-list");
 // The line under a root, and its count of new replies.
 const line = (p: Page, rootId: string) =>
   p.locator(`.channel-view #msg-${rootId} .thread-summary`);
