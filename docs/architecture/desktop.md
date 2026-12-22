@@ -17,13 +17,35 @@ Unauthenticated JSON, served by `internal/app` beside `/healthz`:
 
 | Field | Source | What the shell does with it |
 | --- | --- | --- |
-| `name` | constant | Confirms a typed address is a Stoop server before showing a login page. Anything else is refused with the response it got. |
+| `name` | constant | Confirms a typed address is a Stoop server before showing a login page. Anything else is refused with the response it got, except a challenge (`cf-mitigated: challenge`, from Cloudflare), which is shown so the person can pass it: see below. |
 | `version` | `buildinfo.Version` without the `v`; `dev` in a dev build | Compared with the shell's minimum. An older server gets a page that names both versions and says the operator needs to update. |
 | `bridge` | `webui.Bridge` | The `window.stoop` level the served web app speaks. Above what the shell knows, the app still works (it feature-detects) and the shell offers an update. |
 
 The shell asks on add, on every reconnect and on focus, not only once.
 Disclosing the version is deliberate; the web app's asset names change
 with every release anyway (`docs/self-hosting/accounts-and-security.md` → Security headers).
+
+A server in the list is asked through its own session, with its view's
+user agent and, of its cookies, only Cloudflare's clearance
+(`cf_clearance`). The sign-in cookie is left out, so a check never counts
+as using the session. When the answer is a challenge, the shell loads the
+server's view so it can be passed there as in a browser, and asks again
+each time that view lands on a page. This happens under an app that is
+already open too, since its own requests would be refused: the view is
+loaded once per challenge, and not until any call on the page has ended.
+Until a check gets through, neither the minimum version nor the bridge
+level is compared.
+
+An address being added has no view yet. If it answers with a challenge,
+the shell shows it in a throwaway view with an in-memory session, over the
+add page and under a line naming the host that is checking, and the add
+page waits for the answer. That view has no preload and is refused every
+permission, new window and download, and it cannot leave the address.
+Backing out returns to the address as it was typed. A challenge that ends
+without being passed is reported as the address not letting the app
+through. The clearance is not carried over, because Electron cannot write
+a partitioned cookie, so the new server's own view may meet the challenge
+once more.
 
 ## `window.stoop`
 
@@ -191,7 +213,9 @@ app does not special-case them:
 ## Sessions
 
 One Electron session partition per server (`persist:server-<id>`), so
-cookies, storage and permission grants never cross servers. The session
+cookies, storage and permission grants never cross servers. The shell's
+own requests to a listed server (its version, name and icon) go through
+that server's session too, without the sign-in cookie. The session
 cookie in it lasts 90 days from the session's last use: the server
 extends the session and sends the cookie again about once a day
 ([identity.md](identity.md#sessions)). Switching servers never prompts
@@ -340,9 +364,13 @@ follow.
 
 ## The user agent
 
-The shell sends a standard Chrome user agent with `Stoop-Desktop/<version>`
-appended, so a server log can tell the two apart and identity providers
-see a browser they accept. The web app does not read it. The server does,
+The shell sends Electron's user agent with the package's name taken out
+and `Stoop-Desktop/<version>` appended, so a server log can tell it from a
+browser. It goes on naming Electron: a host that checks its visitors tests
+the page against what the user agent claims, and a shell claiming plain
+Chrome never passes a Cloudflare challenge. Identity providers do refuse
+an embedded browser, which is why sign-in with one goes through the system
+browser ([Deep links](#deep-links)). The web app does not read it. The server does,
 at sign-in: the shell's session lasts 90 days from its last use, not the
 browser lifetime ([identity.md](identity.md#sessions)).
 
