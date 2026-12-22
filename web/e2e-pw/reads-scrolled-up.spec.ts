@@ -284,3 +284,45 @@ test("part-way down an unread run, opening Activity and coming back reads nothin
   expect(back.reads, "nor did coming back").toBe(0);
   expect(back.serverUnread).toBe(40);
 });
+
+// Scrolled up in a channel with one of its threads open in the side
+// panel, then away to another channel and back: the panel's thread keeps
+// the channel's rows held meanwhile, but the page left, so coming back
+// is an opening like any other, at the bottom and following.
+test("scrolled up with a thread open, another channel and back lands at the bottom", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed({ users: ["ada", "bea"] });
+  const ids = await postMany(tokens.ada, channels.general, 60, tall3);
+  await post(tokens.bea, channels.general, "a reply", {
+    threadRootId: ids[58],
+  });
+  const A = await (await browser.newContext()).newPage();
+  const seen = await watch(A);
+  await signIn(A, tokens.ada);
+  await focus(A);
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await A.locator(`.channel-view #msg-${ids[58]} .thread-summary`).click();
+  await expect(A.locator(".side-panel .message-list")).toBeVisible();
+  await list(A).hover();
+  await A.mouse.wheel(0, -1_500);
+  await expect(pill(A)).toHaveText("Jump to latest ↓");
+  const up = Math.round(await gapOf(list(A)));
+
+  await channelLink(A, "random").click();
+  await expect(A.locator(".channel-title")).toHaveText("random");
+  await channelLink(A, "general").click();
+  await expect(A.locator(".channel-title")).toHaveText("general");
+  await A.waitForTimeout(QUIET);
+  const back = {
+    up,
+    gap: Math.round(await gapOf(list(A))),
+    pill: await pillText(pill(A)),
+    newestInView: await inList(A, `.channel-view #msg-${ids[59]}`),
+    reads: (await seen.reads(channels.general)).length,
+  };
+  sayFound("return-with-thread", back);
+  expect(back.gap, "back at the bottom").toBeLessThan(120);
+  expect(back.pill, "and following").toBe("(none)");
+  expect(back.newestInView).toBe(true);
+});

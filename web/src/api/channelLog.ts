@@ -39,6 +39,7 @@ import {
   ensureLog,
   epochOf,
   forgetLog,
+  forgetPlace,
   generationOf,
   hasOpened,
   logOf,
@@ -133,6 +134,10 @@ export function useOpenView(view: ViewRef, landing?: string) {
     if (!landing) void openWithRetries({ channelId, rootId }, () => left);
     return () => {
       left = true;
+      // A channel page leaving: its list's kept place is not for the
+      // next visit, which a thread in the side panel may hold the log
+      // until. A thread panel's own view goes when it is released.
+      if (!rootId) forgetPlace({ channelId });
       release();
     };
   }, [channelId, rootId]);

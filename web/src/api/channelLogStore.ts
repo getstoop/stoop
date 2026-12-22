@@ -191,6 +191,12 @@ export const setAtBottom = (
     place: atBottom ? undefined : place,
   });
 
+// The page showing the view has gone: the place its list kept was for
+// a list of that page. A thread in the side panel may hold the channel's
+// log on, and the page coming back is an opening like any other.
+export const forgetPlace = (view: ViewRef) =>
+  setStatus(view, { place: undefined });
+
 // The list `by` has gone: its reading goes with it, unless another list
 // of the view has spoken since.
 export function leftBottom(view: ViewRef, by: object) {

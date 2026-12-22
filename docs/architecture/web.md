@@ -1025,7 +1025,9 @@ window" is what the view's range holds.
   message is at its middle (`place`), which stays when it goes: the
   next list of the view (the chat moved, or hidden and shown again)
   lands there rather than at the bottom, which would read what the
-  reader had not reached. A list tells again whenever the status was
+  reader had not reached. The place is the page's: it goes when the
+  channel's page leaves (`useOpenView`), so coming back to a channel
+  whose log a thread in the side panel kept held opens as usual. A list tells again whenever the status was
   cleared under it, but never overrides another list's value on its own
   unchanged reading (`shouldTell`). A view's log and status that the
   last holder lets go go after the commit, so a thread panel remounting
