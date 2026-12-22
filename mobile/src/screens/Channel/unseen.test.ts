@@ -18,8 +18,9 @@ const page = (ids: string[], hasNewer = false) =>
 
 // The screen over a log: what is seen after each thing that happens, and
 // what the jump control counts. `marker` is the reader's, as the header
-// holds it.
-function screen(ids: string[], { hasNewer = false, marker = "" } = {}) {
+// holds it ("" in a channel never opened), and `last` the channel's last
+// message as the screen opened.
+function screen(ids: string[], { hasNewer = false, marker = "", last = ids.at(-1) ?? "" } = {}) {
   let log: ChannelLog = opened(emptyLog("c"), { generation: 0, res: page(ids, hasNewer) });
   let seen: Seen = { mount: "", live: false, to: "" };
   let atEdge = !hasNewer;
@@ -35,7 +36,7 @@ function screen(ids: string[], { hasNewer = false, marker = "" } = {}) {
   show();
   return {
     seenTo: () => seen.to,
-    count: (blocked = NOBODY) => newCount(log.rows, seen.to, readTo, ME, blocked),
+    count: (blocked = NOBODY) => newCount(log.rows, seen.to, readTo, last, ME, blocked),
     scroll(toEdge: boolean) {
       atEdge = toEdge;
       show();
@@ -150,6 +151,32 @@ describe("a range that stops short of the newest message", () => {
     const channel = screen(["10", "11"], { hasNewer: true, marker: "30" });
     channel.arrive(message("29"), message("30"), message("31"));
     expect(channel.count()).toBe(1);
+  });
+
+  it("counts only what came since the screen opened in a channel never opened", () => {
+    const channel = screen(["10", "11"], { hasNewer: true, last: "30" });
+    expect(channel.count()).toBe(0);
+    // A reconnect's newest page: its history, and one that arrived.
+    channel.caughtUp(message("29"), message("30"), message("31"));
+    expect(channel.count()).toBe(1);
+    channel.arrive(message("32"));
+    expect(channel.count()).toBe(2);
+    channel.newestPage(["31", "32"]);
+    expect(channel.count()).toBe(0);
+  });
+
+  it("goes by the marker once a channel never opened gets one", () => {
+    const channel = screen(["10", "11"], { hasNewer: true, last: "30" });
+    channel.arrive(message("31"), message("32"));
+    channel.marked("31");
+    expect(channel.count()).toBe(1);
+  });
+
+  it("counts every arrival in a channel that was empty", () => {
+    const channel = screen([]);
+    channel.scroll(false);
+    channel.arrive(message("1"), message("2"));
+    expect(channel.count()).toBe(2);
   });
 });
 

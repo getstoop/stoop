@@ -259,14 +259,17 @@ export default function Channel({
   const [away, setAway] = useState(false);
   const followSend = useFollowSend(list);
   // What this screen remembers about the channel shown: the newest
-  // message it marked the channel read for, and the message it jumped to
-  // on which log. Another channel starts afresh.
+  // message it marked the channel read for, the channel's last message as
+  // the screen opened (null before the header), and the message it jumped
+  // to on which log. Another channel starts afresh.
   const marked = useRef("");
+  const lastAtOpening = useRef<string | null>(null);
   const jumped = useRef<FocusAsk | null>(null);
   const shownChannel = useRef(channelId);
   if (shownChannel.current !== channelId) {
     shownChannel.current = channelId;
     marked.current = "";
+    lastAtOpening.current = null;
     jumped.current = null;
     threadAfterMenu.current = null;
     calendarAfterMenu.current = null;
@@ -326,7 +329,8 @@ export default function Channel({
   );
   // The whole channel is marked read while it is on screen with the app
   // open, once the newest message in the range is after the reader's
-  // marker, even where the range stops short of the newest (readPass).
+  // marker, even where the range stops short of the newest; one never
+  // opened, with no marker, only once the range reaches it (readPass).
   // In a range that reaches the newest the server is told which message
   // that is, so one arriving meanwhile, out of view, is not read with it.
   // In one that stops short it is asked to read up to the channel's last
@@ -338,6 +342,7 @@ export default function Channel({
   // passes the marker again.
   const lastMessageId = header?.channel.lastMessageId ?? "";
   const readTo = header?.channel.lastReadMessageId ?? "";
+  if (header) lastAtOpening.current ??= lastMessageId;
   // How far the reader has seen it: what arrives while they are away from
   // the newest message is not seen, so not read, until they are back
   // there (unseen.ts).
@@ -363,11 +368,12 @@ export default function Channel({
         loaded: !!newestId && !!token && !!header && blocks.ready,
         newestId,
         readTo,
+        live: !hasNewer,
         onScreen: focused && active,
       },
       () => markRead(server.origin, token, channelId, hasNewer ? "" : newestId),
     );
-  }, [newestId, token, focused, active, server.origin, channelId, header, blocks.ready]);
+  }, [newestId, hasNewer, token, focused, active, server.origin, channelId, header, blocks.ready]);
 
   // Newest first, for a list drawn from the bottom up. Of the header only
   // who is reading matters here, so a member joining doesn't regroup. The
@@ -378,7 +384,10 @@ export default function Channel({
   const readerId = blocks.ready ? header?.myUserId : undefined;
   // What the jump control counts.
   const unseen = useMemo(
-    () => (readerId !== undefined ? newCount(log.rows, seenRange.to, readTo, readerId, blocks.blocked) : 0),
+    () =>
+      readerId !== undefined
+        ? newCount(log.rows, seenRange.to, readTo, lastAtOpening.current ?? "", readerId, blocks.blocked)
+        : 0,
     [log.rows, seenRange.to, readTo, readerId, blocks.blocked],
   );
   const today = new Date().toDateString();

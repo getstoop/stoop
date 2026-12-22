@@ -4,7 +4,10 @@
 // whole channel is read, up to its last message, however far beyond the
 // range that is. A range that ends at or before the marker (opened at an
 // old message) reads nothing, and neither does a message that arrives
-// while the reader is away from the latest, until they are back there. Moving the marker reads, on the server, the
+// while the reader is away from the latest, until they are back there. A
+// channel never opened has no marker: nothing in it is read yet, so there
+// is nothing for a page to pass, and only a range that reaches the
+// channel's newest message reads it. Moving the marker reads, on the server, the
 // activity about every message it passes, which takes its alert counts
 // with it (docs/architecture/messaging.md → Reads and unreads, Alert
 // counts), so nothing is read here.
@@ -32,8 +35,10 @@ export function newestToRead(messages: Message[], lastMessageId: string, seenTo:
 }
 
 // Whether the range's newest message is past the reader's marker and this
-// screen has not marked the channel read for it already.
-export function markDue(newestId: string, readTo: string, marked: string): boolean {
+// screen has not marked the channel read for it already. With no marker
+// (`readTo` ""), whether the range reaches the newest message (`live`).
+export function markDue(newestId: string, readTo: string, marked: string, live: boolean): boolean {
+  if (readTo === "" && !live) return false;
   return newestId > readTo && newestId > marked;
 }
 
@@ -46,7 +51,10 @@ export type Shown = {
   // The range's newest message, the marker and the session are all there.
   loaded: boolean;
   newestId: string;
+  // "" in a channel never opened.
   readTo: string;
+  // The range reaches the channel's newest message.
+  live: boolean;
   // The screen is on top with the app open.
   onScreen: boolean;
 };
@@ -58,7 +66,7 @@ export type Shown = {
 export function readShown(memory: ReadMemory, shown: Shown, markChannel: () => Promise<unknown>): Promise<void> | undefined {
   const { marked } = memory;
   if (!shown.loaded || !shown.onScreen) return;
-  if (!markDue(shown.newestId, shown.readTo, marked.current)) return;
+  if (!markDue(shown.newestId, shown.readTo, marked.current, shown.live)) return;
   marked.current = shown.newestId;
   return markChannel().then(
     () => {},
