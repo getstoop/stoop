@@ -647,7 +647,18 @@ export function MessageList({
     }
     settleFrame.current = requestAnimationFrame(settleLanding);
   }, [virtualizer, noteBottom]);
-  useEffect(() => () => cancelAnimationFrame(settleFrame.current ?? 0), []);
+  // The frame goes with the list. Mounted again with a landing still to
+  // settle (a development build runs each effect twice), the loop starts
+  // again: nothing else would, and no bottom would be read.
+  useEffect(() => {
+    if (landing.current && settleFrame.current === null)
+      settleFrame.current = requestAnimationFrame(settleLanding);
+    return () => {
+      if (settleFrame.current !== null)
+        cancelAnimationFrame(settleFrame.current);
+      settleFrame.current = null;
+    };
+  }, [settleLanding]);
   const scrollToItem = useCallback(
     (index: number) => {
       virtualizer.scrollToIndex(index, { align: "center" });

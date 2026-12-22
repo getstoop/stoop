@@ -15,8 +15,10 @@ import {
   serverChannel,
   signIn,
   test,
+  untilServerRead,
   voiceRoom,
   watch,
+  wheelToBottom,
 } from "./lib";
 
 // A voice room's chat follows the rule of a
@@ -172,6 +174,12 @@ for (const [from, to] of [
       expect(after.gap, "nor take the reader to the bottom").toBeGreaterThan(
         120,
       );
+
+      // The list that took over still reads its bottom: on to the end,
+      // and the run is read once.
+      await wheelToBottom(A, chat(A));
+      await untilServerRead(tokens.ada, space.id, roomId);
+      expect((await seen.reads(roomId)).length, "one read").toBe(1);
     });
   }
 }
