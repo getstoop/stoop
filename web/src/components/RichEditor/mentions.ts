@@ -117,6 +117,15 @@ export function mentionsOffAtCaret(state: EditorState): boolean {
   );
 }
 
+// Whether what is typed at the caret is code, inline or a block, where a
+// :name: stays as typed.
+export function codeAtCaret(state: EditorState): boolean {
+  const { $from } = state.selection;
+  if ($from.parent.type.spec.code) return true;
+  const marks = state.storedMarks ?? $from.marks();
+  return marks.some((mark) => mark.type === schema.marks.code);
+}
+
 export function mentionDecorations(
   doc: Node,
   context: EditorContext,

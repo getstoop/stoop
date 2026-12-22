@@ -17,3 +17,18 @@
   /* Over a transient notice above the composer (reminders.css). */
   z-index: 2;
 }
+
+/* A list held clear of a scrolling parent (components/FloatingSuggest.tsx),
+   which sets its place and height. */
+.floating-suggest {
+  position: fixed;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+}
+
+.floating-suggest > .mention-picker {
+  position: relative;
+  inset: auto;
+  min-height: 0;
+}

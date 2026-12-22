@@ -257,13 +257,20 @@ test("editing keeps a custom emoji", async ({ browser }) => {
   );
   await editor.press("End");
   await editor.pressSequentially(" again");
+  // One picked from the editor's own :name: list goes in as its image.
+  await editor.pressSequentially(` :cat_${suffix.slice(0, 2)}`);
+  await A.locator(".emoji-suggest .mention-option", { hasText: `:${cat}:` })
+    .first()
+    .click();
+  await expect(editor.locator("img.custom-emoji")).toHaveCount(2);
   await editor.press("Enter");
   const edited = rowByText(A, "here again");
   await expect(edited.locator(".edited-marker")).toBeVisible();
-  await expect(edited.locator("img.custom-emoji")).toHaveAttribute(
-    "alt",
-    `:${cat}:`,
-  );
+  const images = edited.locator(".message-content img.custom-emoji");
+  await expect(images).toHaveCount(2);
+  for (const shown of await images.all()) {
+    await expect(shown).toHaveAttribute("alt", `:${cat}:`);
+  }
 });
 
 test("reduced motion shows the still", async ({ browser }) => {

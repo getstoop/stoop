@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useCustomEmojiSet } from "../../api/customEmoji";
 import type { Format } from "../../api/formatting";
+import type { EmojiSuggestion } from "../../core/customEmoji";
 import { fromMarkdown, toMarkdown } from "../../core/editor/markdown";
 import { atReplace } from "../../core/mentionPicks";
 import type { MentionRef } from "../../core/mentions";
@@ -26,6 +27,7 @@ import {
   saveLink,
 } from "./links";
 import {
+  codeAtCaret,
   type EditorContext,
   type MentionContext,
   mentionsKey,
@@ -49,10 +51,15 @@ export interface RichField {
   typeAt(): void;
   // The same, with a mention and a space after it.
   mentionBeforeCaret(count: number, mention: MentionRef): void;
+  // A pick from the :name: list over the `count` characters typed for it,
+  // and a space after it: a custom emoji goes in as its image.
+  suggestedEmoji(count: number, suggestion: EmojiSuggestion): void;
   // Put a picked emoji over the selection (./emoji.ts).
   insertEmoji(emoji: string): void;
   // Whether what is typed at the caret can't be a mention.
   mentionsOffAtCaret(): boolean;
+  // Whether what is typed at the caret is code, which takes no emoji.
+  codeAtCaret(): boolean;
   // The draft to send, with a handle still at the caret made a mention.
   sendable(): string;
   focus(): void;
@@ -224,7 +231,7 @@ export function RichEditor({
       view.focus();
     };
     if (autoFocus) focusAtEnd();
-    fieldRef.current = {
+    const field: RichField = {
       format: (format) => {
         // In a link the button opens it to edit; elsewhere, to add one.
         if (format === "link") {
@@ -265,8 +272,17 @@ export function RichEditor({
         );
         view.focus();
       },
+      suggestedEmoji: (count, suggestion) => {
+        if (suggestion.kind === "custom") {
+          const { id, name } = suggestion.emoji;
+          field.mentionBeforeCaret(count, { kind: "emoji", id, handle: name });
+        } else {
+          field.replaceBeforeCaret(count, `${suggestion.shortcode.emoji} `);
+        }
+      },
       insertEmoji: (emoji) => view.dispatch(insertEmoji(view.state, emoji)),
       mentionsOffAtCaret: () => mentionsOffAtCaret(view.state),
+      codeAtCaret: () => codeAtCaret(view.state),
       sendable: () => {
         const settled = settleMentions(
           view.state.tr,
@@ -279,6 +295,7 @@ export function RichEditor({
       focus: () => view.focus(),
       focusAtEnd,
     };
+    fieldRef.current = field;
     return () => {
       view.destroy();
       viewRef.current = null;

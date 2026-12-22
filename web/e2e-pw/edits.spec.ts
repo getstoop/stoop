@@ -204,6 +204,29 @@ test("an unsaved edit survives scrolling away and back", async ({
   );
   await editor.pressSequentially(" with a draft");
   await expect(editor).toHaveText("message 1 with a draft");
+
+  // At the top of the window the emoji list has more room below the
+  // editor, and stays with it as the view scrolls.
+  await editor.pressSequentially(" :sm");
+  const suggest = A.locator(".floating-suggest");
+  const gapBelow = async () => {
+    const box = await A.locator(".message-editor").boundingBox();
+    const listBox = await suggest.boundingBox();
+    return box && listBox && Math.round(listBox.y - (box.y + box.height));
+  };
+  await expect(suggest).toBeInViewport({ ratio: 1 });
+  await expect.poll(gapBelow, "the list opens below").toBe(4);
+  const listTop = (await suggest.boundingBox())?.y ?? 0;
+  await scrollTo(30);
+  await expect
+    .poll(async () => (await suggest.boundingBox())?.y, "the list moves")
+    .toBeLessThan(listTop);
+  await expect.poll(gapBelow, "with the editor").toBe(4);
+  await scrollTo(0);
+  await A.keyboard.press("Escape");
+  await expect(suggest).toHaveCount(0);
+  for (let i = 0; i < 4; i++) await A.keyboard.press("Backspace");
+  await expect(editor).toHaveText("message 1 with a draft");
   const editingAt = await scrollTop();
 
   // At the bottom the rows near the edited one have left the DOM; the
