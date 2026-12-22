@@ -5,7 +5,9 @@ import { channelNameText, isAnnouncement } from "../../api/channels";
 import { useChannelRecord } from "../../api/dms";
 import { useMe, useSpaces } from "../../api/queries";
 import { ChannelName } from "../../components/ChannelName";
+import { usePanelMotion } from "../../components/SidePanel/context";
 import { SidePanelFrame } from "../../components/SidePanel/SidePanelFrame";
+import { useStageFullscreen } from "../../components/VoiceStage/useStageFullscreen";
 import { canPost, canStartThreads } from "../../core/permissions";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useSidePanelStore } from "../../stores/sidePanel";
@@ -36,8 +38,12 @@ export function VoiceChatPanel({ params }: { params: Record<string, string> }) {
 
 // The page holds the room's log (useOpenView) and works out where it
 // lands; this timeline takes the same landing as the page's own would.
+// Behind a full-screen stage there is no timeline, as when the chat is
+// hidden, so leaving full screen opens it as showing it does.
 function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
-  const landing = useChatLanding(channelId);
+  const { leaving } = usePanelMotion();
+  const landing = useChatLanding(channelId, leaving);
+  const covered = useStageFullscreen();
   const messages = useChannelItems(channelId);
   const { channel } = useChannelRecord(spaceId, channelId);
   const { data: spaces } = useSpaces();
@@ -80,18 +86,20 @@ function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
         </>
       }
     >
-      <MessageList
-        key={channelId}
-        spaceId={spaceId}
-        channelId={channelId}
-        channelName={title}
-        channelLabel={label}
-        {...landing}
-        editingId={editingId}
-        onEdit={setEditingId}
-        onReply={setReplyTo}
-        threadsAllowed={canStartThreads(space, channel)}
-      />
+      {!covered && (
+        <MessageList
+          key={channelId}
+          spaceId={spaceId}
+          channelId={channelId}
+          channelName={title}
+          channelLabel={label}
+          {...landing}
+          editingId={editingId}
+          onEdit={setEditingId}
+          onReply={setReplyTo}
+          threadsAllowed={canStartThreads(space, channel)}
+        />
+      )}
     </SidePanelFrame>
   );
 }

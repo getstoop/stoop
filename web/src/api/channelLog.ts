@@ -94,18 +94,29 @@ const holders = new Map<string, number>();
 // reply) names it instead and the list's jump brings the page around it,
 // so no second page races the first. A first page that fails is asked for
 // again a few times, as the query it replaces was.
+//
+// `away` while the page holds the log without a list on screen (a voice
+// room without its chat): no page is asked for, and coming back is opening
+// the view again. A window that reaches the newest message has kept all an
+// opening would show, and stays; one short of it is replaced.
 export function useOpenView(
   view: ViewRef,
   landing?: string,
   reader?: Reader | null,
+  away = false,
 ) {
   const { channelId, rootId } = view;
   // The view opened on a landing, which is over by the time a record that
   // came later says where the reader stood.
   const landingOpens = useRef(false);
+  // The channel whose list has been away since the page took it.
+  const wasAway = useRef("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: the landing counts only as the view opens; a later one is the list's jump
   useEffect(() => {
     landingOpens.current = !!landing;
+    if (away) wasAway.current = channelId;
+  }, [channelId, rootId, away]);
+  useEffect(() => {
     ensureLog(channelId);
     holders.set(channelId, (holders.get(channelId) ?? 0) + 1);
     return () => {
@@ -128,13 +139,16 @@ export function useOpenView(
   const waiting = reader === null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the reader counts as they stood when the view opened
   useEffect(() => {
-    if (landingOpens.current || waiting) return;
+    if (landingOpens.current || waiting || away) return;
+    const view = { channelId, rootId };
+    const again = wasAway.current === channelId && hasOpened(readView(view));
+    if (again && isLive(view)) return;
     let left = false;
-    void openWithRetries({ channelId, rootId }, () => left, reader);
+    void openWithRetries(view, () => left, reader, again);
     return () => {
       left = true;
     };
-  }, [channelId, rootId, waiting]);
+  }, [channelId, rootId, waiting, away]);
 }
 
 const OPEN_RETRIES = [1000, 2000, 4000];
@@ -143,12 +157,13 @@ async function openWithRetries(
   view: ViewRef,
   gone: () => boolean,
   reader?: Reader | null,
+  again = false,
 ) {
   for (const wait of [0, ...OPEN_RETRIES]) {
     if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
     if (gone()) return;
     try {
-      await open(view, reader);
+      await open(view, reader, again);
       return;
     } catch {
       // The next try, or the reader leaving, ends it.
@@ -162,8 +177,11 @@ const scope = (view: ViewRef) => ({
   threadId: view.rootId ?? "",
 });
 
-export const openChannel = (channelId: string, reader?: Reader) =>
-  open({ channelId }, reader);
+export const openChannel = (
+  channelId: string,
+  reader?: Reader,
+  again?: boolean,
+) => open({ channelId }, reader, again);
 export const openThread = (channelId: string, rootId: string) =>
   open({ channelId, rootId });
 
@@ -171,8 +189,13 @@ export const openThread = (channelId: string, rootId: string) =>
 // view's range: only that one goes into the log, so the list never draws a
 // page about to be replaced. The log starts empty before the request, so
 // events about the channel have somewhere to go meanwhile. A failure is
-// the caller's to show; the log stays for a retry.
-async function open(view: ViewRef, reader?: Reader | null): Promise<void> {
+// the caller's to show; the log stays for a retry. `again` for a list that
+// came back to a window it has drawn, and lands on whichever page comes.
+async function open(
+  view: ViewRef,
+  reader?: Reader | null,
+  again = false,
+): Promise<void> {
   ensureLog(view.channelId);
   const generation = generationOf(view);
   const list = (paging: Paging) =>
@@ -185,7 +208,7 @@ async function open(view: ViewRef, reader?: Reader | null): Promise<void> {
   settle(view, (log) => opened(log, { rootId: view.rootId, generation, res }));
   // A log held meanwhile (by a thread in the side panel) had rows the list
   // has drawn and landed on already: it lands again, on the page's line.
-  if (res.hasNewer && generation > 0) setLanding(view, "new");
+  if (again || (res.hasNewer && generation > 0)) setLanding(view, "new");
 }
 
 export const loadOlder = (view: ViewRef) => loadPage(view, "older");

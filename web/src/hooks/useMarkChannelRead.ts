@@ -27,13 +27,12 @@ import { useConnectionStore } from "../stores/connection";
 // `onScreen` is false while the page shows the channel without its
 // timeline (a voice room's stage with its chat hidden or replaced) or a
 // followed link's jump is still out, and then the channel is not being
-// read (routes/Channel/beingRead.ts). `covered` is true while that is
-// because the chat does not show; showing it is opening it.
+// read (routes/Channel/beingRead.ts). A chat that comes back is opened
+// again: with no list, nothing was held back meanwhile.
 export function useMarkChannelRead(
   spaceId: string,
   channelId: string,
   onScreen: boolean,
-  covered: boolean,
 ) {
   const queryClient = useQueryClient();
   const { channel } = useChannelRecord(spaceId, channelId);
@@ -47,7 +46,6 @@ export function useMarkChannelRead(
     view,
     newestId,
     atBottom,
-    covered,
     lastMessageId: channel?.lastMessageId ?? "",
   });
   if (reached !== held) setReached(reached);

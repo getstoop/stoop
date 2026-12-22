@@ -2,23 +2,24 @@ import { useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import type { Channel } from "../../gen/stoop/chat/v1/channel_pb";
+import { type NewLine, newLineFrom } from "./newLine";
 
 // Where a channel page's timeline lands: the message a link names, and
-// the "New messages" line from the read marker as it was when the page
-// opened. The page works it out (useLanding) and its own timeline takes
-// it; a voice room's chat, which sits in the side panel beside the
-// stage, reads the same through useChatLanding, so it lands and divides
-// as the page's timeline would.
+// the "New messages" line from the read marker as it was when the
+// timeline came on screen (newLine.ts). The page works it out (useLink,
+// useLanding) and its own timeline takes it; a voice room's chat, which
+// sits in the side panel beside the stage, reads the same through
+// useChatLanding, so it lands and divides as the page's timeline would.
 //
-// A link lands once, and the line is landed on once per opening: a list
-// that mounts later (the chat shown again, back from a thread, the
-// channel returned to by a plain click) neither jumps nor scrolls to the
-// line again, except in a window that stops short of the newest message
-// (landsOnNewLine in MessageList/edges.ts). Links and openings are
-// numbered for the app's life, so each is its own.
+// A link lands once, and the line is landed on once per opening. A voice
+// room's chat that comes back on screen is a new opening. A list that
+// mounts later in the same one (the chat moving from the side panel to the
+// page as the window narrows) neither jumps nor scrolls to the line again,
+// except in a window that stops short of the newest message (landsOnNewLine
+// in MessageList/edges.ts). Links and openings are numbered for the app's
+// life, so each is its own.
 
 let links = 0;
-let openings = 0;
 
 // MessageList's props for it.
 export interface ListLanding {
@@ -36,6 +37,11 @@ interface Landing {
   jump: { id: string; visit: number; quiet: boolean } | null;
   newAfterId: string | null;
   opening: number;
+}
+
+// The link followed to this channel, if any.
+interface Link {
+  jump: { id: string; visit: number; quiet: boolean } | null;
   // The number of the last link followed to a message in the channel's
   // own timeline (?m= without a thread), 0 for none: each one asks for
   // the timeline to be shown.
@@ -55,10 +61,7 @@ const markDivided = (opening: number) =>
     divided: new Set(s.divided).add(opening),
   }));
 
-export function useLanding(
-  channelId: string,
-  channel: Channel | undefined,
-): Landing {
+export function useLink(channelId: string): Link {
   // ?m=<messageId>: open the view around that message rather than the
   // newest page (activity, shared links).
   // A thread link opens the channel at its root, which ?t= names (the
@@ -101,38 +104,35 @@ export function useLanding(
     setArrival({ ...arrival, inAddress: false });
   }
   const here = arrival?.channelId === channelId ? arrival : null;
-  // Where "new" starts: the read marker as it was when this channel was
-  // opened. Snapshotted so the divider doesn't chase the marker as the
-  // page reads the channel.
-  const [divider, setDivider] = useState<{
-    channelId: string;
-    afterId: string;
-    opening: number;
-  } | null>(null);
-  if (channel && divider?.channelId !== channelId) {
-    setDivider({
-      channelId,
-      afterId: channel.lastReadMessageId,
-      opening: ++openings,
-    });
-  }
-  const shown = divider?.channelId === channelId ? divider : null;
-  const newAfterId = shown?.afterId ?? null;
-  const opening = shown?.opening ?? 0;
-  const reveal = here?.reveal ? here.visit : 0;
+  const id = here?.id;
+  const visit = here?.visit ?? 0;
+  const quiet = here?.quiet ?? false;
+  const jump = useMemo(
+    () => (id ? { id, visit, quiet } : null),
+    [id, visit, quiet],
+  );
+  return { jump, reveal: here?.reveal ? visit : 0 };
+}
 
-  const jumpId = here?.id;
-  const jumpVisit = here?.visit ?? 0;
-  const jumpQuiet = here?.quiet ?? false;
+// `away` while the page shows the channel without its timeline.
+export function useLanding(
+  channelId: string,
+  channel: Channel | undefined,
+  jump: Link["jump"],
+  away: boolean,
+): Landing {
+  const [held, setLine] = useState<NewLine | null>(null);
+  if (channel) {
+    const markerId = channel.lastReadMessageId;
+    const line = newLineFrom(held, { channelId, markerId, away });
+    if (line !== held) setLine(line);
+  }
+  const line = held?.channelId === channelId ? held : null;
+  const newAfterId = line?.afterId ?? null;
+  const opening = line?.opening ?? 0;
   const landing = useMemo(
-    () => ({
-      channelId,
-      jump: jumpId ? { id: jumpId, visit: jumpVisit, quiet: jumpQuiet } : null,
-      newAfterId,
-      opening,
-      reveal,
-    }),
-    [channelId, jumpId, jumpVisit, jumpQuiet, newAfterId, opening, reveal],
+    () => ({ channelId, jump, newAfterId, opening }),
+    [channelId, jump, newAfterId, opening],
   );
   // Published for the voice room's chat panel while this page shows the
   // channel.
@@ -168,10 +168,17 @@ export function useListLanding(landing: Landing | null): ListLanding {
 }
 
 // The landing of the page showing this channel, for its chat in the side
-// panel; nothing to land on and no divider until the page has one.
-export function useChatLanding(channelId: string): ListLanding {
+// panel; nothing to land on and no divider until the page has one. A chat
+// sliding out (`leaving`) keeps the one it had: the page's is by then for
+// the next time it shows.
+export function useChatLanding(
+  channelId: string,
+  leaving: boolean,
+): ListLanding {
   const landing = useLandingStore((s) =>
     s.landing?.channelId === channelId ? s.landing : null,
   );
-  return useListLanding(landing);
+  const [shown, setShown] = useState(landing);
+  if (!leaving && shown !== landing) setShown(landing);
+  return useListLanding(leaving ? shown : landing);
 }
