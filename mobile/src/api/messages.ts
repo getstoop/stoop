@@ -206,9 +206,10 @@ export async function markRead(origin: string, token: string, channelId: string,
   await chatClient(origin, token).markChannelRead({ channelId, messageId }, { timeoutMs: TIMEOUT_MS });
 }
 
-// Moves the reader's marker in a thread to its newest reply.
-export async function markThreadRead(origin: string, token: string, rootId: string): Promise<void> {
-  await chatClient(origin, token).markThreadRead({ messageId: rootId }, { timeoutMs: TIMEOUT_MS });
+// Moves the reader's marker in a thread up to the reply named, the newest
+// the app drew; the server reads no further, and never moves it back.
+export async function markThreadRead(origin: string, token: string, rootId: string, replyId: string): Promise<void> {
+  await chatClient(origin, token).markThreadRead({ messageId: rootId, replyId }, { timeoutMs: TIMEOUT_MS });
 }
 
 // The reader's own mute of a thread, or its end.

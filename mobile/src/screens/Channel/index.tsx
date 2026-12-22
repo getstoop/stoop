@@ -83,6 +83,7 @@ import { readOnlyPartner } from "./readOnlyPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
+import { markable } from "./markable";
 import { readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
@@ -239,8 +240,6 @@ export default function Channel({
   // space only (a direct message has an empty spaceId).
   const blocks = useBlockedRows(server.id, channelId, spaceId !== "");
   const active = useAppActive();
-  // What arrives here while it is being read rings nothing.
-  useFocusedPlace({ serverId: server.id, channelId }, focused && active);
   // The thread Reply in thread opens once the menu has gone, by its root.
   const threadAfterMenu = useRef<string | null>(null);
   // The event whose Add to calendar was picked in its menu, opened once
@@ -336,19 +335,25 @@ export default function Channel({
     () => newestToRead(messages, lastMessageId, newestHeld),
     [messages, lastMessageId, newestHeld],
   );
+  // What the read marks, and what the place's notifications clear to:
+  // the same id (markable.ts), nothing short of the newest end.
+  const markTo = markable(newestId, !!token && !!header && blocks.ready, hasNewer);
+  // What arrives here while it is being read rings nothing, and what
+  // waits in the system's list goes as the read reaches it.
+  useFocusedPlace({ serverId: server.id, channelId, drawnTo: markTo }, focused && active);
   useEffect(() => {
     void readShown(
       { marked },
       {
-        loaded: !!newestId && !!token && !!header && blocks.ready,
-        newestId,
+        loaded: !!markTo,
+        newestId: markTo,
         readTo: header?.channel.lastReadMessageId ?? "",
         onScreen: focused && active,
         hasNewer,
       },
-      () => markRead(server.origin, token, channelId, newestId),
+      () => markRead(server.origin, token, channelId, markTo),
     );
-  }, [newestId, token, focused, active, server.origin, channelId, header, hasNewer, blocks.ready]);
+  }, [markTo, token, focused, active, server.origin, channelId, header, hasNewer]);
 
   // Newest first, for a list drawn from the bottom up. Of the header only
   // who is reading matters here, so a member joining doesn't regroup. The

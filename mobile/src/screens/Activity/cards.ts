@@ -72,19 +72,29 @@ export function rowsOf(tab: ActivityTab, cards: ActivityCard[], expanded: Readon
 }
 
 // A card's chip, as web's: "N new" on a new conversation or thread (with
-// an @ on a thread that names you), else a stack's count of items.
-// `alert` draws it in the badges' red: a new conversation, a thread that
-// names you, a new stack of mentions.
+// an @ on a space's thread that names you), else a stack's count of
+// items. `alert` draws it in the badges' red: a new conversation, a
+// thread at you, a new stack of mentions. A conversation's thread (no
+// space) is at you for any unread item, so it is red with no @: nobody
+// need have been named.
 export type Chip = { label: string; at: boolean; alert: boolean };
 
 export function chipOf(card: ActivityCard): Chip | null {
   const counted = card.unread && card.newCount > 0;
   if (counted && card.kind === ActivityCardKind.DM) return { label: `${card.newCount} new`, at: false, alert: true };
   if (counted && card.kind === ActivityCardKind.THREAD) {
-    return { label: `${card.newCount} new`, at: card.atYou, alert: card.atYou };
+    return { label: `${card.newCount} new`, at: card.atYou && !!card.spaceId, alert: card.atYou };
   }
   if (!isStack(card)) return null;
   return { label: String(card.itemCount), at: false, alert: card.unread && card.kind === ActivityCardKind.MENTIONS };
+}
+
+// A card's place, as its second line says it: "Direct message" for a
+// conversation's card and for a thread's in a conversation (no space),
+// else "#channel · Space", "…" for a name not yet known.
+export function placeOf(card: ActivityCard, channelName?: string, spaceName?: string): string {
+  if (card.kind === ActivityCardKind.DM || !card.spaceId) return "Direct message";
+  return `${channelName ? `#${channelName}` : "…"}${spaceName ? ` · ${spaceName}` : ""}`;
 }
 
 // The link under an open stack.
@@ -107,7 +117,8 @@ export type Target =
 
 // A card's place: a conversation or a channel at its own landing (its
 // first unread), a thread at its first unread reply, or its newest once
-// read.
+// read. A thread in a conversation has no space, and opens on the
+// conversation's thread screen (Channel/routes threadRoute).
 export function placeTarget(card: ActivityCard): Target {
   if (card.kind === ActivityCardKind.THREAD) {
     return {
@@ -137,28 +148,65 @@ export function itemTarget(card: ActivityCard, item: ActivityItem | undefined): 
     : { kind: "channel", spaceId, channelId, messageId: item.messageId };
 }
 
-// The card read as one is opened, as web's: the newest of an unread
-// mention card, a single mention or a stack's, reads the whole card by
-// its key (the channel's marker would pass the rest when read there). An
-// older line of a stack reads nothing, so the stack holds still while it
-// is worked through. Conversations and threads are read by their own
-// screens.
-export function cardReadByOpening(card: ActivityCard, item: ActivityItem | undefined): { cardKeys: string[] } | null {
-  if (!item || card.kind !== ActivityCardKind.MENTIONS || !card.unread) return null;
-  return item.id === card.items[0]?.id ? { cardKeys: [card.key] } : null;
+// The newest activity item the cards hold, what a read of a tab, a
+// section or a card goes no further than: item ids are UUIDv7, so the
+// newest sorts last. "" when they hold none.
+export function newestItemId(cards: ActivityCard[]): string {
+  let newest = "";
+  for (const card of cards) for (const item of card.items) if (item.id > newest) newest = item.id;
+  return newest;
 }
 
-// What a swipe on a new card reads, the whole place: a conversation by
-// its read marker (its Messages count clears too), a thread by its own,
-// a mention card by its key, however many items it holds. Nothing for a
-// card under Seen.
-export type SwipeRead = { channelId: string } | { threadRootId: string } | { cardKeys: string[] } | null;
+// The newest message among a card's items, what a swipe reads a
+// conversation or a thread up to. By the message's id, not the item's:
+// an item is written after its message is saved, so two sent at once can
+// have items in the other order. "" when it holds none.
+function newestMessageId(card: ActivityCard): string {
+  let newest = "";
+  for (const item of card.items) if (item.messageId > newest) newest = item.messageId;
+  return newest;
+}
+
+// The card read as one is opened, as web's: the newest of an unread
+// mention card, a single mention or a stack's, reads the whole card by
+// its key (the channel's marker would pass the rest when read there), up
+// to the newest item it held. An older line of a stack reads nothing, so
+// the stack holds still while it is worked through. Conversations and
+// threads are read by their own screens.
+export function cardReadByOpening(
+  card: ActivityCard,
+  item: ActivityItem | undefined,
+): { cardKeys: string[]; upToItemId: string } | null {
+  if (!item || card.kind !== ActivityCardKind.MENTIONS || !card.unread) return null;
+  return item.id === card.items[0]?.id ? { cardKeys: [card.key], upToItemId: newestItemId([card]) } : null;
+}
+
+// What a swipe on a new card reads, the place as far as the card showed
+// it: a conversation by its read marker up to the newest message among
+// its items, all of them about its timeline (a mention or a reply in one
+// of its threads is on that thread's card), so its Messages count drops
+// by its timeline's items and its threads' stay; a thread, a
+// conversation's too, by its own marker up to its newest reply among
+// them, a mention card by its key, however many
+// items it holds, up to the newest it held. Nothing for a card under
+// Seen, or one that holds nothing.
+export type SwipeRead =
+  | { channelId: string; messageId: string }
+  | { threadRootId: string; replyId: string }
+  | { cardKeys: string[]; upToItemId: string }
+  | null;
 
 export function swipeRead(card: ActivityCard): SwipeRead {
   if (!card.unread) return null;
-  if (card.kind === ActivityCardKind.DM) return { channelId: card.channelId };
-  if (card.kind === ActivityCardKind.THREAD) return { threadRootId: card.threadRootId };
-  return { cardKeys: [card.key] };
+  if (card.kind === ActivityCardKind.DM || card.kind === ActivityCardKind.THREAD) {
+    const newest = newestMessageId(card);
+    if (!newest) return null;
+    return card.kind === ActivityCardKind.DM
+      ? { channelId: card.channelId, messageId: newest }
+      : { threadRootId: card.threadRootId, replyId: newest };
+  }
+  const upToItemId = newestItemId([card]);
+  return upToItemId ? { cardKeys: [card.key], upToItemId } : null;
 }
 
 // An item's words: its tag when it named everyone ("@channel",

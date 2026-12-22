@@ -8,10 +8,12 @@ import {
   activityBadge,
   activityReadFlags,
   cardsAfterRead,
+  type Feed,
   forYouMark,
   markLabel,
   notificationsRead,
   refetchesActivity,
+  showsCurrentList,
   threadsMark,
 } from "./feed";
 
@@ -193,13 +195,17 @@ describe("activityReadFlags", () => {
 describe("notificationsRead", () => {
   it("clears a whole card's notifications by the ids the server read, past the five it holds", () => {
     const ids = ["1", "2", "3", "4", "5", "6", "7"];
-    expect(notificationsRead({ cardKeys: ["mentions:c:p:unread"] }, ids)).toEqual({ itemIds: ids });
+    expect(notificationsRead({ cardKeys: ["mentions:c:p:unread"], upToItemId: "7" }, ids)).toEqual({ itemIds: ids });
     expect(notificationsRead({ ids: ["1"] }, ["1"])).toEqual({ itemIds: ["1"] });
   });
 
-  it("clears a tab's or a section's by where they are", () => {
-    const read = { tab: ActivityTab.FOR_YOU, section: ActivitySection.MENTIONS };
-    expect(notificationsRead(read, [])).toEqual({ activityTab: ActivityTab.FOR_YOU, section: ActivitySection.MENTIONS });
+  it("clears a tab's or a section's by where they are, no further than the cutoff sent", () => {
+    const read = { tab: ActivityTab.FOR_YOU, section: ActivitySection.MENTIONS, upToItemId: "7" };
+    expect(notificationsRead(read, [])).toEqual({
+      activityTab: ActivityTab.FOR_YOU,
+      section: ActivitySection.MENTIONS,
+      upToItemId: "7",
+    });
   });
 });
 
@@ -208,5 +214,43 @@ describe("markLabel", () => {
     expect(markLabel("Activity", "alert")).toBe("Activity, Unread messages");
     expect(markLabel("Threads", "unread")).toBe("Threads, Unread messages");
     expect(markLabel("For you", null)).toBe("For you");
+  });
+});
+
+describe("showsCurrentList", () => {
+  const card = create(ActivityCardSchema, { key: "k", kind: ActivityCardKind.MENTIONS, unread: true });
+  const ready = (over: Partial<Extract<Feed, { state: "ready" }>> = {}): Feed => ({
+    state: "ready",
+    token: "session",
+    reader: { id: "me", username: "me" },
+    cards: { [ActivityTab.FOR_YOU]: [card] },
+    flags: { forYouAlert: true, threadsAlert: false, threadsUnread: false },
+    ...over,
+  });
+
+  it("is false while the first load is out", () => {
+    expect(showsCurrentList({ state: "loading" }, ActivityTab.FOR_YOU)).toBe(false);
+    // A tab shown for the first time: the spinner, no cards of its own.
+    expect(showsCurrentList(ready({ current: ActivityTab.FOR_YOU }), ActivityTab.THREADS)).toBe(false);
+  });
+
+  it("is false over a copy held from before while the tab loads again", () => {
+    // Shown again after another tab, or back from the background.
+    expect(showsCurrentList(ready(), ActivityTab.FOR_YOU)).toBe(false);
+    expect(showsCurrentList(ready({ current: ActivityTab.THREADS }), ActivityTab.FOR_YOU)).toBe(false);
+  });
+
+  it("is false when the load failed", () => {
+    expect(showsCurrentList({ state: "failed" }, ActivityTab.FOR_YOU)).toBe(false);
+    expect(showsCurrentList(ready({ cards: {}, failed: ActivityTab.FOR_YOU }), ActivityTab.FOR_YOU)).toBe(false);
+    expect(showsCurrentList({ state: "ended" }, ActivityTab.FOR_YOU)).toBe(false);
+  });
+
+  it("is true once a load for the tab has landed", () => {
+    expect(showsCurrentList(ready({ current: ActivityTab.FOR_YOU }), ActivityTab.FOR_YOU)).toBe(true);
+    // An empty list is current too.
+    expect(
+      showsCurrentList(ready({ cards: { [ActivityTab.THREADS]: [] }, current: ActivityTab.THREADS }), ActivityTab.THREADS),
+    ).toBe(true);
   });
 });

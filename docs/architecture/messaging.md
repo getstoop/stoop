@@ -1340,12 +1340,32 @@ is exact already and ignores it. It is optional for now, and without it
 a read takes whatever is unread when the request arrives; a value that
 is not an id is refused.
 
-Neither tab reads the other's items: Mark all read on For you leaves
-every thread's, a conversation's included, and on Threads leaves every
-conversation's timeline. So five unread in a conversation's timeline
-(`dm` items) and three in one of its threads (`thread_reply`, `mention`
-or `reply` items) show 8 on Messages; Mark all read on For you leaves
-3, and on Threads none. A `dm` item about a reply also sent to a group,
+The mobile app's Activity screen sends it on every read but one by `ids` (a
+tapped notification): Mark all read and a section's button name the
+newest item the tab's list on screen holds, and a card read as it is
+opened or swiped the newest that card holds; a list that holds no items
+reads nothing. Mark all read and the sections' buttons show only over
+the tab's current list, cards from a load that landed since the tab was
+shown and since the app last came back from the background, never over
+the spinner, the notice that the server couldn't be reached, or the
+copy held from before while the tab loads again
+(`mobile/src/activity/feed.ts` `showsCurrentList`). A swipe on a
+conversation's or a thread's card moves its marker rather than reading
+items, up to the newest message among the card's items
+(`MarkChannelRead`'s `message_id`, `MarkThreadRead`'s `reply_id`), so
+what came after the card was drawn stays unread.
+
+Neither tab's read takes the other's items as such: Mark all read on
+For you reads no thread's card, and on Threads no conversation's
+timeline. But a For you read moves each conversation's marker, and that
+marker reads what it passes, as every move of it does: an item on a
+thread's card about a reply also sent to the conversation, with the
+thread's marker carried across the replies the timeline showed (below).
+So five unread in a conversation's timeline (`dm` items) and three in
+one of its threads kept there (`thread_reply`, `mention` or `reply`
+items) show 8 on Messages; Mark all read on For you leaves 3, fewer
+when some of those replies were also sent to the conversation, and on
+Threads none. A `dm` item about a reply also sent to a group,
 written for a member outside the thread, is the conversation's, on For
 you.
 
@@ -1547,9 +1567,24 @@ before the rows (a wake from sleep, a reconnect) never decides it, so a
 mention that landed meanwhile stays unread, and badged, until its row is
 drawn. A row by someone the reader blocked counts as drawn: its
 placeholder holds its place. A deleted reply is not drawn, and is not
-counted either. The mobile app's channel screen keeps the same rule
-(`newestToRead`, `web/src/core/unreads.ts`); its threads and Activity
-still read without a bound.
+counted either.
+
+**The phone keeps the same rule.** Its channel screen marks the newest
+row `newestToRead` (`web/src/core/unreads.ts`) names, while its range
+reaches the channel's newest (`mobile/src/screens/Channel/readPass.ts`).
+Its thread screen sends `MarkThreadRead` with `reply_id`, the newest
+reply it draws, again for each newer one drawn, while it is on screen
+with the app open, and again, naming the same reply, when the root's
+unread count is above nothing once more (a page read on the server
+before the read landed after it); the count after a read comes with the
+`ThreadRead` that follows (`mobile/src/screens/Thread/threadReadDue.ts`).
+Both take the id from `mobile/src/screens/Channel/markable.ts`, which is
+also how far a place on screen clears its notifications, so nothing is
+marked or cleared while a view stops short of its newest row. So coming
+back to the app on a thread whose socket closed meanwhile, or a read
+retried after a failure before the catch-up lands, reads only what was
+on screen, and a mention among the replies still to come stays unread.
+Its Activity screen sends `up_to_item_id` ([Activity](#activity)).
 
 ### Alert counts
 
@@ -1591,7 +1626,10 @@ card or with Mark all read, reads it there. A post through the person's
 own token reads nothing, so a mention waiting for them stays red until
 they open the place or read it in Activity. Every device follows: the
 web fetches the lists again on `ChannelRead`, `ThreadRead` and
-`ActivityRead`, and the phone's badges reload on them.
+`ActivityRead`, and the mobile app's badges reload on them and on
+`ActivityItemCreated`, the conversations' list on those too, a
+conversation's own, and on a thread of one muted (`touchesAlerts`,
+`touchesConversations`).
 
 A direct message's `alert_count` is always 0. Every message there is
 addressed to the reader, so its number is `unread_count`, and in a
@@ -3593,7 +3631,13 @@ in the root's thread and not in the channel's timeline
   and Mark all read's included, with `root_seq`, the root's seq the
   count is as of. Each device, the reading one too, sets the thread line
   from it instead of clearing it, unless it already holds a reply past
-  that seq ([realtime.md](realtime.md)).
+  that seq ([realtime.md](realtime.md)); then it asks the server for the
+  root's line (`ListMessages` around it, limit 1), web from
+  `api/threads.ts` and the mobile app from its channel engine
+  (`threadRechecks`, `threadLookedUp` in `core/channelScreen`). The
+  mobile app asks the same way when an item about a reply in a
+  conversation's thread arrives, since who is in a thread there and what
+  is at the reader are the server's to say.
 - **Deleting a reply** tombstones it and recounts its root's summary
   over the live replies, under a lock on the `threads` row so a
   concurrent send's increment and the recount can't miss each other. The

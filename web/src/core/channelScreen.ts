@@ -226,7 +226,13 @@ export type ScreenAction =
   | { type: "threadClosed"; rootId: string }
   // The reader's own SetThreadMuted, answered (the ThreadMuted event
   // that follows says the same).
-  | { type: "threadMuted"; rootId: string; muted: boolean };
+  | { type: "threadMuted"; rootId: string; muted: boolean }
+  // The server's answer for a held root's line, ListMessages around it
+  // with limit 1 (as web's api/threads.ts lookup): asked for by the
+  // mobile app's engine for a root on threadRechecks, and when an item
+  // about a reply in a conversation's thread arrives. The engine drops
+  // an answer a read or a mute applied meanwhile outdates (withLookup).
+  | { type: "threadLookedUp"; rootId: string; res: ListMessagesResponse };
 
 export const emptyScreen = (channelId: string): ChannelScreen => ({
   log: emptyLog(channelId),
@@ -506,7 +512,50 @@ export function screenReducer(
     }
     case "threadMuted":
       return withMuted(state, action.rootId, action.muted);
+    case "threadLookedUp":
+      return withLookup(state, action.rootId, action.res);
   }
+}
+
+// The server's root into the held one, as web's settleAnswer: a root
+// the server holds at a higher seq is newer than the log's (its
+// ThreadChanged is on the way), so the page is taken whole; otherwise
+// atYou is taken, and the rest of the reader's half (the count, a mute
+// from another device) only when the answer counts the replies the held
+// root does. That settles a recheck; an answer that counts other
+// replies (a ThreadChanged landed while it was out) leaves the root on
+// threadRechecks, to be asked again. A root no longer held, or one the
+// server no longer has, has nothing to settle.
+function withLookup(
+  state: ChannelScreen,
+  rootId: string,
+  res: ListMessagesResponse,
+): ChannelScreen {
+  const held = state.log.rows.get(rootId);
+  const answer = res.messages.find((row) => row.id === rootId);
+  let log = state.log;
+  let settled = true;
+  if (held && answer) {
+    const thread = answer.thread;
+    if (answer.seq > held.seq) log = refreshed(log, res);
+    else if (!thread || thread.replyCount !== held.thread?.replyCount) {
+      log = withThreadOverlay(log, rootId, { atYou: !!thread?.atYou });
+      settled = !thread || !held.thread;
+    } else {
+      const { participating, muted, unreadCount, atYou } = thread;
+      log = withThreadOverlay(log, rootId, {
+        participating,
+        muted,
+        unreadCount,
+        atYou,
+      });
+    }
+  }
+  const asked = settled && rootId in state.threadRechecks;
+  if (log === state.log && !asked) return state;
+  if (!asked) return { ...state, log };
+  const { [rootId]: _settled, ...threadRechecks } = state.threadRechecks;
+  return { ...state, log, threadRechecks };
 }
 
 // A ThreadRead: the log takes it, or the root goes on threadRechecks
