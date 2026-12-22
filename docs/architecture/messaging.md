@@ -1598,7 +1598,11 @@ the bottom is a scroll offset within 80 points of the newest edge, the
 distance from which the list follows a new row and past which the jump
 back shows (`AT_LATEST`, `mobile/src/screens/Channel/markable.ts`), by
 the list's last scroll event and at it before any
-(`mobile/src/screens/Channel/newestEdge.ts`). Its channel screen marks
+(`mobile/src/screens/Channel/newestEdge.ts`). A newer page of history
+landing at that edge (after a link to an old message) is not an
+arrival: its rows are neither followed nor read until the reader has
+left the edge and come back, or a message arrives after them
+(`followArrival`). Its channel screen marks
 the newest row `newestToRead` (`web/src/core/unreads.ts`) names while
 the list follows: at that edge, and its range reaching the channel's
 newest (`markable` over `isFollowing`); when to send is

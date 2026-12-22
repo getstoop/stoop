@@ -489,7 +489,9 @@ are testable and reusable:
   read as it lands (`readAsItLands`, `api/landsRead.ts`), a space
   channel's timeline, a conversation's, and a thread panel in either.
   Each place keeps one expectation, up to the newest arrival shown read
-  there, raised by every later one, which restarts the limit; a muted
+  there, raised by every later one, which restarts the limit; an arrival
+  a confirmation already covers (the reader's own post, whose read came
+  first) is expected nothing; a muted
   channel's timeline keeps none, as muted it is never bold and counts
   nothing, so there is nothing to set right. A
   `ChannelRead` or `ThreadRead` whose marker reaches it, from this
@@ -968,7 +970,14 @@ window" is what the view's range holds.
   on to the end, again after each measurement, until it is there; the
   bottom is read on every scroll, after every commit and on every change
   of the list's or its rows' size (a `ResizeObserver`), never from row
-  estimates alone. A message taller than the view is followed to its end
+  estimates alone: the rows a commit mounts are measured in it, but the
+  height they give the body reaches the document on the render after,
+  so a reading taken while the body's height is not yet the
+  virtualiser's total is left out and the render after reads again.
+  Otherwise a landing on a row (the New messages line, a link) with a
+  few rows after it much taller than their estimates would find the end
+  within reach, start following, scroll there and be read; a landing on
+  a row ends following whatever such a reading says. A message taller than the view is followed to its end
   like any other, so the reader stays at the bottom and later arrivals
   are followed and read; a "New messages" line that appears with an
   arrival is not landed on (only an opening lands on it), so a tall
@@ -977,7 +986,11 @@ window" is what the view's range holds.
   landed holding nothing (an empty channel, conversation or thread, or
   its last message deleted after landing) remembers that it landed
   (`EMPTY`), and the first message into it is an arrival like any other,
-  followed to its end and read. An empty view is at its bottom once its
+  followed to its end and read. Rows added at the end of a range that
+  stopped short of the newest message are a newer page of history, its
+  last page included, not arrivals: the pill counts nothing for them and
+  the view stays, also when the page ends with one of the reader's own.
+  An empty view is at its bottom once its
   first page has come and only when it is truly empty (`emptyLanding`):
   a space channel's rows held back while the block list loads are rows
   still to land on, maybe on their New line, so meanwhile the view says
@@ -1005,7 +1018,11 @@ window" is what the view's range holds.
   `api/retry.ts`), for as long as the place is still on screen at its
   newest row with the window's attention and no newer read for it has
   gone out, so a reader resting at the bottom is read once the server
-  can take it. A refusal that will not change by asking (no access, no
+  can take it. A read with no answer after 15 s has failed, as a
+  catch-up's page (`REQUEST_TIMEOUT_MS`): one sent on a connection that
+  died would otherwise stay out, hold back the ledger's correction and
+  never be sent again. A read that stops trying is forgotten, so the
+  next call for it sends it again. A refusal that will not change by asking (no access, no
   such channel, signed out) stops at once and has the ledger set the
   place right from the server (above).
 - **What the window holds is on the list element:** `data-rows` and
