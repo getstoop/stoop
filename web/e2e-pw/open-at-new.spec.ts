@@ -43,10 +43,10 @@ async function rpc(token: string, proc: string, body: object) {
 // Ada posts `count` messages; their ids, oldest first.
 async function post(token: string, channelId: string, count: number) {
   const ids: string[] = [];
-  for (let i = 1; i <= count; i++) {
+  for (let number = 1; number <= count; number++) {
     const { message } = await rpc(token, "SendMessage", {
       channelId,
-      content: `message ${i}`,
+      content: `message ${number}`,
     });
     ids.push(message.id);
   }
@@ -105,34 +105,36 @@ test("a channel with more unread than one page opens at the new line", async ({
   });
 
   // A cold load of the channel's address.
-  const B = await (await browser.newContext({ viewport: VIEWPORT })).newPage();
-  await recordWindows(B);
-  await signIn(B, tokens.bea, `/s/${space.id}/c/${channelId}`);
-  await pastGate(B);
-  await expectLineBetween(B, ids[READ - 1], ids[READ]);
+  const beaPage = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  await recordWindows(beaPage);
+  await signIn(beaPage, tokens.bea, `/s/${space.id}/c/${channelId}`);
+  await pastGate(beaPage);
+  await expectLineBetween(beaPage, ids[READ - 1], ids[READ]);
   expect(
-    await B.evaluate(() => window.__oldest?.[0]),
+    await beaPage.evaluate(() => window.__oldest?.[0]),
     "the page around the marker is the first one drawn",
   ).toBe(ids[READ - 25 - 1]);
   await expect(
-    B.locator(".jump-latest"),
+    beaPage.locator(".jump-latest"),
     "the way to the newest is offered",
   ).toHaveText("Jump to latest ↓");
 
   // Scrolling down pages through to the newest message.
-  const list = B.locator(".message-list");
+  const list = beaPage.locator(".message-list");
   await expect
     .poll(
       async () => {
-        await list.evaluate((e) => {
-          e.scrollTop = e.scrollHeight;
+        await list.evaluate((element) => {
+          element.scrollTop = element.scrollHeight;
         });
-        return B.locator(`#msg-${ids[ids.length - 1]}`).count();
+        return beaPage.locator(`#msg-${ids[ids.length - 1]}`).count();
       },
       { message: "the newest message is reached", timeout: 20_000 },
     )
     .toBe(1);
-  await expect(B.locator(".message-list-foot")).toHaveAttribute(
+  await expect(beaPage.locator(".message-list-foot")).toHaveAttribute(
     "data-live",
     "true",
   );
@@ -152,16 +154,18 @@ test("the last read message deleted, the line is still at the first unread", asy
   await rpc(tokens.ada, "DeleteMessage", { messageId: ids[READ - 1] });
 
   // Opened from another channel, with the record already held.
-  const B = await (await browser.newContext({ viewport: VIEWPORT })).newPage();
-  await signIn(B, tokens.bea, `/s/${space.id}/c/${channels.random}`);
-  await pastGate(B);
-  await channelLink(B, "general").click();
-  await expectLineBetween(B, ids[READ - 2], ids[READ]);
+  const beaPage = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  await signIn(beaPage, tokens.bea, `/s/${space.id}/c/${channels.random}`);
+  await pastGate(beaPage);
+  await channelLink(beaPage, "general").click();
+  await expectLineBetween(beaPage, ids[READ - 2], ids[READ]);
 
-  const pill = B.locator(".jump-latest");
+  const pill = beaPage.locator(".jump-latest");
   await pill.click();
   await expect(pill, "Jump to latest leaves for the newest").toHaveCount(0);
-  await expect(B.locator(`#msg-${ids[ids.length - 1]}`)).toBeVisible();
+  await expect(beaPage.locator(`#msg-${ids[ids.length - 1]}`)).toBeVisible();
 });
 
 test("a few unread open at the new line on the newest page", async ({
@@ -172,13 +176,15 @@ test("a few unread open at the new line on the newest page", async ({
   const ids = await post(tokens.ada, channelId, 80);
   await rpc(tokens.bea, "MarkChannelRead", { channelId, messageId: ids[49] });
 
-  const B = await (await browser.newContext({ viewport: VIEWPORT })).newPage();
-  await recordWindows(B);
-  await signIn(B, tokens.bea, `/s/${space.id}/c/${channelId}`);
-  await pastGate(B);
-  await expectLineBetween(B, ids[49], ids[50]);
+  const beaPage = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  await recordWindows(beaPage);
+  await signIn(beaPage, tokens.bea, `/s/${space.id}/c/${channelId}`);
+  await pastGate(beaPage);
+  await expectLineBetween(beaPage, ids[49], ids[50]);
   expect(
-    await B.evaluate(() => window.__oldest?.[0]),
+    await beaPage.evaluate(() => window.__oldest?.[0]),
     "the newest page is the first one drawn",
   ).toBe(ids[30]);
 });
@@ -198,25 +204,27 @@ test("a channel whose thread stayed open opens at the new line", async ({
     messageId: read[59],
   });
 
-  const B = await (await browser.newContext({ viewport: VIEWPORT })).newPage();
-  await recordWindows(B);
-  await signIn(B, tokens.bea);
-  await gotoShared(B, `/s/${space.id}/c/${channelId}`);
-  await focus(B);
-  const last = rowByText(B, "message 60");
+  const beaPage = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  await recordWindows(beaPage);
+  await signIn(beaPage, tokens.bea);
+  await gotoShared(beaPage, `/s/${space.id}/c/${channelId}`);
+  await focus(beaPage);
+  const last = rowByText(beaPage, "message 60");
   await last.hover();
   await last.getByRole("button", { name: "Reply in thread" }).click();
-  await expect(B.locator(".side-panel .composer")).toBeVisible();
-  await channelLink(B, "random").click();
-  await expect(B.locator(".channel-title")).toHaveText("random");
+  await expect(beaPage.locator(".side-panel .composer")).toBeVisible();
+  await channelLink(beaPage, "random").click();
+  await expect(beaPage.locator(".channel-title")).toHaveText("random");
 
   const unread = await post(tokens.ada, channelId, UNREAD);
-  await expect(channelLink(B, "general")).toHaveClass(/unread/);
-  await channelLink(B, "general").click();
+  await expect(channelLink(beaPage, "general")).toHaveClass(/unread/);
+  await channelLink(beaPage, "general").click();
   await expect
-    .poll(() => B.evaluate(() => window.__oldest), {
+    .poll(() => beaPage.evaluate(() => window.__oldest), {
       message: "the page around the marker replaces the rows held",
     })
     .toContain(read[34]);
-  await expectLineBetween(B, read[59], unread[0]);
+  await expectLineBetween(beaPage, read[59], unread[0]);
 });
