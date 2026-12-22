@@ -308,8 +308,11 @@ export function MessageList({
   const bodyRef = useRef<HTMLDivElement>(null);
   // What this list last told the view's status.
   const told = useRef<Said | undefined>(undefined);
-  // The height of all the rows by the virtualiser's account, set below.
+  // The height of all the rows by the virtualiser's account, set below,
+  // and the one the body was last drawn with.
   const totalSize = useRef<(() => number) | null>(null);
+  const renderedTotal = useRef(0);
+  const drawnTotal = useRef(0);
   const noteBottom = useCallback(
     (cause: Cause) => {
       const list = listRef.current;
@@ -317,7 +320,13 @@ export function MessageList({
       const read = (): Reading => ({
         gap: list.scrollHeight - list.scrollTop - list.clientHeight,
         top: list.scrollTop,
-        footShown: !!bodyRef.current?.querySelector(".message-list-foot"),
+        // The end of a range that stops short of the newest message is a
+        // page's skeleton, not the bottom: a reader resting on it would
+        // start following, and be taken to the newest once the last page
+        // landed.
+        footShown:
+          liveRef.current &&
+          !!bodyRef.current?.querySelector(".message-list-foot"),
       });
       // The rows a commit mounts are measured as they mount, but the
       // height they give the body reaches the document only on the render
@@ -328,11 +337,10 @@ export function MessageList({
       // is taken from such a reading, which the render after replaces; a
       // landing on a row still ends following, and is near only when a
       // reading the document has caught up with says so.
-      const body = bodyRef.current;
+      // As numbers: a height of a million pixels or more reads back
+      // from the element's style in another notation.
       const behind =
-        !!body &&
-        !!totalSize.current &&
-        `${totalSize.current()}px` !== body.style.height;
+        !!totalSize.current && totalSize.current() !== drawnTotal.current;
       if (behind && cause === "seen") return;
       const reading =
         behind && cause === "toRow" ? { ...read(), footShown: false } : read();
@@ -385,6 +393,10 @@ export function MessageList({
       resized.disconnect();
     };
   }, [noteBottom]);
+  // Before the reading below, which compares with it.
+  useLayoutEffect(() => {
+    drawnTotal.current = renderedTotal.current;
+  });
   // And after every commit: rows arrive, mount and measure with no scroll.
   useLayoutEffect(() => noteBottom("seen"));
   // A list that goes no longer says where the view is, unless another
@@ -794,6 +806,8 @@ export function MessageList({
   const seenNewest = useRef<string | undefined>(undefined);
   // Whether the range reached the newest message as of the last commit.
   const wasLive = useRef(live);
+  // And how many had arrived past the range by then.
+  const wasPending = useRef(0);
 
   // An empty view is at its bottom once its first page has come: with no
   // row to land on nothing else would say so, and the first message to
@@ -830,7 +844,14 @@ export function MessageList({
     // are a newer page of history, its last page included, not messages
     // arriving: nothing to count on the pill, and no reason to move, even
     // when the page ends with one of the reader's own.
-    if (change === "arrival" && !wasLive.current) return;
+    if (change === "arrival" && !wasLive.current) {
+      // The last page brings the rows of what arrived while the newest
+      // was not loaded, which the range counted until now (pendingNewer):
+      // the pill goes on counting them.
+      const owed = wasPending.current;
+      if (live && owed > 0) setUnseen((count) => count + owed);
+      return;
+    }
     const first = change === "first";
     // A deep link is landing instead.
     if (first && (jumpTarget || jumping.current)) return;
@@ -866,6 +887,7 @@ export function MessageList({
   // After the effect above, so it sees the commit before's.
   useLayoutEffect(() => {
     wasLive.current = live;
+    wasPending.current = pendingNewer;
   });
 
   // One message's row: in the timeline (positioned by the virtualiser),
@@ -955,6 +977,8 @@ export function MessageList({
     [messages, threadRoot, rootShown, blocks.blocked, blocks.opened],
   );
 
+  // What the body is drawn with, for the bottom's readings (noteBottom).
+  renderedTotal.current = virtualizer.getTotalSize();
   return (
     <GalleryMedia.Provider value={media}>
       <div className="message-list-wrap">
@@ -969,7 +993,7 @@ export function MessageList({
           <div
             ref={bodyRef}
             className="message-list-body"
-            style={{ height: virtualizer.getTotalSize() }}
+            style={{ height: renderedTotal.current }}
           >
             {virtualizer.getVirtualItems().map((virtualRow) => {
               const item = items[virtualRow.index];

@@ -950,7 +950,9 @@ window" is what the view's range holds.
 - **Following ends at the bottom, and the reads wait for it**
   (`MessageList/bottom.ts`). Following is the list's intent: it starts on
   reaching the bottom (within `NEAR_BOTTOM`, 120px, of the end, with the
-  foot row drawn) or on being sent there (a landing at the bottom, the
+  foot row drawn and the range reaching the newest message: the end of a
+  range that stops short is a page's skeleton, and a reader resting on
+  it is not following) or on being sent there (a landing at the bottom, the
   pill, the reader's own send), and ends only when the reader moves away.
   The reader's own scroll is the one change that takes the position up
   and the end further off by the same amount (content growing at the end
@@ -990,6 +992,9 @@ window" is what the view's range holds.
   stopped short of the newest message are a newer page of history, its
   last page included, not arrivals: the pill counts nothing for them and
   the view stays, also when the page ends with one of the reader's own.
+  The last page brings the rows of what arrived meanwhile, which the
+  range counted until then (`pendingNewer`); the pill goes on counting
+  them.
   An empty view is at its bottom once its
   first page has come and only when it is truly empty (`emptyLanding`):
   a space channel's rows held back while the block list loads are rows
