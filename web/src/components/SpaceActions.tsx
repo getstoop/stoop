@@ -11,6 +11,7 @@ import {
   shareUrl,
   spacePath,
 } from "../api/shareLinks";
+import { patchList } from "../api/stale";
 import { eventsComingUp, liveGoingCards } from "../core/eventList";
 import {
   canCreateInvites,
@@ -85,8 +86,8 @@ export function SpaceActions({ space }: { space: Space }) {
         muted: !space.muted,
       });
       const muted = res.space?.muted ?? !space.muted;
-      queryClient.setQueryData<Space[]>(["spaces"], (old) =>
-        old?.map((s) => (s.id === spaceId ? { ...s, muted } : s)),
+      patchList<Space>(queryClient, ["spaces"], (spaces) =>
+        spaces.map((s) => (s.id === spaceId ? { ...s, muted } : s)),
       );
       // A muted space leaves Activity; an unmuted one comes back.
       queryClient.invalidateQueries({ queryKey: ["activity"] });

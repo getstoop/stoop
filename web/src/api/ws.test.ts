@@ -4,11 +4,11 @@ import {
   type MessageInitShape,
   toBinary,
 } from "@bufbuild/protobuf";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
-import { SpaceRole } from "../gen/stoop/chat/v1/space_pb";
+import { type Space, SpaceRole } from "../gen/stoop/chat/v1/space_pb";
 import {
   ClientEventSchema,
   ServerEventSchema,
@@ -26,17 +26,19 @@ import {
   server,
 } from "./channelLogTestServer";
 import { BOT_ACCESS_KEY, botsQuery, linkedMessageKey } from "./queries";
+import { markChannelRead } from "./unreads";
 import { sendClientEvent, startRealtime } from "./ws";
 
 // The RPC clients and the page's origin are not there in node; these
 // tests never reach them beyond the channel log's pages.
-const { listMessages, listChanges, getMe } = vi.hoisted(() => ({
+const { listMessages, listChanges, getMe, markRead } = vi.hoisted(() => ({
   listMessages: vi.fn(),
   listChanges: vi.fn(),
   getMe: vi.fn(),
+  markRead: vi.fn(),
 }));
 vi.mock("./clients", () => ({
-  chatClient: { listMessages, listChanges },
+  chatClient: { listMessages, listChanges, markChannelRead: markRead },
   authClient: { getMe },
   voiceClient: {},
 }));
@@ -307,6 +309,171 @@ describe("a message in a conversation", () => {
       value: { spaceId: "", channelId: "d1", lastReadMessageId: "03" },
     });
     expect(asked(queryClient)).toBe(false);
+  });
+});
+
+// The lists a page holds, with a fetch of each out that the server
+// answered before the event. What lands afterwards is given by hand.
+describe("an event while its list is being fetched", () => {
+  const settle = async () => {
+    for (let turn = 0; turn < 20; turn++) await Promise.resolve();
+  };
+  async function fetching<Row>(
+    queryClient: QueryClient,
+    queryKey: string[],
+    held: Row[],
+  ) {
+    const answers: ((rows: Row[]) => void)[] = [];
+    const queryFn = vi.fn(
+      () => new Promise<Row[]>((resolve) => answers.push(resolve)),
+    );
+    queryClient.setQueryData(queryKey, held);
+    new QueryObserver(queryClient, { queryKey, queryFn }).subscribe(() => {});
+    await settle();
+    expect(queryFn, "the page asks as it mounts").toHaveBeenCalledTimes(1);
+    return {
+      queryFn,
+      first: () => queryClient.getQueryData<Row[]>(queryKey)?.[0],
+      answer: async (index: number, rows: Row[]) => {
+        answers[index]?.(rows);
+        await settle();
+      },
+    };
+  }
+  const general = (newest: string, marker: string) =>
+    ({
+      id: CHANNEL,
+      lastMessageId: newest,
+      lastReadMessageId: marker,
+      unreadCount: newest === marker ? 0 : 1,
+    }) as Channel;
+  const porch = (hasUnread: boolean) => ({ id: "s1", hasUnread }) as Space;
+  const posted = () =>
+    ({
+      case: "messageCreated",
+      value: { ...postOnServer(id(400), {}, false), spaceId: "s1" },
+    }) as const;
+  const read = (spaceId = "s1") =>
+    ({
+      case: "channelRead",
+      value: { spaceId, channelId: CHANNEL, lastReadMessageId: id(400) },
+    }) as const;
+  const look = () => {
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      hasFocus: () => true,
+    });
+    useConnectionStore.setState({ activeChannelId: CHANNEL });
+  };
+  afterEach(() => useConnectionStore.setState({ activeChannelId: null }));
+
+  it("keeps a new message's channel and space unread", async () => {
+    const queryClient = new QueryClient();
+    const spaces = await fetching(queryClient, ["spaces"], [porch(false)]);
+    const channels = await fetching(
+      queryClient,
+      ["channels", "s1"],
+      [general(id(399), id(399))],
+    );
+
+    receive(queryClient, posted());
+    await settle();
+    await channels.answer(0, [general(id(399), id(399))]);
+    await spaces.answer(0, [porch(false)]);
+    expect(channels.first()).toMatchObject({ lastMessageId: id(400) });
+    expect(spaces.first()).toMatchObject({ hasUnread: true });
+
+    await channels.answer(1, [general(id(400), id(399))]);
+    await spaces.answer(1, [porch(true)]);
+    expect(channels.first()).toMatchObject({ lastMessageId: id(400) });
+    expect(spaces.first()).toMatchObject({ hasUnread: true });
+    expect(channels.queryFn).toHaveBeenCalledTimes(2);
+    expect(spaces.queryFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a channel and its space read, asking once for a read told twice", async () => {
+    const queryClient = new QueryClient();
+    const spaces = await fetching(queryClient, ["spaces"], [porch(true)]);
+    const channels = await fetching(
+      queryClient,
+      ["channels", "s1"],
+      [general(id(400), id(399))],
+    );
+
+    receive(queryClient, read());
+    markRead.mockResolvedValue({});
+    await markChannelRead(queryClient, "s1", CHANNEL, id(400));
+    await settle();
+    await channels.answer(0, [general(id(400), id(399))]);
+    await spaces.answer(0, [porch(true)]);
+    expect(channels.first()).toMatchObject({ lastReadMessageId: id(400) });
+    expect(spaces.first()).toMatchObject({ hasUnread: false });
+
+    await channels.answer(1, [general(id(400), id(400))]);
+    await spaces.answer(1, [porch(false)]);
+    expect(channels.queryFn).toHaveBeenCalledTimes(2);
+    expect(spaces.queryFn).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks at the read, not the landing, for a message read as it lands", async () => {
+    look();
+    const queryClient = new QueryClient();
+    const channels = await fetching(
+      queryClient,
+      ["channels", "s1"],
+      [general(id(399), id(399))],
+    );
+
+    receive(queryClient, posted());
+    await settle();
+    expect(channels.first()).toMatchObject({ lastReadMessageId: id(400) });
+    expect(
+      channels.queryFn,
+      "the server still has it unread",
+    ).toHaveBeenCalledTimes(1);
+
+    receive(queryClient, read());
+    await settle();
+    expect(channels.queryFn).toHaveBeenCalledTimes(2);
+    await channels.answer(0, [general(id(400), id(399))]);
+    expect(channels.first()).toMatchObject({ lastReadMessageId: id(400) });
+  });
+
+  it("keeps a conversation read", async () => {
+    const queryClient = new QueryClient();
+    const conversation = (marker: string) =>
+      ({
+        channel: general(id(400), marker),
+        participants: [],
+        lastMessage: { messageId: id(400) },
+      }) as unknown as DirectMessage;
+    const dms = await fetching(queryClient, ["dms"], [conversation(id(399))]);
+
+    receive(queryClient, read(""));
+    await settle();
+    await dms.answer(0, [conversation(id(399))]);
+
+    expect(dms.queryFn).toHaveBeenCalledTimes(2);
+    expect(dms.first()?.channel).toMatchObject({ lastReadMessageId: id(400) });
+  });
+
+  it("keeps a deleted channel off the list", async () => {
+    const queryClient = new QueryClient();
+    const channels = await fetching(
+      queryClient,
+      ["channels", "s1"],
+      [general(id(399), id(399))],
+    );
+
+    receive(queryClient, {
+      case: "channelDeleted",
+      value: { spaceId: "s1", channelId: CHANNEL },
+    });
+    await settle();
+    await channels.answer(0, [general(id(399), id(399))]);
+
+    expect(channels.first()).toBeUndefined();
+    expect(channels.queryFn).toHaveBeenCalledTimes(2);
   });
 });
 

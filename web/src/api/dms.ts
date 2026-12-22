@@ -7,6 +7,7 @@ import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Member } from "../gen/stoop/chat/v1/member_pb";
 import { chatClient } from "./clients";
 import { useChannels, useMembers } from "./queries";
+import { patchList } from "./stale";
 
 // Direct messages are channels with no space. The channel view, unread
 // bookkeeping and realtime handling all key on `spaceId === ""` to reach
@@ -40,6 +41,18 @@ export function useChannelRecord(
     channel: dms.data?.find((d) => d.channel?.id === channelId)?.channel,
     loaded: !!dms.data,
   };
+}
+
+// The same record as the cache holds it now, for code outside a render.
+export function heldChannel(
+  queryClient: QueryClient,
+  spaceId: string,
+  channelId: string,
+): Channel | undefined {
+  if (!spaceId) return cachedDM(queryClient, channelId)?.channel;
+  return queryClient
+    .getQueryData<Channel[]>(["channels", spaceId])
+    ?.find((c) => c.id === channelId);
 }
 
 // The people who can be mentioned, shown typing, or looked up by name in a
@@ -132,22 +145,28 @@ function cachedDM(
 
 // Patches one DM's channel in the cache and keeps the list in activity
 // order (newest message first), the order the server lists them in.
+// `ahead` as in patchList.
 export function patchDirectMessage(
   queryClient: QueryClient,
   channelId: string,
   patch: (c: Channel) => Partial<Channel>,
+  ahead = false,
 ) {
-  queryClient.setQueryData<DirectMessage[]>(["dms"], (old) =>
-    old
-      ?.map((d) =>
-        d.channel?.id === channelId
-          ? { ...d, channel: { ...d.channel, ...patch(d.channel) } }
-          : d,
-      )
-      .sort((a, b) =>
-        (b.channel?.lastMessageId ?? "").localeCompare(
-          a.channel?.lastMessageId ?? "",
+  patchList<DirectMessage>(
+    queryClient,
+    ["dms"],
+    (dms) =>
+      dms
+        .map((d) =>
+          d.channel?.id === channelId
+            ? { ...d, channel: { ...d.channel, ...patch(d.channel) } }
+            : d,
+        )
+        .sort((a, b) =>
+          (b.channel?.lastMessageId ?? "").localeCompare(
+            a.channel?.lastMessageId ?? "",
+          ),
         ),
-      ),
+    ahead,
   );
 }

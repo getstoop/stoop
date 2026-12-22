@@ -170,22 +170,10 @@ test("a link followed while a thread holds the channel is judged by where it lan
     await channelLink(page, "random").click();
     await expect(page.locator(".channel-title")).toHaveText("random");
   };
-  // Bea goes to #random and `count` messages land in #general. The link
-  // cards there ask for the channel list again as they mount, and an answer
-  // built before a message but landing after its event shows #general read;
-  // so that request reaches the server only once they are all posted.
+  // Bea goes to #random and `count` messages land in #general.
   const postWhileAway = async (count: number) => {
-    let posted = () => {};
-    const allPosted = new Promise<void>((resolve) => {
-      posted = resolve;
-    });
-    await page.route("**/*ChatService/ListChannels", async (route) => {
-      await allPosted;
-      await route.continue();
-    });
     await toRandom();
     for (let number = 1; number <= count; number++) await post(`new ${number}`);
-    posted();
     await expect(general).toHaveClass(/unread/);
   };
   const follow = async (id: string) => {

@@ -6,6 +6,7 @@ import { chatClient } from "../../api/clients";
 import { useDirectMessages } from "../../api/dms";
 import { errorText } from "../../api/errors";
 import { channelsQuery, useMe, useSpaces } from "../../api/queries";
+import { patchList } from "../../api/stale";
 import { setThreadMuted } from "../../api/threads";
 import { patchChannel, recomputeSpaceUnread } from "../../api/unreads";
 import { DataTable, type TableColumn } from "../../components/DataTable";
@@ -103,8 +104,8 @@ export function MutesSection() {
   const unmuteSpace = async (space: Space) => {
     try {
       await chatClient.setSpaceMuted({ spaceId: space.id, muted: false });
-      queryClient.setQueryData<Space[]>(["spaces"], (old) =>
-        old?.map((s) => (s.id === space.id ? { ...s, muted: false } : s)),
+      patchList<Space>(queryClient, ["spaces"], (spaces) =>
+        spaces.map((s) => (s.id === space.id ? { ...s, muted: false } : s)),
       );
       queryClient.invalidateQueries({ queryKey: ["activity"] });
     } catch (err) {

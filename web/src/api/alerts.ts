@@ -2,8 +2,9 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { readRow } from "./channelLog";
+import { heldChannel } from "./dms";
 import { isMuted } from "./mutes";
-import { refetch } from "./stale";
+import { patchList, refetch } from "./stale";
 import { patchChannel } from "./unreads";
 
 // The alert counts between answers (core/alerts.ts). The server counts
@@ -14,16 +15,6 @@ import { patchChannel } from "./unreads";
 // deletion, a mute) asks for the lists again while the held count is
 // above zero, and an unmute, which can raise one, always does. A direct
 // message is never counted here; its alertCount is always 0.
-
-function heldChannel(
-  queryClient: QueryClient,
-  spaceId: string,
-  channelId: string,
-): Channel | undefined {
-  return queryClient
-    .getQueryData<Channel[]>(["channels", spaceId])
-    ?.find((c) => c.id === channelId);
-}
 
 function heldSpace(
   queryClient: QueryClient,
@@ -64,22 +55,11 @@ export function noteAlert(
   patchChannel(queryClient, spaceId, channelId, (c) => ({
     alertCount: c.alertCount + 1,
   }));
-  queryClient.setQueryData<Space[]>(["spaces"], (old) =>
-    old?.map((s) =>
+  patchList<Space>(queryClient, ["spaces"], (spaces) =>
+    spaces.map((s) =>
       s.id === spaceId ? { ...s, alertCount: s.alertCount + 1 } : s,
     ),
   );
-  // A list already out may have been read before the message was
-  // written, and its answer would land over the one just added; asking
-  // again means the answer is from after the event (the spaces list is
-  // fetched whenever a page mounts it, so this is not rare).
-  refetchIfInFlight(queryClient, ["channels", spaceId]);
-  refetchIfInFlight(queryClient, ["spaces"]);
-}
-
-function refetchIfInFlight(queryClient: QueryClient, queryKey: string[]) {
-  const query = queryClient.getQueryCache().find({ queryKey, exact: true });
-  if (query?.state.fetchStatus === "fetching") refetch(queryClient, query);
 }
 
 // Asks for a list again whether or not it is held: a first load still
