@@ -1,10 +1,14 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import { emptyView } from "../core/channelLog";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import {
+  channelReadTarget,
   isAlerting,
+  noteReadOnArrival,
+  passesMarker,
   patchChannel,
   recomputeSpaceUnread,
   setSpaceUnread,
@@ -68,6 +72,55 @@ describe("isAlerting", () => {
   // you did not.
   it("alerts while the mute rows are still unloaded", () => {
     expect(isAlerting(new QueryClient(), "s1", unread)).toBe(true);
+  });
+});
+
+// A loaded window that ends at a message, short of the channel's newest.
+const endingAt = (newestId: string) => ({
+  ...emptyView,
+  oldestId: "01",
+  newestId,
+  generation: 1,
+});
+
+describe("passesMarker", () => {
+  it("is so only for a window whose newest message is after the marker", () => {
+    expect(passesMarker(endingAt("04"), "05")).toBe(false);
+    expect(passesMarker(endingAt("05"), "05")).toBe(false);
+    expect(passesMarker(endingAt("06"), "05")).toBe(true);
+  });
+
+  it("is so for any message when the channel was never opened", () => {
+    expect(passesMarker(endingAt("01"), "")).toBe(true);
+  });
+
+  it("is not so before the first page, or in an empty channel", () => {
+    expect(passesMarker(undefined, "")).toBe(false);
+    expect(passesMarker(emptyView, "")).toBe(false);
+  });
+});
+
+describe("channelReadTarget", () => {
+  const unread = channel("general", "09", "05");
+
+  it("is the channel's newest message, not the window's", () => {
+    expect(channelReadTarget(unread, endingAt("06"))).toBe("09");
+  });
+
+  it("is nothing while the window is at or before the marker", () => {
+    expect(channelReadTarget(unread, endingAt("05"))).toBe("");
+    expect(channelReadTarget(unread, undefined)).toBe("");
+  });
+
+  it("is nothing for a read channel", () => {
+    const read = channel("general", "09", "09");
+    expect(channelReadTarget(read, endingAt("09"))).toBe("");
+  });
+
+  it("is the message shown read as it arrived, still to be sent", () => {
+    noteReadOnArrival("random", "09");
+    const read = channel("random", "09", "09");
+    expect(channelReadTarget(read, endingAt("09"))).toBe("09");
   });
 });
 

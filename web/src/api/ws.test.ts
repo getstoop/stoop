@@ -6,6 +6,7 @@ import {
 } from "@bufbuild/protobuf";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import { SpaceRole } from "../gen/stoop/chat/v1/space_pb";
 import {
@@ -14,7 +15,7 @@ import {
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
-import { openChannel } from "./channelLog";
+import { jumpTo, openChannel } from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
 import {
   CHANNEL,
@@ -181,6 +182,61 @@ describe("events about a message", () => {
   });
 });
 
+describe("a message in the channel being looked at", () => {
+  // General, its marker at message 300 and the newest at 399.
+  const lands = (marker: string) => {
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      hasFocus: () => true,
+    });
+    useConnectionStore.setState({ activeChannelId: CHANNEL });
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(
+      ["channels", "s1"],
+      [
+        {
+          id: CHANNEL,
+          lastMessageId: id(399),
+          lastReadMessageId: marker,
+          unreadCount: 0,
+        } as Channel,
+      ],
+    );
+    receive(queryClient, {
+      case: "messageCreated",
+      value: {
+        ...postOnServer(id(400), {}, false),
+        spaceId: "s1",
+      },
+    });
+    return queryClient.getQueryData<Channel[]>(["channels", "s1"])?.[0];
+  };
+
+  afterEach(() => useConnectionStore.setState({ activeChannelId: null }));
+
+  it("is read as it lands in a window that holds the newest", () => {
+    expect(lands(id(399))).toMatchObject({
+      lastMessageId: id(400),
+      lastReadMessageId: id(400),
+      unreadCount: 0,
+    });
+  });
+
+  it("is unread when the window is older than the marker", async () => {
+    await jumpTo({ channelId: CHANNEL }, id(100));
+    expect(lands(id(399))).toMatchObject({
+      lastMessageId: id(400),
+      lastReadMessageId: id(399),
+      unreadCount: 1,
+    });
+  });
+
+  it("is read when the window passes the marker, short of the newest", async () => {
+    await jumpTo({ channelId: CHANNEL }, id(300));
+    expect(lands(id(300))).toMatchObject({ lastReadMessageId: id(400) });
+  });
+});
+
 describe("a message in a conversation", () => {
   // Ada's conversation, its preview showing message 03.
   const loaded = () => {
@@ -189,7 +245,12 @@ describe("a message in a conversation", () => {
       ["dms"],
       [
         {
-          channel: { id: "d1", lastMessageId: "03", unreadCount: 0 },
+          channel: {
+            id: "d1",
+            lastMessageId: "03",
+            lastReadMessageId: "03",
+            unreadCount: 0,
+          },
           participants: [],
           lastMessage: { messageId: "03" },
         } as unknown as DirectMessage,
@@ -200,7 +261,13 @@ describe("a message in a conversation", () => {
   const arrives = (queryClient: QueryClient) =>
     receive(queryClient, {
       case: "messageCreated",
-      value: { id: "05", channelId: "d1", spaceId: "", author: { id: "ada" } },
+      value: {
+        id: "05",
+        channelId: "d1",
+        spaceId: "",
+        author: { id: "ada" },
+        seq: 1n,
+      },
     });
   const asked = (queryClient: QueryClient) =>
     queryClient.getQueryState(["dms"])?.isInvalidated;
@@ -213,7 +280,10 @@ describe("a message in a conversation", () => {
     expect(asked(queryClient)).toBe(true);
   });
 
-  it("waits for the read when it is read as it lands", () => {
+  it("waits for the read when it is read as it lands", async () => {
+    server.rows = [];
+    server.seq = 0;
+    await openChannel("d1");
     vi.stubGlobal("document", {
       visibilityState: "visible",
       hasFocus: () => true,

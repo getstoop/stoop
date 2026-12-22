@@ -284,7 +284,9 @@ message arrived somewhere else", which is the difference between marking
 something read and raising a badge. `useMarkChannelRead` sets it, and
 only while the channel's timeline is on screen: a voice room's stage
 with its chat hidden or replaced shows the channel's page without it
-([voice.md](voice.md#the-clients-track-registry)).
+([voice.md](voice.md#the-clients-track-registry)). Being on screen is not
+enough to be read: the loaded window has to pass the read marker too
+([below](#the-channel-log-store), When a channel is read).
 
 ### The channel log store
 
@@ -426,6 +428,21 @@ has no marker and opens on its newest page. A channel whose log a thread
 in the side panel kept has rows drawn before the answer, so its list is
 told to land on the line again (`landOn: "new"`).
 
+**When a channel is read.** The channel on screen is marked read, up to
+its newest message, once the newest message of the loaded window
+(`View.newestId`) is after the read marker (`passesMarker`,
+`api/unreads.ts`), and only while the page has attention. The page a
+channel opens on always passes the marker when something is unread, so
+opening it reads it all, however much is unread. A window wholly at or
+before the marker (a link to an old message) reads nothing, and the
+channel stays unread until a page loaded forward passes the marker or
+"Jump to latest" replaces the window. A message arriving while such a
+window is on screen does not join it, so it makes the channel unread as
+one landing anywhere else does (`ws.ts`). That goes for a channel opened
+far back too: it was read to its newest message on opening, so its
+window, still short of that, is before the marker until the reader pages
+on.
+
 **What goes where.** `MessageList` draws `useChannelItems` or
 `useThreadItems` and reads `useView` for the edges and the pill's count
 and `useViewStatus` for `loading` and `landOn`. The composer `holdRow`s
@@ -484,8 +501,9 @@ are testable and reusable:
   `core/unreads.ts`): read when the held marker is already at it, which
   the server's `ChannelRead` for a post from the app sees to by coming
   first ([messaging.md](messaging.md#reads-and-unreads)), or when it
-  lands in the channel being read; else unread, the reader's own post
-  through a token included. A message landing in the channel
+  lands in the channel being read, in a window that passes the marker
+  ([When a channel is read](#the-channel-log-store)); else unread, the
+  reader's own post through a token included. A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
@@ -1553,9 +1571,9 @@ each fetch and clears it on a read or mute, but never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the
-window has attention (`useMarkThreadRead`), as the channel does
-(`useMarkChannelRead`); the server reads the activity each marker
-passes, which takes the alerts with it, so neither reads feed items
+page has attention (`useMarkThreadRead`), as the channel does once its
+loaded window also passes the marker (`useMarkChannelRead`); the server
+reads the activity each marker passes, which takes the alerts with it, so neither reads feed items
 itself.
 
 A reply also sent to the channel is one message in both timelines: one
