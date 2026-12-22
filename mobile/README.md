@@ -523,6 +523,9 @@ import a screen; the screens themselves live in `src/screens`, so
   page that stops short of its newest message marks nothing, so opened at
   an old message it stays unread, its mentions too, until the range
   reaches the newest, by scrolling down to it or by the jump button.
+  Nothing is marked while the channel is still on its way to the message
+  it is opened at (`focusAsk.ts` `askPending`): a thread under it may hold
+  the newest page already, which the reader is not shown.
   What arrives beyond the range after that is unread until a page passes
   the marker again. It is counted on the jump button rather than shown,
   and the button, or the

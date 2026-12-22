@@ -48,7 +48,8 @@ export function markDue(newestId: string, readTo: string, marked: string, live: 
 export type ReadMemory = { marked: { current: string } };
 
 export type Shown = {
-  // The range's newest message, the marker and the session are all there.
+  // The range's newest message, the marker and the session are all there,
+  // and the channel is not still on its way to a message it is opened at.
   loaded: boolean;
   newestId: string;
   // "" in a channel never opened.
