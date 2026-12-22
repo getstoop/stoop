@@ -144,8 +144,36 @@ describe("opening", () => {
     expect(read.landOn).toBeNull();
   });
 
-  it("opens at the newest edge when the first new message may be before the page", () => {
-    expect(run([opened(0, { rows: rows(5, 15) })]).landOn).toBeNull();
+  // A full page, which says there may be older rows, starting past the
+  // marker (id(3)), with the server's count of what is unread.
+  const fullPage = (unreadCount: number, messages = rows(4, 14)) =>
+    opened(0, {
+      rows: messages,
+      header: header({
+        channel: create(ChannelSchema, {
+          id: CHANNEL,
+          name: "general",
+          lastReadMessageId: id(3),
+          unreadCount,
+        }),
+      }),
+    });
+
+  it("lands on the New line when a full page holds all that is unread", () => {
+    expect(run([fullPage(10)]).landOn).toEqual({ newLine: true });
+  });
+
+  it("opens at the newest edge when one more is unread before the page", () => {
+    expect(run([fullPage(11)]).landOn).toBeNull();
+  });
+
+  it("leaves quiet rows out of what the page holds, as the server's count does", () => {
+    const withQuiet = [
+      ...rows(4, 13),
+      message(id(13), { quiet: true, seq: 10n }),
+    ];
+    expect(run([fullPage(9, withQuiet)]).landOn).toEqual({ newLine: true });
+    expect(run([fullPage(10, withQuiet)]).landOn).toBeNull();
   });
 
   it("lands on the New line above a whole channel with nothing read in it", () => {

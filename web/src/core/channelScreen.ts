@@ -263,14 +263,26 @@ export function screenReducer(
         ? state.newAfter
         : action.header.channel.lastReadMessageId;
       // By the rule that draws the line (core/grouping groupedRows). Not
-      // where the page starts past the marker with older rows before it:
-      // the first new message may be one of those, and the line would move
-      // up to it as they load.
+      // where the first new message is before the page: the line would
+      // move up to it as older rows load. A page that comes back full only
+      // may have older rows, so its unread ones are counted as the server
+      // counts the header's (a page lists shown rows, and quiet ones never
+      // count). Two cases stay inexact:
+      // - a message arriving between the header's read and the page's can
+      //   make up for one unread before the page, and it lands on the line;
+      // - the reader's own posts count, so those alone before the page open
+      //   it at the newest edge.
       const { hasOlder, oldestId } = log.channel;
-      const startsPastMarker = hasOlder && (oldestId ?? "") > (newAfter ?? "");
+      const unreadOnPage = action.res.messages.filter(
+        (message) => !message.quiet && message.id > (newAfter ?? ""),
+      ).length;
+      const newBeforePage =
+        hasOlder &&
+        (oldestId ?? "") > (newAfter ?? "") &&
+        unreadOnPage < action.header.channel.unreadCount;
       const atNew =
         !state.header &&
-        !startsPastMarker &&
+        !newBeforePage &&
         firstNewMessageId(
           channelItems(log),
           newAfter,
