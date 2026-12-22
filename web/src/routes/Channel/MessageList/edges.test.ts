@@ -4,7 +4,12 @@ import {
   type Message,
   MessageSchema,
 } from "../../../gen/stoop/chat/v1/message_pb";
-import { anchorMoved, edgesReached, newestChange } from "./edges";
+import {
+  anchorMoved,
+  edgesReached,
+  landsOnNewLine,
+  newestChange,
+} from "./edges";
 
 const message = (id: string): Message =>
   create(MessageSchema, { id, channelId: "c1" });
@@ -108,5 +113,35 @@ describe("newestChange", () => {
     // Remembering the deleted id would make the next message "replaced".
     expect(newestChange("a", [b])).toBe("replaced");
     expect(newestChange(undefined, [b])).toBe("first");
+  });
+});
+
+describe("landsOnNewLine", () => {
+  const opening = {
+    first: true,
+    live: true,
+    atBottom: true,
+    landedBefore: false,
+  };
+
+  it("lands on the first rows, wherever the window ends", () => {
+    expect(landsOnNewLine(opening)).toBe(true);
+    expect(landsOnNewLine({ ...opening, live: false })).toBe(true);
+  });
+
+  it("follows a line appearing only while reading at the bottom", () => {
+    const arrival = { ...opening, first: false };
+    expect(landsOnNewLine(arrival)).toBe(true);
+    expect(landsOnNewLine({ ...arrival, atBottom: false })).toBe(false);
+  });
+
+  it("goes to the bottom of a live window when mounted again", () => {
+    expect(landsOnNewLine({ ...opening, landedBefore: true })).toBe(false);
+  });
+
+  it("lands again when mounted on a window short of the newest", () => {
+    const again = { ...opening, live: false, landedBefore: true };
+    expect(landsOnNewLine(again)).toBe(true);
+    expect(landsOnNewLine({ ...again, first: false })).toBe(false);
   });
 });

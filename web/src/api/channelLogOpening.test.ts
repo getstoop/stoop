@@ -54,9 +54,8 @@ function channel({
   return { list, newest: page(rows.length - 50, rows.length) };
 }
 
-const reader = (after: number, last = TOTAL - 1): Reader => ({
-  afterId: id(after),
-  lastMessageId: id(last),
+const reader = (marker: number): Reader => ({
+  markerId: id(marker),
   myUserId: "me",
 });
 
@@ -69,7 +68,7 @@ describe("openingPage", () => {
 
   it("is the newest page for a channel never opened", async () => {
     const { list, newest } = channel();
-    const never = { ...reader(0), afterId: "" };
+    const never = { ...reader(0), markerId: "" };
     expect(await openingPage(list, newest, never)).toBe(newest);
     expect(list).not.toHaveBeenCalled();
   });
@@ -93,32 +92,22 @@ describe("openingPage", () => {
     expect(page.messages[0].id).toBe(id(101));
   });
 
-  it("goes on past rows that are not new to the first that is", async () => {
+  it("is the page around the marker when only some of it is not new", async () => {
+    const { list, newest } = channel({
+      quiet: (index) => index > 100 && index <= 110,
+      mine: (index) => index > 110 && index <= 120,
+    });
+    const page = await openingPage(list, newest, reader(100));
+    expect(page.messages[0].id).toBe(id(75));
+  });
+
+  it("is the newest page, after one try, when the marker's has nothing new", async () => {
     const { list, newest } = channel({
       quiet: (index) => index > 100 && index <= 160,
       mine: (index) => index > 160 && index <= 190,
     });
-    const page = await openingPage(list, newest, reader(100));
-    expect(page.messages.some((row) => row.id === id(191))).toBe(true);
-  });
-
-  it("is the newest page when nothing before it is new", async () => {
-    const { list, newest } = channel({
-      quiet: (index) => index > 100 && index < 390,
-    });
     expect(await openingPage(list, newest, reader(100))).toBe(newest);
-  });
-
-  it("asks for nothing more when only quiet rows are past the marker", async () => {
-    const { list, newest } = channel({ quiet: (index) => index > 100 });
-    expect(await openingPage(list, newest, reader(100, 100))).toBe(newest);
-    expect(list).not.toHaveBeenCalled();
-  });
-
-  it("believes the page over a record that is behind it", async () => {
-    const { list, newest } = channel();
-    const page = await openingPage(list, newest, reader(100, 100));
-    expect(page.messages[0].id).toBe(id(75));
+    expect(list).toHaveBeenCalledTimes(1);
   });
 
   it("fails, to be tried again, when the page around the marker does", async () => {

@@ -13,8 +13,9 @@ import type { Channel } from "../../gen/stoop/chat/v1/channel_pb";
 // A link lands once, and the line is landed on once per opening: a list
 // that mounts later (the chat shown again, back from a thread, the
 // channel returned to by a plain click) neither jumps nor scrolls to the
-// line again. Links and openings are numbered for the app's life, so
-// each is its own.
+// line again, except in a window that stops short of the newest message
+// (landsOnNewLine in MessageList/edges.ts). Links and openings are
+// numbered for the app's life, so each is its own.
 
 let links = 0;
 let openings = 0;

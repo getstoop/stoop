@@ -80,8 +80,7 @@ describe("opening", () => {
   it("draws nothing until the page around a marker further back is in", async () => {
     server.holding = true;
     const opening = openChannel(CHANNEL, {
-      afterId: id(100),
-      lastMessageId: id(TOTAL - 1),
+      markerId: id(100),
       myUserId: "me",
     });
     await answer();
@@ -97,8 +96,7 @@ describe("opening", () => {
   it("lands again on the line when the log held a range already", async () => {
     await openChannel(CHANNEL);
     await openChannel(CHANNEL, {
-      afterId: id(100),
-      lastMessageId: id(TOTAL - 1),
+      markerId: id(100),
       myUserId: "me",
     });
     expect(ids()[0]).toBe(id(75));

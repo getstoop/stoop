@@ -411,14 +411,14 @@ retention floor until the log goes (the proposal's known leftovers).
 
 **Which page a channel opens on.** The channel page passes `useOpenView`
 where the reader stood (`Reader`: the read marker `useLanding` took as the
-channel opened, and the newest message that counts as unread), or null
-until the channel's record has arrived, and no page is asked for until
-then. `openingPage` (`api/channelLogOpening.ts`) keeps the newest page
-unless the first unread message may be older than all of it
-(`startsPastUnread` in `core/channelLog/pages.ts`). Then it asks for the
-page around the marker, or the page after it when the marker's message is
-gone or shows only in a thread, and goes on past rows that are not new to
-the reader (quiet ones, their own) as far as the newest page. Only the page
+channel opened, and whose it is), or null until the channel's record has
+arrived, and no page is asked for until then. `openingPage`
+(`api/channelLogOpening.ts`) keeps the newest page unless the
+marker is older than all of it (`startsPastMarker` in
+`core/channelLog/pages.ts`). Then it asks for the page around the marker,
+or the page after it when the marker's message is gone or shows only in a
+thread. When that page has nothing new to the reader (quiet rows, their own
+posts), the newest page is kept: there is no second try. Only the page
 chosen goes into the log, so the newest is never drawn and then replaced.
 The range stops short of the newest row, as after a jump: newer pages load
 on scroll, and the "Jump to latest" pill is offered. A channel never opened
@@ -889,7 +889,10 @@ window" is what the view's range holds.
   for it (`useOpenView`), so the page around the message is the first
   the reader sees; a message that isn't there opens the newest page.
   Without a link, the first page a list draws lands on its "New messages"
-  line, or at the bottom when it has none.
+  line, or at the bottom when it has none. A list mounted later in the same
+  opening (a voice room's chat shown again) lands at the bottom, or on the
+  line again when the window stops short of the newest message
+  (`landsOnNewLine` in `MessageList/edges.ts`).
 - **Edge loading is by the rows on screen** (`MessageList/edges.ts`): on
   each of the virtualiser's changes, the rows at the list's own
   `scrollTop` and its bottom edge are looked up, and when they come within

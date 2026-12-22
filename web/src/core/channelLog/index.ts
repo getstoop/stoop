@@ -15,8 +15,7 @@ export {
   opened,
   type PageAnswer,
   paged,
-  type ReadPosition,
-  startsPastUnread,
+  startsPastMarker,
 } from "./pages";
 export { withPatch } from "./patch";
 export {

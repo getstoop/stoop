@@ -64,6 +64,7 @@ import {
   anchorMoved,
   type Edges,
   edgesReached,
+  landsOnNewLine,
   newestChange,
 } from "./edges";
 import {
@@ -149,7 +150,7 @@ export function MessageList({
   // list that made it, so a list mounted later does not jump again.
   onJumped?: () => void;
   // The "New messages" line was already landed on this visit, by an
-  // earlier mount: draw it, but open at the bottom.
+  // earlier mount: draw it, but open at the bottom (landsOnNewLine).
   dividerLanded?: boolean;
   onDividerLanded?: () => void;
   // The message open in the inline editor, if any.
@@ -515,12 +516,16 @@ export function MessageList({
         scrollToBottom();
         return;
       }
-      const index =
-        land === "new" ? indexOfNewLine(items) : indexOfMessage(items, land.id);
+      if (land === "new") {
+        landed(view);
+        const newLine = indexOfNewLine(items);
+        if (newLine >= 0) scrollToItem(newLine);
+        return;
+      }
+      const index = indexOfMessage(items, land.id);
       if (index < 0) return;
       landed(view);
       scrollToItem(index);
-      if (land === "new") return;
       if (quietJump.current === land.id) quietJump.current = null;
       else pendingFlash.current = land.id;
       return;
@@ -698,13 +703,15 @@ export function MessageList({
     const first = change === "first";
     // A deep link is landing instead.
     if (first && (jumpTarget || jumping.current)) return;
-    // Land on the "New messages" line when opening (or reading live); a
-    // divider appearing while someone is deep in history must not move them.
     const newLine = indexOfNewLine(items);
     if (
       newLine >= 0 &&
-      !scrolledToDivider.current &&
-      (first || atBottomRef.current)
+      landsOnNewLine({
+        first,
+        live,
+        atBottom: atBottomRef.current,
+        landedBefore: scrolledToDivider.current,
+      })
     ) {
       scrolledToDivider.current = true;
       onDividerLanded?.();

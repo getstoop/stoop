@@ -76,11 +76,7 @@ export function ChannelView() {
     jumpTarget,
     landing.newAfterId === null
       ? null
-      : {
-          afterId: landing.newAfterId,
-          lastMessageId: channel?.lastMessageId ?? "",
-          myUserId: me?.id,
-        },
+      : { markerId: landing.newAfterId, myUserId: me?.id },
   );
   const messages = useChannelItems(channelId);
   // Deleted (or never existed), or its space is no longer the reader's
