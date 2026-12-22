@@ -15,7 +15,7 @@ import { patchList } from "./stale";
 
 // How far the reader has got in the channel on screen: `id`, the newest
 // message a loaded page brought or that arrived while the list was at its
-// bottom. One that arrived out of view, live or by a catch-up, is in the
+// bottom or covered. One that arrived out of view, live or by a catch-up, is in the
 // window (`newestId`) but not reached until the list gets to the bottom.
 export interface Reached {
   id: string;
@@ -33,7 +33,9 @@ export interface Reached {
 // message that is not quiet: a quiet row is after the marker of a channel
 // that is read. A window grows at its newest end by a page only while it
 // stops short of the channel's newest message, and by arrivals only when
-// it does not.
+// it does not. A covered list (a voice room's chat behind its full-screen
+// stage) holds nothing back: showing it again is opening it, wherever it
+// was left.
 export function reachedAfter(
   before: Reached | null,
   now: {
@@ -41,6 +43,7 @@ export function reachedAfter(
     view: View | undefined;
     newestId: string;
     atBottom: boolean;
+    covered: boolean;
     lastMessageId: string;
   },
 ): Reached {
@@ -50,7 +53,7 @@ export function reachedAfter(
     before?.channelId !== channelId ||
     before.generation !== generation ||
     (before.hasNewer && newestId > before.newestId);
-  const id = paged || now.atBottom ? newestId : before.id;
+  const id = paged || now.atBottom || now.covered ? newestId : before.id;
   if (
     !paged &&
     before.id === id &&

@@ -447,7 +447,9 @@ message in one of two ways:
 - **It arrives while the list is at the bottom** of a window that holds
   the newest message, or the list gets to the bottom later, by hand or by
   the pill. `ws.ts` shows a message read as it lands in the first case,
-  given attention.
+  given attention. A voice room's chat covered by its full-screen stage
+  stays mounted where it was scrolled to; showing it again is opening it,
+  so what came meanwhile is read then, wherever the list stands.
 
 A message that arrives out of view, by an event or a reconnect's catch-up, with the reader scrolled up or the
 window short of the newest message, is not reached: the pill counts it,

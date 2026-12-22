@@ -84,6 +84,7 @@ const reading = () => {
     newestId: string,
     at: {
       atBottom?: boolean;
+      covered?: boolean;
       hasNewer?: boolean;
       generation?: number;
       channelId?: string;
@@ -92,6 +93,7 @@ const reading = () => {
   ) => {
     const {
       atBottom = false,
+      covered = false,
       hasNewer = false,
       generation = 1,
       channelId = "general",
@@ -103,6 +105,7 @@ const reading = () => {
       view,
       newestId,
       atBottom,
+      covered,
       lastMessageId,
     });
     return reached;
@@ -126,6 +129,14 @@ describe("reachedAfter", () => {
     const step = reading();
     step("05", { atBottom: true });
     expect(step("06", { atBottom: true }).id).toBe("06");
+  });
+
+  it("has what came to a covered list once it shows again", () => {
+    const step = reading();
+    step("05");
+    step("06", { covered: true });
+    expect(step("06").id).toBe("06");
+    expect(step("07").id, "and then holds back as before").toBe("06");
   });
 
   it("moves with a page loaded forward, the last one included", () => {
@@ -161,6 +172,7 @@ describe("reachedAfter", () => {
       channelId: "general",
       newestId: "",
       atBottom: true,
+      covered: false,
       lastMessageId: "",
     };
     expect(reachedAfter(null, { ...now, view: undefined }).id).toBe("");
