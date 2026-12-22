@@ -147,18 +147,6 @@ test("unread markers, dividers and the space dot", async ({ browser }) => {
     channelLink(A, "random"),
     "A: reading #random clears the bold",
   ).not.toHaveClass(/unread/);
-  // The dot is asked about after A's next step, not at once. Opening the
-  // channel fetches the space list and tells the server of the read a few
-  // milliseconds apart, and a list built before the read can land after
-  // it and put the dot back until the list is next fetched (STOOP-605,
-  // known and left as is: a person's next click or return to the window
-  // fetches it). The bold above says the read is stored, so the list A
-  // loads here is from after it.
-  await reload(A);
-  await expect(
-    A.locator(".space-rail-list a.space-pill"),
-    "A: the rail has drawn both spaces again",
-  ).toHaveCount(2);
   await expect(
     A.locator(".space-rail-list .pill-dot"),
     "A: with #random read, the dot is gone",

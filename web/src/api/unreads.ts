@@ -4,12 +4,14 @@ import { isUnread } from "../core/unreads";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
-import { patchDirectMessage } from "./dms";
+import { heldChannel, patchDirectMessage } from "./dms";
 import { isMuted } from "./mutes";
+import { patchList } from "./stale";
 
 // Unread state lives on the server (channel_reads); the client keeps the
 // channels/spaces caches in step with realtime events so bolding is
-// instant without refetches.
+// instant without refetches, except of a list whose fetch was out when it
+// changed (patchList, api/stale.ts).
 
 // Whether the channel's loaded window reaches past the reader's marker:
 // its newest message is after it. Only then is the channel read, and all
@@ -69,12 +71,15 @@ export async function markChannelRead(
 ) {
   await chatClient.markChannelRead({ channelId, messageId });
   clearReadOnArrival(channelId, messageId);
-  // Only forward: two calls out at once may answer in either order.
-  patchChannel(queryClient, spaceId, channelId, (c) =>
-    c.lastReadMessageId >= messageId
-      ? {}
-      : { lastReadMessageId: messageId, unreadCount: 0 },
-  );
+  // Only forward: two calls out at once may answer in either order, and
+  // the ChannelRead of this one may have come first. Shown read as it
+  // landed, that event is still to come if it has not, and does the rest.
+  const held = heldChannel(queryClient, spaceId, channelId);
+  if (held && held.lastReadMessageId >= messageId) return;
+  patchChannel(queryClient, spaceId, channelId, {
+    lastReadMessageId: messageId,
+    unreadCount: 0,
+  });
   recomputeSpaceUnread(queryClient, spaceId);
 }
 
@@ -87,6 +92,8 @@ export function isAlerting(
   return isUnread(c) && !isMuted(queryClient, spaceId, c.id);
 }
 
+// `ahead` as in patchList: a message shown read as it lands, which the
+// server has unread until it is told.
 export function patchChannel(
   queryClient: QueryClient,
   spaceId: string,
@@ -103,20 +110,28 @@ export function patchChannel(
         >
       >
     | ((c: Channel) => Partial<Channel>),
+  ahead = false,
 ) {
   // No space: a direct message, kept in its own list.
   if (spaceId === "") {
-    patchDirectMessage(queryClient, channelId, (c) =>
-      typeof patch === "function" ? patch(c) : patch,
+    patchDirectMessage(
+      queryClient,
+      channelId,
+      (c) => (typeof patch === "function" ? patch(c) : patch),
+      ahead,
     );
     return;
   }
-  queryClient.setQueryData<Channel[]>(["channels", spaceId], (old) =>
-    old?.map((c) =>
-      c.id === channelId
-        ? { ...c, ...(typeof patch === "function" ? patch(c) : patch) }
-        : c,
-    ),
+  patchList<Channel>(
+    queryClient,
+    ["channels", spaceId],
+    (channels) =>
+      channels.map((c) =>
+        c.id === channelId
+          ? { ...c, ...(typeof patch === "function" ? patch(c) : patch) }
+          : c,
+      ),
+    ahead,
   );
 }
 
@@ -126,8 +141,8 @@ export function setSpaceUnread(
   hasUnread: boolean,
 ) {
   if (spaceId === "") return; // the DMs pill derives its dot from the list
-  queryClient.setQueryData<Space[]>(["spaces"], (old) =>
-    old?.map((s) => (s.id === spaceId ? { ...s, hasUnread } : s)),
+  patchList<Space>(queryClient, ["spaces"], (spaces) =>
+    spaces.map((s) => (s.id === spaceId ? { ...s, hasUnread } : s)),
   );
 }
 

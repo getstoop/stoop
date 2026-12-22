@@ -43,6 +43,7 @@ import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
 import { CUSTOM_EMOJI_KEY } from "./customEmoji";
 import {
+  heldChannel,
   refetchDirectMessages,
   refetchIfPreviewBehind,
   refetchIfPreviewShows,
@@ -57,7 +58,7 @@ import { invalidatePins } from "./pins";
 import { myDnd, patchMyDnd } from "./presence";
 import { BOT_ACCESS_KEY, linkedMessageKey } from "./queries";
 import { invalidateEvents } from "./scheduledEvents";
-import { refetch, refetchMatching, refetchOlderThan } from "./stale";
+import { patchList, refetch, refetchMatching, refetchOlderThan } from "./stale";
 import {
   applyThreadChanged,
   applyThreadMuted,
@@ -378,20 +379,26 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // message joined does, and otherwise it goes bold.
       const looking = m.channelId === activeChannelId && hasAttention();
       const view = readView({ channelId: m.channelId });
-      let alreadyRead = false;
-      let reading = false;
-      patchChannel(queryClient, m.spaceId, m.channelId, (c) => {
-        alreadyRead = m.id <= c.lastReadMessageId;
-        reading = looking && passesMarker(view, c.lastReadMessageId);
-        return withArrival(c, m, reading);
-      });
-      // A conversation's preview line. Not while it is read as it lands:
-      // the list could answer from before the read and show it unread
-      // again, so the ChannelRead that follows asks instead. A post whose
-      // ChannelRead came first is already read on the server.
-      if (m.spaceId === "" && (alreadyRead || !reading)) {
-        refetchDirectMessages(queryClient);
-      }
+      const held = heldChannel(queryClient, m.spaceId, m.channelId);
+      const alreadyRead = !!held && m.id <= held.lastReadMessageId;
+      const reading =
+        !!held &&
+        !alreadyRead &&
+        looking &&
+        passesMarker(view, held.lastReadMessageId);
+      // While it is read as it lands no list is asked again: it could
+      // answer from before the read and show it unread again, so the
+      // ChannelRead that follows asks instead. A post whose ChannelRead
+      // came first is already read on the server.
+      patchChannel(
+        queryClient,
+        m.spaceId,
+        m.channelId,
+        (c) => withArrival(c, m, reading),
+        reading,
+      );
+      // A conversation's preview line.
+      if (m.spaceId === "" && !reading) refetchDirectMessages(queryClient);
       // The ChannelRead before it refetched what the read changes.
       if (alreadyRead) break;
       if (reading) {
@@ -431,8 +438,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     case "spaceMuted": {
       // Muted on another device: follow it here.
       const s = payload.value;
-      queryClient.setQueryData<Space[]>(["spaces"], (old) =>
-        old?.map((x) => (x.id === s.spaceId ? { ...x, muted: s.muted } : x)),
+      patchList<Space>(queryClient, ["spaces"], (spaces) =>
+        spaces.map((x) => (x.id === s.spaceId ? { ...x, muted: s.muted } : x)),
       );
       // A muted place leaves Activity; an unmuted one comes back.
       refetchActivity(queryClient);
@@ -589,22 +596,20 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // What a bot may do, on a profile open on it, can change with this.
       queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
-      queryClient.setQueryData<Channel[]>(["channels", c.spaceId], (old) =>
-        old
-          ? byPosition(
-              old.map((x) =>
-                x.id === c.id
-                  ? {
-                      ...x,
-                      name: c.name,
-                      position: c.position,
-                      topic: c.topic,
-                      postPolicy: c.postPolicy,
-                    }
-                  : x,
-              ),
-            )
-          : old,
+      patchList<Channel>(queryClient, ["channels", c.spaceId], (channels) =>
+        byPosition(
+          channels.map((x) =>
+            x.id === c.id
+              ? {
+                  ...x,
+                  name: c.name,
+                  position: c.position,
+                  topic: c.topic,
+                  postPolicy: c.postPolicy,
+                }
+              : x,
+          ),
+        ),
       );
       break;
     }
@@ -615,9 +620,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // Deleted, or a private channel the reader left: its events go.
       invalidateEvents(queryClient, payload.value.spaceId);
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
-      queryClient.setQueryData<Channel[]>(
+      patchList<Channel>(
+        queryClient,
         ["channels", payload.value.spaceId],
-        (old) => old?.filter((x) => x.id !== payload.value.channelId),
+        (channels) => channels.filter((x) => x.id !== payload.value.channelId),
       );
       // The one-message copies fetched for it (linkedMessageKey) go too.
       queryClient.removeQueries({
@@ -638,9 +644,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     case "channelsReordered":
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
-      queryClient.setQueryData<Channel[]>(
+      patchList<Channel>(
+        queryClient,
         ["channels", payload.value.spaceId],
-        (old) => (old ? withPositions(old, payload.value.channels) : old),
+        (channels) => withPositions(channels, payload.value.channels),
       );
       break;
     case "channelCreated":

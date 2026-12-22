@@ -513,6 +513,27 @@ are testable and reusable:
   whose timeline is on screen, so a message judged "being read" in the
   moment between a navigation and its render is never read by a channel
   nobody is looking at.
+- `stale.ts` — asking again for what a query's answer may have missed.
+  The channel lists, the space list and the conversations are changed in
+  the cache, from events and from actions' answers, through `patchList`.
+  A fetch of the list out at that moment may have been
+  answered before the change, so it is dropped and the list asked for
+  again: the answer that stays was requested after the change. A first
+  load has nothing to fall back on, so it lands and the list is then
+  asked for again. With no fetch out, nothing is fetched. A burst of
+  changes has one request out and one owed at most; the one out may be
+  from before a later change, and shows until the owed one lands. A list
+  no page shows is not asked for, only its fetch dropped: its next mount
+  asks. A message shown read as it lands is ahead of the server, which
+  would still answer unread, so it asks for nothing (`ahead`); the
+  `channel_read` that follows asks. A reorder dragged in Space settings
+  is ahead too and written directly, and its `channels_reordered` asks.
+  Two things sit outside the rule. The space dot is worked out from the
+  channel list held (`recomputeSpaceUnread`), so one worked out in the
+  moment a burst shows an older channel list stays until the space list
+  is next fetched. And a conversation's message read as it lands can be
+  overwritten by an older list landing before its `channel_read`, whose
+  preview line then stays a message behind until the next fetch.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client
