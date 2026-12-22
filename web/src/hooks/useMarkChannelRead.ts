@@ -5,19 +5,17 @@ import {
   readsNewest,
   useAtEnd,
   useChannelItems,
+  useFollows,
   useView,
 } from "../api/channelLog";
-import {
-  readFailed,
-  readSent,
-  releaseUnsent,
-  useChannelRecord,
-} from "../api/dms";
+import { useChannelRecord } from "../api/dms";
 import { hasAttention } from "../api/notifications";
 import { readSender } from "../api/readSender";
+import { readGaveUp, readOut, readRefused } from "../api/shownRead";
 import { markChannelRead, readOnArrivalTarget } from "../api/unreads";
 import { channelReadTarget } from "../core/unreads";
 import { useConnectionStore } from "../stores/connection";
+import { useLeavesPlace } from "./useLeavesPlace";
 
 // While a channel's timeline is on screen, following its newest row,
 // and the window has attention, keep the server-side read marker at the
@@ -34,12 +32,11 @@ import { useConnectionStore } from "../stores/connection";
 // channel without its timeline (a voice room's stage with its chat
 // hidden or replaced), and then the channel is not being read.
 //
-// A conversation's count holds while a message read as it landed waits
-// for this read (api/dms.ts holdCount), and a ChannelRead reaching it
-// lets it go. So a read that fails for good, or a page leaving the
-// conversation with no read sent for it, lets it go itself, and the
-// count then counts what is still unread; a reader who scrolls up before
-// the read went out falls to the hold's time limit.
+// A message shown read as it landed is expected to be read by this hook
+// (api/shownRead.ts): each read it sends is out until it answers, one
+// that stops trying or is refused for good, and the reader leaving the
+// channel or its bottom first, have the channel set right from the
+// server.
 export function useMarkChannelRead(
   spaceId: string,
   channelId: string,
@@ -50,6 +47,7 @@ export function useMarkChannelRead(
   const rows = useChannelItems(channelId);
   const view = useView(channelId);
   const atBottom = useAtEnd({ channelId });
+  const follows = useFollows({ channelId });
   // A space's timeline draws no message before the block list has
   // answered (MessageList useBlockedRows); a conversation hides nobody.
   const blocksLoaded = useBlockedLoaded() || spaceId === "";
@@ -79,15 +77,19 @@ export function useMarkChannelRead(
   here.current = { spaceId, channelId, onScreen };
   const [send] = useState(() =>
     readSender(
-      (channel, id) => {
-        if (here.current.spaceId === "") readSent(channel, undefined, id);
-        return markChannelRead(queryClient, here.current.spaceId, channel, id);
-      },
+      (channel, id) =>
+        readOut(
+          { spaceId: here.current.spaceId, channelId: channel },
+          id,
+          markChannelRead(queryClient, here.current.spaceId, channel, id),
+        ),
       (channel) =>
         here.current.channelId === channel &&
         here.current.onScreen &&
         hasAttention() &&
         readsNewest({ channelId: channel }),
+      (channel) =>
+        readRefused({ spaceId: here.current.spaceId, channelId: channel }),
     ),
   );
   useEffect(() => {
@@ -103,8 +105,7 @@ export function useMarkChannelRead(
       void out.then((took) => {
         if (took) return;
         done = false;
-        if (spaceId === "")
-          readFailed(queryClient, channelId, undefined, target);
+        readGaveUp({ spaceId, channelId }, target);
       });
     };
     run();
@@ -114,14 +115,7 @@ export function useMarkChannelRead(
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
     };
-  }, [target, onScreen, channelId, spaceId, queryClient, send]);
+  }, [target, onScreen, channelId, spaceId, send]);
 
-  // Leaving the conversation, or its timeline leaving the screen, lets go
-  // of a held count no read sent covers (api/dms.ts releaseUnsent). Not
-  // the read target going: a tall arrival takes the list off its end
-  // until the follow scroll lands, with the read still to come.
-  useEffect(() => {
-    if (!onScreen || spaceId !== "") return;
-    return () => releaseUnsent(queryClient, channelId);
-  }, [channelId, onScreen, spaceId, queryClient]);
+  useLeavesPlace(spaceId, channelId, undefined, onScreen, follows);
 }

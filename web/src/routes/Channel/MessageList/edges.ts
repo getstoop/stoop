@@ -40,12 +40,29 @@ export function anchorMoved(anchor: Anchor, messages: Message[]): boolean {
   return atEdge?.id !== anchor.id;
 }
 
-// How the window's newest message changed since `seen`: "first" when no
-// window was seen before, "arrival" when messages were added after it at
-// the end (one, or several a catch-up brings at once), "same" when the
-// newest is as it was (a page prepended, an edit), "replaced" when the
-// window was swapped or pruned under it. Only the first two may move the
-// view.
+// Whether a view lands at its bottom holding nothing: once its first page
+// has come (opened), and only when it is truly empty. While the block
+// list loads the list draws no rows, but the rows held are still to land
+// on (maybe on their New line), so the view has not landed.
+export const emptyLanding = (
+  opened: boolean,
+  blocksLoaded: boolean,
+  shown: number,
+): boolean => opened && blocksLoaded && shown === 0;
+
+// What a view has seen of its window's newest message: its id, EMPTY once
+// the view has landed holding nothing (opened on an empty channel or
+// thread, or its last message deleted after landing), or undefined before
+// its first page has landed.
+export const EMPTY = "";
+
+// How the window's newest message changed since `seen`: "first" for the
+// view's first page (no window seen before), "arrival" when messages were
+// added after it at the end (one, or several a catch-up brings at once,
+// or the first into a view that landed empty: that is an arrival like
+// any other, not an opening), "same" when the newest is as it was (a page
+// prepended, an edit), "replaced" when the window was swapped or pruned
+// under it. Only the first two may move the view.
 export function newestChange(
   seen: string | undefined,
   messages: Message[],
@@ -56,9 +73,10 @@ export function newestChange(
   return arrived(seen, messages).length > 0 ? "arrival" : "replaced";
 }
 
-// The messages after `seen` at the window's end, oldest first; none when
-// the window no longer holds it.
+// The messages after `seen` at the window's end, oldest first: all of
+// them after EMPTY, none when the window no longer holds `seen`.
 export function arrived(seen: string, messages: Message[]): Message[] {
+  if (seen === EMPTY) return messages;
   const at = messages.findIndex((message) => message.id === seen);
   return at < 0 ? [] : messages.slice(at + 1);
 }

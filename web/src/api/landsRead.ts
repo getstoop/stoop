@@ -18,8 +18,9 @@ const atNewest = followsNewest;
 // not brought into view, and nothing is held. Such a message is shown read at once
 // (api/ws.ts messageCreated) and the read hooks tell the server
 // (useMarkChannelRead, useMarkThreadRead), whose ChannelRead or
-// ThreadRead does the rest. In a conversation the count holds until then
-// (api/dms.ts holdCount).
+// ThreadRead does the rest; if that read does not come, the place is set
+// right from the server (api/shownRead.ts). In a conversation the count
+// holds until then.
 export function readAsItLands(
   message: Pick<Message, "channelId" | "threadRootId" | "inChannel">,
 ): boolean {

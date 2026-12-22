@@ -6,6 +6,7 @@ import {
   NEAR_BOTTOM,
   owesFollow,
   saidOf,
+  sentToEnd,
   shouldTell,
 } from "./bottom";
 
@@ -15,7 +16,7 @@ const at = (gap: number, footShown = true, top = 5000 - gap) => ({
   top,
   footShown,
 });
-const FOLLOWING: Bottom = { following: true, gap: 0, top: 5000 };
+const FOLLOWING: Bottom = sentToEnd({ gap: 0, top: 5000 });
 
 describe("the list's bottom", () => {
   it("is at it only within the threshold with the end's row drawn", () => {
@@ -57,7 +58,7 @@ describe("the list's bottom", () => {
   });
 
   it("follows again on reaching the bottom, by any cause", () => {
-    const away: Bottom = { following: false, gap: 900, top: 4100 };
+    const away: Bottom = { following: false, gap: 900, top: 4100, away: 900 };
     expect(bottomAfter(away, at(500), "seen").following).toBe(false);
     expect(bottomAfter(away, at(40), "seen").following).toBe(true);
   });
@@ -65,8 +66,74 @@ describe("the list's bottom", () => {
   // The pill, or the reader's own send: following before the list is
   // there, whether or not its last rows are drawn yet.
   it("follows when sent to the end", () => {
-    const away: Bottom = { following: false, gap: 900, top: 4100 };
+    const away: Bottom = { following: false, gap: 900, top: 4100, away: 900 };
     expect(bottomAfter(away, at(900, false), "toEnd").following).toBe(true);
+  });
+
+  // A trackpad or the scrollbar: a pixel at a time, no one step past the
+  // rounding, all the way out of the threshold. The first reading past it
+  // is already not following, so the list never scrolls back to the end.
+  it("stops following on a slow scroll away, at the threshold", () => {
+    let state = FOLLOWING;
+    for (let gap = 1; gap < NEAR_BOTTOM; gap++) {
+      state = bottomAfter(state, at(gap), "seen");
+      expect(state.following, `${gap}px up`).toBe(true);
+      expect(owesFollow(state, at(gap)), `no follow ${gap}px up`).toBe(false);
+    }
+    state = bottomAfter(state, at(NEAR_BOTTOM), "seen");
+    expect(state.following).toBe(false);
+    expect(owesFollow(state, at(NEAR_BOTTOM))).toBe(false);
+    state = bottomAfter(state, at(200), "seen");
+    expect(state.following).toBe(false);
+  });
+
+  // Resting 60px up inside the threshold: nothing to scroll to, however
+  // often the list reads again with nothing changed.
+  it("owes nothing while resting inside the threshold", () => {
+    let state = bottomAfter(FOLLOWING, at(60), "seen");
+    for (let n = 0; n < 10; n++) {
+      state = bottomAfter(state, at(60), "seen");
+      expect(state.following).toBe(true);
+      expect(owesFollow(state, at(60))).toBe(false);
+    }
+  });
+
+  // The reader 60px up, then a preview grows the last row past the
+  // threshold: content growing is not the reader moving, so the list
+  // follows it to the end.
+  it("follows content growing past the threshold when the reader is near", () => {
+    const resting = bottomAfter(FOLLOWING, at(60), "seen");
+    const grown = bottomAfter(resting, at(400, true, resting.top), "seen");
+    expect(grown.following).toBe(true);
+    expect(owesFollow(grown, at(400, true, resting.top))).toBe(true);
+  });
+
+  // The list's own scrolls come closer and rows changing above move the
+  // position with the end: neither adds to the reader's movement.
+  it("counts neither the list's own scroll nor rows above as moving away", () => {
+    // Rows above shrink, a pixel at a time, far past the threshold.
+    let state = FOLLOWING;
+    for (let n = 1; n <= 300; n++) {
+      state = bottomAfter(state, at(0, true, 5000 - n), "seen");
+    }
+    expect(state.following).toBe(true);
+    expect(state.away).toBe(0);
+    // A tall arrival, then the follow scroll part of the way.
+    state = bottomAfter(state, at(900, true, 4700), "seen");
+    state = bottomAfter(state, at(400, true, 5200), "seen");
+    expect(state.following).toBe(true);
+    expect(owesFollow(state, at(400, true, 5200))).toBe(true);
+  });
+
+  it("takes back movement down from the reader's tally", () => {
+    let state = bottomAfter(FOLLOWING, at(100), "seen");
+    state = bottomAfter(state, at(20), "seen");
+    expect(state.away).toBe(20);
+    // A row grows at the end past the threshold: still the reader's 20px.
+    const grown = at(150, true, state.top);
+    state = bottomAfter(state, grown, "seen");
+    expect(state.following).toBe(true);
+    expect(owesFollow(state, grown)).toBe(true);
   });
 
   // A landing on the New line or a linked message.

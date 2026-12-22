@@ -31,9 +31,6 @@ import {
   catchUp,
   forgetCatchUp,
   REQUEST_TIMEOUT_MS,
-  RETRY_BASE_MS,
-  RETRY_CAP_MS,
-  retryable,
 } from "./channelLogCatchUp";
 import {
   beganLoading,
@@ -54,6 +51,7 @@ import {
   viewKey,
 } from "./channelLogStore";
 import { chatClient } from "./clients";
+import { RETRY_BASE_MS, RETRY_CAP_MS, retryable } from "./retry";
 
 // The loader for the channel logs (core/channelLog): the requests that
 // fill a view, the events and reconnects that keep a log current, and the
@@ -76,6 +74,7 @@ export {
   useAtEnd,
   useChannelItems,
   useChannelLogStore,
+  useFollows,
   useRow,
   useThreadItems,
   useView,

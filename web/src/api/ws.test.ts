@@ -34,8 +34,9 @@ import {
   resetServer,
   server,
 } from "./channelLogTestServer";
-import { directMessagesQuery, readSent, releaseUnsent } from "./dms";
+import { directMessagesQuery } from "./dms";
 import { BOT_ACCESS_KEY, botsQuery, linkedMessageKey } from "./queries";
+import { leftPlace, readOut } from "./shownRead";
 import { sendClientEvent, startRealtime } from "./ws";
 
 // The RPC clients and the page's origin are not there in node; these
@@ -499,7 +500,7 @@ describe("a conversation's count", () => {
   }
 
   // Read as it lands (api/landsRead.ts), a conversation's count holds
-  // until the read does (api/dms.ts holdCount): an answer meanwhile,
+  // until the read does (api/shownRead.ts): an answer meanwhile,
   // whoever asked, may count the arrival unread.
   describe("for a message read as it lands", () => {
     const attention = () =>
@@ -658,12 +659,22 @@ describe("a conversation's count", () => {
       following();
       useConnectionStore.setState({ activeChannelId: CHANNEL });
       const queryClient = holding(3);
+      const place = { spaceId: "", channelId: CHANNEL };
       lands(queryClient, id(474));
-      readSent(CHANNEL, undefined, id(474));
-      releaseUnsent(queryClient, CHANNEL);
+      let answer = () => {};
+      const read = readOut(
+        place,
+        id(474),
+        new Promise<void>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      leftPlace(place);
       expect(await fetched(queryClient)).toBe(2);
+      answer();
+      await read;
       lands(queryClient, id(475));
-      releaseUnsent(queryClient, CHANNEL);
+      leftPlace(place);
       expect(await fetched(queryClient)).toBe(3);
     });
 

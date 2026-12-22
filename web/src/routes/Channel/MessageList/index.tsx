@@ -31,7 +31,7 @@ import {
   useView,
   useViewStatus,
 } from "../../../api/channelLog";
-import { usePeople } from "../../../api/dms";
+import { useChannelRecord, usePeople } from "../../../api/dms";
 import { useChannelGroups } from "../../../api/groups";
 import { useInstanceStatus, useMe, useSpaces } from "../../../api/queries";
 import { toggleReaction } from "../../../api/reactions";
@@ -68,6 +68,7 @@ import {
   type Reading,
   type Said,
   saidOf,
+  sentToEnd,
   shouldTell,
 } from "./bottom";
 import { EventLineRow } from "./EventLineRow";
@@ -77,7 +78,9 @@ import {
   anchorMoved,
   arrived,
   type Edges,
+  EMPTY,
   edgesReached,
+  emptyLanding,
   newestChange,
 } from "./edges";
 import {
@@ -104,6 +107,8 @@ const UNDER_COMPOSER = 12;
 // Within this many rows of the view's end, the next page is asked for.
 const EDGE_LEAD = 4;
 const NO_MESSAGES: Message[] = [];
+// Arrivals followed that the pill keeps in mind (followedArrivals).
+const FOLLOWED_KEPT = 50;
 
 // A view's rows, virtualised: only the rows near the viewport are in the
 // DOM, positioned by the virtualiser from measured heights, inside a body
@@ -265,6 +270,9 @@ export function MessageList({
   const landedOnce = useRef(false);
   const edges = useRef<Edges>({ older: false, newer: false });
   const anchor = useRef<Anchor | null>(null);
+  // The arrivals followed to the end as they came, newest last, a few
+  // dozen at most: what the pill may still owe (notRead, below).
+  const followedArrivals = useRef<string[]>([]);
   const liveRef = useRef(live);
   liveRef.current = live;
 
@@ -294,7 +302,7 @@ export function MessageList({
   }, []);
   // The same, at once, for the layout effects; following before the first
   // landing, which follows the first rows wherever it lands.
-  const bottom = useRef<Bottom>({ following: true, gap: 0, top: 0 });
+  const bottom = useRef<Bottom>(sentToEnd({ gap: 0, top: 0 }));
   // This list, as the one that last said where the view is.
   const [thisList] = useState(() => ({}));
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -321,8 +329,7 @@ export function MessageList({
         landedOnce.current && !readStatus(view).landOn && !anchor.current;
       if (settled && liveRef.current && owesFollow(next, reading)) {
         list.scrollTop = list.scrollHeight;
-        const moved = read();
-        bottom.current = { ...next, gap: moved.gap, top: moved.top };
+        bottom.current = sentToEnd(read());
       }
       // Told when this list's reading changed, or the status was cleared
       // under it (shouldTell): this runs after every commit, and two lists
@@ -741,38 +748,57 @@ export function MessageList({
   }, [jumpTarget, jumpVisit]);
 
   const pendingNewer = range?.pendingNewer ?? 0;
-  const newCount = unseen + pendingNewer;
+  // Arrivals followed and shown read whose read never reached the server
+  // (the reader left the bottom first, or it failed): once the ledger
+  // has set the channel's marker back from the server (api/shownRead.ts),
+  // they are past it, and away from the bottom the pill counts them with
+  // what arrived since. A thread's line says it for a thread.
+  const { channel: record } = useChannelRecord(spaceId, channelId);
+  const marker = threadRootId ? undefined : record?.lastReadMessageId;
+  const notRead =
+    following || marker === undefined
+      ? 0
+      : followedArrivals.current.filter((id) => id > marker).length;
+  const newCount = unseen + pendingNewer + notRead;
   const jumpToLatest = async () => {
     setUnseen(0);
     if (live) scrollToBottom();
     else await jumpViewToLatest(view);
   };
 
-  // An empty view is at its bottom once its first page has come: with no
-  // row to land on nothing else would say so, and the first message to
-  // arrive would count unread before its own landing read it.
-  useLayoutEffect(() => {
-    if (opened && messages.length === 0 && !landedOnce.current) {
-      landedAt("toEnd");
-    }
-  }, [opened, messages.length, landedAt]);
-
   // Land on the "New messages" line when there is one, else the bottom;
   // subsequent arrivals scroll to the bottom as before. A page or a jump
   // that replaces the range is neither an arrival nor a reason to move.
   const scrolledToDivider = useRef(dividerLanded);
+  // The newest message seen, EMPTY once the view landed holding nothing
+  // (edges.ts newestChange): undefined until the first page has landed.
   const seenNewest = useRef<string | undefined>(undefined);
+
+  // An empty view is at its bottom once its first page has come: with no
+  // row to land on nothing else would say so, and the first message to
+  // arrive would count unread before its own landing read it. Only a view
+  // truly empty (landsEmpty): rows held back while the block list loads
+  // are rows still to land on, maybe on their New line. The first message
+  // into it is an arrival, followed to its end and read, not an opening.
+  const landsEmpty = emptyLanding(opened, blocks.loaded, messages.length);
+  useLayoutEffect(() => {
+    if (landsEmpty && !landedOnce.current) {
+      seenNewest.current = EMPTY;
+      landedAt("toEnd");
+    }
+  }, [landsEmpty, landedAt]);
+
   const newest = messages[messages.length - 1];
   const newestId = newest?.id;
   const newestMine = isOwnPost(newest, me?.id);
   // biome-ignore lint/correctness/useExhaustiveDependencies: react to a message arriving at the end (not to history being prepended)
   useLayoutEffect(() => {
-    // Nothing to land on yet (the first page is still out), or nothing
-    // left (the last message deleted): the next range is the first again,
-    // so its message lands at the bottom rather than counting as a
-    // replaced range.
+    // Nothing to land on yet (the first page is still out, or held back
+    // for the block list): the first page is still to come. Nothing left
+    // in a view that has landed (its last message deleted): what comes
+    // next is an arrival.
     if (messages.length === 0) {
-      seenNewest.current = undefined;
+      seenNewest.current = landedOnce.current ? EMPTY : undefined;
       return;
     }
     const seen = seenNewest.current;
@@ -795,6 +821,15 @@ export function MessageList({
       return;
     }
     if (first || bottom.current.following || newestMine) {
+      if (!first && seen !== undefined) {
+        const followed = arrived(seen, messages)
+          .filter((row) => !row.quiet && !isOwnPost(row, me?.id))
+          .map((row) => row.id);
+        followedArrivals.current = [
+          ...followedArrivals.current,
+          ...followed,
+        ].slice(-FOLLOWED_KEPT);
+      }
       scrollToBottom();
     } else if (seen !== undefined) {
       // A quiet row is nothing new to read, so the pill doesn't count it.

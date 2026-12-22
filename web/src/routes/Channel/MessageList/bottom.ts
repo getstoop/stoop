@@ -4,15 +4,26 @@
 // Following is the list's intent: arrivals and rows growing at the end
 // are scrolled to, and the pill hides. It starts on reaching the bottom
 // or being sent there (a landing at the bottom, the pill, the reader's
-// own send), and ends only when the reader moves away: the scroll
-// position gone up and the end further off than at the last reading,
-// whether its scroll event has arrived yet or not. Content growing at the
-// end moves only the end; rows changing above move both, the end no
-// further; the list's own scrolls only come closer. At the
-// bottom is the truth the reads go by: within NEAR_BOTTOM of the end with
-// the end's row drawn. While the list follows but is not there yet (rows
-// arrived or grew, the follow still under way), nothing is read; it is
-// read once the list arrives. The view's status hears both (saidOf).
+// own send), and ends only when the reader moves away. The reader's own
+// scroll is the one change that takes the position up and the end
+// further off by the same amount: content growing at the end moves only
+// the end, rows changing above move the position and the end with it
+// (the end no further), and the list's own scrolls only come closer. So
+// each reading adds what the reader moved up since the last one, less
+// what they moved down, to `away`, which the list's own scroll to the
+// end sets back to nothing; following ends once that reaches the
+// threshold, however slowly it got there (a trackpad, the scrollbar, a
+// pixel at a time), so the first reading past it is already not
+// following and the list never scrolls back down to the end under the
+// reader. Inside the threshold the list scrolls nowhere on its own
+// between arrivals: a reader resting 60px up stays there. One quick
+// step up and away also ends it, whether its scroll event has arrived
+// yet or not, so a reader scrolling up while a tall arrival's follow is
+// still under way is not pulled back. At the bottom is the truth the
+// reads go by: within NEAR_BOTTOM of the end with the end's row drawn.
+// While the list follows but is not there yet (rows arrived or grew, the
+// follow still under way), nothing is read; it is read once the list
+// arrives. The view's status hears both (saidOf).
 
 // Within this of the end counts as at it.
 export const NEAR_BOTTOM = 120;
@@ -20,7 +31,22 @@ export const NEAR_BOTTOM = 120;
 // away, not rounding.
 const MOVED = 2;
 
-export type Bottom = { following: boolean; gap: number; top: number };
+// `away`: how far the reader's own scrolling has taken the list up since
+// the list was last sent to its end.
+export type Bottom = {
+  following: boolean;
+  gap: number;
+  top: number;
+  away: number;
+};
+
+// Where the list stands just after it scrolled itself to its end.
+export const sentToEnd = (reading: Pick<Reading, "gap" | "top">): Bottom => ({
+  following: true,
+  gap: reading.gap,
+  top: reading.top,
+  away: 0,
+});
 
 // Where the list is: how far its scroll is from the end, its scroll
 // position, and whether the end's row (the foot) is in the DOM.
@@ -40,12 +66,24 @@ export function bottomAfter(
   cause: Cause,
 ): Bottom {
   const near = isNear(reading);
+  // The reader's own movement since the last reading: up and the end
+  // further off by as much (or down and nearer), whatever else changed.
+  const up = Math.min(bottom.top - reading.top, reading.gap - bottom.gap);
+  const down = Math.min(reading.top - bottom.top, bottom.gap - reading.gap);
+  let away = Math.max(0, bottom.away + Math.max(0, up) - Math.max(0, down));
   let following = bottom.following;
-  if (cause === "toEnd" || near) following = true;
-  else if (cause === "toRow") following = false;
-  else if (reading.top < bottom.top - MOVED && reading.gap > bottom.gap + MOVED)
-    following = false;
-  return { following, gap: reading.gap, top: reading.top };
+  if (cause === "toEnd") {
+    following = true;
+    away = 0;
+  } else if (near) {
+    // Back within the threshold from further off: the gap is all the
+    // reader's to take back.
+    if (!following) away = reading.gap;
+    following = true;
+  } else if (cause === "toRow") following = false;
+  else if (away >= NEAR_BOTTOM - MOVED || up > MOVED) following = false;
+  if (!following) away = reading.gap;
+  return { following, gap: reading.gap, top: reading.top, away };
 }
 
 // Whether the list should scroll on to its end now: it follows and is

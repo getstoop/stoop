@@ -44,14 +44,12 @@ import {
 import { allChannelsKey, channelPeopleKey } from "./channelPeople";
 import { byPosition, withPositions } from "./channels";
 import { authClient } from "./clients";
-import { CUSTOM_EMOJI_KEY } from "./customEmoji";
 import {
-  confirmRead,
-  holdCount,
   refetchConversationCounts,
-  refetchDirectMessages,
-  refetchIfPreviewShows,
-} from "./dms";
+  refetchConversationCountsNow,
+} from "./conversationCounts";
+import { CUSTOM_EMOJI_KEY } from "./customEmoji";
+import { refetchDirectMessages, refetchIfPreviewShows } from "./dms";
 import { isSignedOut } from "./errors";
 import { groupsKey } from "./groups";
 import { INSTANCE_STATUS_KEY } from "./instanceStatus";
@@ -63,6 +61,7 @@ import { invalidatePins } from "./pins";
 import { myDnd, patchMyDnd } from "./presence";
 import { BOT_ACCESS_KEY, linkedMessageKey } from "./queries";
 import { invalidateEvents } from "./scheduledEvents";
+import { confirmed, shownRead } from "./shownRead";
 import { refetch, refetchMatching, refetchOlderThan } from "./stale";
 import {
   applyThreadChanged,
@@ -369,9 +368,18 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         // scrolled up, or short of the newest, the reply is not brought
         // into view.
         const readingThread = readAsItLands(m);
-        // A conversation's count holds until the read lands (api/dms.ts).
-        if (readingThread && m.spaceId === "") {
-          holdCount(queryClient, m.channelId, m.id, m.threadRootId);
+        // Confirmed by its read, or set right from the server
+        // (api/shownRead.ts); a conversation's count holds until then.
+        if (readingThread) {
+          shownRead(
+            queryClient,
+            {
+              spaceId: m.spaceId,
+              channelId: m.channelId,
+              rootId: m.threadRootId,
+            },
+            m.id,
+          );
         }
         if (
           addressesMe(m, userId) &&
@@ -413,8 +421,13 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         // server (useMarkChannelRead), and the ChannelRead that answers is
         // what reads the activity and the alert the message may be.
         noteReadOnArrival(m.channelId, m.id);
-        // A conversation's count holds until the read lands (api/dms.ts).
-        if (m.spaceId === "") holdCount(queryClient, m.channelId, m.id);
+        // Confirmed by that read, or set right from the server
+        // (api/shownRead.ts); a conversation's count holds until then.
+        shownRead(
+          queryClient,
+          { spaceId: m.spaceId, channelId: m.channelId },
+          m.id,
+        );
       } else {
         const muted = isMuted(queryClient, m.spaceId, m.channelId);
         if (muted === undefined) {
@@ -470,17 +483,22 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         patchChannel(queryClient, "", read.channelId, {
           lastReadMessageId: read.lastReadMessageId,
         });
-        confirmRead(
-          queryClient,
-          read.channelId,
-          undefined,
+        confirmed(
+          { spaceId: "", channelId: read.channelId },
           read.lastReadMessageId,
         );
+        refetchConversationCountsNow(queryClient);
       } else {
         // Only forward, as markChannelRead: a burst shown read as it
         // landed is ahead of an earlier read's ChannelRead, and its own
         // read is on the way. Taking the earlier marker back would make
-        // the channel bold for the moment between the two.
+        // the channel bold for the moment between the two. If that read
+        // never comes, the ledger sets the channel right from the server
+        // (api/shownRead.ts).
+        confirmed(
+          { spaceId: read.spaceId, channelId: read.channelId },
+          read.lastReadMessageId,
+        );
         let behind = false;
         patchChannel(queryClient, read.spaceId, read.channelId, (c) => {
           const marker =
@@ -584,15 +602,12 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       const t = payload.value;
       applyThreadRead(t);
       refetchActivityAfterRead(queryClient, t.channelId);
+      confirmed(
+        { spaceId: t.spaceId, channelId: t.channelId, rootId: t.rootMessageId },
+        t.lastReadMessageId,
+      );
       // A thread in a conversation: its items are in the count.
-      if (t.spaceId === "") {
-        confirmRead(
-          queryClient,
-          t.channelId,
-          t.rootMessageId,
-          t.lastReadMessageId,
-        );
-      }
+      if (t.spaceId === "") refetchConversationCountsNow(queryClient);
       refetchAlertsIfAny(queryClient, t.spaceId, t.channelId);
       break;
     }

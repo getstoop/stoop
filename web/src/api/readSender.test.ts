@@ -1,5 +1,7 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { READ_TRIES, readSender } from "./readSender";
+import { readSender } from "./readSender";
+import { RETRY_CAP_MS } from "./retry";
 
 // Never due again: a failure is not tried again by itself.
 const never = () => false;
@@ -106,18 +108,69 @@ describe("readSender", () => {
       expect(read("t", "r6")).toBeUndefined();
     });
 
-    it("gives up after its tries, backing off", async () => {
+    // The server down for a minute and more while the reader stays at
+    // the bottom: tried on, a second after and doubling to the cap.
+    it("keeps trying while due, backing off to the cap", async () => {
       vi.useFakeTimers();
       const send = vi.fn().mockRejectedValue(new Error("offline"));
       const read = readSender(send, () => true);
       const out = read("t", "r5");
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(send).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(1999);
-      expect(send).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(60_000);
+      const waits = [1000, 2000, 4000, 8000, RETRY_CAP_MS, RETRY_CAP_MS];
+      for (const [n, wait] of waits.entries()) {
+        await vi.advanceTimersByTimeAsync(wait - 1);
+        expect(send, `not before wait ${n + 1}`).toHaveBeenCalledTimes(n + 1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(send, `after wait ${n + 1}`).toHaveBeenCalledTimes(n + 2);
+      }
+      // Past four failures, and on: the next one takes.
+      send.mockResolvedValue(undefined);
+      await vi.advanceTimersByTimeAsync(RETRY_CAP_MS);
+      expect(await out).toBe(true);
+      expect(send).toHaveBeenCalledTimes(waits.length + 2);
+    });
+
+    it("stops trying once no longer due, however long it has gone", async () => {
+      vi.useFakeTimers();
+      const send = vi.fn().mockRejectedValue(new Error("offline"));
+      let due = true;
+      const read = readSender(send, () => due);
+      const out = read("t", "r5");
+      await vi.advanceTimersByTimeAsync(1000 + 2000 + 4000 + 8000);
+      expect(send).toHaveBeenCalledTimes(5);
+      due = false;
+      await vi.advanceTimersByTimeAsync(10 * RETRY_CAP_MS);
       expect(await out).toBe(false);
-      expect(send).toHaveBeenCalledTimes(READ_TRIES);
+      expect(send).toHaveBeenCalledTimes(5);
+    });
+
+    // No access any more, or no such channel: asking again will not
+    // change it, so it is not asked again, and the place is set right
+    // from the server instead.
+    it("stops at once on a refusal for good, and says so", async () => {
+      vi.useFakeTimers();
+      const send = vi
+        .fn()
+        .mockRejectedValue(new ConnectError("no", Code.PermissionDenied));
+      const refused = vi.fn();
+      const read = readSender(send, () => true, refused);
+      const out = read("t", "r5");
+      expect(await out).toBe(false);
+      await vi.advanceTimersByTimeAsync(10 * RETRY_CAP_MS);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(refused).toHaveBeenCalledWith("t", "r5");
+      // Forgotten like any read that stopped.
+      expect(read("t", "r5")).toBeDefined();
+    });
+
+    it("tells no refusal for a failure that can pass", async () => {
+      vi.useFakeTimers();
+      const send = failingOnce();
+      const refused = vi.fn();
+      const read = readSender(send, () => true, refused);
+      const out = read("t", "r5");
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(await out).toBe(true);
+      expect(refused).not.toHaveBeenCalled();
     });
   });
 });

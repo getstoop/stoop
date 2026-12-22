@@ -4,7 +4,14 @@ import {
   type Message,
   MessageSchema,
 } from "../../../gen/stoop/chat/v1/message_pb";
-import { anchorMoved, arrived, edgesReached, newestChange } from "./edges";
+import {
+  anchorMoved,
+  arrived,
+  EMPTY,
+  edgesReached,
+  emptyLanding,
+  newestChange,
+} from "./edges";
 
 const message = (id: string): Message =>
   create(MessageSchema, { id, channelId: "c1" });
@@ -107,9 +114,33 @@ describe("newestChange", () => {
     expect(arrived("a", [b, c])).toEqual([]);
   });
 
-  it("after the window emptied, the list forgets the newest: the next is first", () => {
-    // Remembering the deleted id would make the next message "replaced".
-    expect(newestChange("a", [b])).toBe("replaced");
-    expect(newestChange(undefined, [b])).toBe("first");
+  // A view that landed holding nothing (an empty channel or thread, or
+  // its last message deleted after landing): its first message is an
+  // arrival, followed to the end and read, never an opening that lands
+  // on its New line.
+  it("after landing empty, the first message is an arrival", () => {
+    expect(newestChange(EMPTY, [a])).toBe("arrival");
+    expect(newestChange(EMPTY, [a, b])).toBe("arrival");
+    expect(arrived(EMPTY, [a, b]).map((row) => row.id)).toEqual(["a", "b"]);
+    // Before the first page landed it is the opening.
+    expect(newestChange(undefined, [a])).toBe("first");
+  });
+});
+
+describe("emptyLanding", () => {
+  it("lands an opened view that holds nothing", () => {
+    expect(emptyLanding(true, true, 0)).toBe(true);
+  });
+
+  // A space channel with history whose rows are held back while the
+  // block list loads: not empty, so not landed; its rows land when they
+  // come, maybe on their New line.
+  it("waits for the block list", () => {
+    expect(emptyLanding(true, false, 0)).toBe(false);
+  });
+
+  it("waits for the first page, and leaves a view with rows alone", () => {
+    expect(emptyLanding(false, true, 0)).toBe(false);
+    expect(emptyLanding(true, true, 3)).toBe(false);
   });
 });

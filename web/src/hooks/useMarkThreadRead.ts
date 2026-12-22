@@ -1,17 +1,18 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useBlockedLoaded } from "../api/blocks";
 import {
   readsNewest,
   useAtEnd,
+  useFollows,
   useThreadItems,
   useView,
 } from "../api/channelLog";
-import { readFailed, readSent, releaseUnsent } from "../api/dms";
 import { hasAttention } from "../api/notifications";
 import { readSender } from "../api/readSender";
+import { readGaveUp, readOut, readRefused } from "../api/shownRead";
 import { markThreadRead } from "../api/threads";
 import { threadReadTarget } from "../core/unreads";
+import { useLeavesPlace } from "./useLeavesPlace";
 
 // An open thread is read once the window has the user's attention, as
 // useMarkChannelRead reads a channel: up to the newest reply the panel
@@ -22,20 +23,19 @@ import { threadReadTarget } from "../core/unreads";
 // already sent is not sent again when the panel comes back to it. The ThreadRead that follows sets the thread line as the
 // server left it and refetches the activity and alerts the marker read
 // (api/threads.ts applyThreadRead). `onScreen`
-// is false until the panel shows the thread. In a conversation a read
-// that fails for good, or the panel leaving the thread with no read sent
-// for it, lets go of the thread's held count (api/dms.ts holdCount), as
-// useMarkChannelRead does.
+// is false until the panel shows the thread. A reply shown read as it
+// landed is expected to be read here, and set right from the server when
+// it is not (api/shownRead.ts), as useMarkChannelRead does.
 export function useMarkThreadRead(
   spaceId: string,
   channelId: string,
   rootId: string,
   onScreen: boolean,
 ) {
-  const queryClient = useQueryClient();
   const items = useThreadItems(channelId, rootId);
   const view = useView(channelId, rootId);
   const atBottom = useAtEnd({ channelId, rootId });
+  const follows = useFollows({ channelId, rootId });
   // As the channel's: no reply is drawn before the block list answers.
   const blocksLoaded = useBlockedLoaded() || spaceId === "";
   const replyId = useMemo(
@@ -52,17 +52,27 @@ export function useMarkThreadRead(
   here.current = { spaceId, channelId, rootId, onScreen };
   const [send] = useState(() =>
     readSender(
-      (root, id) => {
-        if (here.current.spaceId === "") {
-          readSent(here.current.channelId, root, id);
-        }
-        return markThreadRead(root, id);
-      },
+      (root, id) =>
+        readOut(
+          {
+            spaceId: here.current.spaceId,
+            channelId: here.current.channelId,
+            rootId: root,
+          },
+          id,
+          markThreadRead(root, id),
+        ),
       (root) =>
         here.current.rootId === root &&
         here.current.onScreen &&
         hasAttention() &&
         readsNewest({ channelId: here.current.channelId, rootId: root }),
+      (root) =>
+        readRefused({
+          spaceId: here.current.spaceId,
+          channelId: here.current.channelId,
+          rootId: root,
+        }),
     ),
   );
   useEffect(() => {
@@ -81,7 +91,7 @@ export function useMarkThreadRead(
       void out.then((took) => {
         if (took) return;
         done = false;
-        if (spaceId === "") readFailed(queryClient, channelId, rootId, replyId);
+        readGaveUp({ spaceId, channelId, rootId }, replyId);
       });
     };
     run();
@@ -91,12 +101,7 @@ export function useMarkThreadRead(
       document.removeEventListener("visibilitychange", run);
       window.removeEventListener("focus", run);
     };
-  }, [replyId, rootId, spaceId, channelId, queryClient, send]);
+  }, [replyId, rootId, spaceId, channelId, send]);
 
-  // The panel leaving the thread lets go of a held count no read sent
-  // covers (api/dms.ts releaseUnsent), as useMarkChannelRead does.
-  useEffect(() => {
-    if (!onScreen || spaceId !== "") return;
-    return () => releaseUnsent(queryClient, channelId, rootId);
-  }, [rootId, onScreen, spaceId, channelId, queryClient]);
+  useLeavesPlace(spaceId, channelId, rootId, onScreen, follows);
 }

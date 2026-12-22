@@ -1,8 +1,8 @@
-import { Code, ConnectError } from "@connectrpc/connect";
 import { caughtUp, hasPage, nextSince } from "../core/channelLog";
 import { useConnectionStore } from "../stores/connection";
 import { epochOf, logOf, updateLog } from "./channelLogStore";
 import { chatClient } from "./clients";
+import { RETRY_BASE_MS, RETRY_CAP_MS, retryable } from "./retry";
 
 // A channel's catch-up: ListChanges from the log's seq, page after page
 // while the server has more, each fed to the log. One runs per channel at
@@ -20,20 +20,11 @@ import { chatClient } from "./clients";
 
 // The server's largest page.
 const CATCH_UP_PAGE = 200;
-export const RETRY_BASE_MS = 1000;
-export const RETRY_CAP_MS = 15_000;
 // A request that keeps the log current and has had no answer by then has
 // failed, and is retried: one sent on a connection that died while the
 // machine slept would otherwise hang and hold back what waits on it. A
 // slow connection that works answers a page in far less.
 export const REQUEST_TIMEOUT_MS = 15_000;
-
-const FINAL = new Set([
-  Code.PermissionDenied,
-  Code.NotFound,
-  Code.Unauthenticated,
-  Code.InvalidArgument,
-]);
 
 const running = new Map<string, Promise<void>>();
 
@@ -70,9 +61,6 @@ async function catchUpUntilDone(channelId: string) {
     }
   }
 }
-
-export const retryable = (err: unknown) =>
-  !(err instanceof ConnectError && FINAL.has(err.code));
 
 async function catchUpPages(channelId: string, from: number, epoch: number) {
   let since = from;

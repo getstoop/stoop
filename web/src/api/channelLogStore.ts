@@ -249,6 +249,13 @@ export function readsNewest(view: ViewRef): boolean {
 export const useAtEnd = (view: ViewRef): boolean =>
   useChannelLogStore((state) => settled(state.status[viewKey(view)], "atEnd"));
 
+// The list following its bottom as an arrival is shown read by: what the
+// read hooks watch for the reader leaving it (api/shownRead.ts left).
+export const useFollows = (view: ViewRef): boolean =>
+  useChannelLogStore((state) =>
+    settled(state.status[viewKey(view)], "atBottom"),
+  );
+
 // One held row by id, shown or not; undefined when the channel, or the
 // row, isn't held.
 export const useRow = (channelId: string, id: string): Message | undefined =>

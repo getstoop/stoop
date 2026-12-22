@@ -445,6 +445,12 @@ are testable and reusable:
 - `channelLog.ts`, `channelLogStore.ts`, `channelLogCatchUp.ts` — the
   channel logs: the store, the requests that fill a view, and the
   catch-up ([realtime.md](realtime.md#the-channel-log-on-the-client)).
+- `retry.ts` — how a request that keeps something current is tried
+  again (the back-off and its cap, which refusals are final), shared by
+  the catch-up and the reads, apart from the modules that send requests.
+- `readSender.ts`, `readLedger.ts`, `shownRead.ts` — a place's reads,
+  sent once each and retried, and the ledger that has every arrival
+  shown read confirmed or corrected (The message list, below).
 - `ws.ts` — the realtime client and the event → store mapping. An event
   about a message goes to its channel's log (`applyEvent`); every other
   event is applied to the query cache.
@@ -470,26 +476,43 @@ are testable and reusable:
   conversation's `unreadCount` is the reader's unread items there,
   which only the server counts, so a landing message or a read moves
   only its marker (`markerOnArrival`) and the list is asked again
-  (`refetchConversationCounts`, `api/dms.ts`;
+  (`refetchConversationCounts`, `api/conversationCounts.ts`;
   [messaging.md](messaging.md#direct-messages)): at once on a read's
-  `ChannelRead` or `ThreadRead`, debounced on the rest. While a message
-  is read as it lands in a conversation (`readAsItLands`,
-  `api/landsRead.ts`), no answer of the list moves that conversation's
-  count until the server has the read (`holdCount`, `api/dms.ts`): any
-  answer meanwhile, from an item's event or a component mounting the
-  list, may predate the read and count the arrival. There is one hold
-  for a conversation's timeline and one for each thread in it, each up
-  to the newest arrival shown read there: a `ChannelRead` or `ThreadRead`
-  whose marker reaches that arrival lets go and asks at once, and an
-  earlier read's leaves a newer arrival held. A read covering it that
-  fails for good lets go too, and so does leaving the conversation or
-  the thread with no such read sent (`useMarkChannelRead`,
-  `useMarkThreadRead`; not the read's target going, which a tall arrival
-  does for a moment); the hold ends by itself after 5 s, which is also
-  what a reader scrolling up before the read went out falls to. In a
-  space a `ChannelRead` moves the held marker only forward, so an
-  earlier read's event in a burst shown read does not make the channel
-  bold. A message landing in the channel
+  `ChannelRead` or `ThreadRead`, debounced on the rest. **Anything shown
+  read on arrival is either confirmed by the server or corrected from
+  the server within 5 s** (`api/readLedger.ts`, held by
+  `api/shownRead.ts`): one ledger for every place a message is shown
+  read as it lands (`readAsItLands`, `api/landsRead.ts`), a space
+  channel's timeline, a conversation's, and a thread panel in either.
+  Each place keeps one expectation, up to the newest arrival shown read
+  there, raised by every later one, which restarts the limit. A
+  `ChannelRead` or `ThreadRead` whose marker reaches it, from this
+  device or another, meets it; an earlier read's leaves a newer arrival
+  expected. It falls due when the limit passes unmet, or as soon as the
+  read is known not to be coming: the reader left the place, or its
+  list stopped following its bottom, before a read covering it went out
+  (`useLeavesPlace`, keyed on the place and on following, never on the
+  read target, which a tall arrival takes away while its follow scroll
+  is under way); the read covering it stopped trying; or the server
+  refused the place's read for good. A due expectation asks the server
+  for the place and takes its answer as it stands, back as well as
+  forward: a space channel's list (its marker, count and alert count)
+  and the spaces list, a conversation's counts, a thread's line
+  (`askAtYou`, with the alerts or the conversation's counts its reply
+  was not counted in). Never while a read for the place is out: an
+  answer worked out before that read would show the arrival unread for
+  a moment, so the correction waits for the read to answer. While a
+  conversation has anything expected (its timeline or a thread in it),
+  no answer of its list moves its count (`withHeldCounts`,
+  `api/dms.ts`): any answer meanwhile, from an item's event or a
+  component mounting the list, may predate the read and count the
+  arrival; this hold is the ledger's, not a mechanism of its own. Events
+  stay forward-only: in a space a `ChannelRead` moves the held marker
+  only forward, so an earlier read's event in a burst shown read does
+  not make the channel bold; only the ledger's fresh answer takes it
+  back. Away from the bottom, the pill counts arrivals that were
+  followed and shown read but are past the marker once the ledger has
+  set it right (`followedArrivals` in `MessageList`). A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
@@ -920,9 +943,20 @@ window" is what the view's range holds.
   (`MessageList/bottom.ts`). Following is the list's intent: it starts on
   reaching the bottom (within `NEAR_BOTTOM`, 120px, of the end, with the
   foot row drawn) or on being sent there (a landing at the bottom, the
-  pill, the reader's own send), and ends only when the reader moves away
-  (the scroll position up and the end further off than at the last
-  reading, whether its scroll event has come yet or not). While it
+  pill, the reader's own send), and ends only when the reader moves away.
+  The reader's own scroll is the one change that takes the position up
+  and the end further off by the same amount (content growing at the end
+  moves only the end, rows changing above move both, the list's own
+  scrolls only come closer), so each reading adds that movement, less any
+  back down, to a tally the list's own scroll to the end clears; following
+  ends once the tally reaches the threshold, however slowly it came (a
+  trackpad, the scrollbar, a pixel at a time), so the first reading past
+  it is already not following and the list never scrolls back under a
+  reader leaving. One quick step up and away ends it too, whether its
+  scroll event has come yet or not. Inside the threshold the list scrolls
+  nowhere on its own between arrivals: a reader resting 60px up stays
+  there, and a row growing at the end past the threshold is still
+  followed, since the reader moved less than that. While it
   follows and is not at the bottom (rows arrived, a catch-up's several at
   once, a tall row, a preview or an image growing one) the list scrolls
   on to the end, again after each measurement, until it is there; the
@@ -932,10 +966,18 @@ window" is what the view's range holds.
   like any other, so the reader stays at the bottom and later arrivals
   are followed and read; a "New messages" line that appears with an
   arrival is not landed on (only an opening lands on it), so a tall
-  arrival is not left centred on its line. Where the list is is held on
-  the view's status (`setAtBottom` in `api/channelLogStore.ts`) from the
-  first landing on, an empty list's included (it is at its bottom once
-  its first page has come), as two values: `atBottom`, following, with a
+  arrival is not left centred on its line. Only a view's first page is
+  an opening (`newestChange` in `MessageList/edges.ts`): a view that
+  landed holding nothing (an empty channel, conversation or thread, or
+  its last message deleted after landing) remembers that it landed
+  (`EMPTY`), and the first message into it is an arrival like any other,
+  followed to its end and read. An empty view is at its bottom once its
+  first page has come and only when it is truly empty (`emptyLanding`):
+  a space channel's rows held back while the block list loads are rows
+  still to land on, maybe on their New line, so meanwhile the view says
+  nothing, asks for no older page, and shows nothing read. Where the list
+  is is held on the view's status (`setAtBottom` in
+  `api/channelLogStore.ts`) from the first landing on, as two values: `atBottom`, following, with a
   follow scroll still on its way to the end counted, which is what an
   arrival is shown read by (`followsNewest`), so a tall one measured
   before the scroll that follows it is not taken for the reader leaving;
@@ -953,9 +995,13 @@ window" is what the view's range holds.
   last holder lets go go after the commit, so a thread panel remounting
   on the same thread takes them over (`holdView`). Each message is read
   once (`api/readSender.ts`); a read that fails is tried again by itself,
-  a second after and doubling, four tries in all, while the place is
-  still on screen at its newest row with the window's attention, and not
-  once a newer read for it has gone out.
+  a second after and doubling up to the catch-up's cap (15 s,
+  `api/retry.ts`), for as long as the place is still on screen at its
+  newest row with the window's attention and no newer read for it has
+  gone out, so a reader resting at the bottom is read once the server
+  can take it. A refusal that will not change by asking (no access, no
+  such channel, signed out) stops at once and has the ledger set the
+  place right from the server (above).
 - **What the window holds is on the list element:** `data-rows` and
   `data-oldest`. A browser spec reads those rather than counting
   `.message` elements, which are only the rows near the viewport.
