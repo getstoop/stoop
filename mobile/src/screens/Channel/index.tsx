@@ -91,7 +91,7 @@ import { useEventActions } from "./useEventActions";
 import { useEventForm } from "./useEventForm";
 import { useFlash } from "./useFlash";
 import { useFollowSend } from "./useFollowSend";
-import { useLanding } from "./useLanding";
+import { type RowLanding, useLanding } from "./useLanding";
 import { useLeaveChannel } from "./useLeaveChannel";
 import { useMentionNames } from "./useMentionNames";
 import { useMessageActions } from "./useMessageActions";
@@ -252,16 +252,14 @@ export default function Channel({
   const [away, setAway] = useState(false);
   const followSend = useFollowSend(list);
   // What this screen remembers about the channel shown: the marker it
-  // moved, whether it has landed, and the message it jumped to on which
-  // log. Another channel starts afresh.
+  // moved, and the message it jumped to on which log. Another channel
+  // starts afresh.
   const marked = useRef("");
-  const landed = useRef(false);
   const jumped = useRef<FocusAsk | null>(null);
   const shownChannel = useRef(channelId);
   if (shownChannel.current !== channelId) {
     shownChannel.current = channelId;
     marked.current = "";
-    landed.current = false;
     jumped.current = null;
     threadAfterMenu.current = null;
     calendarAfterMenu.current = null;
@@ -419,8 +417,9 @@ export default function Channel({
     jumpToMessage(focusId);
   }, [focusId, focusAt, engine, jumpToMessage]);
   // Where the log says to land, once this screen is the one on top: at
-  // the bottom (the newest page back), or on a row, placed and ringed for
-  // a moment (useLanding). A replaced range is a list of its own (`mount`).
+  // the bottom (the newest page back), on a row, placed and ringed for a
+  // moment, or on the "New" line as the channel opens (useLanding). A
+  // replaced range is a list of its own (`mount`).
   const mount = `${channelId}/${log.channel.generation}`;
   const landedBottom = useCallback(() => setAway(false), []);
   const landing = useLanding({
@@ -431,7 +430,7 @@ export default function Channel({
     ready: !!header && blocks.ready,
     onTop: focused,
     head: headerHeight + EDGE,
-    shows: showsMessage,
+    shows: showsLanding,
     flash,
     onBottom: landedBottom,
     onLanded: engine.landed,
@@ -625,16 +624,6 @@ export default function Channel({
     },
     [send, engine, followSend],
   );
-
-  // Opening lands on the "New" line, once; opened at a message, the jump
-  // lands instead.
-  const newIndex = items.findIndex((item) => item.kind === "new");
-  useEffect(() => {
-    if (landed.current || items.length === 0) return;
-    landed.current = true;
-    if (focusId) return;
-    if (newIndex > 0) list.current?.scrollToIndex({ index: newIndex, viewPosition: 0.5, animated: false });
-  }, [items.length, newIndex, focusId]);
 
   // A mute asked for: the bell waits for the server's answer, and a
   // second tap meanwhile does nothing. Each tap turns over what the
@@ -937,10 +926,13 @@ export default function Channel({
               // stops short of the newest message, where a newer page landing
               // at that edge would snap to its end and ask for the next. The
               // last such page too: the list follows only from the render after
-              // the one that brought it (`following`).
+              // the one that brought it (`following`). Nor while a landing is
+              // owed: the composer's height as first measured moves that
+              // padding, and Android would then scroll the list to its newest
+              // edge over some frames, undoing the landing made meanwhile.
               maintainVisibleContentPosition={{
                 minIndexForVisible: 0,
-                autoscrollToTopThreshold: following && !hasNewer ? AT_LATEST : undefined,
+                autoscrollToTopThreshold: following && !hasNewer && landOn === null ? AT_LATEST : undefined,
               }}
               ListHeaderComponent={
                 state.loadingNewer ? (
@@ -1176,7 +1168,8 @@ const AT_LATEST = 80;
 // its ends.
 const EDGE = 12;
 
-const showsMessage = (row: GroupedRow, messageId: string) => "message" in row && row.message.id === messageId;
+const showsLanding = (row: GroupedRow, landOn: RowLanding) =>
+  "id" in landOn ? "message" in row && row.message.id === landOn.id : row.kind === "new";
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({

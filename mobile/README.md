@@ -451,7 +451,12 @@ import a screen; the screens themselves live in `src/screens`, so
   (`JumpToLatest.tsx`) fades in once the reader has scrolled away from
   the newest message and takes them back to it; while the page shown
   stops short of the newest message (below) it stays, and reloads the
-  newest page. Opened at a message (`?focus=`, the search's row, or a
+  newest page. A channel opens at its "New" line when the page it opens
+  on has one, the line in the middle with the first new message under it,
+  or lower where the newest message is nearer than that; at the newest
+  message otherwise. It lands there once, as the first page comes
+  (`core/channelScreen` `landOn`), placed as a message opened at is
+  (below) and not ringed. Opened at a message (`?focus=`, the search's row, or a
   link), the channel opens on the page around it (`ListMessages`
   `around_id`, through `channelEngine` `jumpTo`; a channel already
   open under the search jumps there without opening again, and a row
@@ -471,7 +476,8 @@ import a screen; the screens themselves live in `src/screens`, so
   scrolled near first and placed once drawn. What happens in what order
   is `landing.ts` `landingNext`, which the hook only carries out; the
   wait for a row is timed once per landing, so the list is never left
-  unseen. A
+  unseen. While a landing is owed the list does not follow its newest
+  edge: Android's scroll there runs over some frames, and would undo it. A
   reply that shows only in its thread lands on its root and pushes the
   thread on the reply, which lands on it and rings it the same way when
   it is among the replies loaded (the thread item below), and a message

@@ -41,9 +41,8 @@ export function rowPlacement(height: number | undefined, viewport: number, head:
 export type LandingState = {
   landOn: Landing | null;
   phase: "idle" | "held" | "waiting" | "quiet" | "settling" | "done";
-  // The row landed on, by the list's key and the message's id.
+  // The row landed on, by the list's key.
   key: string;
-  id: string;
   // Under another screen: placed, but not ringed or said made.
   quiet: boolean;
   // The list has been scrolled near the row, once.
@@ -57,7 +56,6 @@ export const NO_LANDING: LandingState = {
   landOn: null,
   phase: "idle",
   key: "",
-  id: "",
   quiet: false,
   neared: false,
   timed: false,
@@ -71,9 +69,9 @@ export type LandingTimer = "giveUp" | "settle";
 
 export type LandingEvent =
   // The log's landing as the screen renders it: null for none. `row` is
-  // the row that shows the message, if the list has one, and whether it
-  // is laid out; `opening`, whether the list was mounted for this
-  // landing, on the page that holds the row.
+  // the row that shows the message, or the "New" line, if the list has
+  // one, and whether it is laid out; `opening`, whether the list was
+  // mounted for this landing, on the page that holds the row.
   | {
       type: "landing";
       landOn: Landing | null;
@@ -116,10 +114,11 @@ type Step = { state: LandingState; effects: LandingEffect[] };
 // list mounted unseen is always shown by the time it runs out: the row
 // is then scrolled to as well as the list can, and the landing made.
 //
-// A landing placed on top is ringed, and said made to the log only when
-// the list has told of a scroll, or the short wait for one is over: the
-// log asks for no newer page while a landing is owed, and a list just
-// mounted reports its newest edge reached until it knows it has moved.
+// A landing placed on top is ringed (not the "New" line, which nothing
+// linked to), and said made to the log only when the list has told of a
+// scroll, or the short wait for one is over: the log asks for no newer
+// page while a landing is owed, and a list just mounted reports its
+// newest edge reached until it knows it has moved.
 // Under another screen the row is placed and the list shown, and the
 // rest waits for the screen to be back on top. Another landing takes
 // the place of one under way, whose timers go with it.
@@ -173,7 +172,7 @@ function landingAsked(held: LandingState, event: Extract<LandingEvent, { type: "
     if (!onTop) return { state: { ...state, phase: "held", timed: false }, effects };
     return { state: { ...state, phase: "done", timed: false }, effects: [...effects, { type: "landed" }] };
   }
-  const aimed = { ...state, key: row.key, id: landOn.id, quiet: !onTop };
+  const aimed = { ...state, key: row.key, quiet: !onTop };
   if (row.laidOut || state.gaveUp) return placed(aimed, effects);
   if (!aimed.neared && !event.opening) effects.push({ type: "near", key: row.key });
   if (!aimed.timed) effects.push({ type: "arm", timer: "giveUp" });
@@ -188,6 +187,7 @@ function placed(state: LandingState, before: LandingEffect[]): Step {
   if (state.timed) effects.push({ type: "disarm", timer: "giveUp" });
   effects.push({ type: "place", key: state.key }, { type: "show", landOn });
   if (state.quiet) return { state: { ...state, phase: "quiet", timed: false }, effects };
-  effects.push({ type: "flash", id: state.id }, { type: "arm", timer: "settle" });
+  if ("id" in landOn) effects.push({ type: "flash", id: landOn.id });
+  effects.push({ type: "arm", timer: "settle" });
   return { state: { ...state, phase: "settling", timed: false }, effects };
 }
