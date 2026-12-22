@@ -53,6 +53,7 @@ import { pollPermissions } from "../../../core/polls";
 import { mayDeleteReminder } from "../../../core/reminders";
 import { withoutHiddenSystemRows } from "../../../core/systemMessages";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
+import { useConnectionStore } from "../../../stores/connection";
 import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
 import { MessageRow } from "../MessageRow";
 import { ReportMessageModal } from "../ReportMessageModal";
@@ -62,10 +63,11 @@ import { EventRow } from "./EventRow";
 import {
   type Anchor,
   anchorMoved,
+  arrivedSince,
   type Edges,
   edgesReached,
   landsOnNewLine,
-  newestChange,
+  type Seen,
 } from "./edges";
 import {
   estimateSize,
@@ -287,7 +289,17 @@ export function MessageList({
     atBottomRef.current = near;
     setAtBottom(near);
     if (near) setUnseen(0);
-  }, []);
+    // What arrives in a channel is read only here (api/unreads.ts).
+    if (!threadRootId) useConnectionStore.getState().setAtBottom(near);
+  }, [threadRootId]);
+  // Gone, or not landed yet, the channel's list holds nothing back. In a
+  // layout effect, so one leaving is done before the next one lands.
+  useLayoutEffect(() => {
+    if (threadRootId) return;
+    const { setAtBottom: tell } = useConnectionStore.getState();
+    tell(atBottomRef.current);
+    return () => tell(true);
+  }, [threadRootId]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;
@@ -679,52 +691,58 @@ export function MessageList({
     else await jumpViewToLatest(view);
   };
 
-  // Land on the "New messages" line when there is one, else the bottom;
-  // subsequent arrivals scroll to the bottom as before. A page or a jump
-  // that replaces the range is neither an arrival nor a reason to move.
+  // The first rows land on the "New messages" line when there is one, else
+  // the bottom. What arrives after them, one message or a reconnect's
+  // batch, is followed at the bottom or counted on the pill. A page or a
+  // jump that replaces the range is neither an arrival nor a reason to
+  // move.
   const scrolledToDivider = useRef(dividerLanded);
-  const seenNewest = useRef<string | undefined>(undefined);
-  const newest = messages[messages.length - 1];
-  const newestId = newest?.id;
-  const newestMine = isOwnPost(newest, me?.id);
+  const seenRef = useRef<Seen | undefined>(undefined);
+  const newestId = messages[messages.length - 1]?.id;
+  const generation = range?.generation ?? 0;
   // biome-ignore lint/correctness/useExhaustiveDependencies: react to a message arriving at the end (not to history being prepended)
   useLayoutEffect(() => {
     // Nothing to land on yet (the first page is still out), or nothing
     // left (the last message deleted): the next range is the first again,
-    // so its message lands at the bottom rather than counting as a
-    // replaced range.
-    if (messages.length === 0) {
-      seenNewest.current = undefined;
+    // so its message lands at the bottom rather than counting as arrived.
+    if (newestId === undefined) {
+      seenRef.current = undefined;
       return;
     }
-    const change = newestChange(seenNewest.current, messages);
-    seenNewest.current = newestId;
-    if (change !== "first" && change !== "arrival") return;
-    const first = change === "first";
-    // A deep link is landing instead.
-    if (first && (jumpTarget || jumping.current)) return;
     const newLine = indexOfNewLine(items);
-    if (
-      newLine >= 0 &&
-      landsOnNewLine({
-        first,
-        live,
-        atBottom: atBottomRef.current,
-        landedBefore: scrolledToDivider.current,
-      })
-    ) {
+    const passLine = () => {
+      if (newLine < 0 || scrolledToDivider.current) return;
       scrolledToDivider.current = true;
       onDividerLanded?.();
-      scrollToItem(newLine);
+    };
+    const seen = seenRef.current;
+    seenRef.current = { newestId, live, generation };
+    if (!seen) {
+      // A deep link is landing instead.
+      if (jumpTarget || jumping.current) return;
+      const landedBefore = scrolledToDivider.current;
+      if (newLine >= 0 && landsOnNewLine({ live, landedBefore })) {
+        passLine();
+        scrollToItem(newLine);
+      } else scrollToBottom();
       return;
     }
-    if (first || atBottomRef.current || newestMine) {
+    const arrived = arrivedSince(seen, generation, messages);
+    if (arrived.length === 0) return;
+    if (
+      atBottomRef.current ||
+      arrived.some((message) => isOwnPost(message, me?.id))
+    ) {
+      // Followed past a line above them: a list mounted later in this
+      // opening does not go back to it.
+      passLine();
       scrollToBottom();
-    } else if (!newest?.quiet) {
-      // A quiet row is nothing new to read, so the pill doesn't count it.
-      setUnseen((count) => count + 1);
+      return;
     }
-  }, [newestId, firstNewId]);
+    // A quiet row is nothing new to read, so the pill doesn't count it.
+    const loud = arrived.filter((message) => !message.quiet).length;
+    setUnseen((count) => count + loud);
+  }, [newestId, live, generation]);
 
   // One message's row: in the timeline (positioned by the virtualiser),
   // and a thread's root on the head. shownBlocked for one by someone

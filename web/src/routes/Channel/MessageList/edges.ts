@@ -40,33 +40,34 @@ export function anchorMoved(anchor: Anchor, messages: Message[]): boolean {
   return atEdge?.id !== anchor.id;
 }
 
-// How the window's newest message changed since `seen`: "first" when no
-// window was seen before, "arrival" when one message was added at the
-// end, "same" when the newest is as it was (a page prepended, an edit),
-// "replaced" when the window was swapped or pruned under it. Only the
-// first two may move the view.
-export function newestChange(
-  seen: string | undefined,
-  messages: Message[],
-): "first" | "arrival" | "same" | "replaced" {
-  if (seen === undefined) return "first";
-  const newest = messages[messages.length - 1]?.id;
-  if (newest === seen) return "same";
-  return messages[messages.length - 2]?.id === seen ? "arrival" : "replaced";
+// The window as the list last drew it: its newest message, and whether it
+// was live (held the newest there is).
+export interface Seen {
+  newestId: string;
+  live: boolean;
+  generation: number;
 }
 
-// Whether the list lands on its "New messages" line: once per opening, on
-// its first rows or while reading at the bottom (a line appearing while
-// someone is deep in history must not move them). A list mounted later in
-// the same opening goes to the bottom instead, unless the window stops
-// short of the newest message: its bottom is nowhere in particular then,
-// so it lands on the line again.
+// The messages that arrived at the window's end since `seen`, one by an
+// event or several by a reconnect's catch-up. Only a window that was live
+// and is still the same one has any: one that stopped short grows at its
+// end by pages, and a replaced one (another generation) is a jump's.
+export function arrivedSince(
+  seen: Seen,
+  generation: number,
+  messages: Message[],
+): Message[] {
+  if (!seen.live || seen.generation !== generation) return [];
+  return messages.filter((message) => message.id > seen.newestId);
+}
+
+// Whether the list's first rows land on its "New messages" line: once per
+// opening. A list mounted later in the same opening goes to the bottom
+// instead, unless the window stops short of the newest message: its bottom
+// is nowhere in particular then, so it lands on the line again.
 export function landsOnNewLine(at: {
-  first: boolean;
   live: boolean;
-  atBottom: boolean;
   landedBefore: boolean;
 }): boolean {
-  if (at.landedBefore) return at.first && !at.live;
-  return at.first || at.atBottom;
+  return !at.landedBefore || !at.live;
 }

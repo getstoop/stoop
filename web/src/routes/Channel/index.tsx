@@ -139,6 +139,7 @@ export function ChannelView() {
     spaceId,
     channelId,
     isBeingRead({ known, stage, chatShown, jumpTarget }),
+    stage && !chatShown,
   );
   // The message being replied to, if any; cleared on send or Esc.
   const [replyTo, setReplyTo] = useState<Message | null>(null);

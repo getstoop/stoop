@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { View } from "../core/channelLog";
-import { isUnread } from "../core/unreads";
+import { emptyView, type View } from "../core/channelLog";
+import { channelReadPatch, isUnread } from "../core/unreads";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
@@ -13,12 +13,56 @@ import { patchList } from "./stale";
 // instant without refetches, except of a list whose fetch was out when it
 // changed (patchList, api/stale.ts).
 
-// Whether the channel's loaded window reaches past the reader's marker:
-// its newest message is after it. Only then is the channel read, and all
-// of it; a window wholly at or before the marker (a link to an old
-// message, history) reads nothing.
-export function passesMarker(view: View | undefined, markerId: string) {
-  return !!view?.newestId && view.newestId > markerId;
+// How far the reader has got in the channel on screen: `id`, the newest
+// message a loaded page brought or that arrived while the list was at its
+// bottom or covered. One that arrived out of view, live or by a catch-up, is in the
+// window (`newestId`) but not reached until the list gets to the bottom.
+export interface Reached {
+  id: string;
+  newestId: string;
+  channelId: string;
+  generation: number;
+  hasNewer: boolean;
+  // The channel's newest message when the last page came, which a window
+  // short of it was read to: one that arrives since is beyond the window.
+  readTo: string;
+}
+
+// The next of it, after a change to the window or the list's scroll;
+// `before` itself when nothing moved. `newestId` is the window's newest
+// message that is not quiet: a quiet row is after the marker of a channel
+// that is read. A window grows at its newest end by a page only while it
+// stops short of the channel's newest message, and by arrivals only when
+// it does not. A covered list (a voice room's chat behind its full-screen
+// stage) holds nothing back: showing it again is opening it, wherever it
+// was left.
+export function reachedAfter(
+  before: Reached | null,
+  now: {
+    channelId: string;
+    view: View | undefined;
+    newestId: string;
+    atBottom: boolean;
+    covered: boolean;
+    lastMessageId: string;
+  },
+): Reached {
+  const { channelId, newestId } = now;
+  const { generation, hasNewer } = now.view ?? emptyView;
+  const paged =
+    before?.channelId !== channelId ||
+    before.generation !== generation ||
+    (before.hasNewer && newestId > before.newestId);
+  const id = paged || now.atBottom || now.covered ? newestId : before.id;
+  if (
+    !paged &&
+    before.id === id &&
+    before.newestId === newestId &&
+    before.hasNewer === hasNewer
+  )
+    return before;
+  const readTo = paged ? now.lastMessageId : before.readTo;
+  return { id, newestId, channelId, generation, hasNewer, readTo };
 }
 
 // A message shown read the moment it landed in the channel being read
@@ -41,17 +85,15 @@ function readOnArrivalTarget(channel: Channel): string {
   return pending && pending === channel.lastReadMessageId ? pending : "";
 }
 
-// The message to read the channel on screen up to, "" for nothing: its
-// newest one, once the window passes the marker, or one shown read as it
-// arrived.
-export function channelReadTarget(
-  channel: Channel,
-  view: View | undefined,
-): string {
+// The message to read the channel on screen up to, "" for nothing: once
+// what the reader reached is past the marker, the channel's newest, short
+// of what arrived out of view since. Else one shown read as it arrived. A window wholly at or before the marker (a
+// link to an old message, history) reads nothing.
+export function channelReadTarget(channel: Channel, reached: Reached): string {
   if (!isUnread(channel)) return readOnArrivalTarget(channel);
-  return passesMarker(view, channel.lastReadMessageId)
-    ? channel.lastMessageId
-    : "";
+  if (reached.id <= channel.lastReadMessageId) return "";
+  if (reached.id < reached.newestId) return reached.id;
+  return (reached.hasNewer && reached.readTo) || channel.lastMessageId;
 }
 
 export function clearReadOnArrival(channelId: string, messageId: string) {
@@ -76,10 +118,9 @@ export async function markChannelRead(
   // landed, that event is still to come if it has not, and does the rest.
   const held = heldChannel(queryClient, spaceId, channelId);
   if (held && held.lastReadMessageId >= messageId) return;
-  patchChannel(queryClient, spaceId, channelId, {
-    lastReadMessageId: messageId,
-    unreadCount: 0,
-  });
+  patchChannel(queryClient, spaceId, channelId, (channel) =>
+    channelReadPatch(channel, messageId),
+  );
   recomputeSpaceUnread(queryClient, spaceId);
 }
 

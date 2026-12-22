@@ -214,9 +214,11 @@ describe("a message in the channel being looked at", () => {
     return queryClient.getQueryData<Channel[]>(["channels", "s1"])?.[0];
   };
 
-  afterEach(() => useConnectionStore.setState({ activeChannelId: null }));
+  afterEach(() =>
+    useConnectionStore.setState({ activeChannelId: null, atBottom: true }),
+  );
 
-  it("is read as it lands in a window that holds the newest", () => {
+  it("is read as it lands at the bottom of a window that holds the newest", () => {
     expect(lands(id(399))).toMatchObject({
       lastMessageId: id(400),
       lastReadMessageId: id(400),
@@ -233,9 +235,18 @@ describe("a message in the channel being looked at", () => {
     });
   });
 
-  it("is read when the window passes the marker, short of the newest", async () => {
+  it("is unread while the reader is scrolled up", () => {
+    useConnectionStore.setState({ atBottom: false });
+    expect(lands(id(399))).toMatchObject({
+      lastMessageId: id(400),
+      lastReadMessageId: id(399),
+      unreadCount: 1,
+    });
+  });
+
+  it("is unread beyond a window short of the newest, past the marker or not", async () => {
     await jumpTo({ channelId: CHANNEL }, id(300));
-    expect(lands(id(300))).toMatchObject({ lastReadMessageId: id(400) });
+    expect(lands(id(300))).toMatchObject({ lastReadMessageId: id(300) });
   });
 });
 
