@@ -87,6 +87,7 @@ const reading = () => {
       hasNewer?: boolean;
       generation?: number;
       channelId?: string;
+      lastMessageId?: string;
     } = {},
   ) => {
     const {
@@ -94,9 +95,16 @@ const reading = () => {
       hasNewer = false,
       generation = 1,
       channelId = "general",
+      lastMessageId = "09",
     } = at;
     const view = { ...emptyView, newestId, hasNewer, generation };
-    reached = reachedAfter(reached, { channelId, view, newestId, atBottom });
+    reached = reachedAfter(reached, {
+      channelId,
+      view,
+      newestId,
+      atBottom,
+      lastMessageId,
+    });
     return reached;
   };
 };
@@ -149,7 +157,12 @@ describe("reachedAfter", () => {
   });
 
   it("is nothing before the first page", () => {
-    const now = { channelId: "general", newestId: "", atBottom: true };
+    const now = {
+      channelId: "general",
+      newestId: "",
+      atBottom: true,
+      lastMessageId: "",
+    };
     expect(reachedAfter(null, { ...now, view: undefined }).id).toBe("");
   });
 });
@@ -186,6 +199,16 @@ describe("channelReadTarget", () => {
     const step = reading();
     step("07");
     expect(channelReadTarget(unread, step("09"))).toBe("07");
+  });
+
+  it("stops short of one that arrived beyond the window, until a page", () => {
+    const step = reading();
+    const beyond = channel("general", "10", "05");
+    step("06", { hasNewer: true, lastMessageId: "09" });
+    const still = step("06", { hasNewer: true, lastMessageId: "10" });
+    expect(channelReadTarget(beyond, still)).toBe("09");
+    const paged = step("07", { hasNewer: true, lastMessageId: "10" });
+    expect(channelReadTarget(beyond, paged)).toBe("10");
   });
 
   it("is nothing for a read channel", () => {

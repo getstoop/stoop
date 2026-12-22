@@ -23,6 +23,9 @@ export interface Reached {
   channelId: string;
   generation: number;
   hasNewer: boolean;
+  // The channel's newest message when the last page came, which a window
+  // short of it was read to: one that arrives since is beyond the window.
+  readTo: string;
 }
 
 // The next of it, after a change to the window or the list's scroll;
@@ -38,6 +41,7 @@ export function reachedAfter(
     view: View | undefined;
     newestId: string;
     atBottom: boolean;
+    lastMessageId: string;
   },
 ): Reached {
   const { channelId, newestId } = now;
@@ -54,7 +58,8 @@ export function reachedAfter(
     before.hasNewer === hasNewer
   )
     return before;
-  return { id, newestId, channelId, generation, hasNewer };
+  const readTo = paged ? now.lastMessageId : before.readTo;
+  return { id, newestId, channelId, generation, hasNewer, readTo };
 }
 
 // A message shown read the moment it landed in the channel being read
@@ -78,14 +83,14 @@ function readOnArrivalTarget(channel: Channel): string {
 }
 
 // The message to read the channel on screen up to, "" for nothing: once
-// what the reader reached is past the marker, the channel's newest, or
-// what they reached when messages arrived out of view since. Else one
-// shown read as it arrived. A window wholly at or before the marker (a
+// what the reader reached is past the marker, the channel's newest, short
+// of what arrived out of view since. Else one shown read as it arrived. A window wholly at or before the marker (a
 // link to an old message, history) reads nothing.
 export function channelReadTarget(channel: Channel, reached: Reached): string {
   if (!isUnread(channel)) return readOnArrivalTarget(channel);
   if (reached.id <= channel.lastReadMessageId) return "";
-  return reached.id < reached.newestId ? reached.id : channel.lastMessageId;
+  if (reached.id < reached.newestId) return reached.id;
+  return (reached.hasNewer && reached.readTo) || channel.lastMessageId;
 }
 
 export function clearReadOnArrival(channelId: string, messageId: string) {

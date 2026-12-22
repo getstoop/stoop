@@ -449,7 +449,7 @@ message in one of two ways:
   the pill. `ws.ts` shows a message read as it lands in the first case,
   given attention.
 
-A message that arrives out of view, with the reader scrolled up or the
+A message that arrives out of view, by an event or a reconnect's catch-up, with the reader scrolled up or the
 window short of the newest message, is not reached: the pill counts it,
 the channel goes unread as one landing anywhere else makes it, with its
 red count if it is addressed to the reader, and the server hears nothing.
@@ -970,11 +970,12 @@ window" is what the view's range holds.
   the list rendered at — raises no scroll event, the rows were measured
   before it, and no scroll up from the top raises one either, so nothing
   else would ask for the older page or offer the pill.
-- **Following is unchanged:** an arrival (the window extended by one at
-  its end, `newestChange`) moves the view only when it is already within
-  `NEAR_BOTTOM` of the bottom or the message is the reader's own; otherwise
-  it counts on the "Jump to latest" pill and stays unread until the list
-  gets to the bottom ([When a channel is read](#the-channel-log-store)).
+- **Following:** arrivals (messages past the newest one drawn, in a window
+  that was live already: one by an event, or a batch by a reconnect's
+  catch-up, `arrivedSince`) take the view to the bottom only when it is
+  within `NEAR_BOTTOM` of it or one is the reader's own; a batch taller
+  than the screen shows its end. Otherwise they count on the "Jump to
+  latest" pill and stay unread until the list gets to the bottom ([When a channel is read](#the-channel-log-store)).
 - **What the window holds is on the list element:** `data-rows` and
   `data-oldest`. A browser spec reads those rather than counting
   `.message` elements, which are only the rows near the viewport.

@@ -1,4 +1,4 @@
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Page, WebSocketRoute } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
 import {
   channelLink,
@@ -77,6 +77,19 @@ const scrollTo = (page: Page, where: "middle" | "bottom") =>
   page.locator(".message-list").evaluate((list, to) => {
     list.scrollTop = to === "middle" ? list.scrollHeight / 2 : 1e9;
   }, where);
+
+// Holds the page's reads back from the server until the answer is called.
+async function holdReads(page: Page) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/*ChatService/MarkChannelRead", async (route) => {
+    await held;
+    await route.continue();
+  });
+  return () => release();
+}
 
 async function openPage(browser: Browser, token: string, path: string) {
   const page = await (
@@ -203,14 +216,7 @@ test("one arriving before the opening's read is told stays unread", async ({
   const page = await (
     await browser.newContext({ viewport: VIEWPORT })
   ).newPage();
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/*ChatService/MarkChannelRead", async (route) => {
-    await held;
-    await route.continue();
-  });
+  const release = await holdReads(page);
   const asked = page.waitForRequest(/ChatService\/MarkChannelRead/);
   await signIn(page, tokens.bea, path);
   await pastGate(page);
@@ -329,4 +335,127 @@ test("paging forward past the marker reads all, arrivals included", async ({
     )
     .toBe(messageIds[120]);
   await expect(pill(page)).toHaveCount(0);
+});
+
+test("one beyond a short window before the opening's read is told stays unread", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { tokens, messageIds, post, marker, path } = await seedChannel(30, 120);
+  const page = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  const release = await holdReads(page);
+  const asked = page.waitForRequest(/ChatService\/MarkChannelRead/);
+  await signIn(page, tokens.bea, path);
+  await pastGate(page);
+  await focus(page);
+  await asked;
+  await post("beyond the window");
+  await expect(pill(page)).toHaveText("1 new message ↓");
+  release();
+  await expect.poll(marker).toBe(messageIds[149]);
+  await page.waitForTimeout(700);
+  expect(await marker()).toBe(messageIds[149]);
+  await expect(general(page)).toHaveClass(/unread/);
+});
+
+// Many while scrolled up put the "New messages" line far above the bottom;
+// what arrives once the reader is back there is followed, not the line.
+test("an arrival at the bottom is shown with the new line far above", async ({
+  browser,
+}) => {
+  const { tokens, post, path } = await seedChannel();
+  const page = await openScrolledUp(browser, tokens.bea, path);
+  for (let number = 1; number <= 40; number++) await post(`new ${number}`);
+  await expect(pill(page)).toHaveText("40 new messages ↓");
+  await pill(page).click();
+  await expect(rowByText(page, "new 40")).toBeInViewport();
+  await expect(pill(page)).toHaveCount(0);
+  await post("then this");
+  await expect(rowByText(page, "then this")).toBeInViewport();
+  await expect(pill(page)).toHaveCount(0);
+});
+
+// Bea's socket, routed so it can be cut and the next one held until what
+// is posted meanwhile is there for one catch-up to bring.
+async function cuttable(page: Page) {
+  let current: WebSocketRoute | undefined;
+  let held: Promise<void> | undefined;
+  await page.routeWebSocket(/\/ws(\?|$)/, async (socket) => {
+    if (held) await held;
+    socket.connectToServer();
+    current = socket;
+  });
+  return async (meanwhile: () => Promise<void>) => {
+    let release = () => {};
+    held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await current?.close({ reason: "cut by the spec" });
+    await expect(page.locator(".status-icon.reconnecting")).toBeAttached();
+    await meanwhile();
+    held = undefined;
+    release();
+    await expect(page.locator(".status-icon.connected")).toBeAttached({
+      timeout: 40_000,
+    });
+  };
+}
+
+test("a reconnect's batch out of view is counted and stays unread", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { tokens, messageIds, post, marker, path } = await seedChannel();
+  const page = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  const whileCut = await cuttable(page);
+  await signIn(page, tokens.bea, path);
+  await pastGate(page);
+  await focus(page);
+  await expect(rowByText(page, "message 60")).toBeVisible();
+  await scrollTo(page, "middle");
+  await expect(pill(page)).toHaveText("Jump to latest ↓");
+
+  await whileCut(async () => {
+    for (let number = 1; number <= 4; number++) await post(`missed ${number}`);
+  });
+  await expect(pill(page)).toHaveText("4 new messages ↓");
+  await expect(general(page)).toHaveClass(/unread/);
+  await post("and one live");
+  await expect(pill(page)).toHaveText("5 new messages ↓");
+  await page.waitForTimeout(700);
+  expect(await marker()).toBe(messageIds[59]);
+  await expect(general(page)).toHaveClass(/unread/);
+
+  await pill(page).click();
+  await expect(rowByText(page, "and one live")).toBeInViewport();
+  await expect(general(page)).not.toHaveClass(/unread/);
+  await expect.poll(marker).toBe(messageIds[64]);
+});
+
+test("a reconnect's batch at the bottom is shown to its end and read", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const { tokens, messageIds, post, marker, path } = await seedChannel();
+  const page = await (
+    await browser.newContext({ viewport: VIEWPORT })
+  ).newPage();
+  const whileCut = await cuttable(page);
+  await signIn(page, tokens.bea, path);
+  await pastGate(page);
+  await focus(page);
+  await expect(rowByText(page, "message 60")).toBeVisible();
+
+  // More than a screen of them.
+  await whileCut(async () => {
+    for (let number = 1; number <= 40; number++) await post(`missed ${number}`);
+  });
+  await expect(rowByText(page, "missed 40")).toBeInViewport();
+  await expect(pill(page)).toHaveCount(0);
+  await expect(general(page)).not.toHaveClass(/unread/);
+  await expect.poll(marker).toBe(messageIds[99]);
 });

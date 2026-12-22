@@ -39,7 +39,13 @@ export function useMarkChannelRead(
   const atBottom = useConnectionStore((s) => s.atBottom);
   const setActiveChannel = useConnectionStore((s) => s.setActiveChannel);
   const [held, setReached] = useState<Reached | null>(null);
-  const reached = reachedAfter(held, { channelId, view, newestId, atBottom });
+  const reached = reachedAfter(held, {
+    channelId,
+    view,
+    newestId,
+    atBottom,
+    lastMessageId: channel?.lastMessageId ?? "",
+  });
   if (reached !== held) setReached(reached);
   const target = channel ? channelReadTarget(channel, reached) : "";
 

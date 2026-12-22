@@ -6,9 +6,9 @@ import {
 } from "../../../gen/stoop/chat/v1/message_pb";
 import {
   anchorMoved,
+  arrivedSince,
   edgesReached,
   landsOnNewLine,
-  newestChange,
 } from "./edges";
 
 const message = (id: string): Message =>
@@ -84,64 +84,45 @@ describe("anchorMoved", () => {
   });
 });
 
-describe("newestChange", () => {
-  const a = message("a");
-  const b = message("b");
-  const c = message("c");
+describe("arrivedSince", () => {
+  const rows = ["a", "b", "c", "d"].map(message);
+  const seen = { newestId: "b", live: true, generation: 1 };
+  const ids = (messages: Message[]) => messages.map((row) => row.id);
 
-  it("is first until a window was seen", () => {
-    expect(newestChange(undefined, [])).toBe("first");
-    expect(newestChange(undefined, [a, b])).toBe("first");
+  it("is the one message an event added, or a reconnect's batch", () => {
+    expect(ids(arrivedSince(seen, 1, rows.slice(0, 3)))).toEqual(["c"]);
+    expect(ids(arrivedSince(seen, 1, rows))).toEqual(["c", "d"]);
   });
 
-  it("is an arrival when one message extends the end", () => {
-    expect(newestChange("b", [a, b, c])).toBe("arrival");
+  it("is a batch still when the newest seen was deleted meanwhile", () => {
+    expect(ids(arrivedSince(seen, 1, [rows[0], rows[2]]))).toEqual(["c"]);
   });
 
-  it("is the same when the newest stays, whatever happened above it", () => {
-    expect(newestChange("b", [a, b])).toBe("same");
-    expect(newestChange("b", [c, a, b])).toBe("same");
+  it("is nothing when the newest stays or goes", () => {
+    expect(arrivedSince(seen, 1, rows.slice(0, 2))).toEqual([]);
+    expect(arrivedSince(seen, 1, rows.slice(0, 1))).toEqual([]);
   });
 
-  it("is replaced when the window was swapped or pruned past the newest", () => {
-    expect(newestChange("a", [b, c])).toBe("replaced");
-    expect(newestChange("a", [])).toBe("replaced");
-    expect(newestChange("a", [a, b, c])).toBe("replaced");
+  it("is nothing for a page loaded forward, the last one included", () => {
+    expect(arrivedSince({ ...seen, live: false }, 1, rows)).toEqual([]);
   });
 
-  it("after the window emptied, the list forgets the newest: the next is first", () => {
-    // Remembering the deleted id would make the next message "replaced".
-    expect(newestChange("a", [b])).toBe("replaced");
-    expect(newestChange(undefined, [b])).toBe("first");
+  it("is nothing for a window a jump replaced", () => {
+    expect(arrivedSince(seen, 2, rows)).toEqual([]);
   });
 });
 
 describe("landsOnNewLine", () => {
-  const opening = {
-    first: true,
-    live: true,
-    atBottom: true,
-    landedBefore: false,
-  };
-
-  it("lands on the first rows, wherever the window ends", () => {
-    expect(landsOnNewLine(opening)).toBe(true);
-    expect(landsOnNewLine({ ...opening, live: false })).toBe(true);
-  });
-
-  it("follows a line appearing only while reading at the bottom", () => {
-    const arrival = { ...opening, first: false };
-    expect(landsOnNewLine(arrival)).toBe(true);
-    expect(landsOnNewLine({ ...arrival, atBottom: false })).toBe(false);
+  it("lands once per opening, wherever the window ends", () => {
+    expect(landsOnNewLine({ live: true, landedBefore: false })).toBe(true);
+    expect(landsOnNewLine({ live: false, landedBefore: false })).toBe(true);
   });
 
   it("goes to the bottom of a live window when mounted again", () => {
-    expect(landsOnNewLine({ ...opening, landedBefore: true })).toBe(false);
+    expect(landsOnNewLine({ live: true, landedBefore: true })).toBe(false);
   });
 
   it("lands again when mounted on a window short of the newest", () => {
-    const again = { ...opening, live: false, landedBefore: true };
-    expect(landsOnNewLine(again)).toBe(true);
-    expect(landsOnNewLine({ ...again, first: false })).toBe(false);
+    expect(landsOnNewLine({ live: false, landedBefore: true })).toBe(true);
   });
 });
