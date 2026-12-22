@@ -9,9 +9,10 @@ import Surface from "./Surface";
 // back to the newest message: the composer's surface (Liquid Glass where
 // iOS has it, else the panel) with an arrow pointing down. It fades in
 // while the reader is away from the newest message and out once they
-// are back, and takes no taps while it is out of sight. With messages
-// arrived out of view it widens to say how many ("3 new"), outlined and
-// written in the accent, and says so until it has faded out.
+// are back; from then it takes no taps and a screen reader passes it
+// over. With messages arrived out of view it widens to say how many
+// ("3 new"), outlined and written in the accent, and still shows that as
+// it fades out.
 export default function JumpToLatest({
   shown,
   count,
@@ -32,7 +33,12 @@ export default function JumpToLatest({
   const label = said.current > 0 ? `${said.current} new` : "";
   const color = label ? theme.accent : theme.text;
   return (
-    <Animated.View style={{ opacity }} pointerEvents={shown ? "auto" : "none"}>
+    <Animated.View
+      style={{ opacity }}
+      pointerEvents={shown ? "auto" : "none"}
+      accessibilityElementsHidden={!shown}
+      importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label ? `Jump to the latest message, ${label}` : "Jump to the latest message"}
