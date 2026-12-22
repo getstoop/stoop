@@ -3,8 +3,8 @@ import { clearFocusedPlace, focusedPlace, onFocusedPlace, setFocusedPlace } from
 
 describe("the focused place", () => {
   it("stays the thread's when the channel under it clears after the thread has set", () => {
-    const channel = { serverId: "a", channelId: "general", drawnTo: "" };
-    const thread = { serverId: "a", channelId: "general", threadRootId: "root", drawnTo: "" };
+    const channel = { serverId: "a", channelId: "general" };
+    const thread = { serverId: "a", channelId: "general", threadRootId: "root" };
     setFocusedPlace(channel);
     setFocusedPlace(thread);
     clearFocusedPlace(channel);
@@ -16,7 +16,7 @@ describe("the focused place", () => {
   it("is told to whoever listens as it is set, and not as it clears", () => {
     const heard = vi.fn();
     const off = onFocusedPlace(heard);
-    const channel = { serverId: "a", channelId: "general", drawnTo: "" };
+    const channel = { serverId: "a", channelId: "general" };
     setFocusedPlace(channel);
     clearFocusedPlace(channel);
     expect(heard).toHaveBeenCalledTimes(1);

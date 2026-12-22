@@ -6,7 +6,6 @@ import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSw
 import Animated, { LayoutAnimationConfig, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useActivity } from "../../activity/ActivityProvider";
-import { showsCurrentList } from "../../activity/feed";
 import { hostOf } from "../../api/probe";
 import { CheckIcon } from "../../components/Icons";
 import SwipeAction from "../../components/SwipeAction";
@@ -25,7 +24,6 @@ import {
   goToLabel,
   isStack,
   itemTarget,
-  newestItemId,
   placeTarget,
   type Row,
   rowsOf,
@@ -41,16 +39,15 @@ import { usePlaces } from "./usePlaces";
 // The Activity tab: what is addressed to you on this server, as web's
 // Activity sidebar (web/src/routes/Activity), one card per place. Two
 // tabs under the title, For you and Threads, each with its dot; Mark all
-// read reads the open one as far as its list on screen goes, shown only
-// once that list is the tab's current one. For you lists Direct messages and Mentions
+// read reads the open one. For you lists Direct messages and Mentions
 // and replies, each with an envelope that reads just it, then Seen;
 // Threads New, then Seen; with no new cards a side says "You're all
 // caught up!" instead. A conversation opens at its first unread; a
 // thread at its first unread reply (its newest once read); a single
 // mention at it in its channel; any card of more than one item is a
 // stack that opens in place, its lines each opening their message, then
-// a link to its place. A new card swipes left to Read the place as far
-// as it showed: a conversation's or a thread's marker moves, a mention card is read by
+// a link to its place. A new card swipes left to Read the whole place: a
+// conversation's or a thread's marker moves, a mention card is read by
 // its key. The cards
 // and dots are the server's (src/activity), and a pull loads them again.
 export default function Activity({ server }: { server: SavedServer }) {
@@ -141,8 +138,8 @@ export default function Activity({ server }: { server: SavedServer }) {
     (card: Card) => {
       const what = swipeRead(card);
       if (!what || !token) return;
-      if ("channelId" in what) readConversation(what.channelId, what.messageId).catch(() => {});
-      else if ("threadRootId" in what) readThread(what.threadRootId, what.replyId).catch(() => {});
+      if ("channelId" in what) readConversation(what.channelId).catch(() => {});
+      else if ("threadRootId" in what) readThread(what.threadRootId).catch(() => {});
       else markRead(what).catch(() => {});
     },
     [markRead, readThread, readConversation, token],
@@ -155,14 +152,9 @@ export default function Activity({ server }: { server: SavedServer }) {
     openRow.current = row;
   }, []);
 
-  // Mark all read and the sections' buttons show only over the tab's
-  // current list (feed.ts showsCurrentList), and read no further than
-  // the newest item it holds; nothing when it holds none.
-  const current = showsCurrentList(feed, tab);
-  const upToItemId = useMemo(() => newestItemId(cards), [cards]);
   const markAll = useCallback(() => {
-    if (upToItemId) markRead({ tab, upToItemId }).catch(() => {});
-  }, [markRead, tab, upToItemId]);
+    markRead({ tab }).catch(() => {});
+  }, [markRead, tab]);
 
   const renderRow = ({ item: row }: { item: Row }) => {
     if (row.kind === "head") {
@@ -170,15 +162,7 @@ export default function Activity({ server }: { server: SavedServer }) {
       return (
         <SectionHead
           title={row.title}
-          onRead={
-            !section
-              ? undefined
-              : current
-                ? () => {
-                    if (upToItemId) markRead({ tab, section, upToItemId }).catch(() => {});
-                  }
-                : null
-          }
+          onRead={section ? () => markRead({ tab, section }).catch(() => {}) : undefined}
           readLabel={
             section === ActivitySection.DIRECT_MESSAGES ? "Mark direct messages read" : "Mark mentions and replies read"
           }
@@ -239,7 +223,7 @@ export default function Activity({ server }: { server: SavedServer }) {
         <Text style={styles.title} accessibilityRole="header">
           Activity
         </Text>
-        {current && (
+        {ready && (
           // The chip is drawn small; the press covers 44pt.
           <Pressable accessibilityRole="button" onPress={markAll} style={styles.chipTarget}>
             {({ pressed }) => (
@@ -299,12 +283,9 @@ function makeStyles(theme: Theme) {
       flex: 1,
       backgroundColor: theme.surface,
     },
-    // As tall as the chip's press, so the title holds still as it comes
-    // and goes.
     header: {
       flexDirection: "row",
       alignItems: "center",
-      minHeight: 44,
       marginTop: 12,
       marginBottom: 8,
       marginLeft: 20,

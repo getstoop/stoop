@@ -68,25 +68,6 @@ describe("activityPath", () => {
       ),
     ).toBe("/dm/dm1");
   });
-
-  // A desktop banner for a reply in a thread opens the thread at it, as
-  // its Activity card does, in a conversation as in a space.
-  it("opens a reply's thread at it", () => {
-    expect(
-      activityPath(
-        item("c", {
-          kind: ActivityKind.THREAD_REPLY,
-          spaceId: "",
-          channelId: "dm1",
-          threadRootId: "root",
-          messageId: "reply",
-        }),
-      ),
-    ).toBe("/dm/dm1?t=root&m=reply");
-    expect(activityPath(item("d", { threadRootId: "root" }))).toBe(
-      "/s/s1/c/general?t=root&m=m-d",
-    );
-  });
 });
 
 describe("activityEntryKey", () => {

@@ -24,7 +24,6 @@ import {
   takesAnswers,
 } from "@stoop/core/scheduledEvents";
 import type { TimePollRequest } from "@stoop/core/timePollForm";
-import { newestToRead } from "@stoop/core/unreads";
 import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
@@ -83,8 +82,7 @@ import { readOnlyPartner } from "./readOnlyPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
-import { markable } from "./markable";
-import { readShown } from "./readPass";
+import { newestToRead, readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
@@ -240,6 +238,8 @@ export default function Channel({
   // space only (a direct message has an empty spaceId).
   const blocks = useBlockedRows(server.id, channelId, spaceId !== "");
   const active = useAppActive();
+  // What arrives here while it is being read rings nothing.
+  useFocusedPlace({ serverId: server.id, channelId }, focused && active);
   // The thread Reply in thread opens once the menu has gone, by its root.
   const threadAfterMenu = useRef<string | null>(null);
   // The event whose Add to calendar was picked in its menu, opened once
@@ -325,7 +325,7 @@ export default function Channel({
   // Moving it reads the activity it passes, on the server, and its
   // channelRead event is what reloads the badges (src/alerts, the
   // space's screen). It follows the newest row that is not quiet: a
-  // system message marks nothing unread (core/unreads newestToRead).
+  // system message marks nothing unread (readPass newestToRead).
   // The channel's last message stands in when the rows after it are all
   // quiet, and only within what the log holds: a header that answered
   // before the rows names a message not on screen yet.
@@ -335,25 +335,19 @@ export default function Channel({
     () => newestToRead(messages, lastMessageId, newestHeld),
     [messages, lastMessageId, newestHeld],
   );
-  // What the read marks, and what the place's notifications clear to:
-  // the same id (markable.ts), nothing short of the newest end.
-  const markTo = markable(newestId, !!token && !!header && blocks.ready, hasNewer);
-  // What arrives here while it is being read rings nothing, and what
-  // waits in the system's list goes as the read reaches it.
-  useFocusedPlace({ serverId: server.id, channelId, drawnTo: markTo }, focused && active);
   useEffect(() => {
     void readShown(
       { marked },
       {
-        loaded: !!markTo,
-        newestId: markTo,
+        loaded: !!newestId && !!token && !!header && blocks.ready,
+        newestId,
         readTo: header?.channel.lastReadMessageId ?? "",
         onScreen: focused && active,
         hasNewer,
       },
-      () => markRead(server.origin, token, channelId, markTo),
+      () => markRead(server.origin, token, channelId, newestId),
     );
-  }, [markTo, token, focused, active, server.origin, channelId, header, hasNewer]);
+  }, [newestId, token, focused, active, server.origin, channelId, header, hasNewer, blocks.ready]);
 
   // Newest first, for a list drawn from the bottom up. Of the header only
   // who is reading matters here, so a member joining doesn't regroup. The

@@ -11,10 +11,9 @@ import { isPostedForAuthor } from "./unreads";
 
 // What the desktop shell's dock and tray show for a server, and the
 // mobile app's icon, switcher and You tab for one: the alerts over every space, plus one per
-// conversation with unread items (its unreadCount, the reader's unread
-// activity items there, thread items included). A conversation's
-// alertCount is always 0, since everything there is addressed to the
-// reader, so it counts once however many items wait. A muted space or conversation
+// conversation with unread messages. A conversation's alertCount is
+// always 0, since everything there is addressed to the reader, so it
+// counts once however many messages wait. A muted space or conversation
 // counts nothing: the server leaves it out of alertCount, but a mute a
 // moment old is still only local until the refetch, as is a closed
 // conversation's row.

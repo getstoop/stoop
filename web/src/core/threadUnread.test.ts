@@ -162,21 +162,7 @@ describe("at you", () => {
     expect(viewerHalfAfter(muted, summary(3, "dee"), "me", false).atYou).toBe(
       false,
     );
-    expect(readOverlay({ unreadCount: 0, atYou: false })).toEqual({
-      unreadCount: 0,
-      atYou: false,
-    });
-  });
-
-  it("takes a read's line as the server sent it", () => {
-    expect(readOverlay({ unreadCount: 1, atYou: true })).toEqual({
-      unreadCount: 1,
-      atYou: true,
-    });
-    expect(
-      readOverlay({ unreadCount: 0, atYou: true }),
-      "never at the reader with nothing unread",
-    ).toEqual({ unreadCount: 0, atYou: false });
+    expect(readOverlay).toEqual({ unreadCount: 0, atYou: false });
   });
 
   it("asks only when a reply goes while the line is at me", () => {

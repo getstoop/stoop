@@ -403,11 +403,7 @@ each open thread holds its channel too; the log is forgotten when the
 last holder leaves, so what is held is what is on screen, as the old
 store forgot a window when the cache let go of it, and a thread that
 closes while its channel stays held drops only its own view
-(`closeThread`). Holders are counted per channel and per view
-(`holdView`), and what the last holder lets go goes after the commit,
-so the same channel on another route, or a side panel remounting on the
-same thread (a link to one of its own replies), takes it over rather
-than finding it gone under the rows it already drew. Memory is bounded by
+(`closeThread`). Memory is bounded by
 `LOG_CAP` per view, with rows outside every view bounded only by the
 retention floor until the log goes (the proposal's known leftovers).
 
@@ -470,37 +466,12 @@ are testable and reusable:
   the server's `ChannelRead` for a post from the app sees to by coming
   first ([messaging.md](messaging.md#reads-and-unreads)), or when it
   lands in the channel being read; else unread, the reader's own post
-  through a token included. That count is a space channel's: a
-  conversation's `unreadCount` is the reader's unread items there,
-  which only the server counts, so a landing message or a read moves
-  only its marker (`markerOnArrival`) and the list is asked again
-  (`refetchConversationCounts`, `api/dms.ts`;
-  [messaging.md](messaging.md#direct-messages)): at once on a read's
-  `ChannelRead` or `ThreadRead`, debounced on the rest. While a message
-  is read as it lands in a conversation (`readAsItLands`,
-  `api/landsRead.ts`), no answer of the list moves that conversation's
-  count until the server has a read that covers it (`holdCount`,
-  `api/dms.ts`): any answer meanwhile, from an item's event or a
-  component mounting the list, may predate the read and count the
-  arrival. There is one hold for the conversation's timeline and one per
-  thread in it, each up to the newest arrival shown read there, so in a
-  burst an earlier read's answer leaves a later arrival held. A
-  `ChannelRead` or `ThreadRead` whose marker reaches it lets go and asks
-  at once (`confirmRead`); so does a read that fails or is never sent,
-  for the hold it would have covered (`readFailed`, from
-  `useMarkChannelRead` and `useMarkThreadRead`), and the hold ends by
-  itself after 5 s. A message landing in the channel
+  through a token included. A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
   moment between a navigation and its render is never read by a channel
-  nobody is looking at. A message is judged being read only while the
-  channel's view reaches its newest row (`isLive`), and the same for a
-  reply in the open thread: past a range that stops short it is not
-  drawn, so it counts unread. The hook names the newest row the
-  timeline draws, from the channel's log, never the channel record,
-  which can answer before the log catches up (`channelReadTarget`,
-  `core/unreads.ts`; [messaging.md](messaging.md#reads-and-unreads)).
+  nobody is looking at.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client
@@ -517,7 +488,7 @@ are testable and reusable:
   `channel_read` never zeroes a count: a mention in a reply the channel
   doesn't show is read by the thread's marker and stays until that is
   read. A conversation's `alertCount` is always 0;
-  `core/alerts.ts` counts it once while it has unread items.
+  `core/alerts.ts` counts it once while it has unread messages.
 - `mutes.ts` — the one place the effective mute is derived for the
   room-shaped surfaces. The wire carries raw per-space and per-channel
   flags; `isMuted` combines them, and the dimmed rows, the bolding in
@@ -1538,45 +1509,30 @@ since every viewer gets the same event. `api/threads.ts` keeps it through
 `patchThread`: a new summary keeps the held half and adds others'
 replies to the count of a thread the reader is in and hasn't muted, and
 a first reply works that out from the held root. `atYou` is only ever
-the server's: the client keeps it while the thread counts, takes it with
-the count from each `ThreadRead` (`readOverlay`, which also sets the
-line on the reading device: the `MarkThreadRead` answer changes nothing),
-clears it when the reader mutes the thread, and asks the server again
+the server's: the client keeps it while the thread counts and clears it
+when the reader reads or mutes the thread, and asks the server again
 (`ListMessages` around the root) whenever it may have changed. That is:
 an `ActivityItemCreated` of kind mention or reply in a thread (the
-server wrote the reader an item there), or of any kind in a thread in a
-conversation, where who is in the thread (both people of a pair) and
-that any unread item is at the reader are the server's rules, which the
-client does not copy: the answer brings the reader's whole half, so a
-line in a thread they never wrote in counts from then on; a reply gone while the line is
+server wrote the reader an item there), a reply gone while the line is
 red (`asksAtYou`, `core/threadUnread.ts`), an `ActivityRead` or a
 conversation's `ChannelRead` for each red line, a space channel's
 `ChannelRead` for red lines with a reply also sent there, an unmute,
 and a block, for each red line. A read also asks about any root with a
 request already out, whose answer may turn it red. The answer sets
-`atYou` either way. Per root one request is out at
+`atYou` either way and never the count. Per root one request is out at
 a time, a trigger meanwhile asks once more when it lands, triggers
 within 250 ms go together, and a thread read or mute while a request is
 out, or the log being forgotten, wins over its answer (`recheckAtYou`,
-`api/threads.ts`). The answer takes the count and the rest of the half
-only when it counts the replies the held root does (`settleAnswer`). In a space plain replies cost no request; in a conversation each reply that writes the reader an item costs one lookup while its conversation is held. The line draws the
-kit's `.new-chip`, as Activity's cards do. Red with an "@" says a reply names or
-answers the reader, which only a space can tell; in a conversation a
-line or card at the reader is red with no "@", and its label does not
-say it mentions them (`threadLine`, `chipOf`). Mobile carries `atYou` from
-each fetch, takes it from each `ThreadRead` and clears it on a mute, but
-never asks. `MessageUpdated` and
+`api/threads.ts`). Plain replies cost no request. The line draws the
+kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
+each fetch and clears it on a read or mute, but never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the
 window has attention (`useMarkThreadRead`), as the channel does
-(`useMarkChannelRead`): up to the newest reply its list draws
-(`reply_id`, `threadReadTarget` in `core/unreads.ts`), once for each
-newer one, and not at all while the thread was opened around an older
-reply with newer ones not loaded. The root's summary has no say, so its
-refresh landing before the replies' page reads nothing new. The server
-reads the activity each marker passes, which takes the alerts with it,
-so neither reads feed items itself.
+(`useMarkChannelRead`); the server reads the activity each marker
+passes, which takes the alerts with it, so neither reads feed items
+itself.
 
 A reply also sent to the channel is one message in both timelines: one
 row in the log, listed by the channel's view and the thread's

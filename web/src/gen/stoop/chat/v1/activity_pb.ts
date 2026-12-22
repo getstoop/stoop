@@ -144,7 +144,7 @@ export type ActivityCard = Message<"stoop.chat.v1.ActivityCard"> & {
   kind: ActivityCardKind;
 
   /**
-   * Empty in a direct message: a conversation's card or one of its threads'.
+   * Empty for a DM.
    *
    * @generated from field: string space_id = 3;
    */
@@ -184,8 +184,7 @@ export type ActivityCard = Message<"stoop.chat.v1.ActivityCard"> & {
   newCount: number;
 
   /**
-   * A thread card: an unread mention of, or reply to, the caller inside
-   * it, or in a direct message any unread item on it.
+   * A thread card: an unread mention of, or reply to, the caller inside it.
    *
    * @generated from field: bool at_you = 9;
    */
@@ -388,14 +387,14 @@ export enum ActivityTab {
   UNSPECIFIED = 0,
 
   /**
-   * Direct messages' cards, and mentions and replies in channels.
+   * Direct messages, and mentions and replies in channels.
    *
    * @generated from enum value: ACTIVITY_TAB_FOR_YOU = 1;
    */
   FOR_YOU = 1,
 
   /**
-   * Threads, in channels and direct messages.
+   * Threads in channels.
    *
    * @generated from enum value: ACTIVITY_TAB_THREADS = 2;
    */
@@ -453,16 +452,14 @@ export enum ActivityCardKind {
 
   /**
    * One direct-message conversation, group DMs included: every item from
-   * its timeline, a mention there too, and every dm item, which is told
-   * to someone outside a thread about a reply also sent to the
-   * conversation. A thread there is otherwise its own card.
+   * it, a mention or a reply in a thread there too.
    *
    * @generated from enum value: ACTIVITY_CARD_KIND_DM = 1;
    */
   DM = 1,
 
   /**
-   * One thread, in a space's channel or a direct message.
+   * One thread in a space's channel.
    *
    * @generated from enum value: ACTIVITY_CARD_KIND_THREAD = 2;
    */

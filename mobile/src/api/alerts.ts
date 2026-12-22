@@ -36,18 +36,16 @@ export async function loadAlertLists(origin: string, token: string): Promise<Ale
 // voice rooms' mentions). Someone
 // leaving a space is rare enough to ask on without knowing whether it
 // was the reader. Ready follows a reconnect, when anything may have been
-// missed. The counts are of unread activity items: a new one
-// (ActivityItemCreated) raises them, a reply kept in a conversation's
-// thread included, and Activity read anywhere (ActivityRead) lowers
-// them. Not a poll's update, a vote, or an event card's, an answer,
-// which mark nothing unread.
+// missed. Activity read anywhere (ActivityRead) lowers the counts, which
+// are of unread activity items. A new activity item is not here: its
+// message already counts; nor is a poll's update, a vote, or an event
+// card's, an answer, which mark nothing unread.
 export function touchesAlerts(event: ServerEvent): boolean {
   const payload = event.payload;
   switch (payload.case) {
     case "messageUpdated":
       return !isPollRow(payload.value) && !isEventCard(payload.value);
     case "ready":
-    case "activityItemCreated":
     case "activityRead":
     case "messageCreated":
     case "messageDeleted":

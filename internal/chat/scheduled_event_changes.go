@@ -68,12 +68,12 @@ func eventRow(ctx context.Context, queries *dbgen.Queries, cardID string) (dbgen
 }
 
 // eventNotice is a change line as saved, the items that tell people
-// about it, and where it left the actor's read marker (empty when it did
+// about it, and where it left the actor's read marker ("" when it did
 // not move it: the actor posted through a token).
 type eventNotice struct {
 	line   messageRow
 	items  []dbgen.ActivityItem
-	marker channelRead
+	marker string
 }
 
 // postEventChange records a change line by actorID inside a transaction
@@ -98,7 +98,7 @@ func postEventChange(ctx context.Context, qtx *dbgen.Queries, known resolvedReci
 		}
 	}
 	// The actor has read their own line, and everything above it.
-	marker, err := markChannelRead(ctx, qtx, actorID, channel, line.ID)
+	marker, err := markChannelRead(ctx, qtx, actorID, channel.ID, line.ID)
 	if err != nil {
 		return eventNotice{}, err
 	}

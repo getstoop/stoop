@@ -2487,30 +2487,15 @@ func (x *ActivityRead) GetThreadsUnread() bool {
 }
 
 // ThreadRead is delivered on the reader's personal topic when their read
-// marker in a thread moves, so every device of theirs, this one included,
-// sets the thread line as it now stands. A marker can stop short of the
-// thread's newest reply, so the event carries the reader's half after the
-// read rather than leaving each client to work it out.
+// marker in a thread moves, so their other devices clear its count too.
 type ThreadRead struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	SpaceId           string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
 	ChannelId         string                 `protobuf:"bytes,2,opt,name=channel_id,json=channelId,proto3" json:"channel_id,omitempty"`
 	RootMessageId     string                 `protobuf:"bytes,3,opt,name=root_message_id,json=rootMessageId,proto3" json:"root_message_id,omitempty"`
 	LastReadMessageId string                 `protobuf:"bytes,4,opt,name=last_read_message_id,json=lastReadMessageId,proto3" json:"last_read_message_id,omitempty"`
-	// The reader's ThreadSummary.unread_count after the read, worked out in
-	// the read's transaction as a page would show it: 0 for a thread they
-	// are not in or have muted.
-	UnreadCount int32 `protobuf:"varint,5,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
-	// The reader's ThreadSummary.at_you after the read: false unless
-	// unread_count is set.
-	AtYou bool `protobuf:"varint,6,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
-	// The root's seq when unread_count and at_you were worked out, in the
-	// same transaction: they take in every ThreadChanged up to this seq and
-	// none after it (ThreadChanged.seq is the root's seq too). 0 from a
-	// server before it, or for a root no longer there.
-	RootSeq       int64 `protobuf:"varint,7,opt,name=root_seq,json=rootSeq,proto3" json:"root_seq,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ThreadRead) Reset() {
@@ -2569,27 +2554,6 @@ func (x *ThreadRead) GetLastReadMessageId() string {
 		return x.LastReadMessageId
 	}
 	return ""
-}
-
-func (x *ThreadRead) GetUnreadCount() int32 {
-	if x != nil {
-		return x.UnreadCount
-	}
-	return 0
-}
-
-func (x *ThreadRead) GetAtYou() bool {
-	if x != nil {
-		return x.AtYou
-	}
-	return false
-}
-
-func (x *ThreadRead) GetRootSeq() int64 {
-	if x != nil {
-		return x.RootSeq
-	}
-	return 0
 }
 
 // ActivityItemCreated is delivered on the recipient's personal topic.
@@ -3343,17 +3307,14 @@ const file_stoop_realtime_v1_realtime_proto_rawDesc = "" +
 	"\fActivityRead\x12\"\n" +
 	"\rfor_you_alert\x18\x01 \x01(\bR\vforYouAlert\x12#\n" +
 	"\rthreads_alert\x18\x02 \x01(\bR\fthreadsAlert\x12%\n" +
-	"\x0ethreads_unread\x18\x03 \x01(\bR\rthreadsUnread\"\xf4\x01\n" +
+	"\x0ethreads_unread\x18\x03 \x01(\bR\rthreadsUnread\"\x9f\x01\n" +
 	"\n" +
 	"ThreadRead\x12\x19\n" +
 	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x02 \x01(\tR\tchannelId\x12&\n" +
 	"\x0froot_message_id\x18\x03 \x01(\tR\rrootMessageId\x12/\n" +
-	"\x14last_read_message_id\x18\x04 \x01(\tR\x11lastReadMessageId\x12!\n" +
-	"\funread_count\x18\x05 \x01(\x05R\vunreadCount\x12\x15\n" +
-	"\x06at_you\x18\x06 \x01(\bR\x05atYou\x12\x19\n" +
-	"\broot_seq\x18\a \x01(\x03R\arootSeq\"_\n" +
+	"\x14last_read_message_id\x18\x04 \x01(\tR\x11lastReadMessageId\"_\n" +
 	"\x13ActivityItemCreated\x12/\n" +
 	"\x04item\x18\x01 \x01(\v2\x1b.stoop.chat.v1.ActivityItemR\x04item\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\"B\n" +
