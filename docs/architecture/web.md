@@ -489,7 +489,9 @@ are testable and reusable:
   read as it lands (`readAsItLands`, `api/landsRead.ts`), a space
   channel's timeline, a conversation's, and a thread panel in either.
   Each place keeps one expectation, up to the newest arrival shown read
-  there, raised by every later one, which restarts the limit. A
+  there, raised by every later one, which restarts the limit; a muted
+  channel's timeline keeps none, as muted it is never bold and counts
+  nothing, so there is nothing to set right. A
   `ChannelRead` or `ThreadRead` whose marker reaches it, from this
   device or another, meets it; an earlier read's leaves a newer arrival
   expected. It falls due when the limit passes unmet, or as soon as the

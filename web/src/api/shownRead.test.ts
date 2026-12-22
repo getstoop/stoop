@@ -86,6 +86,28 @@ describe("setting a place right from the server", () => {
     expect(listChannels.mock.calls.length).toBe(asked + 1);
   });
 
+  // Muted, a channel is never bold and counts nothing: nothing shown
+  // there needs the server's word, so nothing is asked.
+  it("asks nothing for a muted channel's timeline", async () => {
+    const queryClient = new QueryClient();
+    const muted = { ...channel("c3", "m5", 0), muted: true };
+    listChannels.mockResolvedValue({ channels: [muted] });
+    await watched(queryClient, channelsQuery("s1"));
+    const asked = listChannels.mock.calls.length;
+    shownRead(queryClient, { spaceId: "s1", channelId: "c3" }, "m5");
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    expect(listChannels.mock.calls.length, "the timeline").toBe(asked);
+    // A thread there still has its line, and the channel's lists are
+    // what its correction asks for.
+    shownRead(
+      queryClient,
+      { spaceId: "s1", channelId: "c3", rootId: "m1" },
+      "m6",
+    );
+    await vi.advanceTimersByTimeAsync(HOLD_MS);
+    expect(listChannels.mock.calls.length, "a thread").toBe(asked + 1);
+  });
+
   // A conversation's count is held while the arrival is expected, and the
   // server's answer is taken once the place is given up on.
   it("lets a conversation's held count go to the server's", async () => {

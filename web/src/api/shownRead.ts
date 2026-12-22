@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { refetchConversationCountsNow } from "./conversationCounts";
+import { isMuted } from "./mutes";
 import { type Place, readLedger } from "./readLedger";
 import { refetch } from "./stale";
 import { askAtYou } from "./threads";
@@ -31,11 +32,19 @@ function correct(place: Place, queryClient: QueryClient) {
   }
 }
 
-export const shownRead = (
+// A muted channel's timeline expects nothing: muted, it is never bold,
+// counts nothing and has no alert (api/mutes.ts), so nothing shown there
+// is ahead of the server in a way the reader can see, and there is
+// nothing to ask for. A thread in it still has its line.
+export function shownRead(
   queryClient: QueryClient,
   place: Place,
   messageId: string,
-) => ledger.shownRead(queryClient, place, messageId);
+) {
+  if (!place.rootId && isMuted(queryClient, place.spaceId, place.channelId))
+    return;
+  ledger.shownRead(queryClient, place, messageId);
+}
 
 export const readOut = ledger.sending;
 export const confirmed = ledger.confirmed;
