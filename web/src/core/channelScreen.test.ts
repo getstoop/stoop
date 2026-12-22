@@ -22,9 +22,11 @@ import {
 import {
   type ChannelScreen,
   emptyScreen,
+  type Landing,
   type ScreenAction,
   screenReducer,
 } from "./channelScreen";
+import { groupedRows } from "./grouping";
 import { NO_CHANNELS } from "./mentions";
 
 const header = (init: Partial<ChannelHeader> = {}): ChannelHeader => ({
@@ -48,13 +50,22 @@ const run = (actions: ScreenAction[], from = emptyScreen(CHANNEL)) =>
 
 const opened = (
   generation: number,
-  init: { rows?: ReturnType<typeof rows>; header?: ChannelHeader } = {},
+  init: {
+    rows?: ReturnType<typeof rows>;
+    header?: ChannelHeader;
+    landOn?: Landing;
+    hasOlder?: boolean;
+  } = {},
 ): ScreenAction => ({
   type: "opened",
   generation,
   header: init.header ?? header(),
-  res: page(init.rows ?? rows(0, 10), { hasOlder: true, channelSeq: 10 }),
+  res: page(init.rows ?? rows(0, 10), {
+    hasOlder: init.hasOlder ?? true,
+    channelSeq: 10,
+  }),
   token: "t1",
+  landOn: init.landOn,
 });
 
 const shown = (state: ChannelScreen) => ids(channelItems(state.log));
@@ -107,6 +118,97 @@ describe("opening", () => {
     expect(shown(again)).toEqual(ids(rows(5, 12)));
     expect(again.header?.memberCount).toBe(7);
     expect(again.newAfter).toBe(id(3));
+  });
+
+  it("lands on the New line, where the rows draw one", () => {
+    const state = run([opened(0)]);
+    expect(state.landOn).toEqual({ newLine: true });
+    const lines = (from: ChannelScreen) =>
+      groupedRows(channelItems(from.log), from.newAfter, "me").filter(
+        (row) => row.kind === "new",
+      ).length;
+    expect(lines(state)).toBe(1);
+    // Nothing after the marker but the reader's own post, a quiet row and
+    // a deleted one: no line, and nowhere to land.
+    const read = run([
+      opened(0, {
+        rows: [
+          ...rows(0, 4),
+          message(id(4), { author: { id: "me" } }),
+          message(id(5), { quiet: true }),
+          message(id(6), { deleted: true }),
+        ],
+      }),
+    ]);
+    expect(lines(read)).toBe(0);
+    expect(read.landOn).toBeNull();
+  });
+
+  // A full page, which says there may be older rows, starting past the
+  // marker (id(3)), with the server's count of what is unread.
+  const fullPage = (unreadCount: number, messages = rows(4, 14)) =>
+    opened(0, {
+      rows: messages,
+      header: header({
+        channel: create(ChannelSchema, {
+          id: CHANNEL,
+          name: "general",
+          lastReadMessageId: id(3),
+          unreadCount,
+        }),
+      }),
+    });
+
+  it("lands on the New line when a full page holds all that is unread", () => {
+    expect(run([fullPage(10)]).landOn).toEqual({ newLine: true });
+  });
+
+  it("opens at the newest edge when one more is unread before the page", () => {
+    expect(run([fullPage(11)]).landOn).toBeNull();
+  });
+
+  it("lands on the New line of a page after the marker, short of the newest", () => {
+    const res = page(rows(4, 14), { hasOlder: true, hasNewer: true });
+    const state = run([{ ...fullPage(200), res } as ScreenAction]);
+    expect(state.landOn).toEqual({ newLine: true });
+    expect(state.log.channel.hasNewer).toBe(true);
+  });
+
+  it("leaves quiet rows out of what the page holds, as the server's count does", () => {
+    const withQuiet = [
+      ...rows(4, 13),
+      message(id(13), { quiet: true, seq: 10n }),
+    ];
+    expect(run([fullPage(9, withQuiet)]).landOn).toEqual({ newLine: true });
+    expect(run([fullPage(10, withQuiet)]).landOn).toBeNull();
+  });
+
+  it("lands on the New line above a whole channel with nothing read in it", () => {
+    const whole = opened(0, { rows: rows(5, 15), hasOlder: false });
+    expect(run([whole]).landOn).toEqual({ newLine: true });
+  });
+
+  it("lands where a screen opened at a message says, not on the New line", () => {
+    for (const landOn of [{ id: id(7) }, "bottom"] as const)
+      expect(run([opened(0, { landOn })]).landOn).toBe(landOn);
+  });
+
+  it("lands on the New line once: not after a fresh open, a refetch or an arrival", () => {
+    const landed = run([opened(0), { type: "landed" }]);
+    expect(landed.landOn).toBeNull();
+    const later = run(
+      [
+        opened(landed.log.channel.generation, { rows: rows(5, 12, 6) }),
+        { type: "header", header: header() },
+        { type: "reconnected" },
+        { type: "caughtUp", res: changes([message(id(12), { seq: 13n })]) },
+        { type: "refreshed", res: page(rows(5, 13, 6)) },
+        { type: "sent", message: message(id(13), { seq: 14n }) },
+      ],
+      landed,
+    );
+    expect(shown(later)).toContain(id(13));
+    expect(later.landOn).toBeNull();
   });
 
   it("stays gone or ended when a load lands late", () => {

@@ -10,12 +10,16 @@ import { useRowPlacement } from "./useRowPlacement";
 const SETTLE_MS = 250;
 const GIVE_UP_MS = 2000;
 
+// A landing on a row of the list.
+export type RowLanding = Exclude<Landing, "bottom">;
+
 // The channel's list landing where its log says (`landOn`), once this
 // screen is the one on top: at the bottom, or on a row, placed by where
-// the list has laid it out (landing.ts) and ringed (`flash`). Under
-// another screen (a thread pushed on the reply found) the row is placed
-// all the same, so the list is in place when it shows again, and the
-// landing is made, ring and all, once the screen is back on top.
+// the list has laid it out (landing.ts) and ringed (`flash`; not the
+// "New" line, which a channel opens at). Under another screen (a thread
+// pushed on the reply found) the row is placed all the same, so the list
+// is in place when it shows again, and the landing is made, ring and all,
+// once the screen is back on top.
 //
 // A range replaced is a list mounted afresh (the screen keys its list by
 // `mount`, the log's generation), since the list keeps what it knew of
@@ -56,8 +60,9 @@ export function useLanding<Row extends { key: string }>({
   onTop: boolean;
   // How far down the header over the list's head reaches.
   head: number;
-  // Whether the row is the message's. Not made anew each render.
-  shows: (row: Row, messageId: string) => boolean;
+  // Whether the row is the one landed on: the message's, or the "New"
+  // line. Not made anew each render.
+  shows: (row: Row, landOn: RowLanding) => boolean;
   flash: (messageId: string) => void;
   onBottom: () => void;
   onLanded: () => void;
@@ -138,7 +143,7 @@ export function useLanding<Row extends { key: string }>({
 
   useEffect(() => {
     if (!ready) return;
-    const index = landOn && landOn !== "bottom" ? rows.findIndex((row) => shows(row, landOn.id)) : -1;
+    const index = landOn && landOn !== "bottom" ? rows.findIndex((row) => shows(row, landOn)) : -1;
     const key = rows[index]?.key;
     tell.current({
       type: "landing",

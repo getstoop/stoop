@@ -70,11 +70,12 @@ const releases: (() => void)[] = [];
 // An engine holding an open channel of ten rows with older pages to go, every
 // page after the first failing, and the rows it shows; let go after the test
 // if the test hasn't.
-async function openEngine(rootId?: string) {
+async function openEngine(rootId?: string, opening?: Partial<Awaited<ReturnType<typeof loadChannel>>>) {
   vi.mocked(loadChannel).mockResolvedValue({
     header,
     page: page(rows(10, 20), { hasOlder: true, channelSeq: 20 }),
     found: false,
+    ...opening,
   });
   vi.mocked(loadOlder).mockRejectedValue(new Error("offline"));
   vi.mocked(loadNewer).mockRejectedValue(new Error("offline"));
@@ -118,6 +119,22 @@ describe("the socket saying the session has ended", () => {
     say(create(ServerEventSchema, { payload: { case: "credentialRevoked", value: create(CredentialRevokedSchema) } }));
     expect(engine.current().outcome).toBe("ended");
     release();
+  });
+});
+
+describe("opening on a page short of the newest", () => {
+  it("lands on the New line, with no newer page until it has and is asked for one", async () => {
+    const unread = create(ChannelSchema, { id: CHANNEL, lastReadMessageId: id(14), unreadCount: 200 });
+    const { engine } = await openEngine(undefined, {
+      header: { ...header, channel: unread },
+      page: page(rows(10, 20), { hasOlder: true, hasNewer: true, channelSeq: 20 }),
+    });
+    expect(engine.current().landOn).toEqual({ newLine: true });
+    await engine.newer();
+    engine.landed();
+    expect(asked(loadNewer)).toBe(0);
+    await engine.newer();
+    expect(asked(loadNewer)).toBe(1);
   });
 });
 

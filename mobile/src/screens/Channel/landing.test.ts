@@ -127,6 +127,31 @@ describe("landingNext", () => {
     expect(did).toEqual(["place", "show", "flash", "arm", "landed"]);
   });
 
+  it("places the New line as a row, with no ring", () => {
+    const line: Landing = { newLine: true };
+    const row = { key: "new-m1", laidOut: false };
+    const { effects } = run([
+      asked({ landOn: line, row }),
+      { type: "laidOut", key: "new-m1" },
+      { type: "scrolled" },
+    ]);
+    expect(effects).toEqual([
+      { type: "arm", timer: "giveUp" },
+      { type: "disarm", timer: "giveUp" },
+      { type: "place", key: "new-m1" },
+      { type: "show", landOn: line },
+      { type: "arm", timer: "settle" },
+      { type: "disarm", timer: "settle" },
+      { type: "landed" },
+    ]);
+  });
+
+  it("lands on another channel's New line after one still under way", () => {
+    const first = run([asked({ landOn: { newLine: true } })]);
+    const second = run([asked({ landOn: { newLine: true }, row: { key: "new-m2", laidOut: true } })], first.state);
+    expect(second.effects).toContainEqual({ type: "place", key: "new-m2" });
+  });
+
   it("takes no notice of another row laid out, or of a scroll while waiting", () => {
     const { did, state } = run([asked(), { type: "laidOut", key: "k2" }, { type: "scrolled" }]);
     expect(did).toEqual(["arm"]);

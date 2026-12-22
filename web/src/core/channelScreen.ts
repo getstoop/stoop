@@ -16,6 +16,7 @@ import {
 import {
   type ChannelLog,
   caughtUp,
+  channelItems,
   closedThread,
   emptyLog,
   FROM_ANSWER,
@@ -32,6 +33,8 @@ import {
   withPatch,
   withThreadOverlay,
 } from "./channelLog";
+import { firstNewMessageId } from "./grouping";
+import { newBeforePage } from "./newBeforePage";
 import {
   mutedOverlay,
   namesMe,
@@ -48,9 +51,11 @@ import {
 export type Outcome = "ended" | "gone" | "failed";
 
 // Where the channel's list lands once it has rendered, after a range
-// replaced or a jump to a row it holds: on a row, or at the newest end.
-// Cleared by the list through `landed` (web's ViewStatus.landOn).
-export type Landing = { id: string } | "bottom";
+// replaced or a jump to a row it holds: on a row, or at the newest end;
+// or, as it opens on its newest page, on the "New" line. Cleared by the
+// list through `landed` (web's ViewStatus.landOn), which knows one landing
+// on a row from the next by the object.
+export type Landing = { id: string } | { newLine: true } | "bottom";
 
 // A thread a screen shows over the channel, by its root's id: held from
 // the screen's opening it to its closing, so a page that lands for a
@@ -100,9 +105,11 @@ export type ScreenAction =
   // The first page with the header: opening, or opening again after a
   // failure or a reconnect that found the screen still loading. The
   // newest page, or the page around a message the screen opens at, which
-  // then says where to land. Under the channel view's generation when it
-  // was asked for: an answer from before a later open replaced the range
-  // is dropped, header and all.
+  // then says where to land; without that the page picked for what is new
+  // to the reader, and the first opening lands on its "New" line, if it
+  // holds the first new message. Under the channel view's generation when
+  // it was asked for: an answer from before a later open replaced the
+  // range is dropped, header and all.
   | {
       type: "opened";
       header: ChannelHeader;
@@ -245,27 +252,46 @@ export function screenReducer(
   action: ScreenAction,
 ): ChannelScreen {
   switch (action.type) {
-    case "opened":
+    case "opened": {
       // Nothing a load still out brings back undoes the channel's loss,
       // and a stale open's answer is nobody's.
       if (state.outcome === "gone" || state.outcome === "ended") return state;
       if (action.generation !== state.log.channel.generation) return state;
+      const log = opened(state.log, {
+        generation: action.generation,
+        res: action.res,
+      });
+      const newAfter = state.header
+        ? state.newAfter
+        : action.header.channel.lastReadMessageId;
+      // By the rule that draws the line (core/grouping groupedRows). Not
+      // on a newest page that leaves out something new: the line would
+      // move up to that as older rows load. A page that stops short of the
+      // newest was picked for the line (the mobile app's openingPage).
+      const leavesOut =
+        !action.res.hasNewer &&
+        newBeforePage(action.res, action.header.channel);
+      const atNew =
+        !state.header &&
+        !leavesOut &&
+        firstNewMessageId(
+          channelItems(log),
+          newAfter,
+          action.header.myUserId,
+        ) !== undefined;
       return {
         ...state,
-        log: opened(state.log, {
-          generation: action.generation,
-          res: action.res,
-        }),
+        log,
         header: action.header,
         outcome: null,
         token: action.token,
-        newAfter: state.header
-          ? state.newAfter
-          : action.header.channel.lastReadMessageId,
+        newAfter,
         olderFailedAt: null,
         newerFailedAt: null,
-        landOn: action.landOn ?? state.landOn,
+        landOn:
+          action.landOn ?? state.landOn ?? (atNew ? { newLine: true } : null),
       };
+    }
     case "header":
       return state.header ? { ...state, header: action.header } : state;
     case "failed":

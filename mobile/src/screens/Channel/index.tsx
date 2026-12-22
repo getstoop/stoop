@@ -82,6 +82,7 @@ import { readOnlyPartner } from "./readOnlyPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
+import { createNewerAsk, NEAR } from "./newerAsk";
 import { newestToRead, readShown } from "./readPass";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { useChannelLinks } from "./useChannelLinks";
@@ -91,7 +92,7 @@ import { useEventActions } from "./useEventActions";
 import { useEventForm } from "./useEventForm";
 import { useFlash } from "./useFlash";
 import { useFollowSend } from "./useFollowSend";
-import { useLanding } from "./useLanding";
+import { type RowLanding, useLanding } from "./useLanding";
 import { useLeaveChannel } from "./useLeaveChannel";
 import { useMentionNames } from "./useMentionNames";
 import { useMessageActions } from "./useMessageActions";
@@ -101,13 +102,14 @@ import { useScrollRetry } from "./useScrollRetry";
 // A channel, pushed over its space: its messages newest at the bottom,
 // older pages loading as the reader scrolls up, and the realtime socket
 // adding, changing and removing messages as they happen. It opens at the
-// "New" line when there is one, and keeps the reader's marker at the
+// "New" line when there is one, on the page around it when that is far
+// back (api/openingPage), and keeps the reader's marker at the
 // newest message while it is on screen. Opened at a message (`focusId`,
 // the search's row), it opens on the page around it instead, the row
 // scrolled to the middle, or by its top under the header when it is too
 // tall for that (useLanding), and ringed for a moment (useFlash), or on its
 // root for a reply that shows only in its thread, which is pushed on the
-// reply; from there the range stops short of the newest message: newer
+// reply; from either the range stops short of the newest message: newer
 // pages load as the reader scrolls down, nothing is marked read, what
 // arrives is held for the pill rather than shown, and the pill (shown
 // the while) or the reader's own send reloads the newest page and lands
@@ -252,16 +254,14 @@ export default function Channel({
   const [away, setAway] = useState(false);
   const followSend = useFollowSend(list);
   // What this screen remembers about the channel shown: the marker it
-  // moved, whether it has landed, and the message it jumped to on which
-  // log. Another channel starts afresh.
+  // moved, and the message it jumped to on which log. Another channel
+  // starts afresh.
   const marked = useRef("");
-  const landed = useRef(false);
   const jumped = useRef<FocusAsk | null>(null);
   const shownChannel = useRef(channelId);
   if (shownChannel.current !== channelId) {
     shownChannel.current = channelId;
     marked.current = "";
-    landed.current = false;
     jumped.current = null;
     threadAfterMenu.current = null;
     calendarAfterMenu.current = null;
@@ -419,9 +419,13 @@ export default function Channel({
     jumpToMessage(focusId);
   }, [focusId, focusAt, engine, jumpToMessage]);
   // Where the log says to land, once this screen is the one on top: at
-  // the bottom (the newest page back), or on a row, placed and ringed for
-  // a moment (useLanding). A replaced range is a list of its own (`mount`).
+  // the bottom (the newest page back), on a row, placed and ringed for a
+  // moment, or on the "New" line as the channel opens (useLanding). A
+  // replaced range is a list of its own (`mount`).
   const mount = `${channelId}/${log.channel.generation}`;
+  // Newer pages load as the reader scrolls down from where the list
+  // landed (newerAsk); each list has its own.
+  const newerAsk = useMemo(() => createNewerAsk(() => void newer()), [newer, mount]);
   const landedBottom = useCallback(() => setAway(false), []);
   const landing = useLanding({
     list,
@@ -431,10 +435,13 @@ export default function Channel({
     ready: !!header && blocks.ready,
     onTop: focused,
     head: headerHeight + EDGE,
-    shows: showsMessage,
+    shows: showsLanding,
     flash,
     onBottom: landedBottom,
-    onLanded: engine.landed,
+    onLanded: () => {
+      engine.landed();
+      newerAsk.landed();
+    },
   });
   const retryScroll = useScrollRetry(list, items, landing.placementOf);
   // Whether the list follows new rows at its newest edge: while the range
@@ -625,16 +632,6 @@ export default function Channel({
     },
     [send, engine, followSend],
   );
-
-  // Opening lands on the "New" line, once; opened at a message, the jump
-  // lands instead.
-  const newIndex = items.findIndex((item) => item.kind === "new");
-  useEffect(() => {
-    if (landed.current || items.length === 0) return;
-    landed.current = true;
-    if (focusId) return;
-    if (newIndex > 0) list.current?.scrollToIndex({ index: newIndex, viewPosition: 0.5, animated: false });
-  }, [items.length, newIndex, focusId]);
 
   // A mute asked for: the bell waits for the server's answer, and a
   // second tap meanwhile does nothing. Each tap turns over what the
@@ -909,15 +906,17 @@ export default function Channel({
               onEndReachedThreshold={0.5}
               // Upside down, the start is the newest edge: the page below it
               // while the range stops short of the newest message.
-              onStartReached={focused ? newer : undefined}
-              onStartReachedThreshold={0.5}
+              onStartReached={focused ? newerAsk.reached : undefined}
+              onStartReachedThreshold={NEAR}
               onScrollToIndexFailed={retryScroll}
               // Away from the newest message once scrolled further from the
               // bottom edge than the list follows new rows from.
               // Every frame: Android drops a throttled event for good, and the
               // last one, back at the edge after a row arrives, must get here.
               onScroll={(event) => {
-                setAway(event.nativeEvent.contentOffset.y > AT_LATEST);
+                const { contentOffset, layoutMeasurement } = event.nativeEvent;
+                setAway(contentOffset.y > AT_LATEST);
+                newerAsk.scrolled(contentOffset.y, layoutMeasurement.height);
                 landing.onScrolled();
               }}
               scrollEventThrottle={16}
@@ -937,10 +936,14 @@ export default function Channel({
               // stops short of the newest message, where a newer page landing
               // at that edge would snap to its end and ask for the next. The
               // last such page too: the list follows only from the render after
-              // the one that brought it (`following`).
+              // the one that brought it (`following`). Nor while a list opening
+              // on a row is unseen: the composer's height as first measured
+              // moves that padding, and Android would then scroll the list to
+              // its newest edge over some frames, undoing the landing made
+              // meanwhile.
               maintainVisibleContentPosition={{
                 minIndexForVisible: 0,
-                autoscrollToTopThreshold: following && !hasNewer ? AT_LATEST : undefined,
+                autoscrollToTopThreshold: following && !hasNewer && !landing.unseen ? AT_LATEST : undefined,
               }}
               ListHeaderComponent={
                 state.loadingNewer ? (
@@ -1176,7 +1179,8 @@ const AT_LATEST = 80;
 // its ends.
 const EDGE = 12;
 
-const showsMessage = (row: GroupedRow, messageId: string) => "message" in row && row.message.id === messageId;
+const showsLanding = (row: GroupedRow, landOn: RowLanding) =>
+  "id" in landOn ? "message" in row && row.message.id === landOn.id : row.kind === "new";
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({

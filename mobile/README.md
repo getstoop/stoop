@@ -451,8 +451,17 @@ import a screen; the screens themselves live in `src/screens`, so
   (`JumpToLatest.tsx`) fades in once the reader has scrolled away from
   the newest message and takes them back to it; while the page shown
   stops short of the newest message (below) it stays, and reloads the
-  newest page. Opened at a message (`?focus=`, the search's row, or a
-  link), the channel opens on the page around it (`ListMessages`
+  newest page. A channel opens at its "New" line, in the middle with the
+  first new message under it, or lower where the newest message is nearer
+  than that; at the newest message when nothing is new. When more is new
+  than the newest page holds, it opens on the page around the read
+  marker instead (`api/openingPage.ts`; the page after it when the
+  marker's message is gone), and from there goes on as when opened at a
+  message (below). A channel never opened, with more than a page in it,
+  opens at its newest message. It lands on the line once, as the first
+  page comes (`core/channelScreen` `landOn`), placed as a message opened at is
+  (below) and not ringed. Opened at a message (`?focus=`, the search's
+  row, or a link), the channel opens on the page around it (`ListMessages`
   `around_id`, through `channelEngine` `jumpTo`; a channel already
   open under the search jumps there without opening again, and a row
   the log holds and shows needs no request), scrolled to the middle, or
@@ -471,7 +480,8 @@ import a screen; the screens themselves live in `src/screens`, so
   scrolled near first and placed once drawn. What happens in what order
   is `landing.ts` `landingNext`, which the hook only carries out; the
   wait for a row is timed once per landing, so the list is never left
-  unseen. A
+  unseen. While such a list is unseen it does not follow its newest
+  edge: Android's scroll there runs over some frames, and would undo it. A
   reply that shows only in its thread lands on its root and pushes the
   thread on the reply, which lands on it and rings it the same way when
   it is among the replies loaded (the thread item below), and a message
@@ -487,8 +497,12 @@ import a screen; the screens themselves live in `src/screens`, so
   is owed, since the list reports that edge reached as a replaced range
   lays out, before the landing scroll: the landing is owed until the
   list has told of that scroll, as otherwise the next page came at once
-  and its rows moved the one landed on out of view), nothing is marked
-  read, what
+  and its rows moved the one landed on out of view). Nor for having
+  landed near that edge: the page after is asked for once the reader
+  scrolls toward the newest from there (`newerAsk.ts`), and is asked for
+  then even where the list, having asked while the landing was owed,
+  would not ask again. Nothing is marked read until the range reaches the
+  newest message, what
   arrives is held for the pill rather than shown (`core/channelLog`
   `pendingNewer`), and the pill, or the
   reader's own send (as web's composer does, so they see it), reloads

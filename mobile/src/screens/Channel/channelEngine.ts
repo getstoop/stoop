@@ -326,7 +326,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     }
   }
 
-  // The header and the first page: the newest, or the page around a jump
+  // The header and the first page: the newest, or the one with the first
+  // message new to the reader (api/openingPage), or the page around a jump
   // asked for before the header (the screen opened at a message), which
   // then lands on it, or on its root for a reply that shows only in its
   // thread; a message not in the channel lands the newest page at its

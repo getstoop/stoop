@@ -6,6 +6,7 @@ import type { ListChangesResponse, ListMessagesResponse } from "@stoop/gen/stoop
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { authClient, chatClient } from "./clients";
 import { conversationMentionMembers } from "./conversationMembers";
+import { openingPage, type Paging } from "./openingPage";
 
 // A channel's screen: the channel and its space for the title, how many
 // people can read it, who is reading (for the "New" line and what
@@ -92,8 +93,10 @@ async function loadConversationHeader(origin: string, token: string, channelId: 
   };
 }
 
-// The header and the first page together, for opening: the newest page,
-// or the page around aroundId when the screen opens at a message. A
+// The header and the first page together, for opening: the newest page, or
+// the one with the first message new to the reader when that is further
+// back (openingPage, one more request, two when the marker's message is
+// gone), or the page around aroundId when the screen opens at a message. A
 // message the server has no row for in the channel (deleted, or a stale
 // link) is no reason to call the channel gone: the newest page is loaded
 // instead, and `found` says so.
@@ -113,7 +116,10 @@ export async function loadChannel(
       })
     : loadPage(origin, token, channelId);
   const [header, page] = await Promise.all([loadHeader(origin, token, spaceId, channelId), firstPage]);
-  return { header, page, found };
+  if (aroundId) return { header, page, found };
+  const list = (paging: Paging) =>
+    chatClient(origin, token).listMessages({ channelId, ...paging, limit: PAGE }, { timeoutMs: TIMEOUT_MS });
+  return { header, page: await openingPage(list, page, header), found };
 }
 
 // The page before the oldest message held.
