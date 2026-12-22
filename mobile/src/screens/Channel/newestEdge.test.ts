@@ -56,7 +56,7 @@ describe("reads after opening", () => {
 });
 
 describe("the list's scroll callbacks", () => {
-  const at = (y: number) => ({ nativeEvent: { contentOffset: { y } } });
+  const at = (offset: number) => ({ nativeEvent: { contentOffset: { y: offset } } });
 
   // The frame back at the edge dropped: where the drag or the fling came
   // to rest still says so.

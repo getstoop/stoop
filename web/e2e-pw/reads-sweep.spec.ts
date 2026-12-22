@@ -29,18 +29,18 @@ import {
 // would and checked against the server.
 
 const QUIET = 1_500;
-const panel = (p: Page) => p.locator(".side-panel");
-const panelList = (p: Page) => panel(p).locator(".message-list");
-const line = (p: Page, rootId: string) =>
-  p.locator(`.channel-view #msg-${rootId} .thread-summary`);
-const newCount = (p: Page, rootId: string) =>
-  line(p, rootId).locator(".thread-new");
-const tab = (p: Page, name: string) =>
-  p.locator(".activity-tabs").getByRole("tab", { name });
-const section = (p: Page, name: string) =>
-  p.locator(`.activity-list section[aria-label="${name}"]`);
-const badge = (p: Page, name: string) =>
-  channelLink(p, name).locator(".channel-badge");
+const panel = (page: Page) => page.locator(".side-panel");
+const panelList = (page: Page) => panel(page).locator(".message-list");
+const line = (page: Page, rootId: string) =>
+  page.locator(`.channel-view #msg-${rootId} .thread-summary`);
+const newCount = (page: Page, rootId: string) =>
+  line(page, rootId).locator(".thread-new");
+const tab = (page: Page, name: string) =>
+  page.locator(".activity-tabs").getByRole("tab", { name });
+const section = (page: Page, name: string) =>
+  page.locator(`.activity-list section[aria-label="${name}"]`);
+const badge = (page: Page, name: string) =>
+  channelLink(page, name).locator(".channel-badge");
 
 type Root = { id: string; thread?: { unreadCount?: number; atYou?: boolean } };
 async function serverThread(token: string, channelId: string, rootId: string) {
@@ -60,22 +60,24 @@ test("case 5: deleting a message that carries an unread mention takes its badge 
   browser,
 }) => {
   const { tokens, ids, suffix, space, channels } = await seed();
-  const A = await (await browser.newContext()).newPage();
-  await signIn(A, tokens.ada);
-  await channelLink(A, "random").click();
-  await expect(A.locator(".channel-title")).toHaveText("random");
+  const pageA = await (await browser.newContext()).newPage();
+  await signIn(pageA, tokens.ada);
+  await channelLink(pageA, "random").click();
+  await expect(pageA.locator(".channel-title")).toHaveText("random");
   const id = await post(
     tokens.bea,
     channels.general,
     `${mention(ids.ada, `ada${suffix}`)} oops`,
   );
-  await expect(badge(A, "general")).toHaveText("1");
+  await expect(badge(pageA, "general")).toHaveText("1");
   await rpc("chat.v1.ChatService/DeleteMessage", { messageId: id }, tokens.bea);
-  await expect(badge(A, "general")).toHaveCount(0);
-  await expect(A.locator(".space-pill.activity .pill-alert")).toHaveCount(0);
-  await A.locator(".space-pill.activity").click();
+  await expect(badge(pageA, "general")).toHaveCount(0);
+  await expect(pageA.locator(".space-pill.activity .pill-alert")).toHaveCount(
+    0,
+  );
+  await pageA.locator(".space-pill.activity").click();
   await expect(
-    section(A, "Mentions and replies").locator(".activity-card"),
+    section(pageA, "Mentions and replies").locator(".activity-card"),
   ).toHaveCount(0);
   const server = await serverChannel(tokens.ada, space.id, channels.general);
   sayFound("case5", { server });
@@ -90,10 +92,10 @@ test("cases 6 and 7: a mention in a thread is red with the @ chip, a plain reply
   });
   const plainRoot = await post(tokens.ada, channels.general, "plain thread");
   const atRoot = await post(tokens.ada, channels.general, "mention thread");
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada);
-  await focus(A);
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada);
+  await focus(pageA);
   await post(tokens.bea, channels.general, "just a reply", {
     threadRootId: plainRoot,
   });
@@ -103,46 +105,48 @@ test("cases 6 and 7: a mention in a thread is red with the @ chip, a plain reply
     `${mention(ids.ada, `ada${suffix}`)} look`,
     { threadRootId: atRoot },
   );
-  await expect(newCount(A, plainRoot)).toHaveText(/1 new/);
-  await expect(newCount(A, atRoot)).toHaveText(/@\s*·\s*1 new/);
+  await expect(newCount(pageA, plainRoot)).toHaveText(/1 new/);
+  await expect(newCount(pageA, atRoot)).toHaveText(/@\s*·\s*1 new/);
   const found = {
     plain: {
-      text: (await newCount(A, plainRoot).textContent())?.trim(),
+      text: (await newCount(pageA, plainRoot).textContent())?.trim(),
       alert: /alert/.test(
-        (await newCount(A, plainRoot).getAttribute("class")) ?? "",
+        (await newCount(pageA, plainRoot).getAttribute("class")) ?? "",
       ),
     },
     at: {
-      text: (await newCount(A, atRoot).textContent())?.trim(),
+      text: (await newCount(pageA, atRoot).textContent())?.trim(),
       alert: /alert/.test(
-        (await newCount(A, atRoot).getAttribute("class")) ?? "",
+        (await newCount(pageA, atRoot).getAttribute("class")) ?? "",
       ),
     },
-    channelBadge: await badge(A, "general").allTextContents(),
-    activityAlert: await A.locator(".space-pill.activity .pill-alert").count(),
-    activityDot: await A.locator(".space-pill.activity .pill-dot").count(),
+    channelBadge: await badge(pageA, "general").allTextContents(),
+    activityAlert: await pageA
+      .locator(".space-pill.activity .pill-alert")
+      .count(),
+    activityDot: await pageA.locator(".space-pill.activity .pill-dot").count(),
   };
   sayFound("case6-7", found);
   expect(found.plain.alert, "a plain reply is not red").toBe(false);
   expect(found.plain.text).not.toMatch(/@/);
   expect(found.at.alert, "a mention is red").toBe(true);
   expect(found.channelBadge, "one red count: the mention only").toEqual(["1"]);
-  await A.locator(".space-pill.activity").click();
-  await tab(A, "Threads").click();
-  const cards = section(A, "New").locator(".activity-card");
+  await pageA.locator(".space-pill.activity").click();
+  await tab(pageA, "Threads").click();
+  const cards = section(pageA, "New").locator(".activity-card");
   await expect(cards).toHaveCount(2);
-  await A.goBack();
-  await A.goBack();
-  await expect(A.locator(".channel-title")).toHaveText("general");
-  await focus(A);
-  await line(A, atRoot).click();
+  await pageA.goBack();
+  await pageA.goBack();
+  await expect(pageA.locator(".channel-title")).toHaveText("general");
+  await focus(pageA);
+  await line(pageA, atRoot).click();
   await expect
     .poll(async () => (await seen.reads(atRoot)).map((read) => read.id))
     .toEqual([at]);
-  await expect(newCount(A, atRoot)).toHaveCount(0);
-  await expect(badge(A, "general")).toHaveCount(0);
+  await expect(newCount(pageA, atRoot)).toHaveCount(0);
+  await expect(badge(pageA, "general")).toHaveCount(0);
   await expect(
-    newCount(A, plainRoot),
+    newCount(pageA, plainRoot),
     "the other thread keeps its new",
   ).toHaveText(/1 new/);
 });
@@ -156,34 +160,34 @@ test("case 9: a long thread opened from a link to an early reply reads nothing n
   });
   const root = await post(tokens.ada, channels.general, "a long thread");
   const replies: string[] = [];
-  for (let n = 1; n <= 60; n++) {
+  for (let ordinal = 1; ordinal <= 60; ordinal++) {
     replies.push(
       await post(
-        n % 2 ? tokens.bea : tokens.cy,
+        ordinal % 2 ? tokens.bea : tokens.cy,
         channels.general,
-        `reply ${n}`,
+        `reply ${ordinal}`,
         {
           threadRootId: root,
         },
       ),
     );
   }
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
   await signIn(
-    A,
+    pageA,
     tokens.ada,
     `/s/${space.id}/c/${channels.general}?t=${root}&m=${replies[4]}`,
   );
-  await pastGate(A);
-  await focus(A);
-  await expect(panel(A).locator(`#thread-msg-${replies[4]}`)).toBeVisible();
-  await A.waitForTimeout(2_000);
+  await pastGate(pageA);
+  await focus(pageA);
+  await expect(panel(pageA).locator(`#thread-msg-${replies[4]}`)).toBeVisible();
+  await pageA.waitForTimeout(2_000);
   const reads = await seen.reads(root);
   const server = await serverThread(tokens.ada, channels.general, root);
   const found = {
-    gap: Math.round(await gapOf(panelList(A))),
-    linkedInView: await inList(A, `#thread-msg-${replies[4]}`),
+    gap: Math.round(await gapOf(panelList(pageA))),
+    linkedInView: await inList(pageA, `#thread-msg-${replies[4]}`),
     reads: reads.map((read) => replies.indexOf(read.id ?? "") + 1),
     server,
   };
@@ -191,11 +195,11 @@ test("case 9: a long thread opened from a link to an early reply reads nothing n
   expect(found.linkedInView).toBe(true);
   expect(found.reads, "nothing read short of the end").toEqual([]);
   expect(server.unread).toBe(60);
-  await wheelToBottom(A, panelList(A));
+  await wheelToBottom(pageA, panelList(pageA));
   await expect
     .poll(async () => (await seen.reads(root)).map((read) => read.id))
     .toContain(replies[59]);
-  await A.waitForTimeout(QUIET);
+  await pageA.waitForTimeout(QUIET);
   const after = await seen.reads(root);
   sayFound("case9-end", {
     reads: after.map((read) => replies.indexOf(read.id ?? "") + 1),
@@ -214,14 +218,26 @@ test("case 14: opening a card reads that card's items, not a newer one from the 
     users: ["ada", "bea"],
   });
   const me = mention(ids.ada, `ada${suffix}`);
-  await postMany(tokens.bea, channels.random, 60, (n) => `filler ${n}`);
+  await postMany(
+    tokens.bea,
+    channels.random,
+    60,
+    (ordinal) => `filler ${ordinal}`,
+  );
   await post(tokens.bea, channels.random, `${me} the first`);
-  await postMany(tokens.bea, channels.random, 40, (n) => `more ${n}`);
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada, "/activity");
-  await focus(A);
-  const cards = section(A, "Mentions and replies").locator(".activity-card");
+  await postMany(
+    tokens.bea,
+    channels.random,
+    40,
+    (ordinal) => `more ${ordinal}`,
+  );
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada, "/activity");
+  await focus(pageA);
+  const cards = section(pageA, "Mentions and replies").locator(
+    ".activity-card",
+  );
   await expect(cards).toHaveCount(1);
   // The list's next load is held, so the newer mention is not on the
   // card being opened.
@@ -229,7 +245,7 @@ test("case 14: opening a card reads that card's items, not a newer one from the 
   const gate = new Promise<void>((resolve) => {
     open = resolve;
   });
-  await A.route(
+  await pageA.route(
     "**/stoop.chat.v1.ChatService/ListActivityCards",
     async (route) => {
       await gate;
@@ -238,23 +254,35 @@ test("case 14: opening a card reads that card's items, not a newer one from the 
   );
   const newer = await post(tokens.bea, channels.random, `${me} the newer one`);
   await cards.first().click();
-  await expect(A.locator(".channel-title")).toHaveText("random");
-  await A.waitForTimeout(2_000);
+  await expect(pageA.locator(".channel-title")).toHaveText("random");
+  await pageA.waitForTimeout(2_000);
   open();
-  await A.waitForTimeout(1_500);
-  const { cards: listed = [] } = await rpc<{
-    cards?: { channelId: string; unread: boolean; newCount?: number }[];
-  }>(
-    "chat.v1.ChatService/ListActivityCards",
-    { tab: "ACTIVITY_TAB_FOR_YOU" },
-    tokens.ada,
-  );
-  const mine = listed.filter((card) => card.channelId === channels.random);
+  const cardsOnServer = async () => {
+    const { cards: listed = [] } = await rpc<{
+      cards?: { channelId: string; unread: boolean; newCount?: number }[];
+    }>(
+      "chat.v1.ChatService/ListActivityCards",
+      { tab: "ACTIVITY_TAB_FOR_YOU" },
+      tokens.ada,
+    );
+    return listed.filter((card) => card.channelId === channels.random);
+  };
+  await expect
+    .poll(async () => (await cardsOnServer()).filter((card) => !card.unread), {
+      message: "the opened card is read",
+    })
+    .toHaveLength(1);
+  // The newer one stays unread after that.
+  await pageA.waitForTimeout(1_500);
+  const mine = await cardsOnServer();
   const found = {
-    gap: Math.round(await gapOf(A.locator(".channel-view .message-list"))),
+    gap: Math.round(await gapOf(pageA.locator(".channel-view .message-list"))),
     channelReads: (await seen.reads(channels.random)).length,
-    newerDrawn: await A.locator(`#msg-${newer}`).count(),
-    cards: mine.map((card) => ({ unread: card.unread, n: card.newCount })),
+    newerDrawn: await pageA.locator(`#msg-${newer}`).count(),
+    cards: mine.map((card) => ({
+      unread: card.unread,
+      ordinal: card.newCount,
+    })),
     calls: [...new Set((await seen.calls()).map((call) => call.proc))].filter(
       (proc) => /Read/.test(proc),
     ),
@@ -285,17 +313,17 @@ test("cases 17 and 18: a thread read on one device clears on the other, and thre
     threadRootId: root,
   });
   const other = await secondSession(`ada${suffix}`, password);
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada);
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada);
   const A2 = await (await browser.newContext()).newPage();
   await signIn(A2, other);
   await expect(newCount(A2, root)).toHaveText(/1 new/);
-  await expect(newCount(A, root)).toHaveText(/1 new/);
-  await focus(A);
+  await expect(newCount(pageA, root)).toHaveText(/1 new/);
+  await focus(pageA);
   const clicked = Date.now();
-  await line(A, root).click();
-  await expect(panel(A).locator(`#thread-msg-${first}`)).toBeVisible();
+  await line(pageA, root).click();
+  await expect(panel(pageA).locator(`#thread-msg-${first}`)).toBeVisible();
   await expect(
     newCount(A2, root),
     "case 17: the other device clears",
@@ -304,25 +332,31 @@ test("cases 17 and 18: a thread read on one device clears on the other, and thre
 
   const three = await Promise.all(
     [1, 2, 3].map(
-      (n) =>
+      (ordinal) =>
         new Promise<string>((resolve) =>
           setTimeout(
             () =>
               resolve(
-                post(tokens.bea, channels.general, `quick ${n}`, {
+                post(tokens.bea, channels.general, `quick ${ordinal}`, {
                   threadRootId: root,
                 }),
               ),
-            n * 250,
+            ordinal * 250,
           ),
         ),
     ),
   );
-  await expect(panel(A).locator(`#thread-msg-${three[2]}`)).toBeVisible();
-  await A.waitForTimeout(2_000);
+  await expect(panel(pageA).locator(`#thread-msg-${three[2]}`)).toBeVisible();
+  await expect(newCount(pageA, root), "case 18: zero here").toHaveCount(0);
+  await expect(
+    newCount(A2, root),
+    "case 18: zero on the second device",
+  ).toHaveCount(0);
+  // And they stay so.
+  await pageA.waitForTimeout(2_000);
   const found = {
     clearedMs,
-    here: await newCount(A, root).allTextContents(),
+    here: await newCount(pageA, root).allTextContents(),
     second: await newCount(A2, root).allTextContents(),
     reads: (await seen.reads(root)).length,
     server: await serverThread(tokens.ada, channels.general, root),
@@ -348,12 +382,12 @@ for (const place of ["a space"] as ("a space" | "a conversation")[]) {
         ? channels.general
         : await conversation(tokens.bea, [ids.ada]);
     const root = await post(tokens.ada, channelId, "the root");
-    await postMany(tokens.ada, channelId, 60, (n) => `later ${n}`);
+    await postMany(tokens.ada, channelId, 60, (ordinal) => `later ${ordinal}`);
     const replies = await postMany(
       tokens.ada,
       channelId,
       30,
-      (n) => `reply ${n}`,
+      (ordinal) => `reply ${ordinal}`,
       { threadRootId: root },
     );
     // Headless Chromium shows no native banner: the API is stubbed and
@@ -362,10 +396,10 @@ for (const place of ["a space"] as ("a space" | "a conversation")[]) {
       permissions: ["notifications"],
     });
     await context.addInitScript(() => {
-      const w = window as unknown as {
+      const globals = window as unknown as {
         __banners: { onclick: (() => void) | null; title: string }[];
       };
-      w.__banners = [];
+      globals.__banners = [];
       class FakeNotification {
         static permission = "granted";
         static requestPermission() {
@@ -375,7 +409,7 @@ for (const place of ["a space"] as ("a space" | "a conversation")[]) {
         title: string;
         constructor(title: string) {
           this.title = title;
-          w.__banners.push(this);
+          globals.__banners.push(this);
         }
         close() {}
       }
@@ -383,13 +417,13 @@ for (const place of ["a space"] as ("a space" | "a conversation")[]) {
         value: FakeNotification,
       });
     });
-    const A = await context.newPage();
-    const seen = await watch(A);
-    await signIn(A, tokens.ada);
-    await channelLink(A, "random").click();
-    await expect(A.locator(".channel-title")).toHaveText("random");
+    const pageA = await context.newPage();
+    const seen = await watch(pageA);
+    await signIn(pageA, tokens.ada);
+    await channelLink(pageA, "random").click();
+    await expect(pageA.locator(".channel-title")).toHaveText("random");
     // The banner is raised for a window without attention.
-    await setHidden(A, true);
+    await setHidden(pageA, true);
     const reply = await post(
       tokens.bea,
       channelId,
@@ -398,32 +432,33 @@ for (const place of ["a space"] as ("a space" | "a conversation")[]) {
     );
     await expect
       .poll(() =>
-        A.evaluate(
+        pageA.evaluate(
           () =>
             (window as unknown as { __banners: unknown[] }).__banners.length,
         ),
       )
       .toBe(1);
-    await setHidden(A, false);
-    await A.evaluate(() =>
+    await setHidden(pageA, false);
+    await pageA.evaluate(() =>
       (
         window as unknown as { __banners: { onclick: (() => void) | null }[] }
       ).__banners[0].onclick?.(),
     );
-    await expect(panel(A).locator(`#thread-msg-${reply}`)).toBeVisible({
+    await expect(panel(pageA).locator(`#thread-msg-${reply}`)).toBeVisible({
       timeout: 15_000,
     });
-    await A.waitForTimeout(2_500);
+    await pageA.waitForTimeout(2_500);
     const found = {
       place,
-      url: A.url()
+      url: pageA
+        .url()
         .replace(new URL(BASE).origin, "")
         .replace(/[0-9a-f-]{36}/g, "…"),
-      replyInView: await inList(A, `#thread-msg-${reply}`),
-      panelGap: Math.round(await gapOf(panelList(A))),
-      rootInTimeline: await inList(A, `.channel-view #msg-${root}`),
+      replyInView: await inList(pageA, `#thread-msg-${reply}`),
+      panelGap: Math.round(await gapOf(panelList(pageA))),
+      rootInTimeline: await inList(pageA, `.channel-view #msg-${root}`),
       timelineGap: Math.round(
-        await gapOf(A.locator(".channel-view .message-list")),
+        await gapOf(pageA.locator(".channel-view .message-list")),
       ),
       threadReads: (await seen.reads(root)).map((read) => read.id === reply),
       server: await serverThread(tokens.ada, channelId, root),

@@ -27,16 +27,16 @@ import {
 // The same after a reconnect, after the panel is closed and opened
 // again, and when it remounts as a reply arrives.
 
-const panel = (p: Page) => p.locator(".side-panel");
-const panelList = (p: Page) => panel(p).locator(".message-list");
-const panelPill = (p: Page) => panel(p).locator(".jump-latest");
-const line = (p: Page, rootId: string) =>
-  p.locator(`.channel-view #msg-${rootId} .thread-summary`);
-const newCount = (p: Page, rootId: string) =>
-  line(p, rootId).locator(".thread-new");
-const lineText = async (p: Page, rootId: string) =>
-  (await newCount(p, rootId).count())
-    ? ((await newCount(p, rootId).textContent()) ?? "").trim()
+const panel = (page: Page) => page.locator(".side-panel");
+const panelList = (page: Page) => panel(page).locator(".message-list");
+const panelPill = (page: Page) => panel(page).locator(".jump-latest");
+const line = (page: Page, rootId: string) =>
+  page.locator(`.channel-view #msg-${rootId} .thread-summary`);
+const newCount = (page: Page, rootId: string) =>
+  line(page, rootId).locator(".thread-new");
+const lineText = async (page: Page, rootId: string) =>
+  (await newCount(page, rootId).count())
+    ? ((await newCount(page, rootId).textContent()) ?? "").trim()
     : "(clear)";
 
 type Root = {
@@ -58,7 +58,8 @@ async function serverThread(token: string, channelId: string, rootId: string) {
   };
 }
 
-const note3 = (n: number) => `note ${n}\nmore of ${n}\nthe end of ${n}`;
+const note3 = (ordinal: number) =>
+  `note ${ordinal}\nmore of ${ordinal}\nthe end of ${ordinal}`;
 
 // A thread of the reader's own replies (read for her), open at its end.
 async function openLongThread(browser: Browser, replies = 25) {
@@ -68,19 +69,19 @@ async function openLongThread(browser: Browser, replies = 25) {
   const own = await postMany(tokens.ada, channels.general, replies, note3, {
     threadRootId: root,
   });
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  const socket = await droppableSocket(A);
-  await signIn(A, tokens.ada);
-  await focus(A);
-  await line(A, root).click();
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  const socket = await droppableSocket(pageA);
+  await signIn(pageA, tokens.ada);
+  await focus(pageA);
+  await line(pageA, root).click();
   await expect(
-    panel(A).locator(`#thread-msg-${own[own.length - 1]}`),
+    panel(pageA).locator(`#thread-msg-${own[own.length - 1]}`),
   ).toBeVisible();
-  await expect.poll(() => atListBottom(panelList(A))).toBe(true);
-  await panelList(A).hover();
-  await expect.poll(() => gapOf(panelList(A))).toBeLessThan(1);
-  return { ...seeded, A, seen, socket, root, own };
+  await expect.poll(() => atListBottom(panelList(pageA))).toBe(true);
+  await panelList(pageA).hover();
+  await expect.poll(() => gapOf(panelList(pageA))).toBeLessThan(1);
+  return { ...seeded, pageA, seen, socket, root, own };
 }
 
 // The line under the root while the open thread, at its bottom, reads
@@ -97,16 +98,17 @@ for (const [name, count, apart] of [
     test.fixme(`an open thread at its bottom reads ${name}, and its line never shows new (run ${run})`, async ({
       browser,
     }) => {
-      const { A, seen, tokens, channels, root } = await openLongThread(browser);
+      const { pageA, seen, tokens, channels, root } =
+        await openLongThread(browser);
       const readsBefore = (await seen.reads(root)).length;
-      await A.evaluate((rootId) => {
-        const w = window as unknown as {
+      await pageA.evaluate((rootId) => {
+        const globals = window as unknown as {
           __lineLog: { at: number; text: string }[];
           __lineFrames: string[];
         };
-        w.__lineLog = [];
+        globals.__lineLog = [];
         // What the line says at each animation frame: what is painted.
-        w.__lineFrames = [];
+        globals.__lineFrames = [];
         let last = "";
         const note = () => {
           const text =
@@ -115,7 +117,7 @@ for (const [name, count, apart] of [
               ?.textContent?.trim() ?? "";
           if (text !== last) {
             last = text;
-            w.__lineLog.push({ at: performance.now(), text });
+            globals.__lineLog.push({ at: performance.now(), text });
           }
         };
         const tick = () => {
@@ -124,7 +126,7 @@ for (const [name, count, apart] of [
             document
               .querySelector(`.channel-view #msg-${rootId} .thread-new`)
               ?.textContent?.trim() ?? "";
-          if (text !== "") w.__lineFrames.push(text);
+          if (text !== "") globals.__lineFrames.push(text);
           requestAnimationFrame(tick);
         };
         tick();
@@ -140,7 +142,7 @@ for (const [name, count, apart] of [
           tokens.bea,
           channels.general,
           count,
-          (n) => `reply ${n}`,
+          (ordinal) => `reply ${ordinal}`,
           { threadRootId: root },
         );
       } else if (apart === 0) {
@@ -149,7 +151,7 @@ for (const [name, count, apart] of [
             tokens.bea,
             channels.general,
             count,
-            (n) => `reply ${n}`,
+            (ordinal) => `reply ${ordinal}`,
             {
               threadRootId: root,
             },
@@ -157,21 +159,23 @@ for (const [name, count, apart] of [
         ).ids;
       } else {
         ids = [];
-        for (let n = 1; n <= count; n++) {
+        for (let ordinal = 1; ordinal <= count; ordinal++) {
           ids.push(
-            await post(tokens.bea, channels.general, `reply ${n}`, {
+            await post(tokens.bea, channels.general, `reply ${ordinal}`, {
               threadRootId: root,
             }),
           );
-          await A.waitForTimeout(apart);
+          await pageA.waitForTimeout(apart);
         }
       }
       const sentMs = Date.now() - started;
       const newest = ids[ids.length - 1];
-      await expect(panel(A).locator(`#thread-msg-${newest}`)).toBeVisible();
-      await A.waitForTimeout(2_500);
+      await expect(panel(pageA).locator(`#thread-msg-${newest}`)).toBeVisible();
+      await expect.poll(() => gapOf(panelList(pageA))).toBeLessThan(2);
+      // The line is sampled all the while: it must never have said new.
+      await pageA.waitForTimeout(2_500);
       const reads = (await seen.reads(root)).slice(readsBefore);
-      const log = await A.evaluate(
+      const log = await pageA.evaluate(
         () =>
           (window as unknown as { __lineLog: { at: number; text: string }[] })
             .__lineLog,
@@ -186,16 +190,16 @@ for (const [name, count, apart] of [
         name,
         run,
         sentMs,
-        gap: Math.round(await gapOf(panelList(A))),
+        gap: Math.round(await gapOf(panelList(pageA))),
         reads: reads.length,
         lastReadIsNewest: reads[reads.length - 1]?.id === newest,
         notDrawn: reads.filter((read) => !read.drawn).length,
         flashes,
-        paintedFrames: await A.evaluate(
+        paintedFrames: await pageA.evaluate(
           () => (window as unknown as { __lineFrames: string[] }).__lineFrames,
         ),
         server: await serverThread(tokens.ada, channels.general, root),
-        pill: await pillText(panelPill(A)),
+        pill: await pillText(panelPill(pageA)),
       };
       sayFound("thread-line", found);
       expect(found.gap).toBeLessThan(2);
@@ -226,41 +230,41 @@ for (const missed of [4]) {
     test(`a thread ${where} through a reconnect, ${missed} replies missed`, async ({
       browser,
     }) => {
-      const { A, seen, socket, tokens, ids, suffix, channels, root } =
+      const { pageA, seen, socket, tokens, ids, suffix, channels, root } =
         await openLongThread(browser);
       if (where === "scrolled up") {
-        await A.mouse.wheel(0, -500);
-        await expect(panelPill(A)).toBeVisible();
+        await pageA.mouse.wheel(0, -500);
+        await expect(panelPill(pageA)).toBeVisible();
       }
       const readsBefore = (await seen.reads(root)).length;
       await socket.drop();
       const sent: string[] = [];
-      for (let n = 1; n <= missed; n++) {
+      for (let ordinal = 1; ordinal <= missed; ordinal++) {
         sent.push(
           await post(
             tokens.bea,
             channels.general,
-            n === Math.ceil(missed / 2)
-              ? `${mention(ids.ada, `ada${suffix}`)} missed ${n}`
-              : `missed ${n}`,
+            ordinal === Math.ceil(missed / 2)
+              ? `${mention(ids.ada, `ada${suffix}`)} missed ${ordinal}`
+              : `missed ${ordinal}`,
             { threadRootId: root },
           ),
         );
       }
       const newest = sent[sent.length - 1];
       await socket.restore();
-      await A.waitForTimeout(2_000);
+      await pageA.waitForTimeout(2_000);
       const reads = (await seen.reads(root)).slice(readsBefore);
       const server = await serverThread(tokens.ada, channels.general, root);
       const found = {
         where,
         missed,
-        gap: Math.round(await gapOf(panelList(A))),
-        newestInView: await inList(A, `#thread-msg-${newest}`),
-        pill: await pillText(panelPill(A)),
-        line: await lineText(A, root),
+        gap: Math.round(await gapOf(panelList(pageA))),
+        newestInView: await inList(pageA, `#thread-msg-${newest}`),
+        pill: await pillText(panelPill(pageA)),
+        line: await lineText(pageA, root),
         reads: reads.map((read) => ({
-          n: sent.indexOf(read.id ?? "") + 1,
+          ordinal: sent.indexOf(read.id ?? "") + 1,
           drawn: read.drawn,
           inView: read.inView,
           gap: Math.round(read.gap ?? -1),
@@ -293,7 +297,7 @@ for (const missed of [4]) {
       }
       if (where === "scrolled up") {
         expect(server.unread, "scrolled up: nothing read").toBe(missed);
-        await wheelToBottom(A, panelList(A));
+        await wheelToBottom(pageA, panelList(pageA));
         await expect
           .poll(async () =>
             (await seen.reads(root)).slice(readsBefore).map((read) => read.id),

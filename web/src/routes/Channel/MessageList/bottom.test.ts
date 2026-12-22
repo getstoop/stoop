@@ -91,7 +91,7 @@ describe("the list's bottom", () => {
   // often the list reads again with nothing changed.
   it("owes nothing while resting inside the threshold", () => {
     let state = bottomAfter(FOLLOWING, at(60), "seen");
-    for (let n = 0; n < 10; n++) {
+    for (let step = 0; step < 10; step++) {
       state = bottomAfter(state, at(60), "seen");
       expect(state.following).toBe(true);
       expect(owesFollow(state, at(60))).toBe(false);
@@ -113,8 +113,8 @@ describe("the list's bottom", () => {
   it("counts neither the list's own scroll nor rows above as moving away", () => {
     // Rows above shrink, a pixel at a time, far past the threshold.
     let state = FOLLOWING;
-    for (let n = 1; n <= 300; n++) {
-      state = bottomAfter(state, at(0, true, 5000 - n), "seen");
+    for (let step = 1; step <= 300; step++) {
+      state = bottomAfter(state, at(0, true, 5000 - step), "seen");
     }
     expect(state.following).toBe(true);
     expect(state.away).toBe(0);

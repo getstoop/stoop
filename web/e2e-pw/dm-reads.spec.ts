@@ -26,9 +26,10 @@ import {
 // while the socket was down is followed and read, or counted.
 
 const QUIET = 1_500;
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const pill = (p: Page) => p.locator(".channel-view .jump-latest");
-const messagesBadge = (p: Page) => p.locator(".space-pill.dms .pill-badge");
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const pill = (page: Page) => page.locator(".channel-view .jump-latest");
+const messagesBadge = (page: Page) =>
+  page.locator(".space-pill.dms .pill-badge");
 
 type Listed = {
   directMessages?: { channel: { id: string; unreadCount?: number } }[];
@@ -57,29 +58,29 @@ test.fixme("a conversation opened at its New line keeps its count until the bott
 }) => {
   const { tokens, ids } = await seed();
   const dm = await conversation(tokens.bea, [ids.ada]);
-  await postMany(tokens.ada, dm, 10, (n) => `mine ${n}`);
+  await postMany(tokens.ada, dm, 10, (ordinal) => `mine ${ordinal}`);
   const unread = await postMany(
     tokens.bea,
     dm,
     40,
-    (n) => `line ${n}\nand more of ${n}`,
+    (ordinal) => `line ${ordinal}\nand more of ${ordinal}`,
   );
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada, `/dm/${dm}`);
-  await pastGate(A);
-  await focus(A);
-  await expect(A.locator(".channel-view .new-divider")).toContainText(
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada, `/dm/${dm}`);
+  await pastGate(pageA);
+  await focus(pageA);
+  await expect(pageA.locator(".channel-view .new-divider")).toContainText(
     "New messages",
   );
-  await A.waitForTimeout(2_000);
+  await pageA.waitForTimeout(2_000);
   const opened = {
-    gap: Math.round(await gapOf(list(A))),
-    newLineInView: await inList(A, ".channel-view .new-divider"),
-    badge: await messagesBadge(A).allTextContents(),
+    gap: Math.round(await gapOf(list(pageA))),
+    newLineInView: await inList(pageA, ".channel-view .new-divider"),
+    badge: await messagesBadge(pageA).allTextContents(),
     reads: (await seen.reads(dm)).length,
     server: await serverCount(tokens.ada, dm),
-    pill: await pillText(pill(A)),
+    pill: await pillText(pill(pageA)),
   };
   sayFound("dm-open", opened);
   expect(opened.newLineInView).toBe(true);
@@ -87,12 +88,12 @@ test.fixme("a conversation opened at its New line keeps its count until the bott
   expect(opened.server).toBe(40);
   expect(opened.badge).toEqual(["40"]);
 
-  await wheelToBottom(A, list(A));
+  await wheelToBottom(pageA, list(pageA));
   await expect
     .poll(async () => (await seen.reads(dm)).map((read) => read.id))
     .toEqual([unread[39]]);
-  await expect(messagesBadge(A)).toHaveCount(0);
-  await A.waitForTimeout(QUIET);
+  await expect(messagesBadge(pageA)).toHaveCount(0);
+  await pageA.waitForTimeout(QUIET);
   expect((await seen.reads(dm)).length, "one read").toBe(1);
   await expect.poll(() => serverCount(tokens.ada, dm)).toBe(0);
 });
@@ -107,35 +108,45 @@ for (const missed of [10]) {
     }) => {
       const { tokens, ids } = await seed();
       const dm = await conversation(tokens.bea, [ids.ada]);
-      await postMany(tokens.ada, dm, 30, (n) => `mine ${n}\nand more of ${n}`);
-      const A = await (await browser.newContext()).newPage();
-      const seen = await watch(A);
-      const socket = await droppableSocket(A);
-      await signIn(A, tokens.ada, `/dm/${dm}`);
-      await pastGate(A);
-      await expect(rowByText(A, "and more of 30")).toBeVisible();
-      await expect.poll(() => atListBottom(list(A))).toBe(true);
-      await focus(A);
+      await postMany(
+        tokens.ada,
+        dm,
+        30,
+        (ordinal) => `mine ${ordinal}\nand more of ${ordinal}`,
+      );
+      const pageA = await (await browser.newContext()).newPage();
+      const seen = await watch(pageA);
+      const socket = await droppableSocket(pageA);
+      await signIn(pageA, tokens.ada, `/dm/${dm}`);
+      await pastGate(pageA);
+      await expect(rowByText(pageA, "and more of 30")).toBeVisible();
+      await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+      await focus(pageA);
       if (where === "scrolled up") {
-        await list(A).hover();
-        await A.mouse.wheel(0, -500);
-        await expect(pill(A)).toHaveText("Jump to latest ↓");
+        await list(pageA).hover();
+        await pageA.mouse.wheel(0, -500);
+        await expect(pill(pageA)).toHaveText("Jump to latest ↓");
       }
       await socket.drop();
-      const sent = await postMany(tokens.bea, dm, missed, (n) => `missed ${n}`);
+      const sent = await postMany(
+        tokens.bea,
+        dm,
+        missed,
+        (ordinal) => `missed ${ordinal}`,
+      );
       const newest = sent[missed - 1];
       await socket.restore();
-      await A.waitForTimeout(2_000);
+      await pageA.waitForTimeout(2_000);
       const reads = await seen.reads(dm);
       const found = {
         where,
         missed,
-        gap: Math.round(await gapOf(list(A))),
-        newestInView: await inList(A, `#msg-${newest}`),
-        pill: await pillText(pill(A)),
-        badge: await messagesBadge(A).allTextContents(),
+        gap: Math.round(await gapOf(list(pageA))),
+        newestInView: await inList(pageA, `#msg-${newest}`),
+        pill: await pillText(pill(pageA)),
+        badge: await messagesBadge(pageA).allTextContents(),
         reads: reads.map((read) => ({
-          n: sent.indexOf(read.id ?? "") + 1,
+          ordinal: sent.indexOf(read.id ?? "") + 1,
           drawn: read.drawn,
           inView: read.inView,
         })),
@@ -159,13 +170,13 @@ for (const missed of [10]) {
       if (where === "scrolled up") {
         expect(found.server).toBe(missed);
         const t0 = Date.now();
-        await wheelToBottom(A, list(A));
+        await wheelToBottom(pageA, list(pageA));
         const t1 = Date.now();
         await expect
           .poll(async () => (await seen.reads(dm)).map((read) => read.id))
           .toEqual([newest]);
         const t2 = Date.now();
-        await expect(messagesBadge(A)).toHaveCount(0, { timeout: 30_000 });
+        await expect(messagesBadge(pageA)).toHaveCount(0, { timeout: 30_000 });
         const t3 = Date.now();
         sayFound("dm-return-timing", {
           missed,

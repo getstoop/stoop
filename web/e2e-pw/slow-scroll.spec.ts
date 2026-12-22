@@ -19,75 +19,76 @@ import {
 // list).
 
 const QUIET = 1_000;
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const pill = (p: Page) => p.locator(".channel-view .jump-latest");
-const gapOf = (p: Page) =>
-  list(p).evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const pill = (page: Page) => page.locator(".channel-view .jump-latest");
+const gapOf = (page: Page) =>
+  list(page).evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
 
-const tall = (n: number) => `line ${n}\nand more of ${n}\nand the end of ${n}`;
+const tall = (ordinal: number) =>
+  `line ${ordinal}\nand more of ${ordinal}\nand the end of ${ordinal}`;
 
-async function atTheBottom(p: Page) {
+async function atTheBottom(page: Page) {
   const { tokens, channels } = await seed();
-  for (let n = 1; n <= 30; n++)
-    await post(tokens.ada, channels.general, tall(n));
-  const reads = await watchReads(p);
-  await signIn(p, tokens.ada);
-  await expect(rowByText(p, "and the end of 30")).toBeVisible();
-  await expect.poll(() => atListBottom(list(p))).toBe(true);
-  await focus(p);
-  await list(p).hover();
+  for (let ordinal = 1; ordinal <= 30; ordinal++)
+    await post(tokens.ada, channels.general, tall(ordinal));
+  const reads = await watchReads(page);
+  await signIn(page, tokens.ada);
+  await expect(rowByText(page, "and the end of 30")).toBeVisible();
+  await expect.poll(() => atListBottom(list(page))).toBe(true);
+  await focus(page);
+  await list(page).hover();
   // Settled at the end: the landing's follow scrolls are done.
-  await expect.poll(() => gapOf(p)).toBeLessThan(1);
+  await expect.poll(() => gapOf(page)).toBeLessThan(1);
   return { tokens, channels, reads };
 }
 
 test("a pixel at a time up and out, the list never snaps back", async ({
   browser,
 }) => {
-  const A = await (await browser.newContext()).newPage();
-  const { tokens, channels, reads } = await atTheBottom(A);
+  const pageA = await (await browser.newContext()).newPage();
+  const { tokens, channels, reads } = await atTheBottom(pageA);
 
-  let gap = await gapOf(A);
+  let gap = await gapOf(pageA);
   for (let step = 1; step <= 200; step++) {
-    await A.mouse.wheel(0, -1);
+    await pageA.mouse.wheel(0, -1);
     // The wheel's scroll lands on a later frame: wait for it, then check
     // it was not undone.
-    await expect.poll(() => gapOf(A)).toBeGreaterThan(gap);
-    await A.evaluate(
+    await expect.poll(() => gapOf(pageA)).toBeGreaterThan(gap);
+    await pageA.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => resolve(0))),
     );
-    const now = await gapOf(A);
+    const now = await gapOf(pageA);
     expect(now, `step ${step} stayed where the reader put it`).toBeGreaterThan(
       gap,
     );
     gap = now;
   }
   expect(gap, "about 200px up").toBeGreaterThanOrEqual(190);
-  await expect(pill(A), "past the threshold the pill shows").toHaveText(
+  await expect(pill(pageA), "past the threshold the pill shows").toHaveText(
     "Jump to latest ↓",
   );
-  await A.waitForTimeout(QUIET);
-  expect(await gapOf(A), "and the list stays there").toBeCloseTo(gap, 0);
+  await pageA.waitForTimeout(QUIET);
+  expect(await gapOf(pageA), "and the list stays there").toBeCloseTo(gap, 0);
 
   await post(tokens.bea, channels.general, "while you were up there");
-  await expect(pill(A), "an arrival counts on the pill").toHaveText(
+  await expect(pill(pageA), "an arrival counts on the pill").toHaveText(
     "1 new message ↓",
   );
-  await A.waitForTimeout(QUIET);
+  await pageA.waitForTimeout(QUIET);
   expect(await reads.channel(channels.general), "and is not read").toEqual([]);
-  expect(await gapOf(A), "the list did not follow it").toBeGreaterThan(gap);
+  expect(await gapOf(pageA), "the list did not follow it").toBeGreaterThan(gap);
 });
 
 test("resting 60px up with nothing arriving, the list stays put", async ({
   browser,
 }) => {
-  const A = await (await browser.newContext()).newPage();
-  await atTheBottom(A);
-  await A.mouse.wheel(0, -60);
-  await expect.poll(() => gapOf(A)).toBeGreaterThanOrEqual(59);
-  const top = await list(A).evaluate((el) => el.scrollTop);
+  const pageA = await (await browser.newContext()).newPage();
+  await atTheBottom(pageA);
+  await pageA.mouse.wheel(0, -60);
+  await expect.poll(() => gapOf(pageA)).toBeGreaterThanOrEqual(59);
+  const top = await list(pageA).evaluate((el) => el.scrollTop);
   // Every frame for three seconds, where the list is.
-  const tops = await list(A).evaluate(
+  const tops = await list(pageA).evaluate(
     (el) =>
       new Promise<number[]>((resolve) => {
         const seen: number[] = [];
@@ -102,7 +103,7 @@ test("resting 60px up with nothing arriving, the list stays put", async ({
   );
   expect(tops.length, "sampled every frame").toBeGreaterThan(60);
   expect(
-    tops.filter((t) => Math.abs(t - top) >= 1),
+    tops.filter((sampled) => Math.abs(sampled - top) >= 1),
     "the position never moved",
   ).toEqual([]);
 });

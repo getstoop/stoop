@@ -26,18 +26,20 @@ import {
 // none), so its case never had that fault and is here as a guard.
 
 const QUIET = 1_000;
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const panel = (p: Page) => p.locator(".side-panel");
-const panelList = (p: Page) => panel(p).locator(".message-list");
-const messagesBadge = (p: Page) => p.locator(".space-pill.dms .pill-badge");
-const line = (p: Page, rootId: string) =>
-  p.locator(`.channel-view #msg-${rootId} .thread-summary`);
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const panel = (page: Page) => page.locator(".side-panel");
+const panelList = (page: Page) => panel(page).locator(".message-list");
+const messagesBadge = (page: Page) =>
+  page.locator(".space-pill.dms .pill-badge");
+const line = (page: Page, rootId: string) =>
+  page.locator(`.channel-view #msg-${rootId} .thread-summary`);
 
 // Thirty lines: taller than half the view, so centring it on a New line
 // would leave its end below the list's bottom.
-const TALL = Array.from({ length: 30 }, (_, n) => `tall line ${n + 1}`).join(
-  "\n",
-);
+const TALL = Array.from(
+  { length: 30 },
+  (_item, ordinal) => `tall line ${ordinal + 1}`,
+).join("\n");
 
 // Whether the row's end is in the list's view, and the list at its end.
 async function followedToItsEnd(within: Locator, rowId: string) {
@@ -48,19 +50,19 @@ async function followedToItsEnd(within: Locator, rowId: string) {
   const [row, view] = await Promise.all([
     within
       .locator(`#${rowId}`)
-      .evaluate((r) => r.getBoundingClientRect().height),
+      .evaluate((row) => row.getBoundingClientRect().height),
     within.evaluate((el) => el.clientHeight),
   ]);
   expect(row, "a tall row").toBeGreaterThan(view / 2);
 }
 
 // Notes whether the selector ever matches from here on.
-async function watchFor(p: Page, selector: string) {
-  await p.evaluate((selector) => {
-    const w = window as unknown as { __everSeen: boolean };
-    w.__everSeen = !!document.querySelector(selector);
+async function watchFor(page: Page, selector: string) {
+  await page.evaluate((selector) => {
+    const globals = window as unknown as { __everSeen: boolean };
+    globals.__everSeen = !!document.querySelector(selector);
     new MutationObserver(() => {
-      if (document.querySelector(selector)) w.__everSeen = true;
+      if (document.querySelector(selector)) globals.__everSeen = true;
     }).observe(document.body, {
       subtree: true,
       childList: true,
@@ -69,30 +71,32 @@ async function watchFor(p: Page, selector: string) {
     });
   }, selector);
 }
-const everSeen = (p: Page) =>
-  p.evaluate(() => (window as unknown as { __everSeen: boolean }).__everSeen);
+const everSeen = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __everSeen: boolean }).__everSeen,
+  );
 
 test("a tall first message in an empty channel is followed and read", async ({
   browser,
 }) => {
   const { tokens, channels } = await seed();
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  await signIn(A, tokens.ada);
-  await expect(A.locator(".channel-title")).toHaveText("general");
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
-  await recordRowClasses(A, "general");
-  await focus(A);
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  await signIn(pageA, tokens.ada);
+  await expect(pageA.locator(".channel-title")).toHaveText("general");
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+  await recordRowClasses(pageA, "general");
+  await focus(pageA);
 
   const id = await post(tokens.bea, channels.general, TALL);
   await expect
     .poll(() => reads.channel(channels.general), { message: "it is read" })
     .toEqual([id]);
-  await followedToItsEnd(list(A), `msg-${id}`);
-  await expect(A.locator(".channel-view .jump-latest")).toHaveCount(0);
-  await A.waitForTimeout(QUIET);
+  await followedToItsEnd(list(pageA), `msg-${id}`);
+  await expect(pageA.locator(".channel-view .jump-latest")).toHaveCount(0);
+  await pageA.waitForTimeout(QUIET);
   expect(
-    (await rowClasses(A)).filter((c) => /\bunread\b/.test(c)),
+    (await rowClasses(pageA)).filter((classes) => /\bunread\b/.test(classes)),
     "#general's row never went bold",
   ).toEqual([]);
 });
@@ -102,22 +106,22 @@ test("a tall first message in an empty conversation is followed and read", async
 }) => {
   const { tokens, ids } = await seed();
   const dm = await conversation(tokens.bea, [ids.ada]);
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  await signIn(A, tokens.ada, `/dm/${dm}`);
-  await pastGate(A);
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
-  await focus(A);
-  await watchFor(A, ".space-pill.dms .pill-badge");
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  await signIn(pageA, tokens.ada, `/dm/${dm}`);
+  await pastGate(pageA);
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+  await focus(pageA);
+  await watchFor(pageA, ".space-pill.dms .pill-badge");
 
   const id = await post(tokens.bea, dm, TALL);
   await expect
     .poll(() => reads.channel(dm), { message: "it is read" })
     .toEqual([id]);
-  await followedToItsEnd(list(A), `msg-${id}`);
-  await A.waitForTimeout(QUIET);
-  await expect(messagesBadge(A)).toHaveCount(0);
-  expect(await everSeen(A), "the Messages badge never showed").toBe(false);
+  await followedToItsEnd(list(pageA), `msg-${id}`);
+  await pageA.waitForTimeout(QUIET);
+  await expect(messagesBadge(pageA)).toHaveCount(0);
+  expect(await everSeen(pageA), "the Messages badge never showed").toBe(false);
 });
 
 test("a tall first reply in a thread with none is followed and read", async ({
@@ -125,15 +129,15 @@ test("a tall first reply in a thread with none is followed and read", async ({
 }) => {
   const { tokens, channels } = await seed({ channels: ["general"] });
   const root = await post(tokens.ada, channels.general, "who has a ladder?");
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  await signIn(A, tokens.ada);
-  await focus(A);
-  const rootRow = A.locator(`.channel-view #msg-${root}`);
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  await signIn(pageA, tokens.ada);
+  await focus(pageA);
+  const rootRow = pageA.locator(`.channel-view #msg-${root}`);
   await rootRow.hover();
   await rootRow.getByRole("button", { name: "Reply in thread" }).click();
-  await expect(panel(A).locator(".message-list")).toBeVisible();
-  await expect.poll(() => atListBottom(panelList(A))).toBe(true);
+  await expect(panel(pageA).locator(".message-list")).toBeVisible();
+  await expect.poll(() => atListBottom(panelList(pageA))).toBe(true);
 
   const id = await post(tokens.bea, channels.general, TALL, {
     threadRootId: root,
@@ -141,11 +145,11 @@ test("a tall first reply in a thread with none is followed and read", async ({
   await expect
     .poll(() => reads.thread(root), { message: "it is read" })
     .toEqual([id]);
-  await followedToItsEnd(panelList(A), `thread-msg-${id}`);
-  await expect(line(A, root)).toContainText("1 reply");
+  await followedToItsEnd(panelList(pageA), `thread-msg-${id}`);
+  await expect(line(pageA, root)).toContainText("1 reply");
   // The line settles read (a frame of "1 new" between the reply's
   // ThreadChanged and the read's ThreadRead is known and not this test's).
-  await expect(line(A, root).locator(".thread-new")).toHaveCount(0);
+  await expect(line(pageA, root).locator(".thread-new")).toHaveCount(0);
 });
 
 test("after the last message is deleted, the next arrival is read", async ({
@@ -156,28 +160,28 @@ test("after the last message is deleted, the next arrival is read", async ({
   // channel open on its New line, and that one landing spent, the tall
   // arrival was followed whatever the list held.
   const only = await post(tokens.ada, channels.general, "soon gone");
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  await signIn(A, tokens.ada);
-  await focus(A);
-  await expect(rowByText(A, "soon gone")).toBeVisible();
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  await signIn(pageA, tokens.ada);
+  await focus(pageA);
+  await expect(rowByText(pageA, "soon gone")).toBeVisible();
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
   await rpc(
     "chat.v1.ChatService/DeleteMessage",
     { messageId: only },
     tokens.ada,
   );
-  await expect(rowByText(A, "soon gone")).toHaveCount(0);
-  await recordRowClasses(A, "general");
+  await expect(rowByText(pageA, "soon gone")).toHaveCount(0);
+  await recordRowClasses(pageA, "general");
 
   const id = await post(tokens.bea, channels.general, TALL);
   await expect
     .poll(() => reads.channel(channels.general), { message: "it is read" })
     .toEqual([id]);
-  await followedToItsEnd(list(A), `msg-${id}`);
-  await A.waitForTimeout(QUIET);
+  await followedToItsEnd(list(pageA), `msg-${id}`);
+  await pageA.waitForTimeout(QUIET);
   expect(
-    (await rowClasses(A)).filter((c) => /\bunread\b/.test(c)),
+    (await rowClasses(pageA)).filter((classes) => /\bunread\b/.test(classes)),
     "#general's row never went bold",
   ).toEqual([]);
 });

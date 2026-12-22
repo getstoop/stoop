@@ -755,9 +755,9 @@ type Watched = {
 // first entered the DOM. Call before the first navigation.
 export async function watch(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as Watched;
-    w.__calls = [];
-    w.__drawn = {};
+    const globals = window as unknown as Watched;
+    globals.__calls = [];
+    globals.__drawn = {};
     const real = window.fetch.bind(window);
     window.fetch = (input, init) => {
       const url =
@@ -797,7 +797,7 @@ export async function watch(page: Page) {
             entry.gap = list.scrollHeight - list.scrollTop - list.clientHeight;
           }
         }
-        w.__calls.push(entry);
+        globals.__calls.push(entry);
       }
       return real(input, init);
     };
@@ -805,7 +805,8 @@ export async function watch(page: Page) {
       for (const row of document.querySelectorAll(
         '[id^="msg-"], [id^="thread-msg-"]',
       )) {
-        if (!(row.id in w.__drawn)) w.__drawn[row.id] = performance.now();
+        if (!(row.id in globals.__drawn))
+          globals.__drawn[row.id] = performance.now();
       }
     }).observe(document, { childList: true, subtree: true });
   });
@@ -913,12 +914,12 @@ export const untilServerRead = (
 // on every class mutation, from here on.
 export async function sampleRow(page: Page, name: string) {
   await page.evaluate((name) => {
-    const w = window as unknown as {
+    const globals = window as unknown as {
       __rowLog: { at: number; cls: string; badge: string; via: string }[];
       __rowFrames: number;
     };
-    w.__rowLog = [];
-    w.__rowFrames = 0;
+    globals.__rowLog = [];
+    globals.__rowFrames = 0;
     const find = () =>
       [...document.querySelectorAll(".channel-link")].find((row) =>
         row.querySelector(".channel-name")
@@ -933,12 +934,12 @@ export async function sampleRow(page: Page, name: string) {
       const key = `${cls}|${badge}`;
       if (key !== last) {
         last = key;
-        w.__rowLog.push({ at: performance.now(), cls, badge, via });
+        globals.__rowLog.push({ at: performance.now(), cls, badge, via });
       }
     };
     note("start");
     const tick = () => {
-      w.__rowFrames++;
+      globals.__rowFrames++;
       note("frame");
       requestAnimationFrame(tick);
     };
@@ -950,11 +951,11 @@ export async function sampleRow(page: Page, name: string) {
   }, name);
   return async () =>
     page.evaluate(() => {
-      const w = window as unknown as {
+      const globals = window as unknown as {
         __rowLog: { at: number; cls: string; badge: string; via: string }[];
         __rowFrames: number;
       };
-      return { frames: w.__rowFrames, log: w.__rowLog };
+      return { frames: globals.__rowFrames, log: globals.__rowLog };
     });
 }
 
@@ -963,12 +964,12 @@ export async function postMany(
   token: string,
   channelId: string,
   count: number,
-  words: (n: number) => string = (n) => `line ${n}`,
+  words: (ordinal: number) => string = (ordinal) => `line ${ordinal}`,
   options: { threadRootId?: string } = {},
 ) {
   const ids: string[] = [];
-  for (let n = 1; n <= count; n++) {
-    ids.push(await post(token, channelId, words(n), options));
+  for (let ordinal = 1; ordinal <= count; ordinal++) {
+    ids.push(await post(token, channelId, words(ordinal), options));
   }
   return ids;
 }
@@ -979,25 +980,33 @@ export async function burst(
   token: string,
   channelId: string,
   count: number,
-  words: (n: number) => string = (n) => `burst ${n}`,
+  words: (ordinal: number) => string = (ordinal) => `burst ${ordinal}`,
   options: { threadRootId?: string } = {},
 ) {
   const started = Date.now();
   const ids = await Promise.all(
-    Array.from({ length: count }, (_, n) =>
-      post(token, channelId, words(n + 1), options),
+    Array.from({ length: count }, (_item, ordinal) =>
+      post(token, channelId, words(ordinal + 1), options),
     ),
   );
   return { ids: ids.sort(), ms: Date.now() - started };
 }
 
 export const lines = (count: number, name: string) =>
-  Array.from({ length: count }, (_, n) => `${name} line ${n + 1}`).join("\n");
+  Array.from(
+    { length: count },
+    (_item, ordinal) => `${name} line ${ordinal + 1}`,
+  ).join("\n");
 
 // Three lines each, so a few dozen make a list several screens tall.
-export const tall3 = (n: number) =>
-  `line ${n}\nand more of ${n}\nand the end of ${n}`;
+export const tall3 = (ordinal: number) =>
+  `line ${ordinal}\nand more of ${ordinal}\nand the end of ${ordinal}`;
 
-// Prints one finding as a line a report can quote.
-export const sayFound = (label: string, found: unknown) =>
-  console.log(`FOUND ${label} ${JSON.stringify(found)}`);
+// Notes one finding on the running test, for its report: what the page
+// and the server showed, beside what the assertions say of it.
+export const sayFound = (label: string, found: unknown) => {
+  test.info().annotations.push({
+    type: label,
+    description: JSON.stringify(found),
+  });
+};

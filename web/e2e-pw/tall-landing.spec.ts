@@ -9,6 +9,7 @@ import {
   mention,
   pastGate,
   post,
+  sayFound,
   seed,
   signIn,
   test,
@@ -25,9 +26,9 @@ import {
 
 // What must not happen is checked after a pause.
 const QUIET = 2_000;
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const inView = (p: Page, selector: string) =>
-  p
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const inView = (page: Page, selector: string) =>
+  page
     .locator(selector)
     .evaluate((row) => {
       const box = row.getBoundingClientRect();
@@ -37,12 +38,17 @@ const inView = (p: Page, selector: string) =>
     .catch(() => false);
 
 const lines = (count: number, name: string) =>
-  Array.from({ length: count }, (_, n) => `${name} line ${n + 1}`).join("\n");
+  Array.from(
+    { length: count },
+    (_item, ordinal) => `${name} line ${ordinal + 1}`,
+  ).join("\n");
 
 // The rows after the target: `count` of them, three many lines tall.
 const after = (count: number, tall: number) =>
-  Array.from({ length: count }, (_, n) =>
-    n % 3 === 1 && n < 9 ? lines(tall, `tall ${n + 1}`) : `short ${n + 1}`,
+  Array.from({ length: count }, (_item, ordinal) =>
+    ordinal % 3 === 1 && ordinal < 9
+      ? lines(tall, `tall ${ordinal + 1}`)
+      : `short ${ordinal + 1}`,
   );
 
 const shapes = [
@@ -60,49 +66,53 @@ for (const { count, tall, height } of shapes) {
     browser,
   }) => {
     const { tokens, channels } = await seed({ users: ["ada", "bea", "cy"] });
-    for (let n = 1; n <= 5; n++) {
-      await post(tokens.ada, channels.general, `read ${n}`);
+    for (let ordinal = 1; ordinal <= 5; ordinal++) {
+      await post(tokens.ada, channels.general, `read ${ordinal}`);
     }
     const unread: string[] = [];
-    for (const [n, content] of after(count, tall).entries()) {
+    for (const [ordinal, content] of after(count, tall).entries()) {
       unread.push(
-        await post(n % 2 ? tokens.bea : tokens.cy, channels.general, content),
+        await post(
+          ordinal % 2 ? tokens.bea : tokens.cy,
+          channels.general,
+          content,
+        ),
       );
     }
-    const A = await (
+    const pageA = await (
       await browser.newContext({ viewport: { width: 1280, height } })
     ).newPage();
-    const reads = await watchReads(A);
-    await signIn(A, tokens.ada);
-    await focus(A);
-    await expect(A.locator(".channel-view .new-divider")).toContainText(
+    const reads = await watchReads(pageA);
+    await signIn(pageA, tokens.ada);
+    await focus(pageA);
+    await expect(pageA.locator(".channel-view .new-divider")).toContainText(
       "New messages",
     );
-    await A.waitForTimeout(QUIET);
+    await pageA.waitForTimeout(QUIET);
 
     const sent = await reads.channel(channels.general);
     const found = {
       shape,
-      newLineInView: await inView(A, ".channel-view .new-divider"),
-      atBottom: await atListBottom(list(A)),
-      gap: await list(A).evaluate(
+      newLineInView: await inView(pageA, ".channel-view .new-divider"),
+      atBottom: await atListBottom(list(pageA)),
+      gap: await list(pageA).evaluate(
         (el) => el.scrollHeight - el.scrollTop - el.clientHeight,
       ),
       markChannelRead: sent.map((id) => unread.indexOf(id) + 1),
     };
-    console.log(JSON.stringify(found));
+    sayFound("tall-landing", found);
     expect(found.gap, "the end is well below the view").toBeGreaterThan(120);
     expect(sent, "opening it read nothing").toEqual([]);
     expect(found.newLineInView, "the view is on the New line").toBe(true);
-    await expect(channelLink(A, "general")).toHaveClass(/unread/);
+    await expect(channelLink(pageA, "general")).toHaveClass(/unread/);
   });
 
   test(`a link to a message above tall rows lands there and reads nothing (${shape})`, async ({
     browser,
   }) => {
     const { tokens, ids, suffix, space, channels } = await seed();
-    for (let n = 1; n <= 20; n++) {
-      await post(tokens.ada, channels.general, `line ${n}`);
+    for (let ordinal = 1; ordinal <= 20; ordinal++) {
+      await post(tokens.ada, channels.general, `line ${ordinal}`);
     }
     const linked = await post(tokens.ada, channels.general, "the linked one");
     // The reader's own, read for her, then one unread mention at the end.
@@ -121,32 +131,32 @@ for (const { count, tall, height } of shapes) {
       `${new URL(BASE).origin}/s/${space.id}/c/${channels.general}?m=${linked}`,
     );
 
-    const B = await (
+    const pageB = await (
       await browser.newContext({ viewport: { width: 1280, height } })
     ).newPage();
-    const reads = await watchReads(B);
-    await signIn(B, tokens.ada, `/dm/${dm}`);
-    await pastGate(B);
-    await focus(B);
-    const link = B.locator(".channel-view .message-link");
+    const reads = await watchReads(pageB);
+    await signIn(pageB, tokens.ada, `/dm/${dm}`);
+    await pastGate(pageB);
+    await focus(pageB);
+    const link = pageB.locator(".channel-view .message-link");
     await expect(link).toBeVisible();
     await link.click();
-    await expect(B.locator(".channel-title")).toHaveText("general");
-    await B.waitForTimeout(QUIET);
+    await expect(pageB.locator(".channel-title")).toHaveText("general");
+    await pageB.waitForTimeout(QUIET);
 
     const sent = await reads.channel(channels.general);
     const found = {
       shape,
-      linkedInView: await inView(B, `#msg-${linked}`),
-      atBottom: await atListBottom(list(B)),
-      gap: await list(B).evaluate(
+      linkedInView: await inView(pageB, `#msg-${linked}`),
+      atBottom: await atListBottom(list(pageB)),
+      gap: await list(pageB).evaluate(
         (el) => el.scrollHeight - el.scrollTop - el.clientHeight,
       ),
-      jumpToLatest: await B.locator(".channel-view .jump-latest").count(),
+      jumpToLatest: await pageB.locator(".channel-view .jump-latest").count(),
       readTheUnread: sent.includes(unread),
       reads: sent.length,
     };
-    console.log(JSON.stringify(found));
+    sayFound("tall-landing", found);
     expect(found.linkedInView, "the view is on the linked message").toBe(true);
     expect(found.atBottom, "not flipped to the bottom").toBe(false);
     expect(sent, "nothing past the link is read").not.toContain(unread);
@@ -163,43 +173,43 @@ for (const height of [1040, 1100, 1160]) {
     browser,
   }) => {
     const { tokens, channels } = await seed({ users: ["ada", "bea", "cy"] });
-    for (let n = 1; n <= 25; n++) {
-      await post(tokens.ada, channels.general, `read ${n}`);
+    for (let ordinal = 1; ordinal <= 25; ordinal++) {
+      await post(tokens.ada, channels.general, `read ${ordinal}`);
     }
     const unread: string[] = [];
-    for (let n = 1; n <= 6; n++) {
+    for (let ordinal = 1; ordinal <= 6; ordinal++) {
       unread.push(
         await post(
-          n % 2 ? tokens.bea : tokens.cy,
+          ordinal % 2 ? tokens.bea : tokens.cy,
           channels.general,
-          n % 3 === 2 ? lines(8, `tall ${n}`) : `short ${n}`,
+          ordinal % 3 === 2 ? lines(8, `tall ${ordinal}`) : `short ${ordinal}`,
         ),
       );
     }
-    const A = await (
+    const pageA = await (
       await browser.newContext({ viewport: { width: 1280, height } })
     ).newPage();
-    const reads = await watchReads(A);
-    await signIn(A, tokens.ada);
-    await focus(A);
-    await expect(A.locator(".channel-view .new-divider")).toContainText(
+    const reads = await watchReads(pageA);
+    await signIn(pageA, tokens.ada);
+    await focus(pageA);
+    await expect(pageA.locator(".channel-view .new-divider")).toContainText(
       "New messages",
     );
-    await A.waitForTimeout(QUIET);
+    await pageA.waitForTimeout(QUIET);
 
     const sent = await reads.channel(channels.general);
     const found = {
       height,
-      newLineInView: await inView(A, ".channel-view .new-divider"),
-      gap: await list(A).evaluate(
+      newLineInView: await inView(pageA, ".channel-view .new-divider"),
+      gap: await list(pageA).evaluate(
         (el) => el.scrollHeight - el.scrollTop - el.clientHeight,
       ),
       markChannelRead: sent.map((id) => unread.indexOf(id) + 1),
     };
-    console.log(JSON.stringify(found));
+    sayFound("tall-landing", found);
     expect(found.gap, "the end is below the view").toBeGreaterThan(120);
     expect(sent, "opening it read nothing").toEqual([]);
     expect(found.newLineInView, "the view is on the New line").toBe(true);
-    await expect(channelLink(A, "general")).toHaveClass(/unread/);
+    await expect(channelLink(pageA, "general")).toHaveClass(/unread/);
   });
 }

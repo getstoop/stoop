@@ -30,9 +30,10 @@ import {
 // never leaves before the row it names is drawn and in view.
 
 const QUIET = 2_000;
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const pill = (p: Page) => p.locator(".channel-view .jump-latest");
-const badge = (p: Page) => channelLink(p, "general").locator(".channel-badge");
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const pill = (page: Page) => page.locator(".channel-view .jump-latest");
+const badge = (page: Page) =>
+  channelLink(page, "general").locator(".channel-badge");
 
 const REPEATS = 1;
 
@@ -43,24 +44,24 @@ for (const missed of [10]) {
     }) => {
       const { tokens, ids, suffix, space, channels } = await seed();
       await postMany(tokens.ada, channels.general, 30, tall3);
-      const A = await (await browser.newContext()).newPage();
-      const seen = await watch(A);
-      const socket = await droppableSocket(A);
-      await signIn(A, tokens.ada);
-      await expect(rowByText(A, "and the end of 30")).toBeVisible();
-      await expect.poll(() => atListBottom(list(A))).toBe(true);
-      await focus(A);
+      const pageA = await (await browser.newContext()).newPage();
+      const seen = await watch(pageA);
+      const socket = await droppableSocket(pageA);
+      await signIn(pageA, tokens.ada);
+      await expect(rowByText(pageA, "and the end of 30")).toBeVisible();
+      await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+      await focus(pageA);
 
       await socket.drop();
       const sent: string[] = [];
-      for (let n = 1; n <= missed; n++) {
+      for (let ordinal = 1; ordinal <= missed; ordinal++) {
         sent.push(
           await post(
             tokens.bea,
             channels.general,
-            n === Math.ceil(missed / 2)
-              ? `${mention(ids.ada, `ada${suffix}`)} missed ${n} of ${missed}`
-              : `missed ${n} of ${missed}`,
+            ordinal === Math.ceil(missed / 2)
+              ? `${mention(ids.ada, `ada${suffix}`)} missed ${ordinal} of ${missed}`
+              : `missed ${ordinal} of ${missed}`,
           ),
         );
       }
@@ -68,7 +69,7 @@ for (const missed of [10]) {
       await socket.restore();
       // Not polled for a row: where the catch-up leaves the list is the
       // question.
-      await A.waitForTimeout(QUIET + 1_500);
+      await pageA.waitForTimeout(QUIET + 1_500);
 
       const reads = await seen.reads(channels.general);
       const server = await serverChannel(
@@ -79,15 +80,17 @@ for (const missed of [10]) {
       const found = {
         missed,
         run,
-        gap: Math.round(await gapOf(list(A))),
-        newestInView: await inList(A, `#msg-${newest}`),
-        pill: await pillText(pill(A)),
+        gap: Math.round(await gapOf(list(pageA))),
+        newestInView: await inList(pageA, `#msg-${newest}`),
+        pill: await pillText(pill(pageA)),
         rowUnread: /\bunread\b/.test(
-          (await channelLink(A, "general").getAttribute("class")) ?? "",
+          (await channelLink(pageA, "general").getAttribute("class")) ?? "",
         ),
-        badge: (await badge(A).count()) ? await badge(A).textContent() : "",
+        badge: (await badge(pageA).count())
+          ? await badge(pageA).textContent()
+          : "",
         reads: reads.map((read) => ({
-          n: sent.indexOf(read.id ?? "") + 1,
+          ordinal: sent.indexOf(read.id ?? "") + 1,
           drawn: read.drawn,
           inView: read.inView,
           endInView: read.endInView,

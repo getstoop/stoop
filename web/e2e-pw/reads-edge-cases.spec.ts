@@ -29,11 +29,11 @@ import {
 // is read, a hand-scroll toward tall rows, a read that hangs, and a
 // muted channel.
 
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const pill = (p: Page) => p.locator(".channel-view .jump-latest");
-const rowUnread = async (p: Page) =>
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const pill = (page: Page) => page.locator(".channel-view .jump-latest");
+const rowUnread = async (page: Page) =>
   /\bunread\b/.test(
-    (await channelLink(p, "general").getAttribute("class")) ?? "",
+    (await channelLink(page, "general").getAttribute("class")) ?? "",
   );
 
 // A browser window of `width`×`height` at `zoom`: zooming a browser makes
@@ -58,22 +58,29 @@ for (const zoom of [1.25]) {
         const { tokens, space, channels } = await seed({
           users: ["ada", "bea", "cy"],
         });
-        await postMany(tokens.ada, channels.general, 25, (n) => `read ${n}`);
-        for (let n = 1; n <= count; n++) {
+        await postMany(
+          tokens.ada,
+          channels.general,
+          25,
+          (ordinal) => `read ${ordinal}`,
+        );
+        for (let ordinal = 1; ordinal <= count; ordinal++) {
           await post(
-            n % 2 ? tokens.bea : tokens.cy,
+            ordinal % 2 ? tokens.bea : tokens.cy,
             channels.general,
-            n % 3 === 2 ? lines(tall, `tall ${n}`) : `short ${n}`,
+            ordinal % 3 === 2
+              ? lines(tall, `tall ${ordinal}`)
+              : `short ${ordinal}`,
           );
         }
-        const A = await (await zoomed(browser, zoom, height)).newPage();
-        const seen = await watch(A);
-        await signIn(A, tokens.ada);
-        await focus(A);
-        await expect(A.locator(".channel-view .new-divider")).toContainText(
+        const pageA = await (await zoomed(browser, zoom, height)).newPage();
+        const seen = await watch(pageA);
+        await signIn(pageA, tokens.ada);
+        await focus(pageA);
+        await expect(pageA.locator(".channel-view .new-divider")).toContainText(
           "New messages",
         );
-        await A.waitForTimeout(2_500);
+        await pageA.waitForTimeout(2_500);
         const server = await serverChannel(
           tokens.ada,
           space.id,
@@ -84,12 +91,12 @@ for (const zoom of [1.25]) {
           height,
           count,
           tall,
-          gap: Math.round(await gapOf(list(A))),
-          newLineInView: await inList(A, ".channel-view .new-divider"),
+          gap: Math.round(await gapOf(list(pageA))),
+          newLineInView: await inList(pageA, ".channel-view .new-divider"),
           reads: (await seen.reads(channels.general)).length,
           serverUnread: server.unread,
-          rowUnread: await rowUnread(A),
-          pill: await pillText(pill(A)),
+          rowUnread: await rowUnread(pageA),
+          pill: await pillText(pill(pageA)),
         };
         sayFound("new-line", found);
         expect(found.newLineInView, "the view is on the New line").toBe(true);
@@ -112,38 +119,41 @@ for (const zoom of [1.25]) {
   }) => {
     const { tokens, space, channels } = await seed();
     await postMany(tokens.ada, channels.general, 30, tall3);
-    const A = await (await zoomed(browser, zoom, 720)).newPage();
-    const seen = await watch(A);
-    await signIn(A, tokens.ada);
-    await expect(rowByText(A, "and the end of 30")).toBeVisible();
-    await expect.poll(() => atListBottom(list(A))).toBe(true);
-    await focus(A);
-    const rowLog = await sampleRow(A, "general");
+    const pageA = await (await zoomed(browser, zoom, 720)).newPage();
+    const seen = await watch(pageA);
+    await signIn(pageA, tokens.ada);
+    await expect(rowByText(pageA, "and the end of 30")).toBeVisible();
+    await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+    await focus(pageA);
+    const rowLog = await sampleRow(pageA, "general");
     const delays: number[] = [];
     const gaps: number[] = [];
-    for (let n = 1; n <= 8; n++) {
+    for (let ordinal = 1; ordinal <= 8; ordinal++) {
       const id = await post(
         tokens.bea,
         channels.general,
-        n % 3 === 0 ? lines(4, `arrival ${n}`) : `arrival ${n}`,
+        ordinal % 3 === 0
+          ? lines(4, `arrival ${ordinal}`)
+          : `arrival ${ordinal}`,
       );
-      await expect(A.locator(`#msg-${id}`)).toBeAttached();
+      await expect(pageA.locator(`#msg-${id}`)).toBeAttached();
       const read = await expect
         .poll(
           async () =>
-            (await seen.reads(channels.general)).find((r) => r.id === id) ??
-            null,
-          { timeout: 8_000, message: `arrival ${n} is read` },
+            (await seen.reads(channels.general)).find(
+              (read) => read.id === id,
+            ) ?? null,
+          { timeout: 8_000, message: `arrival ${ordinal} is read` },
         )
         .not.toBeNull()
         .then(async () =>
-          (await seen.reads(channels.general)).find((r) => r.id === id),
+          (await seen.reads(channels.general)).find((read) => read.id === id),
         );
       delays.push(
         Math.round((read?.at ?? 0) - (await seen.drawnAt(`msg-${id}`))),
       );
-      gaps.push(await gapOf(list(A)));
-      await A.waitForTimeout(300);
+      gaps.push(await gapOf(list(pageA)));
+      await pageA.waitForTimeout(300);
     }
     const log = await rowLog();
     const server = await serverChannel(tokens.ada, space.id, channels.general);
@@ -169,18 +179,18 @@ test("a read that hangs is corrected from the server within 5 s, and goes out on
   test.setTimeout(120_000);
   const { tokens, space, channels } = await seed();
   await postMany(tokens.ada, channels.general, 30, tall3);
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada);
-  await expect(rowByText(A, "and the end of 30")).toBeVisible();
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
-  await focus(A);
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada);
+  await expect(rowByText(pageA, "and the end of 30")).toBeVisible();
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+  await focus(pageA);
   let release = () => {};
   const hung = new Promise<void>((resolve) => {
     release = resolve;
   });
   let hanging = 0;
-  await A.route(
+  await pageA.route(
     "**/stoop.chat.v1.ChatService/MarkChannelRead",
     async (route) => {
       hanging++;
@@ -188,18 +198,18 @@ test("a read that hangs is corrected from the server within 5 s, and goes out on
       await route.continue().catch(() => {});
     },
   );
-  const rowLog = await sampleRow(A, "general");
+  const rowLog = await sampleRow(pageA, "general");
   const started = await seen.now();
   const id = await post(tokens.bea, channels.general, "are you there?");
-  await expect(A.locator(`#msg-${id}`)).toBeVisible();
+  await expect(pageA.locator(`#msg-${id}`)).toBeVisible();
   const timeline: unknown[] = [];
   for (const at of [1, 5, 10, 17]) {
-    await A.waitForTimeout(
+    await pageA.waitForTimeout(
       Math.max(0, at * 1000 - ((await seen.now()) - started)),
     );
     timeline.push({
       s: at,
-      rowUnread: await rowUnread(A),
+      rowUnread: await rowUnread(pageA),
       readsSent: (await seen.reads(channels.general)).length,
       hanging,
       listChannels: await seen.count("ListChannels"),
@@ -217,7 +227,7 @@ test("a read that hangs is corrected from the server within 5 s, and goes out on
   sayFound("hung-read", {
     timeline,
     afterRelease: {
-      rowUnread: await rowUnread(A),
+      rowUnread: await rowUnread(pageA),
       readsSent: reads.length,
       readTimesS: reads.map(
         (read) => Math.round((read.at - started) / 100) / 10,
@@ -231,7 +241,7 @@ test("a read that hangs is corrected from the server within 5 s, and goes out on
     })),
   });
   await expect
-    .poll(() => rowUnread(A), { message: "and the row shows read" })
+    .poll(() => rowUnread(pageA), { message: "and the row shows read" })
     .toBe(false);
 });
 
@@ -247,28 +257,33 @@ test("a muted channel at the bottom: arrivals raise no refetch and no badge", as
     { channelId: channels.general, muted: true },
     tokens.ada,
   );
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada);
-  await expect(rowByText(A, "and the end of 30")).toBeVisible();
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
-  await focus(A);
-  await A.waitForTimeout(1_000);
-  const rowLog = await sampleRow(A, "general");
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada);
+  await expect(rowByText(pageA, "and the end of 30")).toBeVisible();
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+  await focus(pageA);
+  await pageA.waitForTimeout(1_000);
+  const rowLog = await sampleRow(pageA, "general");
   const listsBefore = await seen.count("ListChannels");
   const sent: string[] = [];
-  for (let n = 1; n <= 5; n++) {
+  for (let ordinal = 1; ordinal <= 5; ordinal++) {
     sent.push(
       await post(
         tokens.bea,
         channels.general,
-        n === 3 ? `<@u:${ids.ada}:ada${suffix}> muted ${n}` : `muted ${n}`,
+        ordinal === 3
+          ? `<@u:${ids.ada}:ada${suffix}> muted ${ordinal}`
+          : `muted ${ordinal}`,
       ),
     );
-    await A.waitForTimeout(400);
+    await pageA.waitForTimeout(400);
   }
+  await expect
+    .poll(() => gapOf(list(pageA)), { message: "followed to the newest" })
+    .toBeLessThan(2);
   // Past the ledger's 5 s limit: a correction would have asked by now.
-  await A.waitForTimeout(6_000);
+  await pageA.waitForTimeout(6_000);
   const log = await rowLog();
   const server = await serverChannel(tokens.ada, space.id, channels.general);
   const reads = await seen.reads(channels.general);
@@ -276,8 +291,8 @@ test("a muted channel at the bottom: arrivals raise no refetch and no badge", as
     listChannelsDuring: (await seen.count("ListChannels")) - listsBefore,
     reads: reads.length,
     lastReadIsNewest: reads[reads.length - 1]?.id === sent[4],
-    gap: Math.round(await gapOf(list(A))),
-    pill: await pillText(pill(A)),
+    gap: Math.round(await gapOf(list(pageA))),
+    pill: await pillText(pill(pageA)),
     rowStates: [
       ...new Set(log.log.map((entry) => `${entry.cls}|${entry.badge}`)),
     ],

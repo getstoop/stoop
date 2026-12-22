@@ -7,6 +7,7 @@ import {
   pastGate,
   post,
   rpc,
+  sayFound,
   seed,
   signIn,
   test,
@@ -35,8 +36,8 @@ test("a link to an earlier message lands there and reads nothing past it", async
   // The reader's own messages, read for her, then one unread mention: one
   // page holds them all, so the page around the link reaches the newest.
   const own: string[] = [];
-  for (let n = 1; n <= 20; n++) {
-    own.push(await post(tokens.ada, channels.general, `line ${n}`));
+  for (let ordinal = 1; ordinal <= 20; ordinal++) {
+    own.push(await post(tokens.ada, channels.general, `line ${ordinal}`));
   }
   const unread = await post(
     tokens.bea,
@@ -51,25 +52,26 @@ test("a link to an earlier message lands there and reads nothing past it", async
     `${new URL(BASE).origin}/s/${space.id}/c/${channels.general}?m=${linked}`,
   );
 
-  const B = await (await browser.newContext()).newPage();
-  const reads = await watchReads(B);
-  await signIn(B, tokens.ada, `/dm/${dm}`);
-  await pastGate(B);
-  await focus(B);
-  const link = B.locator(".channel-view .message-link");
+  const pageB = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageB);
+  await signIn(pageB, tokens.ada, `/dm/${dm}`);
+  await pastGate(pageB);
+  await focus(pageB);
+  const link = pageB.locator(".channel-view .message-link");
   await expect(link).toBeVisible();
   await link.click();
-  await expect(B.locator(".channel-title")).toHaveText("general");
-  await B.waitForTimeout(QUIET);
+  await expect(pageB.locator(".channel-title")).toHaveText("general");
+  await pageB.waitForTimeout(QUIET);
 
-  const inView = await B.locator(`#msg-${linked}`)
+  const inView = await pageB
+    .locator(`#msg-${linked}`)
     .evaluate((row) => {
       const box = row.getBoundingClientRect();
       const list = row.closest(".message-list")?.getBoundingClientRect();
       return !!list && box.bottom > list.top && box.top < list.bottom;
     })
     .catch(() => false);
-  const pill = await B.locator(".channel-view .jump-latest").count();
+  const pill = await pageB.locator(".channel-view .jump-latest").count();
   const sent = await reads.channel(channels.general);
   const { channels: listed } = await rpc<{ channels: Channel[] }>(
     "chat.v1.ChatService/ListChannels",
@@ -77,13 +79,14 @@ test("a link to an earlier message lands there and reads nothing past it", async
     tokens.ada,
   );
   const marker =
-    listed.find((c) => c.id === channels.general)?.lastReadMessageId ?? "";
+    listed.find((channel) => channel.id === channels.general)
+      ?.lastReadMessageId ?? "";
   const { cards = [] } = await rpc<{ cards?: Card[] }>(
     "chat.v1.ChatService/ListActivityCards",
     { tab: "ACTIVITY_TAB_FOR_YOU" },
     tokens.ada,
   );
-  const card = cards.find((c) => c.channelId === channels.general);
+  const card = cards.find((channel) => channel.channelId === channels.general);
   const name = (id: string) =>
     id === unread
       ? "the unread"
@@ -92,15 +95,13 @@ test("a link to an earlier message lands there and reads nothing past it", async
         : own.includes(id)
           ? `line ${own.indexOf(id) + 1}`
           : id || "(empty)";
-  console.log(
-    JSON.stringify({
-      linkedInView: inView,
-      jumpToLatest: pill,
-      markChannelRead: sent.map(name),
-      marker: name(marker),
-      mentionCardUnread: card?.unread ?? null,
-    }),
-  );
+  sayFound("link-landing", {
+    linkedInView: inView,
+    jumpToLatest: pill,
+    markChannelRead: sent.map(name),
+    marker: name(marker),
+    mentionCardUnread: card?.unread ?? null,
+  });
 
   expect(inView, "the view ends on the linked message").toBe(true);
   expect(pill, "Jump to latest shows").toBe(1);

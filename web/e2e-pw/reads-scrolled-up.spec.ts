@@ -29,12 +29,14 @@ import {
 // line and left without reaching the bottom stays unread).
 
 const QUIET = 1_500;
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const pill = (p: Page) => p.locator(".channel-view .jump-latest");
-const badge = (p: Page, name = "general") =>
-  channelLink(p, name).locator(".channel-badge");
-const rowUnread = async (p: Page, name = "general") =>
-  /\bunread\b/.test((await channelLink(p, name).getAttribute("class")) ?? "");
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const pill = (page: Page) => page.locator(".channel-view .jump-latest");
+const badge = (page: Page, name = "general") =>
+  channelLink(page, name).locator(".channel-badge");
+const rowUnread = async (page: Page, name = "general") =>
+  /\bunread\b/.test(
+    (await channelLink(page, name).getAttribute("class")) ?? "",
+  );
 
 for (const up of [130]) {
   for (const back of ["the pill"] as const) {
@@ -44,25 +46,25 @@ for (const up of [130]) {
       const { tokens, ids, suffix, space, channels } = await seed();
       // Twelve short rows: one page, every message loaded.
       await postMany(tokens.ada, channels.general, 12, tall3);
-      const A = await (await browser.newContext()).newPage();
-      const seen = await watch(A);
-      await signIn(A, tokens.ada);
-      await expect(rowByText(A, "and the end of 12")).toBeVisible();
-      await expect.poll(() => atListBottom(list(A))).toBe(true);
-      await focus(A);
-      await list(A).hover();
-      await A.mouse.wheel(0, -up);
-      await expect(pill(A)).toHaveText("Jump to latest ↓");
-      const rested = await gapOf(list(A));
+      const pageA = await (await browser.newContext()).newPage();
+      const seen = await watch(pageA);
+      await signIn(pageA, tokens.ada);
+      await expect(rowByText(pageA, "and the end of 12")).toBeVisible();
+      await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+      await focus(pageA);
+      await list(pageA).hover();
+      await pageA.mouse.wheel(0, -up);
+      await expect(pill(pageA)).toHaveText("Jump to latest ↓");
+      const rested = await gapOf(list(pageA));
       const id = await post(
         tokens.bea,
         channels.general,
         `${mention(ids.ada, `ada${suffix}`)} look at this`,
       );
-      await expect(pill(A)).toHaveText("1 new message ↓");
-      await expect(channelLink(A, "general")).toHaveClass(/unread/);
-      await expect(badge(A)).toHaveText("1");
-      await A.waitForTimeout(2_000);
+      await expect(pill(pageA)).toHaveText("1 new message ↓");
+      await expect(channelLink(pageA, "general")).toHaveClass(/unread/);
+      await expect(badge(pageA)).toHaveText("1");
+      await pageA.waitForTimeout(2_000);
       const server = await serverChannel(
         tokens.ada,
         space.id,
@@ -71,15 +73,15 @@ for (const up of [130]) {
       const found = {
         up,
         rested,
-        rows: Number(await list(A).getAttribute("data-rows")),
-        gap: Math.round(await gapOf(list(A))),
-        mentionInView: await inList(A, `#msg-${id}`),
-        pill: await pillText(pill(A)),
-        badge: await badge(A).allTextContents(),
-        rowUnread: await rowUnread(A),
-        activityAlert: await A.locator(
-          ".space-pill.activity .pill-alert",
-        ).count(),
+        rows: Number(await list(pageA).getAttribute("data-rows")),
+        gap: Math.round(await gapOf(list(pageA))),
+        mentionInView: await inList(pageA, `#msg-${id}`),
+        pill: await pillText(pill(pageA)),
+        badge: await badge(pageA).allTextContents(),
+        rowUnread: await rowUnread(pageA),
+        activityAlert: await pageA
+          .locator(".space-pill.activity .pill-alert")
+          .count(),
         reads: (await seen.reads(channels.general)).length,
         server,
       };
@@ -91,15 +93,17 @@ for (const up of [130]) {
       expect(found.badge).toEqual(["1"]);
       expect(found.pill).toBe("1 new message ↓");
 
-      if (back === "the pill") await pill(A).click();
-      else await wheelToBottom(A, list(A));
+      if (back === "the pill") await pill(pageA).click();
+      else await wheelToBottom(pageA, list(pageA));
       await expect
-        .poll(async () => (await seen.reads(channels.general)).map((r) => r.id))
+        .poll(async () =>
+          (await seen.reads(channels.general)).map((read) => read.id),
+        )
         .toEqual([id]);
-      await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
-      await expect(badge(A)).toHaveCount(0);
-      await expect(pill(A)).toHaveCount(0);
-      await A.waitForTimeout(QUIET);
+      await expect(channelLink(pageA, "general")).not.toHaveClass(/unread/);
+      await expect(badge(pageA)).toHaveCount(0);
+      await expect(pill(pageA)).toHaveCount(0);
+      await pageA.waitForTimeout(QUIET);
       const reads = await seen.reads(channels.general);
       const after = await serverChannel(tokens.ada, space.id, channels.general);
       sayFound("case40-return", {
@@ -113,7 +117,13 @@ for (const up of [130]) {
       });
       expect(reads.length, "one read").toBe(1);
       await untilServerRead(tokens.ada, space.id, channels.general);
-      expect(after.alerts).toBe(0);
+      await expect
+        .poll(
+          async () =>
+            (await serverChannel(tokens.ada, space.id, channels.general))
+              .alerts,
+        )
+        .toBe(0);
     });
   }
 }
@@ -135,23 +145,28 @@ for (const how of ["all at the same instant"] as (
           users: ["ada", "bea", "cy"],
         });
         await postMany(tokens.ada, channels.general, 30, tall3);
-        const A = await (await browser.newContext()).newPage();
-        const seen = await watch(A);
-        await signIn(A, tokens.ada);
-        await expect(rowByText(A, "and the end of 30")).toBeVisible();
-        await expect.poll(() => atListBottom(list(A))).toBe(true);
-        await focus(A);
-        await list(A).hover();
-        await A.mouse.wheel(0, -500);
-        await expect(pill(A)).toHaveText("Jump to latest ↓");
+        const pageA = await (await browser.newContext()).newPage();
+        const seen = await watch(pageA);
+        await signIn(pageA, tokens.ada);
+        await expect(rowByText(pageA, "and the end of 30")).toBeVisible();
+        await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+        await focus(pageA);
+        await list(pageA).hover();
+        await pageA.mouse.wheel(0, -500);
+        await expect(pill(pageA)).toHaveText("Jump to latest ↓");
         const started = Date.now();
         if (how === "one author, one after another") {
-          await postMany(tokens.bea, channels.general, 40, (n) => `burst ${n}`);
+          await postMany(
+            tokens.bea,
+            channels.general,
+            40,
+            (ordinal) => `burst ${ordinal}`,
+          );
         } else {
           await burst(tokens.bea, channels.general, 40);
         }
         const ms = Date.now() - started;
-        await A.waitForTimeout(2_000);
+        await pageA.waitForTimeout(2_000);
         const server = await serverChannel(
           tokens.ada,
           space.id,
@@ -161,8 +176,8 @@ for (const how of ["all at the same instant"] as (
           how,
           run,
           ms,
-          pill: await pillText(pill(A)),
-          rowsHeld: Number(await list(A).getAttribute("data-rows")),
+          pill: await pillText(pill(pageA)),
+          rowsHeld: Number(await list(pageA).getAttribute("data-rows")),
           serverUnread: server.unread,
           reads: (await seen.reads(channels.general)).length,
           listChanges: await seen.count("ListChanges"),
@@ -187,16 +202,16 @@ test("case 4: a visible window without focus reads nothing until it has focus", 
 }) => {
   const { tokens, ids, suffix, space, channels } = await seed();
   await postMany(tokens.ada, channels.general, 5);
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada);
-  await expect(rowByText(A, "line 5")).toBeVisible();
-  await focus(A);
-  await A.evaluate(() => {
-    const w = window as unknown as { __unfocused: boolean };
-    w.__unfocused = true;
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada);
+  await expect(rowByText(pageA, "line 5")).toBeVisible();
+  await focus(pageA);
+  await pageA.evaluate(() => {
+    const globals = window as unknown as { __unfocused: boolean };
+    globals.__unfocused = true;
     const real = document.hasFocus.bind(document);
-    document.hasFocus = () => !w.__unfocused && real();
+    document.hasFocus = () => !globals.__unfocused && real();
     window.dispatchEvent(new Event("blur"));
   });
   const id = await post(
@@ -204,14 +219,14 @@ test("case 4: a visible window without focus reads nothing until it has focus", 
     channels.general,
     `${mention(ids.ada, `ada${suffix}`)} are you there?`,
   );
-  await expect(A.locator(`#msg-${id}`)).toBeVisible();
-  await A.waitForTimeout(2_000);
+  await expect(pageA.locator(`#msg-${id}`)).toBeVisible();
+  await pageA.waitForTimeout(2_000);
   const server = await serverChannel(tokens.ada, space.id, channels.general);
   const unfocused = {
-    visibility: await A.evaluate(() => document.visibilityState),
+    visibility: await pageA.evaluate(() => document.visibilityState),
     reads: (await seen.reads(channels.general)).length,
-    rowUnread: await rowUnread(A),
-    badge: await badge(A).allTextContents(),
+    rowUnread: await rowUnread(pageA),
+    badge: await badge(pageA).allTextContents(),
     server,
   };
   sayFound("case4", unfocused);
@@ -220,14 +235,16 @@ test("case 4: a visible window without focus reads nothing until it has focus", 
   expect(server.isRead).toBe(false);
   expect(unfocused.rowUnread).toBe(true);
   expect(unfocused.badge).toEqual(["1"]);
-  await A.evaluate(() => {
+  await pageA.evaluate(() => {
     (window as unknown as { __unfocused: boolean }).__unfocused = false;
     window.dispatchEvent(new Event("focus"));
   });
   await expect
-    .poll(async () => (await seen.reads(channels.general)).map((r) => r.id))
+    .poll(async () =>
+      (await seen.reads(channels.general)).map((read) => read.id),
+    )
     .toEqual([id]);
-  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+  await expect(channelLink(pageA, "general")).not.toHaveClass(/unread/);
   expect(
     (await serverChannel(tokens.ada, space.id, channels.general)).isRead,
   ).toBe(true);
@@ -242,28 +259,39 @@ test("part-way down an unread run, opening Activity and coming back reads nothin
   const { tokens, space, channels } = await seed({
     users: ["ada", "bea", "cy"],
   });
-  await postMany(tokens.ada, channels.general, 10, (n) => `read ${n}`);
-  for (let n = 1; n <= 40; n++) {
-    await post(n % 2 ? tokens.bea : tokens.cy, channels.general, `line ${n}`);
+  await postMany(
+    tokens.ada,
+    channels.general,
+    10,
+    (ordinal) => `read ${ordinal}`,
+  );
+  for (let ordinal = 1; ordinal <= 40; ordinal++) {
+    await post(
+      ordinal % 2 ? tokens.bea : tokens.cy,
+      channels.general,
+      `line ${ordinal}`,
+    );
   }
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada);
-  await focus(A);
-  await expect(A.locator(".channel-view .new-divider")).toContainText(
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada);
+  await focus(pageA);
+  await expect(pageA.locator(".channel-view .new-divider")).toContainText(
     "New messages",
   );
-  await list(A).hover();
-  await A.mouse.wheel(0, 300);
-  await A.waitForTimeout(1_000);
+  await list(pageA).hover();
+  await pageA.mouse.wheel(0, 300);
+  await pageA.waitForTimeout(1_000);
   const steps: Record<string, unknown>[] = [];
   const note = async (step: string) => {
     const server = await serverChannel(tokens.ada, space.id, channels.general);
     const found = {
       step,
-      url: new URL(A.url()).pathname.replace(/[0-9a-f-]{36}/g, "…"),
-      gap: (await list(A).count()) ? Math.round(await gapOf(list(A))) : null,
-      pill: await pillText(pill(A)),
+      url: new URL(pageA.url()).pathname.replace(/[0-9a-f-]{36}/g, "…"),
+      gap: (await list(pageA).count())
+        ? Math.round(await gapOf(list(pageA)))
+        : null,
+      pill: await pillText(pill(pageA)),
       reads: (await seen.reads(channels.general)).length,
       serverUnread: server.unread,
     };
@@ -271,13 +299,13 @@ test("part-way down an unread run, opening Activity and coming back reads nothin
     return found;
   };
   await note("part-way down");
-  await A.locator(".space-pill.activity").click();
-  await expect(A).toHaveURL(/\/activity/);
-  await A.waitForTimeout(2_000);
+  await pageA.locator(".space-pill.activity").click();
+  await expect(pageA).toHaveURL(/\/activity/);
+  await pageA.waitForTimeout(2_000);
   const inActivity = await note("Activity opened");
-  await A.goBack();
-  await expect(A).not.toHaveURL(/\/activity/);
-  await A.waitForTimeout(2_000);
+  await pageA.goBack();
+  await expect(pageA).not.toHaveURL(/\/activity/);
+  await pageA.waitForTimeout(2_000);
   const back = await note("back in the space");
   sayFound("activity-move", steps);
   expect(inActivity.reads, "opening Activity read nothing").toBe(0);
@@ -298,30 +326,30 @@ test("scrolled up with a thread open, another channel and back lands at the bott
   await post(tokens.bea, channels.general, "a reply", {
     threadRootId: ids[58],
   });
-  const A = await (await browser.newContext()).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada);
-  await focus(A);
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
-  await A.locator(`.channel-view #msg-${ids[58]} .thread-summary`).click();
-  await expect(A.locator(".side-panel .message-list")).toBeVisible();
-  await list(A).hover();
-  await A.mouse.wheel(0, -1_500);
-  await expect(pill(A)).toHaveText("Jump to latest ↓");
-  const up = Math.round(await gapOf(list(A)));
+  const pageA = await (await browser.newContext()).newPage();
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada);
+  await focus(pageA);
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+  await pageA.locator(`.channel-view #msg-${ids[58]} .thread-summary`).click();
+  await expect(pageA.locator(".side-panel .message-list")).toBeVisible();
+  await list(pageA).hover();
+  await pageA.mouse.wheel(0, -1_500);
+  await expect(pill(pageA)).toHaveText("Jump to latest ↓");
+  const up = Math.round(await gapOf(list(pageA)));
 
-  await channelLink(A, "random").click();
-  await expect(A.locator(".channel-title")).toHaveText("random");
-  await channelLink(A, "general").click();
-  await expect(A.locator(".channel-title")).toHaveText("general");
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await channelLink(pageA, "random").click();
+  await expect(pageA.locator(".channel-title")).toHaveText("random");
+  await channelLink(pageA, "general").click();
+  await expect(pageA.locator(".channel-title")).toHaveText("general");
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
   // And stays: nothing takes it away again.
-  await A.waitForTimeout(QUIET);
+  await pageA.waitForTimeout(QUIET);
   const back = {
     up,
-    gap: Math.round(await gapOf(list(A))),
-    pill: await pillText(pill(A)),
-    newestInView: await inList(A, `.channel-view #msg-${ids[59]}`),
+    gap: Math.round(await gapOf(list(pageA))),
+    pill: await pillText(pill(pageA)),
+    newestInView: await inList(pageA, `.channel-view #msg-${ids[59]}`),
     reads: (await seen.reads(channels.general)).length,
   };
   sayFound("return-with-thread", back);

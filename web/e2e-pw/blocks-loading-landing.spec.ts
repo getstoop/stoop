@@ -19,15 +19,15 @@ import {
 // its New line or at its bottom (web.md → The message list).
 
 const QUIET = 1_000;
-const list = (p: Page) => p.locator(".channel-view .message-list");
+const list = (page: Page) => page.locator(".channel-view .message-list");
 
 // Holds the block list's answer until the returned call.
-async function holdBlockList(p: Page) {
+async function holdBlockList(page: Page) {
   let answer = () => {};
   const answered = new Promise<void>((resolve) => {
     answer = resolve;
   });
-  await p.route(
+  await page.route(
     "**/stoop.chat.v1.ChatService/ListBlockedUsers",
     async (route) => {
       await answered;
@@ -39,71 +39,78 @@ async function holdBlockList(p: Page) {
 
 test("a long unread run still opens on its New line", async ({ browser }) => {
   const { tokens, channels } = await seed({ users: ["ada", "bea", "cy"] });
-  for (let n = 1; n <= 40; n++) {
-    await post(n % 2 ? tokens.bea : tokens.cy, channels.general, `line ${n}`);
+  for (let ordinal = 1; ordinal <= 40; ordinal++) {
+    await post(
+      ordinal % 2 ? tokens.bea : tokens.cy,
+      channels.general,
+      `line ${ordinal}`,
+    );
   }
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  const answer = await holdBlockList(A);
-  await signIn(A, tokens.ada);
-  await focus(A);
-  await expect(A.locator(".channel-title")).toHaveText("general");
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  const answer = await holdBlockList(pageA);
+  await signIn(pageA, tokens.ada);
+  await focus(pageA);
+  await expect(pageA.locator(".channel-title")).toHaveText("general");
 
   await post(tokens.bea, channels.general, "one more");
   await expect(
-    channelLink(A, "general"),
+    channelLink(pageA, "general"),
     "arrived before the rows: unread",
   ).toHaveClass(/unread/);
-  await A.waitForTimeout(QUIET);
-  await expect(channelLink(A, "general")).toHaveClass(/unread/);
+  await pageA.waitForTimeout(QUIET);
+  await expect(channelLink(pageA, "general")).toHaveClass(/unread/);
   expect(await reads.channel(channels.general), "nothing read").toEqual([]);
 
   answer();
   await expect(
-    A.locator(".channel-view .new-divider"),
+    pageA.locator(".channel-view .new-divider"),
     "it opens on the New messages line",
   ).toContainText("New messages");
-  await expect(rowByText(A, "line 1").first()).toBeInViewport();
-  await A.waitForTimeout(QUIET);
+  await expect(rowByText(pageA, "line 1").first()).toBeInViewport();
+  await pageA.waitForTimeout(QUIET);
   expect(await reads.channel(channels.general), "still nothing read").toEqual(
     [],
   );
-  await expect(channelLink(A, "general")).toHaveClass(/unread/);
-  await expect(rowByText(A, "one more")).not.toBeInViewport();
+  await expect(channelLink(pageA, "general")).toHaveClass(/unread/);
+  await expect(rowByText(pageA, "one more")).not.toBeInViewport();
 });
 
 test("a channel read to its end lands at its bottom and reads the arrival", async ({
   browser,
 }) => {
   const { tokens, channels } = await seed();
-  for (let n = 1; n <= 5; n++) await post(tokens.ada, channels.general, `${n}`);
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  const answer = await holdBlockList(A);
-  await signIn(A, tokens.ada);
-  await focus(A);
-  await expect(A.locator(".channel-title")).toHaveText("general");
+  for (let ordinal = 1; ordinal <= 5; ordinal++)
+    await post(tokens.ada, channels.general, `${ordinal}`);
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  const answer = await holdBlockList(pageA);
+  await signIn(pageA, tokens.ada);
+  await focus(pageA);
+  await expect(pageA.locator(".channel-title")).toHaveText("general");
 
   const id = await post(tokens.bea, channels.general, "are you there?");
   await expect(
-    channelLink(A, "general"),
+    channelLink(pageA, "general"),
     "arrived before the rows: unread",
   ).toHaveClass(/unread/);
-  await A.waitForTimeout(QUIET);
+  await pageA.waitForTimeout(QUIET);
   expect(await reads.channel(channels.general), "nothing read").toEqual([]);
 
   answer();
-  await expect(rowByText(A, "are you there?")).toBeInViewport();
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await expect(rowByText(pageA, "are you there?")).toBeInViewport();
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
   await expect
     .poll(() => reads.channel(channels.general), {
       message: "at the bottom, the newest is read once its row is drawn",
     })
     .toEqual([id]);
-  const sent = (await reads.all()).filter((r) => r.proc === "MarkChannelRead");
+  const sent = (await reads.all()).filter(
+    (read) => read.proc === "MarkChannelRead",
+  );
   expect(
-    sent.every((r) => r.drawn),
+    sent.every((read) => read.drawn),
     "after its row was drawn",
   ).toBe(true);
-  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+  await expect(channelLink(pageA, "general")).not.toHaveClass(/unread/);
 });

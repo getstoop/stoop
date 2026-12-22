@@ -34,28 +34,28 @@ import { png } from "./png";
 // end and read; further up it is not followed, not read, and the pill
 // counts it. What the page shows must agree with the server within 5 s.
 
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const pill = (p: Page) => p.locator(".channel-view .jump-latest");
-const rowUnread = async (p: Page) =>
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const pill = (page: Page) => page.locator(".channel-view .jump-latest");
+const rowUnread = async (page: Page) =>
   /\bunread\b/.test(
-    (await channelLink(p, "general").getAttribute("class")) ?? "",
+    (await channelLink(page, "general").getAttribute("class")) ?? "",
   );
 
 async function atTheBottom(browser: Browser, height = 720) {
   const seeded = await seed();
   const { tokens, channels } = seeded;
   await postMany(tokens.ada, channels.general, 30, tall3);
-  const A = await (
+  const pageA = await (
     await browser.newContext({ viewport: { width: 1280, height } })
   ).newPage();
-  const seen = await watch(A);
-  await signIn(A, tokens.ada);
-  await expect(rowByText(A, "and the end of 30")).toBeVisible();
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
-  await focus(A);
-  await list(A).hover();
-  await expect.poll(() => gapOf(list(A))).toBeLessThan(1);
-  return { ...seeded, A, seen };
+  const seen = await watch(pageA);
+  await signIn(pageA, tokens.ada);
+  await expect(rowByText(pageA, "and the end of 30")).toBeVisible();
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+  await focus(pageA);
+  await list(pageA).hover();
+  await expect.poll(() => gapOf(list(pageA))).toBeLessThan(1);
+  return { ...seeded, pageA, seen };
 }
 
 const tallBody = (count: number) => lines(count, "tall");
@@ -64,22 +64,22 @@ for (const count of [30]) {
   test(`a ${count}-line arrival while scrolled up is not followed or read`, async ({
     browser,
   }) => {
-    const { A, seen, tokens, space, channels } = await atTheBottom(browser);
-    await A.mouse.wheel(0, -500);
-    await expect(pill(A)).toHaveText("Jump to latest ↓");
-    const before = await list(A).evaluate((el) => el.scrollTop);
+    const { pageA, seen, tokens, space, channels } = await atTheBottom(browser);
+    await pageA.mouse.wheel(0, -500);
+    await expect(pill(pageA)).toHaveText("Jump to latest ↓");
+    const before = await list(pageA).evaluate((el) => el.scrollTop);
     const id = await post(tokens.bea, channels.general, tallBody(count));
-    await expect(pill(A)).toHaveText("1 new message ↓");
-    await A.waitForTimeout(2_000);
+    await expect(pill(pageA)).toHaveText("1 new message ↓");
+    await pageA.waitForTimeout(2_000);
     const server = await serverChannel(tokens.ada, space.id, channels.general);
     const found = {
       count,
       scrollTopBefore: before,
-      scrollTop: await list(A).evaluate((el) => el.scrollTop),
-      pill: await pillText(pill(A)),
+      scrollTop: await list(pageA).evaluate((el) => el.scrollTop),
+      pill: await pillText(pill(pageA)),
       reads: (await seen.reads(channels.general)).length,
       serverRead: server.isRead,
-      rowUnread: await rowUnread(A),
+      rowUnread: await rowUnread(pageA),
     };
     sayFound("tall-up", found);
     expect(found.scrollTop, "the view did not move").toBe(before);
@@ -87,20 +87,22 @@ for (const count of [30]) {
     expect(server.isRead).toBe(false);
     expect(found.rowUnread).toBe(true);
 
-    await pill(A).click();
+    await pill(pageA).click();
     await expect
-      .poll(async () => (await seen.reads(channels.general)).map((r) => r.id))
+      .poll(async () =>
+        (await seen.reads(channels.general)).map((read) => read.id),
+      )
       .toEqual([id]);
-    await A.waitForTimeout(1_000);
+    await pageA.waitForTimeout(1_000);
     const reads = await seen.reads(channels.general);
     sayFound("tall-up-return", {
       count,
       reads: reads.length,
-      gap: Math.round(await gapOf(list(A))),
+      gap: Math.round(await gapOf(list(pageA))),
       endInView: reads[0]?.endInView,
     });
     expect(reads.length, "one read").toBe(1);
-    expect(await gapOf(list(A))).toBeLessThan(2);
+    expect(await gapOf(list(pageA))).toBeLessThan(2);
   });
 }
 
@@ -116,7 +118,7 @@ async function withSite<T>(run: (link: string) => Promise<T>) {
 </head><body>hello</body></html>`);
     }, 700);
   });
-  await new Promise<void>((r) => site.listen(0, "127.0.0.1", () => r()));
+  await new Promise<void>((read) => site.listen(0, "127.0.0.1", () => read()));
   const port = (site.address() as { port: number }).port;
   try {
     return await run(`http://127.0.0.1:${port}/page-${Date.now()}`);
@@ -129,24 +131,35 @@ test("an arrival whose preview card grows it after landing, at the bottom: follo
   browser,
 }) => {
   await withSite(async (link) => {
-    const { A, seen, tokens, space, channels } = await atTheBottom(browser);
-    const rowLog = await sampleRow(A, "general");
+    const { pageA, seen, tokens, space, channels } = await atTheBottom(browser);
+    const rowLog = await sampleRow(pageA, "general");
     const id = await post(tokens.bea, channels.general, `look ${link}`);
-    await expect(A.locator(`#msg-${id}`)).toBeVisible();
-    const bare = await A.locator(`#msg-${id}`).evaluate(
-      (row) => row.getBoundingClientRect().height,
-    );
-    await expect(A.locator(`#msg-${id} .link-preview`)).toBeVisible();
-    await A.waitForTimeout(1_500);
-    const grown = await A.locator(`#msg-${id}`).evaluate(
-      (row) => row.getBoundingClientRect().height,
-    );
+    await expect(pageA.locator(`#msg-${id}`)).toBeVisible();
+    const bare = await pageA
+      .locator(`#msg-${id}`)
+      .evaluate((row) => row.getBoundingClientRect().height);
+    await expect(pageA.locator(`#msg-${id} .link-preview`)).toBeVisible();
+    const height = () =>
+      pageA
+        .locator(`#msg-${id}`)
+        .evaluate((row) => row.getBoundingClientRect().height);
+    await expect
+      .poll(height, { message: "the card grew the row after it landed" })
+      .toBeGreaterThan(bare);
+    await expect
+      .poll(() => gapOf(list(pageA)), {
+        message: "followed to the grown row's end",
+      })
+      .toBeLessThan(2);
+    // And then nothing more: one read, the row never unread.
+    await pageA.waitForTimeout(1_000);
+    const grown = await height();
     const server = await serverChannel(tokens.ada, space.id, channels.general);
     const found = {
       bare,
       grown,
-      gap: Math.round(await gapOf(list(A))),
-      pill: await pillText(pill(A)),
+      gap: Math.round(await gapOf(list(pageA))),
+      pill: await pillText(pill(pageA)),
       reads: (await seen.reads(channels.general)).length,
       serverRead: server.isRead,
       everUnread: (await rowLog()).log.some((entry) =>
@@ -171,20 +184,20 @@ test("an image arrival at the bottom is followed to its end and read", async ({
   const pic = join(dir, "pic.png");
   writeFileSync(
     pic,
-    png(640, 900, (x, y) => [x % 256, y % 256, 120]),
+    png(640, 900, (column, line) => [column % 256, line % 256, 120]),
   );
-  const { A, seen, tokens, space, channels } = await atTheBottom(browser);
-  const B = await (await browser.newContext()).newPage();
-  await signIn(B, tokens.bea);
-  await expect(B.locator(".composer .rich-editor-content")).toBeVisible();
-  await B.locator('.composer input[type="file"]').setInputFiles([pic]);
-  await expect(B.locator(".attachment-strip .pending.ready")).toBeVisible();
-  await focus(A);
-  const rowLog = await sampleRow(A, "general");
-  await B.locator(".composer .rich-editor-content").click();
-  await B.keyboard.press("Enter");
-  await focus(A);
-  const image = A.locator(".channel-view .message .attachments img").last();
+  const { pageA, seen, tokens, space, channels } = await atTheBottom(browser);
+  const pageB = await (await browser.newContext()).newPage();
+  await signIn(pageB, tokens.bea);
+  await expect(pageB.locator(".composer .rich-editor-content")).toBeVisible();
+  await pageB.locator('.composer input[type="file"]').setInputFiles([pic]);
+  await expect(pageB.locator(".attachment-strip .pending.ready")).toBeVisible();
+  await focus(pageA);
+  const rowLog = await sampleRow(pageA, "general");
+  await pageB.locator(".composer .rich-editor-content").click();
+  await pageB.keyboard.press("Enter");
+  await focus(pageA);
+  const image = pageA.locator(".channel-view .message .attachments img").last();
   await expect(image).toBeAttached();
   await expect
     .poll(() =>
@@ -193,12 +206,17 @@ test("an image arrival at the bottom is followed to its end and read", async ({
       ),
     )
     .toBe(true);
-  await A.waitForTimeout(2_000);
+  await expect
+    .poll(() => gapOf(list(pageA)), { message: "followed to the image's end" })
+    .toBeLessThan(2);
+  await expect(pill(pageA)).toHaveCount(0);
+  // And then nothing more: the row never unread.
+  await pageA.waitForTimeout(1_000);
   const server = await serverChannel(tokens.ada, space.id, channels.general);
   const found = {
     imageHeight: await image.evaluate((el) => el.clientHeight),
-    gap: Math.round(await gapOf(list(A))),
-    pill: await pillText(pill(A)),
+    gap: Math.round(await gapOf(list(pageA))),
+    pill: await pillText(pill(pageA)),
     reads: (await seen.reads(channels.general)).length,
     serverRead: server.isRead,
     everUnread: (await rowLog()).log.some((entry) =>
@@ -216,14 +234,15 @@ for (const count of [10]) {
     test(`a burst of ${count} while scrolled up: none read, the pill counts ${count} (run ${run})`, async ({
       browser,
     }) => {
-      const { A, seen, tokens, space, channels } = await atTheBottom(browser);
-      await A.mouse.wheel(0, -500);
-      await expect(pill(A)).toHaveText("Jump to latest ↓");
-      const before = await list(A).evaluate((el) => el.scrollTop);
+      const { pageA, seen, tokens, space, channels } =
+        await atTheBottom(browser);
+      await pageA.mouse.wheel(0, -500);
+      await expect(pill(pageA)).toHaveText("Jump to latest ↓");
+      const before = await list(pageA).evaluate((el) => el.scrollTop);
       const sent = await burst(tokens.bea, channels.general, count);
       const newest = sent.ids[sent.ids.length - 1];
-      await expect(pill(A)).toHaveText(`${count} new messages ↓`);
-      await A.waitForTimeout(2_000);
+      await expect(pill(pageA)).toHaveText(`${count} new messages ↓`);
+      await pageA.waitForTimeout(2_000);
       const server = await serverChannel(
         tokens.ada,
         space.id,
@@ -233,12 +252,12 @@ for (const count of [10]) {
         count,
         run,
         burstMs: sent.ms,
-        pill: await pillText(pill(A)),
+        pill: await pillText(pill(pageA)),
         scrollMoved:
-          (await list(A).evaluate((el) => el.scrollTop)) - before !== 0,
+          (await list(pageA).evaluate((el) => el.scrollTop)) - before !== 0,
         reads: (await seen.reads(channels.general)).length,
         serverUnread: server.unread,
-        rowUnread: await rowUnread(A),
+        rowUnread: await rowUnread(pageA),
       };
       sayFound("burst-up", found);
       expect(found.pill).toBe(`${count} new messages ↓`);
@@ -247,11 +266,11 @@ for (const count of [10]) {
       expect(server.unread).toBe(count);
       expect(found.rowUnread).toBe(true);
 
-      await wheelToBottom(A, list(A));
+      await wheelToBottom(pageA, list(pageA));
       await expect
         .poll(async () => (await seen.reads(channels.general)).length)
         .toBeGreaterThan(0);
-      await A.waitForTimeout(1_000);
+      await pageA.waitForTimeout(1_000);
       const reads = await seen.reads(channels.general);
       sayFound("burst-up-return", { count, run, reads: reads.length });
       expect(reads.map((read) => read.id)).toEqual([newest]);

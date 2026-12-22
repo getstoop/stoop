@@ -28,18 +28,18 @@ import {
 // is read while it is short of the bottom, and reaching the bottom reads
 // once.
 
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const pill = (p: Page) => p.locator(".channel-view .jump-latest");
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const pill = (page: Page) => page.locator(".channel-view .jump-latest");
 
 // Samples where the linked row sits every 100 ms for `ms`.
-async function watchRow(p: Page, selector: string, ms: number) {
+async function watchRow(page: Page, selector: string, ms: number) {
   const tops: (number | null)[] = [];
   const gaps: number[] = [];
   const until = Date.now() + ms;
   while (Date.now() < until) {
-    tops.push(await topInList(p, selector));
-    gaps.push(Math.round(await gapOf(list(p))));
-    await p.waitForTimeout(100);
+    tops.push(await topInList(page, selector));
+    gaps.push(Math.round(await gapOf(list(page))));
+    await page.waitForTimeout(100);
   }
   const drawn = tops.filter((top): top is number => top !== null);
   return {
@@ -82,8 +82,8 @@ const shapes: Shape[] = [
 async function build(shape: Shape) {
   const seeded = await seed({ users: ["ada", "bea", "cy"] });
   const { tokens, ids, suffix, space, channels } = seeded;
-  for (let n = 1; n <= shape.before; n++) {
-    await post(tokens.ada, channels.general, `before ${n}`);
+  for (let ordinal = 1; ordinal <= shape.before; ordinal++) {
+    await post(tokens.ada, channels.general, `before ${ordinal}`);
   }
   // From Activity the target is a mention of the reader, which she has
   // read past on another device: the card is under Earlier, and still
@@ -97,15 +97,15 @@ async function build(shape: Shape) {
         )
       : await post(tokens.ada, channels.general, "the linked one");
   const rest: string[] = [];
-  for (let n = 1; n <= shape.after; n++) {
+  for (let ordinal = 1; ordinal <= shape.after; ordinal++) {
     const body =
-      shape.tall > 0 && n % 3 === 1 && n <= 9
-        ? lines(shape.tall, `tall ${n}`)
-        : `after ${n}`;
-    const unread = n > shape.after - shape.unread;
+      shape.tall > 0 && ordinal % 3 === 1 && ordinal <= 9
+        ? lines(shape.tall, `tall ${ordinal}`)
+        : `after ${ordinal}`;
+    const unread = ordinal > shape.after - shape.unread;
     rest.push(
       await post(
-        unread ? (n % 2 ? tokens.bea : tokens.cy) : tokens.ada,
+        unread ? (ordinal % 2 ? tokens.bea : tokens.cy) : tokens.ada,
         channels.general,
         body,
       ),
@@ -125,29 +125,29 @@ async function build(shape: Shape) {
 async function follow(browser: Browser, shape: Shape) {
   const built = await build(shape);
   const { tokens, channels, dm } = built;
-  const A = await (
+  const pageA = await (
     await browser.newContext({
       viewport: { width: 1280, height: shape.height },
     })
   ).newPage();
-  const seen = await watch(A);
+  const seen = await watch(pageA);
   if (shape.from === "conversation") {
-    await signIn(A, tokens.ada, `/dm/${dm}`);
-    await pastGate(A);
-    await focus(A);
-    const link = A.locator(".channel-view .message-link");
+    await signIn(pageA, tokens.ada, `/dm/${dm}`);
+    await pastGate(pageA);
+    await focus(pageA);
+    const link = pageA.locator(".channel-view .message-link");
     await expect(link).toBeVisible();
     await link.click();
   } else {
-    await signIn(A, tokens.ada, "/activity");
-    await pastGate(A);
-    await focus(A);
-    await A.locator(".activity-list .activity-card").first().click();
+    await signIn(pageA, tokens.ada, "/activity");
+    await pastGate(pageA);
+    await focus(pageA);
+    await pageA.locator(".activity-list .activity-card").first().click();
   }
-  await expect(A.locator(".channel-title")).toHaveText("general");
-  await expect(A.locator(`#msg-${built.target}`)).toBeAttached();
+  await expect(pageA.locator(".channel-title")).toHaveText("general");
+  await expect(pageA.locator(`#msg-${built.target}`)).toBeAttached();
   void channels;
-  return { ...built, A, seen };
+  return { ...built, pageA, seen };
 }
 
 for (const shape of shapes) {
@@ -155,20 +155,18 @@ for (const shape of shapes) {
     browser,
   }) => {
     test.setTimeout(180_000);
-    const { A, seen, tokens, space, channels, target, newest } = await follow(
-      browser,
-      shape,
-    );
-    const stayed = await watchRow(A, `#msg-${target}`, 5_000);
+    const { pageA, seen, tokens, space, channels, target, newest } =
+      await follow(browser, shape);
+    const stayed = await watchRow(pageA, `#msg-${target}`, 5_000);
     const reads = await seen.reads(channels.general);
     const server = await serverChannel(tokens.ada, space.id, channels.general);
     const found = {
       from: shape.from,
       shape: shape.name,
-      url: new URL(A.url()).pathname,
+      url: new URL(pageA.url()).pathname,
       stayed,
-      linkedInView: await inList(A, `#msg-${target}`),
-      pill: await pillText(pill(A)),
+      linkedInView: await inList(pageA, `#msg-${target}`),
+      pill: await pillText(pill(pageA)),
       reads: reads.map((read) => ({
         newest: read.id === newest,
         gap: Math.round(read.gap ?? -1),
@@ -196,11 +194,11 @@ for (const shape of shapes) {
 
     // Reaching the bottom reads once, naming the newest.
     if (stayed.lastGap >= 120) {
-      await pill(A).click();
+      await pill(pageA).click();
       await expect
         .poll(async () => (await seen.reads(channels.general)).length)
         .toBeGreaterThan(0);
-      await A.waitForTimeout(1_500);
+      await pageA.waitForTimeout(1_500);
       const after = await seen.reads(channels.general);
       sayFound("link-bottom", {
         shape: shape.name,

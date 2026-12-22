@@ -82,7 +82,7 @@ vi.mock("../core/unreads", () => ({
   threadReadTarget: () => fake.state.target,
 }));
 vi.mock("../stores/connection", () => ({
-  useConnectionStore: (pick: (s: unknown) => unknown) =>
+  useConnectionStore: (pick: (state: unknown) => unknown) =>
     pick({ setActiveChannel: () => {} }),
 }));
 vi.mock("../api/shownRead", () => ({

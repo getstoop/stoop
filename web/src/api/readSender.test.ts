@@ -116,11 +116,15 @@ describe("readSender", () => {
       const read = readSender(send, () => true);
       const out = read("t", "r5");
       const waits = [1000, 2000, 4000, 8000, RETRY_CAP_MS, RETRY_CAP_MS];
-      for (const [n, wait] of waits.entries()) {
+      for (const [attempt, wait] of waits.entries()) {
         await vi.advanceTimersByTimeAsync(wait - 1);
-        expect(send, `not before wait ${n + 1}`).toHaveBeenCalledTimes(n + 1);
+        expect(send, `not before wait ${attempt + 1}`).toHaveBeenCalledTimes(
+          attempt + 1,
+        );
         await vi.advanceTimersByTimeAsync(1);
-        expect(send, `after wait ${n + 1}`).toHaveBeenCalledTimes(n + 2);
+        expect(send, `after wait ${attempt + 1}`).toHaveBeenCalledTimes(
+          attempt + 2,
+        );
       }
       // Past four failures, and on: the next one takes.
       send.mockResolvedValue(undefined);

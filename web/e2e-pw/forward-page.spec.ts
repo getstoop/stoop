@@ -5,6 +5,7 @@ import {
   pastGate,
   post,
   rowByText,
+  sayFound,
   seed,
   signIn,
   test,
@@ -19,12 +20,12 @@ import {
 
 const QUIET = 1_000;
 const TOTAL = 300;
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const pill = (p: Page) => p.locator(".channel-view .jump-latest");
-const held = (p: Page) =>
-  list(p).evaluate((el) => Number(el.getAttribute("data-rows")));
-const gap = (p: Page) =>
-  list(p).evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const pill = (page: Page) => page.locator(".channel-view .jump-latest");
+const held = (page: Page) =>
+  list(page).evaluate((el) => Number(el.getAttribute("data-rows")));
+const gap = (page: Page) =>
+  list(page).evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
 
 for (const author of ["bea", "ada"] as const) {
   const whose = author === "ada" ? "the reader's own" : "someone else's";
@@ -35,47 +36,47 @@ for (const author of ["bea", "ada"] as const) {
     test.setTimeout(120_000);
     const { tokens, space, channels } = await seed();
     const ids: string[] = [];
-    for (let n = 1; n <= TOTAL; n++) {
-      ids.push(await post(tokens[author], channels.general, `line ${n}`));
+    for (let ordinal = 1; ordinal <= TOTAL; ordinal++) {
+      ids.push(await post(tokens[author], channels.general, `line ${ordinal}`));
     }
-    const A = await (await browser.newContext()).newPage();
-    const reads = await watchReads(A);
+    const pageA = await (await browser.newContext()).newPage();
+    const reads = await watchReads(pageA);
     await signIn(
-      A,
+      pageA,
       tokens.ada,
       `/s/${space.id}/c/${channels.general}?m=${ids[19]}`,
     );
-    await pastGate(A);
-    await expect(rowByText(A, "line 20").first()).toBeVisible();
-    await expect(pill(A), "the newest is not loaded").toHaveText(
+    await pastGate(pageA);
+    await expect(rowByText(pageA, "line 20").first()).toBeVisible();
+    await expect(pill(pageA), "the newest is not loaded").toHaveText(
       "Jump to latest ↓",
     );
-    await focus(A);
+    await focus(pageA);
 
     // Down by the wheel until a newer page has come, twice over.
     const texts: string[] = [];
-    for (let page = 1; page <= 2; page++) {
-      const before = await held(A);
-      await list(A).hover();
+    for (let pageNumber = 1; pageNumber <= 2; pageNumber++) {
+      const before = await held(pageA);
+      await list(pageA).hover();
       await expect(async () => {
-        await A.mouse.wheel(0, 400);
-        expect(await held(A)).toBeGreaterThan(before);
+        await pageA.mouse.wheel(0, 400);
+        expect(await held(pageA)).toBeGreaterThan(before);
       }, "a newer page lands").toPass({ timeout: 30_000 });
-      await A.waitForTimeout(QUIET);
+      await pageA.waitForTimeout(QUIET);
       texts.push(
-        (await pill(A).count())
-          ? ((await pill(A).textContent()) ?? "")
+        (await pill(pageA).count())
+          ? ((await pill(pageA).textContent()) ?? "")
           : "(no pill)",
       );
       const found = {
         author,
-        page,
-        rows: await held(A),
+        page: pageNumber,
+        rows: await held(pageA),
         pill: texts[texts.length - 1],
-        gap: await gap(A),
-        newestDrawn: await rowByText(A, `line ${TOTAL}`).count(),
+        gap: await gap(pageA),
+        newestDrawn: await rowByText(pageA, `line ${TOTAL}`).count(),
       };
-      console.log(JSON.stringify(found));
+      sayFound("forward-page", found);
       expect(found.newestDrawn, "the view did not run on to the end").toBe(0);
       expect(found.gap, "nor to the end of the page").toBeGreaterThan(120);
     }
@@ -94,26 +95,26 @@ for (const author of ["bea", "ada"] as const) {
 async function openBack(browser: Browser, total: number, back: number) {
   const { tokens, space, channels } = await seed();
   const ids: string[] = [];
-  for (let n = 1; n <= total; n++) {
-    ids.push(await post(tokens.bea, channels.general, `line ${n}`));
+  for (let ordinal = 1; ordinal <= total; ordinal++) {
+    ids.push(await post(tokens.bea, channels.general, `line ${ordinal}`));
   }
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
   await signIn(
-    A,
+    pageA,
     tokens.ada,
     `/s/${space.id}/c/${channels.general}?m=${ids[total - back - 1]}`,
   );
-  await pastGate(A);
-  await expect(rowByText(A, `line ${total - back}`).first()).toBeVisible();
-  await expect(pill(A)).toHaveText("Jump to latest ↓");
-  await focus(A);
-  return { A, reads, tokens, channel: channels.general };
+  await pastGate(pageA);
+  await expect(rowByText(pageA, `line ${total - back}`).first()).toBeVisible();
+  await expect(pill(pageA)).toHaveText("Jump to latest ↓");
+  await focus(pageA);
+  return { pageA, reads, tokens, channel: channels.general };
 }
 
 // Holds every page of history back by `ms` from here on.
-const slowPages = (p: Page, ms: number) =>
-  p.route("**/stoop.chat.v1.ChatService/ListMessages", async (route) => {
+const slowPages = (page: Page, ms: number) =>
+  page.route("**/stoop.chat.v1.ChatService/ListMessages", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, ms));
     await route.continue();
   });
@@ -121,16 +122,16 @@ const slowPages = (p: Page, ms: number) =>
 // To the end of what is loaded and onto the skeleton that stands for the
 // page still out, as the End key or the scrollbar does, until the list
 // rests at the skeleton's end.
-async function toLoadedEnd(p: Page) {
+async function toLoadedEnd(page: Page) {
   await expect(async () => {
-    await list(p).evaluate((el) => {
+    await list(page).evaluate((el) => {
       el.scrollTop = el.scrollHeight;
     });
     // Still there a moment on: the skeleton grows as it is measured.
-    await p.waitForTimeout(150);
-    expect(await gap(p)).toBeLessThan(5);
+    await page.waitForTimeout(150);
+    expect(await gap(page)).toBeLessThan(5);
   }).toPass();
-  await expect(p.locator(".message-list-foot")).toHaveAttribute(
+  await expect(page.locator(".message-list-foot")).toHaveAttribute(
     "data-live",
     "false",
   );
@@ -142,22 +143,26 @@ async function toLoadedEnd(p: Page) {
 test("a reader on the skeleton stays put when the last page lands", async ({
   browser,
 }) => {
-  const { A, reads, channel } = await openBack(browser, 120, 60);
-  await slowPages(A, 600);
-  const before = await held(A);
-  await toLoadedEnd(A);
-  await expect.poll(() => held(A), { timeout: 20_000 }).toBeGreaterThan(before);
-  await A.waitForTimeout(QUIET);
+  const { pageA, reads, channel } = await openBack(browser, 120, 60);
+  await slowPages(pageA, 600);
+  const before = await held(pageA);
+  await toLoadedEnd(pageA);
+  await expect
+    .poll(() => held(pageA), { timeout: 20_000 })
+    .toBeGreaterThan(before);
+  await pageA.waitForTimeout(QUIET);
   const found = {
-    rows: await held(A),
-    gap: await gap(A),
-    pill: (await pill(A).count()) ? await pill(A).textContent() : "(no pill)",
-    newestInView: await rowByText(A, "line 120")
+    rows: await held(pageA),
+    gap: await gap(pageA),
+    pill: (await pill(pageA).count())
+      ? await pill(pageA).textContent()
+      : "(no pill)",
+    newestInView: await rowByText(pageA, "line 120")
       .isVisible()
       .catch(() => false),
     reads: (await reads.channel(channel)).length,
   };
-  console.log(JSON.stringify(found));
+  sayFound("forward-page", found);
   // A page short of full is the last.
   expect(found.rows - before, "the last page").toBeLessThan(50);
   expect(found.gap, "the view is not at the end").toBeGreaterThan(120);
@@ -168,27 +173,29 @@ test("a reader on the skeleton stays put when the last page lands", async ({
 test("a reader who touched the skeleton a page back is not pulled to the newest", async ({
   browser,
 }) => {
-  const { A, reads, channel } = await openBack(browser, 200, 110);
-  await slowPages(A, 600);
-  const first = await held(A);
-  await toLoadedEnd(A);
-  await expect.poll(() => held(A), { timeout: 20_000 }).toBe(first + 50);
-  await A.unroute("**/stoop.chat.v1.ChatService/ListMessages");
-  await A.waitForTimeout(QUIET);
+  const { pageA, reads, channel } = await openBack(browser, 200, 110);
+  await slowPages(pageA, 600);
+  const first = await held(pageA);
+  await toLoadedEnd(pageA);
+  await expect.poll(() => held(pageA), { timeout: 20_000 }).toBe(first + 50);
+  await pageA.unroute("**/stoop.chat.v1.ChatService/ListMessages");
+  await pageA.waitForTimeout(QUIET);
   // On by the wheel, a little at a time, until the last page has come.
-  await list(A).hover();
+  await list(pageA).hover();
   await expect(async () => {
-    await A.mouse.wheel(0, 100);
-    expect(await held(A)).toBeGreaterThan(first + 50);
+    await pageA.mouse.wheel(0, 100);
+    expect(await held(pageA)).toBeGreaterThan(first + 50);
   }, "the last page lands").toPass({ timeout: 60_000 });
-  await A.waitForTimeout(QUIET);
+  await pageA.waitForTimeout(QUIET);
   const found = {
-    rows: await held(A),
-    gap: await gap(A),
-    pill: (await pill(A).count()) ? await pill(A).textContent() : "(no pill)",
+    rows: await held(pageA),
+    gap: await gap(pageA),
+    pill: (await pill(pageA).count())
+      ? await pill(pageA).textContent()
+      : "(no pill)",
     reads: (await reads.channel(channel)).length,
   };
-  console.log(JSON.stringify(found));
+  sayFound("forward-page", found);
   expect(found.gap, "the view is not at the end").toBeGreaterThan(120);
   expect(found.pill).toBe("Jump to latest ↓");
   expect(found.reads, "nothing is read").toBe(0);
@@ -199,23 +206,26 @@ test("a reader who touched the skeleton a page back is not pulled to the newest"
 test("the pill keeps its count of arrivals when the last page lands", async ({
   browser,
 }) => {
-  const { A, reads, tokens, channel } = await openBack(browser, 120, 60);
-  for (let n = 1; n <= 3; n++) await post(tokens.bea, channel, `news ${n}`);
-  await expect(pill(A)).toHaveText("3 new messages ↓");
-  const before = await held(A);
-  await list(A).hover();
+  const { pageA, reads, tokens, channel } = await openBack(browser, 120, 60);
+  for (let ordinal = 1; ordinal <= 3; ordinal++)
+    await post(tokens.bea, channel, `news ${ordinal}`);
+  await expect(pill(pageA)).toHaveText("3 new messages ↓");
+  const before = await held(pageA);
+  await list(pageA).hover();
   await expect(async () => {
-    await A.mouse.wheel(0, 100);
-    expect(await held(A)).toBeGreaterThan(before);
+    await pageA.mouse.wheel(0, 100);
+    expect(await held(pageA)).toBeGreaterThan(before);
   }, "the last page lands").toPass({ timeout: 60_000 });
-  await A.waitForTimeout(QUIET);
+  await pageA.waitForTimeout(QUIET);
   const found = {
-    paged: (await held(A)) - before,
-    gap: await gap(A),
-    pill: (await pill(A).count()) ? await pill(A).textContent() : "(no pill)",
+    paged: (await held(pageA)) - before,
+    gap: await gap(pageA),
+    pill: (await pill(pageA).count())
+      ? await pill(pageA).textContent()
+      : "(no pill)",
     reads: (await reads.channel(channel)).length,
   };
-  console.log(JSON.stringify(found));
+  sayFound("forward-page", found);
   expect(found.gap, "the view is not at the end").toBeGreaterThan(120);
   expect(found.pill, "the arrivals are still counted").toBe("3 new messages ↓");
   expect(found.reads, "nothing is read").toBe(0);

@@ -24,27 +24,29 @@ import {
 // list). And a read that keeps failing is tried on while the reader stays
 // at the bottom, until it takes.
 
-const list = (p: Page) => p.locator(".channel-view .message-list");
-const pill = (p: Page) => p.locator(".channel-view .jump-latest");
-const panel = (p: Page) => p.locator(".side-panel");
-const panelList = (p: Page) => panel(p).locator(".message-list");
-const messagesBadge = (p: Page) => p.locator(".space-pill.dms .pill-badge");
-const line = (p: Page, rootId: string) =>
-  p.locator(`.channel-view #msg-${rootId} .thread-summary`);
+const list = (page: Page) => page.locator(".channel-view .message-list");
+const pill = (page: Page) => page.locator(".channel-view .jump-latest");
+const panel = (page: Page) => page.locator(".side-panel");
+const panelList = (page: Page) => panel(page).locator(".message-list");
+const messagesBadge = (page: Page) =>
+  page.locator(".space-pill.dms .pill-badge");
+const line = (page: Page, rootId: string) =>
+  page.locator(`.channel-view #msg-${rootId} .thread-summary`);
 
 // The ledger's limit is 5 s; a correction lands well within this.
 const CORRECTED = { timeout: 6_000 };
 
-const tall = (n: number) => `line ${n}\nand more of ${n}\nand the end of ${n}`;
+const tall = (ordinal: number) =>
+  `line ${ordinal}\nand more of ${ordinal}\nand the end of ${ordinal}`;
 
 // Holds the next read of `proc` until `fail` is called, then fails it as
 // the network would.
-async function holdNextRead(p: Page, proc: string) {
+async function holdNextRead(page: Page, proc: string) {
   let fail = () => {};
   const failed = new Promise<void>((resolve) => {
     fail = resolve;
   });
-  await p.route(
+  await page.route(
     `**/stoop.chat.v1.ChatService/${proc}`,
     async (route) => {
       await failed;
@@ -56,9 +58,9 @@ async function holdNextRead(p: Page, proc: string) {
 }
 
 // Scrolls a list well away from its end, the way the reader does.
-async function scrollUp(p: Page, which: ReturnType<Page["locator"]>) {
+async function scrollUp(page: Page, which: ReturnType<Page["locator"]>) {
   await which.hover();
-  await p.mouse.wheel(0, -2_000);
+  await page.mouse.wheel(0, -2_000);
   await expect.poll(() => atListBottom(which)).toBe(false);
 }
 
@@ -66,40 +68,40 @@ test("a space channel read that never took is set unread from the server", async
   browser,
 }) => {
   const { tokens, channels } = await seed();
-  for (let n = 1; n <= 30; n++)
-    await post(tokens.ada, channels.general, tall(n));
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  await signIn(A, tokens.ada);
-  await expect(rowByText(A, "and the end of 30")).toBeVisible();
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
-  await focus(A);
-  const fail = await holdNextRead(A, "MarkChannelRead");
+  for (let ordinal = 1; ordinal <= 30; ordinal++)
+    await post(tokens.ada, channels.general, tall(ordinal));
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  await signIn(pageA, tokens.ada);
+  await expect(rowByText(pageA, "and the end of 30")).toBeVisible();
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+  await focus(pageA);
+  const fail = await holdNextRead(pageA, "MarkChannelRead");
 
   const id = await post(tokens.bea, channels.general, "are you there?");
   await expect.poll(() => reads.channel(channels.general)).toEqual([id]);
-  await expect(channelLink(A, "general"), "shown read").not.toHaveClass(
+  await expect(channelLink(pageA, "general"), "shown read").not.toHaveClass(
     /unread/,
   );
-  await scrollUp(A, list(A));
+  await scrollUp(pageA, list(pageA));
   fail();
   await expect(
-    channelLink(A, "general"),
+    channelLink(pageA, "general"),
     "the server's marker: unread",
   ).toHaveClass(/unread/, CORRECTED);
-  await expect(pill(A), "the pill counts it").toHaveText(
+  await expect(pill(pageA), "the pill counts it").toHaveText(
     "1 new message ↓",
     CORRECTED,
   );
 
-  await wheelToBottom(A, list(A));
+  await wheelToBottom(pageA, list(pageA));
   await expect
     .poll(() => reads.channel(channels.general), {
       message: "back at the bottom it is read",
     })
     .toEqual([id, id]);
-  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
-  await expect(pill(A)).toHaveCount(0);
+  await expect(channelLink(pageA, "general")).not.toHaveClass(/unread/);
+  await expect(pill(pageA)).toHaveCount(0);
 });
 
 test("a conversation read that never took is counted from the server", async ({
@@ -107,34 +109,35 @@ test("a conversation read that never took is counted from the server", async ({
 }) => {
   const { tokens, ids } = await seed();
   const dm = await conversation(tokens.ada, [ids.bea]);
-  for (let n = 1; n <= 30; n++) await post(tokens.ada, dm, tall(n));
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  await signIn(A, tokens.ada, `/dm/${dm}`);
-  await pastGate(A);
-  await expect(rowByText(A, "and the end of 30")).toBeVisible();
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
-  await focus(A);
-  const fail = await holdNextRead(A, "MarkChannelRead");
+  for (let ordinal = 1; ordinal <= 30; ordinal++)
+    await post(tokens.ada, dm, tall(ordinal));
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  await signIn(pageA, tokens.ada, `/dm/${dm}`);
+  await pastGate(pageA);
+  await expect(rowByText(pageA, "and the end of 30")).toBeVisible();
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+  await focus(pageA);
+  const fail = await holdNextRead(pageA, "MarkChannelRead");
 
   const id = await post(tokens.bea, dm, "are you free?");
   await expect.poll(() => reads.channel(dm)).toEqual([id]);
-  await scrollUp(A, list(A));
+  await scrollUp(pageA, list(pageA));
   fail();
-  await expect(messagesBadge(A), "the server's count").toHaveText(
+  await expect(messagesBadge(pageA), "the server's count").toHaveText(
     "1",
     CORRECTED,
   );
-  await expect(pill(A), "the pill counts it").toHaveText(
+  await expect(pill(pageA), "the pill counts it").toHaveText(
     "1 new message ↓",
     CORRECTED,
   );
 
-  await wheelToBottom(A, list(A));
+  await wheelToBottom(pageA, list(pageA));
   await expect
     .poll(() => reads.channel(dm), { message: "back at the bottom it is read" })
     .toEqual([id, id]);
-  await expect(messagesBadge(A)).toHaveCount(0);
+  await expect(messagesBadge(pageA)).toHaveCount(0);
 });
 
 // A mention, since that is what the arrival shown read moved ahead of
@@ -148,20 +151,20 @@ test("a thread read that never took leaves its mention unread and badged", async
   });
   const root = await post(tokens.ada, channels.general, "notes from today");
   let last = "";
-  for (let n = 1; n <= 25; n++) {
-    last = await post(tokens.ada, channels.general, tall(n), {
+  for (let ordinal = 1; ordinal <= 25; ordinal++) {
+    last = await post(tokens.ada, channels.general, tall(ordinal), {
       threadRootId: root,
     });
   }
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  await signIn(A, tokens.ada);
-  await focus(A);
-  await line(A, root).click();
-  await expect(panel(A).locator(`#thread-msg-${last}`)).toBeVisible();
-  await expect.poll(() => atListBottom(panelList(A))).toBe(true);
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  await signIn(pageA, tokens.ada);
+  await focus(pageA);
+  await line(pageA, root).click();
+  await expect(panel(pageA).locator(`#thread-msg-${last}`)).toBeVisible();
+  await expect.poll(() => atListBottom(panelList(pageA))).toBe(true);
   await expect.poll(() => reads.thread(root)).toEqual([last]);
-  const fail = await holdNextRead(A, "MarkThreadRead");
+  const fail = await holdNextRead(pageA, "MarkThreadRead");
 
   const reply = await post(
     tokens.bea,
@@ -170,26 +173,26 @@ test("a thread read that never took leaves its mention unread and badged", async
     { threadRootId: root },
   );
   await expect.poll(() => reads.thread(root)).toEqual([last, reply]);
-  await scrollUp(A, panelList(A));
+  await scrollUp(pageA, panelList(pageA));
   fail();
   // Settled, not sampled: the line moves on ThreadChanged and clears on
   // ThreadRead, which never comes here.
-  await expect(line(A, root).locator(".thread-new")).toHaveText(
+  await expect(line(pageA, root).locator(".thread-new")).toHaveText(
     /1 new/,
     CORRECTED,
   );
   await expect(
-    channelLink(A, "general").locator(".channel-badge"),
+    channelLink(pageA, "general").locator(".channel-badge"),
     "the alert is counted",
   ).toHaveText("1", CORRECTED);
 
-  await wheelToBottom(A, panelList(A));
+  await wheelToBottom(pageA, panelList(pageA));
   await expect
     .poll(() => reads.thread(root), {
       message: "back at the bottom it is read",
     })
     .toEqual([last, reply, reply]);
-  await expect(line(A, root).locator(".thread-new")).toHaveCount(0);
+  await expect(line(pageA, root).locator(".thread-new")).toHaveCount(0);
 });
 
 // Six failures in a row, the reader at the bottom touching nothing: the
@@ -200,18 +203,19 @@ test("a read that fails six times then takes ends read", async ({
 }) => {
   test.setTimeout(120_000);
   const { tokens, channels } = await seed();
-  for (let n = 1; n <= 5; n++) await post(tokens.ada, channels.general, `${n}`);
-  const A = await (await browser.newContext()).newPage();
-  const reads = await watchReads(A);
-  await signIn(A, tokens.ada);
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
-  await focus(A);
-  await A.route(
+  for (let ordinal = 1; ordinal <= 5; ordinal++)
+    await post(tokens.ada, channels.general, `${ordinal}`);
+  const pageA = await (await browser.newContext()).newPage();
+  const reads = await watchReads(pageA);
+  await signIn(pageA, tokens.ada);
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
+  await focus(pageA);
+  await pageA.route(
     "**/stoop.chat.v1.ChatService/MarkChannelRead",
     (route) => route.abort("failed"),
     { times: 6 },
   );
-  const scrollTop = await list(A).evaluate((el) => el.scrollTop);
+  const scrollTop = await list(pageA).evaluate((el) => el.scrollTop);
 
   const started = Date.now();
   const id = await post(tokens.bea, channels.general, "are you there?");
@@ -222,14 +226,14 @@ test("a read that fails six times then takes ends read", async ({
       intervals: [500],
     })
     .toEqual(Array(7).fill(id));
-  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+  await expect(channelLink(pageA, "general")).not.toHaveClass(/unread/);
   test.info().annotations.push({
     type: "read took",
     description: `${Math.round((Date.now() - started) / 1000)} s`,
   });
   expect(
-    await list(A).evaluate((el) => el.scrollTop),
+    await list(pageA).evaluate((el) => el.scrollTop),
     "the reader stayed put",
   ).toBeGreaterThanOrEqual(scrollTop);
-  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await expect.poll(() => atListBottom(list(pageA))).toBe(true);
 });

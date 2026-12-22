@@ -31,19 +31,20 @@ import {
 const WIDE = { width: 1400, height: 800 };
 const NARROW = { width: 700, height: 800 };
 // Wherever the chat is: the side panel, or the page under the stage.
-const chat = (p: Page) =>
-  p.locator(".side-panel .message-list, .channel-view .message-list");
-const chatPill = (p: Page) =>
-  p.locator(".side-panel .jump-latest, .channel-view .jump-latest");
-const where = async (p: Page) =>
-  (await p.locator(".side-panel .message-list").count())
+const chat = (page: Page) =>
+  page.locator(".side-panel .message-list, .channel-view .message-list");
+const chatPill = (page: Page) =>
+  page.locator(".side-panel .jump-latest, .channel-view .jump-latest");
+const where = async (page: Page) =>
+  (await page.locator(".side-panel .message-list").count())
     ? "panel"
-    : (await p.locator(".channel-view .message-list").count())
+    : (await page.locator(".channel-view .message-list").count())
       ? "page"
       : "nowhere";
-const row = (p: Page) => voiceRoom(p, "lounge").locator(".channel-link.voice");
-const rowUnread = async (p: Page) =>
-  /\bunread\b/.test((await row(p).getAttribute("class")) ?? "");
+const row = (page: Page) =>
+  voiceRoom(page, "lounge").locator(".channel-link.voice");
+const rowUnread = async (page: Page) =>
+  /\bunread\b/.test((await row(page).getAttribute("class")) ?? "");
 
 async function room(unread: number) {
   const seeded = await seed({
@@ -56,11 +57,15 @@ async function room(unread: number) {
     { spaceId: space.id, name: "lounge", kind: "CHANNEL_KIND_VOICE" },
     tokens.ada,
   );
-  await postMany(tokens.ada, channel.id, 25, (n) => `read ${n}`);
+  await postMany(tokens.ada, channel.id, 25, (ordinal) => `read ${ordinal}`);
   const sent: string[] = [];
-  for (let n = 1; n <= unread; n++) {
+  for (let ordinal = 1; ordinal <= unread; ordinal++) {
     sent.push(
-      await post(n % 2 ? tokens.bea : tokens.cy, channel.id, `unread ${n}`),
+      await post(
+        ordinal % 2 ? tokens.bea : tokens.cy,
+        channel.id,
+        `unread ${ordinal}`,
+      ),
     );
   }
   return { ...seeded, roomId: channel.id, sent };
@@ -72,30 +77,30 @@ async function openRoom(
   viewport: { width: number; height: number },
   path: string,
 ) {
-  const A = await (
+  const pageA = await (
     await browser.newContext({
       viewport,
       permissions: ["camera", "microphone"],
     })
   ).newPage();
-  const seen = await watch(A);
+  const seen = await watch(pageA);
   if (viewport.width <= 768) {
     // The channel list is a drawer on a narrow window: go by the room's
     // own address.
-    await signIn(A, token, path);
-    await pastGate(A);
+    await signIn(pageA, token, path);
+    await pastGate(pageA);
   } else {
-    await signIn(A, token);
-    await row(A).click();
+    await signIn(pageA, token);
+    await row(pageA).click();
   }
-  await expect(A.locator(".voice-stage")).toBeVisible();
-  await expect(chat(A)).toBeVisible();
-  await focus(A);
-  return { A, seen };
+  await expect(pageA.locator(".voice-stage")).toBeVisible();
+  await expect(chat(pageA)).toBeVisible();
+  await focus(pageA);
+  return { pageA, seen };
 }
 
 const state = async (
-  p: Page,
+  page: Page,
   seen: Awaited<ReturnType<typeof watch>>,
   token: string,
   spaceId: string,
@@ -103,15 +108,15 @@ const state = async (
 ) => {
   const server = await serverChannel(token, spaceId, roomId);
   return {
-    where: await where(p),
-    gap: Math.round(await gapOf(chat(p))),
+    where: await where(page),
+    gap: Math.round(await gapOf(chat(page))),
     newLineInView: await inList(
-      p,
+      page,
       ".side-panel .new-divider, .channel-view .new-divider",
     ),
-    pill: await pillText(chatPill(p)),
+    pill: await pillText(chatPill(page)),
     reads: (await seen.reads(roomId)).length,
-    rowUnread: await rowUnread(p).catch(() => null),
+    rowUnread: await rowUnread(page).catch(() => null),
     serverUnread: server.unread,
     serverRead: server.isRead,
   };
@@ -132,31 +137,31 @@ for (const [from, to] of [
       test.skip(!(await hasVoice(request)), "no LiveKit on this instance");
       test.setTimeout(120_000);
       const { tokens, space, roomId } = await room(40);
-      const { A, seen } = await openRoom(
+      const { pageA, seen } = await openRoom(
         browser,
         tokens.ada,
         from,
         `/s/${space.id}/c/${roomId}`,
       );
       await expect(
-        A.locator(".side-panel .new-divider, .channel-view .new-divider"),
+        pageA.locator(".side-panel .new-divider, .channel-view .new-divider"),
       ).toContainText("New messages");
-      await A.waitForTimeout(1_500);
-      await chat(A).hover();
-      await A.mouse.wheel(0, 300);
-      await A.waitForTimeout(500);
-      const before = await state(A, seen, tokens.ada, space.id, roomId);
-      await A.setViewportSize(to);
+      await pageA.waitForTimeout(1_500);
+      await chat(pageA).hover();
+      await pageA.mouse.wheel(0, 300);
+      await pageA.waitForTimeout(500);
+      const before = await state(pageA, seen, tokens.ada, space.id, roomId);
+      await pageA.setViewportSize(to);
       await expect(
-        A.locator(
+        pageA.locator(
           to === WIDE
             ? ".side-panel .message-list"
             : ".channel-view .message-list",
         ),
       ).toBeVisible();
-      await focus(A);
-      await A.waitForTimeout(2_000);
-      const after = await state(A, seen, tokens.ada, space.id, roomId);
+      await focus(pageA);
+      await pageA.waitForTimeout(2_000);
+      const after = await state(pageA, seen, tokens.ada, space.id, roomId);
       sayFound("voice-move", {
         from: from.width,
         to: to.width,
@@ -177,7 +182,7 @@ for (const [from, to] of [
 
       // The list that took over still reads its bottom: on to the end,
       // and the run is read once.
-      await wheelToBottom(A, chat(A));
+      await wheelToBottom(pageA, chat(pageA));
       await untilServerRead(tokens.ada, space.id, roomId);
       expect((await seen.reads(roomId)).length, "one read").toBe(1);
     });
