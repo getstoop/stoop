@@ -8,8 +8,9 @@ import {
   channelReadTarget,
   isAlerting,
   noteReadOnArrival,
-  passesMarker,
   patchChannel,
+  type Reached,
+  reachedAfter,
   recomputeSpaceUnread,
   setSpaceUnread,
 } from "./unreads";
@@ -75,28 +76,81 @@ describe("isAlerting", () => {
   });
 });
 
-// A loaded window that ends at a message, short of the channel's newest.
-const endingAt = (newestId: string) => ({
-  ...emptyView,
-  oldestId: "01",
-  newestId,
-  generation: 1,
-});
+// The channel on screen as its window and its list's scroll change: each
+// step is what the page renders with, the last answer going into the next.
+const reading = () => {
+  let reached: Reached | null = null;
+  return (
+    newestId: string,
+    at: {
+      atBottom?: boolean;
+      hasNewer?: boolean;
+      generation?: number;
+      channelId?: string;
+    } = {},
+  ) => {
+    const {
+      atBottom = false,
+      hasNewer = false,
+      generation = 1,
+      channelId = "general",
+    } = at;
+    const view = { ...emptyView, newestId, hasNewer, generation };
+    reached = reachedAfter(reached, { channelId, view, newestId, atBottom });
+    return reached;
+  };
+};
 
-describe("passesMarker", () => {
-  it("is so only for a window whose newest message is after the marker", () => {
-    expect(passesMarker(endingAt("04"), "05")).toBe(false);
-    expect(passesMarker(endingAt("05"), "05")).toBe(false);
-    expect(passesMarker(endingAt("06"), "05")).toBe(true);
+describe("reachedAfter", () => {
+  it("is what the first page brought, wherever the list landed", () => {
+    expect(reading()("09").id).toBe("09");
   });
 
-  it("is so for any message when the channel was never opened", () => {
-    expect(passesMarker(endingAt("01"), "")).toBe(true);
+  it("stays while messages arrive out of view, until the bottom", () => {
+    const step = reading();
+    step("05");
+    expect(step("06").id).toBe("05");
+    expect(step("08").id).toBe("05");
+    expect(step("08", { atBottom: true }).id).toBe("08");
   });
 
-  it("is not so before the first page, or in an empty channel", () => {
-    expect(passesMarker(undefined, "")).toBe(false);
-    expect(passesMarker(emptyView, "")).toBe(false);
+  it("follows what arrives at the bottom", () => {
+    const step = reading();
+    step("05", { atBottom: true });
+    expect(step("06", { atBottom: true }).id).toBe("06");
+  });
+
+  it("moves with a page loaded forward, the last one included", () => {
+    const step = reading();
+    step("05", { hasNewer: true });
+    expect(step("07", { hasNewer: true }).id).toBe("07");
+    expect(step("09").id).toBe("09");
+  });
+
+  it("does not move back when paging older drops the window's end", () => {
+    const step = reading();
+    step("05");
+    step("08");
+    expect(step("07", { hasNewer: true }).id).toBe("05");
+    expect(step("07", { hasNewer: true }).id).toBe("05");
+  });
+
+  it("starts over with a replaced window, and with another channel", () => {
+    const step = reading();
+    step("05");
+    step("08");
+    expect(step("08", { generation: 2 }).id).toBe("08");
+    expect(step("03", { channelId: "random", generation: 2 }).id).toBe("03");
+  });
+
+  it("is the same object when nothing moved", () => {
+    const step = reading();
+    expect(step("05")).toBe(step("05"));
+  });
+
+  it("is nothing before the first page", () => {
+    const now = { channelId: "general", newestId: "", atBottom: true };
+    expect(reachedAfter(null, { ...now, view: undefined }).id).toBe("");
   });
 });
 
@@ -104,23 +158,45 @@ describe("channelReadTarget", () => {
   const unread = channel("general", "09", "05");
 
   it("is the channel's newest message, not the window's", () => {
-    expect(channelReadTarget(unread, endingAt("06"))).toBe("09");
+    const page = reading()("06", { hasNewer: true });
+    expect(channelReadTarget(unread, page)).toBe("09");
+  });
+
+  it("is so for any message when the channel was never opened", () => {
+    expect(channelReadTarget(channel("general", "09"), reading()("01"))).toBe(
+      "09",
+    );
   });
 
   it("is nothing while the window is at or before the marker", () => {
-    expect(channelReadTarget(unread, endingAt("05"))).toBe("");
-    expect(channelReadTarget(unread, undefined)).toBe("");
+    expect(channelReadTarget(unread, reading()("05"))).toBe("");
+    expect(channelReadTarget(unread, reading()(""))).toBe("");
+  });
+
+  it("is nothing for messages that arrived out of view", () => {
+    const step = reading();
+    step("05");
+    expect(channelReadTarget(unread, step("09"))).toBe("");
+    expect(channelReadTarget(unread, step("09", { atBottom: true }))).toBe(
+      "09",
+    );
+  });
+
+  it("stops at the page when messages arrived out of view before the read", () => {
+    const step = reading();
+    step("07");
+    expect(channelReadTarget(unread, step("09"))).toBe("07");
   });
 
   it("is nothing for a read channel", () => {
     const read = channel("general", "09", "09");
-    expect(channelReadTarget(read, endingAt("09"))).toBe("");
+    expect(channelReadTarget(read, reading()("09"))).toBe("");
   });
 
   it("is the message shown read as it arrived, still to be sent", () => {
     noteReadOnArrival("random", "09");
     const read = channel("random", "09", "09");
-    expect(channelReadTarget(read, endingAt("09"))).toBe("09");
+    expect(channelReadTarget(read, reading()("09"))).toBe("09");
   });
 });
 

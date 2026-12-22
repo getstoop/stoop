@@ -53,6 +53,7 @@ import { pollPermissions } from "../../../core/polls";
 import { mayDeleteReminder } from "../../../core/reminders";
 import { withoutHiddenSystemRows } from "../../../core/systemMessages";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
+import { useConnectionStore } from "../../../stores/connection";
 import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
 import { MessageRow } from "../MessageRow";
 import { ReportMessageModal } from "../ReportMessageModal";
@@ -287,7 +288,17 @@ export function MessageList({
     atBottomRef.current = near;
     setAtBottom(near);
     if (near) setUnseen(0);
-  }, []);
+    // What arrives in a channel is read only here (api/unreads.ts).
+    if (!threadRootId) useConnectionStore.getState().setAtBottom(near);
+  }, [threadRootId]);
+  // Gone, or not landed yet, the channel's list holds nothing back. In a
+  // layout effect, so one leaving is done before the next one lands.
+  useLayoutEffect(() => {
+    if (threadRootId) return;
+    const { setAtBottom: tell } = useConnectionStore.getState();
+    tell(atBottomRef.current);
+    return () => tell(true);
+  }, [threadRootId]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;

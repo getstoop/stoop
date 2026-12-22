@@ -285,8 +285,10 @@ something read and raising a badge. `useMarkChannelRead` sets it, and
 only while the channel's timeline is on screen: a voice room's stage
 with its chat hidden or replaced shows the channel's page without it
 ([voice.md](voice.md#the-clients-track-registry)). Being on screen is not
-enough to be read: the loaded window has to pass the read marker too
-([below](#the-channel-log-store), When a channel is read).
+enough to be read: what the reader has reached there has to be past the
+read marker too ([below](#the-channel-log-store), When a channel is read).
+`atBottom` beside it says whether that channel's list is at its bottom;
+`MessageList` sets it from the same reading its pill uses.
 
 ### The channel log store
 
@@ -428,24 +430,40 @@ has no marker and opens on its newest page. A channel whose log a thread
 in the side panel kept has rows drawn before the answer, so its list is
 told to land on the line again (`landOn: "new"`).
 
-**When a channel is read.** The channel on screen is marked read, up to
-its newest message, once the newest message of the loaded window
-(`View.newestId`) is after the read marker (`passesMarker`,
-`api/unreads.ts`), and only while the page has attention. The page a
-channel opens on always passes the marker when something is unread, so
-opening it reads it all, however much is unread. A window wholly at or
-before the marker (a link to an old message) reads nothing, and the
-channel stays unread until a page loaded forward passes the marker or
-"Jump to latest" replaces the window. While a followed link's jump is out
-the channel is not being read at all (`isBeingRead`,
-`routes/Channel/beingRead.ts`): the rows drawn meanwhile may be a window
-an open thread kept, and the rule is for the one the jump loads. A jump
-that finds nothing ends the wait too. A message arriving while such a
-window is on screen does not join it, so it makes the channel unread as
-one landing anywhere else does (`ws.ts`). That goes for a channel opened
-far back too: it was read to its newest message on opening, so its
-window, still short of that, is before the marker until the reader pages
-on.
+**When a channel is read.** The channel on screen is marked read once
+what the reader has reached in it is after the read marker, and only
+while the page has attention (`reachedAfter` and `channelReadTarget`,
+`api/unreads.ts`; `useMarkChannelRead` keeps the answer). They reach a
+message in one of two ways:
+
+- **A page brings it.** The window's newest message after a page is loaded
+  counts as reached, wherever the list stands, and then the whole channel
+  is read, up to its newest message. The page a channel opens on always
+  passes the marker when something is unread, so opening it reads it all,
+  however much is unread. A window wholly at or before the marker (a link
+  to an old message) reads nothing, and the channel stays unread until a
+  page loaded forward passes the marker or "Jump to latest" replaces the
+  window.
+- **It arrives while the list is at the bottom** of a window that holds
+  the newest message, or the list gets to the bottom later, by hand or by
+  the pill. `ws.ts` shows a message read as it lands in the first case,
+  given attention.
+
+A message that arrives out of view, with the reader scrolled up or the
+window short of the newest message, is not reached: the pill counts it,
+the channel goes unread as one landing anywhere else makes it, with its
+red count if it is addressed to the reader, and the server hears nothing.
+A channel opened far back was read to its newest message on opening, so
+its window, still short of that, is before the marker until the reader
+pages on. Paging on past the marker reads the whole channel, messages
+that arrived meanwhile included, and the pill goes on counting those
+still beyond the window. Quiet rows are left out of all of it: one is
+after the marker of a channel that is read.
+
+While a followed link's jump is out the channel is not being read at all
+(`isBeingRead`, `routes/Channel/beingRead.ts`): the rows drawn meanwhile
+may be a window an open thread kept, and the rule is for the one the jump
+loads. A jump that finds nothing ends the wait too.
 
 **What goes where.** `MessageList` draws `useChannelItems` or
 `useThreadItems` and reads `useView` for the edges and the pill's count
@@ -505,10 +523,10 @@ are testable and reusable:
   `core/unreads.ts`): read when the held marker is already at it, which
   the server's `ChannelRead` for a post from the app sees to by coming
   first ([messaging.md](messaging.md#reads-and-unreads)), or when it
-  lands in the channel being read, in a window that passes the marker
+  lands at the bottom of the channel being read
   ([When a channel is read](#the-channel-log-store)); else unread, the
-  reader's own post through a token included. A message landing in the channel
-  being read is shown read at once by `ws.ts` and noted here; the server
+  reader's own post through a token included. A message landing there
+  is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
   moment between a navigation and its render is never read by a channel
@@ -955,7 +973,8 @@ window" is what the view's range holds.
 - **Following is unchanged:** an arrival (the window extended by one at
   its end, `newestChange`) moves the view only when it is already within
   `NEAR_BOTTOM` of the bottom or the message is the reader's own; otherwise
-  it counts on the "Jump to latest" pill.
+  it counts on the "Jump to latest" pill and stays unread until the list
+  gets to the bottom ([When a channel is read](#the-channel-log-store)).
 - **What the window holds is on the list element:** `data-rows` and
   `data-oldest`. A browser spec reads those rather than counting
   `.message` elements, which are only the rows near the viewport.
@@ -1596,8 +1615,8 @@ each fetch and clears it on a read or mute, but never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read once the
-page has attention (`useMarkThreadRead`), as the channel does once its
-loaded window also passes the marker (`useMarkChannelRead`); the server
+page has attention (`useMarkThreadRead`), as the channel does once what
+the reader reached is also past the marker (`useMarkChannelRead`); the server
 reads the activity each marker passes, which takes the alerts with it, so neither reads feed items
 itself.
 

@@ -73,7 +73,6 @@ import {
 import { startTimeZoneReport } from "./timeZoneReport";
 import {
   noteReadOnArrival,
-  passesMarker,
   patchChannel,
   recomputeSpaceUnread,
   setSpaceUnread,
@@ -354,7 +353,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // more: it marks nothing read or unread and alerts no one.
       if (m.quiet) break;
       noteMentionInThread(queryClient, m);
-      const { userId, activeChannelId } = useConnectionStore.getState();
+      const { userId, activeChannelId, atBottom } =
+        useConnectionStore.getState();
       // A reply that stays in its thread is not in the channel's timeline
       // and does not make the channel unread. Addressed to us, it is an
       // alert against the thread's marker, unless the thread is the one
@@ -375,8 +375,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // The channel's newest message moved. Read already when our marker
       // is at it: the server moved it for our own post from the app, and
       // its ChannelRead came first and did the rest. Else read if we're
-      // looking at a window that reaches past our marker, as one the
-      // message joined does, and otherwise it goes bold.
+      // looking at the bottom of a window it joined, where the list
+      // follows it, and otherwise it goes bold.
       const looking = m.channelId === activeChannelId && hasAttention();
       const view = readView({ channelId: m.channelId });
       const held = heldChannel(queryClient, m.spaceId, m.channelId);
@@ -385,7 +385,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         !!held &&
         !alreadyRead &&
         looking &&
-        passesMarker(view, held.lastReadMessageId);
+        atBottom &&
+        !!view?.newestId &&
+        !view.hasNewer &&
+        m.id <= view.newestId;
       // While it is read as it lands no list is asked again: it could
       // answer from before the read and show it unread again, so the
       // ChannelRead that follows asks instead. A post whose ChannelRead

@@ -1374,9 +1374,13 @@ the `sweep_activity` job, on the file sweep's interval
 `channel_reads` holds one row per (user, channel): the newest message id
 they have seen. It only moves forward.
 
-On web, a channel on screen is read when the newest message loaded in its
-timeline is after the marker, and then all of it is: the marker moves to
-the channel's last message. Opening a channel at an old message, with
+On web, a channel on screen is read when a page loaded in its timeline
+brings a message after the marker, and then all of it is: the marker moves
+to the channel's last message. A message arriving while it is on screen is
+read at once when the reader is at the bottom. Arriving out of view it
+moves nothing: the channel is unread, in the sidebar and on their other
+devices, until they get to the bottom, by scrolling or by the "N new
+messages" pill. Opening a channel at an old message, with
 everything loaded older than the marker, leaves it unread until the reader
 pages forward past the marker ([web.md](web.md#the-channel-log-store),
 When a channel is read).
@@ -2634,7 +2638,7 @@ are shared by the two apps.
   does skip the reader's own posts, but not this one (`isOwnSend` in
   `core/unreads.ts`; an [event](#events)'s start line is the other such
   row). Live, it counts as unread for them and leaves their
-  marker alone unless they are looking at the channel, in which case it
+  marker alone unless they are at the bottom of the channel, in which case it
   is read as it lands and the server is told, as for anyone's row; the
   "New messages" line can sit above it; and it reads none of their
   activity. In a channel, unless it mentions them, that unread mark is
