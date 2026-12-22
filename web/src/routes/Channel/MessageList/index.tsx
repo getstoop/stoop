@@ -515,10 +515,12 @@ export function MessageList({
         scrollToBottom();
         return;
       }
-      const index = indexOfMessage(items, land.id);
+      const index =
+        land === "new" ? indexOfNewLine(items) : indexOfMessage(items, land.id);
       if (index < 0) return;
       landed(view);
       scrollToItem(index);
+      if (land === "new") return;
       if (quietJump.current === land.id) quietJump.current = null;
       else pendingFlash.current = land.id;
       return;

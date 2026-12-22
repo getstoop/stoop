@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   channelOfEvent,
   closedThread,
@@ -35,6 +35,7 @@ import {
   RETRY_CAP_MS,
   retryable,
 } from "./channelLogCatchUp";
+import { openingPage, type Paging, type Reader } from "./channelLogOpening";
 import {
   beganLoading,
   closeView,
@@ -86,20 +87,28 @@ export {
 const holders = new Map<string, number>();
 
 // Holds the channel's log while the component is mounted and opens the
-// view on its newest page. A caller landing on a message (a deep link, a
-// thread's focused reply) names it instead and the list's jump brings the
-// page around it, so no second page races the first. A first page that
-// fails is asked for again a few times, as the query it replaces was.
-export function useOpenView(view: ViewRef, landing?: string) {
+// view on its newest page, or for a channel's reader on the page with
+// their first unread message (openingPage). `reader` is null until the
+// channel's record says where they stood, and no page is asked for until
+// then. A caller landing on a message (a deep link, a thread's focused
+// reply) names it instead and the list's jump brings the page around it,
+// so no second page races the first. A first page that fails is asked for
+// again a few times, as the query it replaces was.
+export function useOpenView(
+  view: ViewRef,
+  landing?: string,
+  reader?: Reader | null,
+) {
   const { channelId, rootId } = view;
+  // The view opened on a landing, which is over by the time a record that
+  // came later says where the reader stood.
+  const landingOpens = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the landing counts only as the view opens; a later one is the list's jump
   useEffect(() => {
+    landingOpens.current = !!landing;
     ensureLog(channelId);
     holders.set(channelId, (holders.get(channelId) ?? 0) + 1);
-    let left = false;
-    if (!landing) void openWithRetries({ channelId, rootId }, () => left);
     return () => {
-      left = true;
       const held = (holders.get(channelId) ?? 1) - 1;
       if (held === 0) {
         holders.delete(channelId);
@@ -116,16 +125,30 @@ export function useOpenView(view: ViewRef, landing?: string) {
       }
     };
   }, [channelId, rootId]);
+  const waiting = reader === null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the reader counts as they stood when the view opened
+  useEffect(() => {
+    if (landingOpens.current || waiting) return;
+    let left = false;
+    void openWithRetries({ channelId, rootId }, () => left, reader);
+    return () => {
+      left = true;
+    };
+  }, [channelId, rootId, waiting]);
 }
 
 const OPEN_RETRIES = [1000, 2000, 4000];
 
-async function openWithRetries(view: ViewRef, gone: () => boolean) {
+async function openWithRetries(
+  view: ViewRef,
+  gone: () => boolean,
+  reader?: Reader | null,
+) {
   for (const wait of [0, ...OPEN_RETRIES]) {
     if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
     if (gone()) return;
     try {
-      await open(view);
+      await open(view, reader);
       return;
     } catch {
       // The next try, or the reader leaving, ends it.
@@ -139,21 +162,30 @@ const scope = (view: ViewRef) => ({
   threadId: view.rootId ?? "",
 });
 
-export const openChannel = (channelId: string) => open({ channelId });
+export const openChannel = (channelId: string, reader?: Reader) =>
+  open({ channelId }, reader);
 export const openThread = (channelId: string, rootId: string) =>
   open({ channelId, rootId });
 
-// The newest page, as the view's range. The log starts empty before the
-// request, so events about the channel have somewhere to go meanwhile. A
-// failure is the caller's to show; the log stays for a retry.
-async function open(view: ViewRef): Promise<void> {
+// The newest page, or the one openingPage picks for the reader, as the
+// view's range: only that one goes into the log, so the list never draws a
+// page about to be replaced. The log starts empty before the request, so
+// events about the channel have somewhere to go meanwhile. A failure is
+// the caller's to show; the log stays for a retry.
+async function open(view: ViewRef, reader?: Reader | null): Promise<void> {
   ensureLog(view.channelId);
   const generation = generationOf(view);
-  const res = await request(view, () =>
-    chatClient.listMessages({ ...scope(view), limit: HISTORY_PAGE }),
-  );
-  if (!res) return;
+  const list = (paging: Paging) =>
+    chatClient.listMessages({ ...scope(view), ...paging, limit: HISTORY_PAGE });
+  const res = await request(view, async () => {
+    const newest = await list({});
+    return reader ? openingPage(list, newest, reader) : newest;
+  });
+  if (!res || generationOf(view) !== generation) return;
   settle(view, (log) => opened(log, { rootId: view.rootId, generation, res }));
+  // A log held meanwhile (by a thread in the side panel) had rows the list
+  // has drawn and landed on already: it lands again, on the page's line.
+  if (res.hasNewer && generation > 0) setLanding(view, "new");
 }
 
 export const loadOlder = (view: ViewRef) => loadPage(view, "older");

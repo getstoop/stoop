@@ -55,6 +55,29 @@ export function opened(log: ChannelLog, answer: PageAnswer): ChannelLog {
 // A page around a message replaces the range the same way.
 export const jumped = opened;
 
+// Where the reader stood in a channel as it opened: their read marker
+// ("" for a channel never opened) and the newest message that counts as
+// unread, both from the channel's record.
+export type ReadPosition = { afterId: string; lastMessageId: string };
+
+// Whether the first unread message may be older than everything on the
+// newest page: the marker is, the page has older rows, and something past
+// the marker counts as unread. The record says that, or a row of the page
+// when the record is behind; quiet rows alone leave nothing unread.
+export function startsPastUnread(
+  newest: ListMessagesResponse,
+  { afterId, lastMessageId }: ReadPosition,
+): boolean {
+  const oldest = newest.messages[0];
+  return (
+    afterId !== "" &&
+    newest.hasOlder &&
+    !!oldest &&
+    oldest.id > afterId &&
+    (lastMessageId > afterId || newest.messages.some((row) => !row.quiet))
+  );
+}
+
 // The page beyond one end of the range: the range grows over it, the
 // edge's flag is the page's, and past the cap the far end is pruned.
 export function paged(

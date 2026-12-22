@@ -77,6 +77,34 @@ describe("opening", () => {
     expect(statusOf()?.loading).toBe(false);
   });
 
+  it("draws nothing until the page around a marker further back is in", async () => {
+    server.holding = true;
+    const opening = openChannel(CHANNEL, {
+      afterId: id(100),
+      lastMessageId: id(TOTAL - 1),
+      myUserId: "me",
+    });
+    await answer();
+    expect(ids()).toEqual([]);
+    expect(statusOf()?.loading).toBe(true);
+    await answer();
+    await opening;
+    expect(ids()[0]).toBe(id(75));
+    expect(logOf().channel).toMatchObject({ hasOlder: true, hasNewer: true });
+    expect(statusOf()).toEqual({ loading: false, landOn: null });
+  });
+
+  it("lands again on the line when the log held a range already", async () => {
+    await openChannel(CHANNEL);
+    await openChannel(CHANNEL, {
+      afterId: id(100),
+      lastMessageId: id(TOTAL - 1),
+      myUserId: "me",
+    });
+    expect(ids()[0]).toBe(id(75));
+    expect(statusOf()?.landOn).toBe("new");
+  });
+
   it("opens a thread beside the channel", async () => {
     await openChannel(CHANNEL);
     postOnServer("r1", { threadRootId: id(390), inChannel: false });

@@ -67,9 +67,21 @@ export function ChannelView() {
   const landing = useLanding(channelId, channel);
   const list = useListLanding(landing);
   const jumpTarget = list.jumpTarget;
-  // The channel's log, held while this page shows it: its newest page, or
-  // for a link the page around the message (the list's jump brings it).
-  useOpenView({ channelId }, jumpTarget);
+  // The channel's log, held while this page shows it: its newest page, the
+  // page around the read marker when the first unread message is older
+  // than that, or for a link the page around the message (the list's jump
+  // brings it).
+  useOpenView(
+    { channelId },
+    jumpTarget,
+    landing.newAfterId === null
+      ? null
+      : {
+          afterId: landing.newAfterId,
+          lastMessageId: channel?.lastMessageId ?? "",
+          myUserId: me?.id,
+        },
+  );
   const messages = useChannelItems(channelId);
   // Deleted (or never existed), or its space is no longer the reader's
   // (left, removed, deleted; its channel list then never loads): back to
