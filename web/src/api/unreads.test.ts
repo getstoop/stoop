@@ -187,10 +187,52 @@ describe("channelReadTarget", () => {
     expect(channelReadTarget(unread, page)).toBe("09");
   });
 
-  it("is so for any message when the channel was never opened", () => {
-    expect(channelReadTarget(channel("general", "09"), reading()("01"))).toBe(
-      "09",
-    );
+  describe("in a channel never opened", () => {
+    const neverOpened = channel("general", "09");
+
+    it("is its newest message once the window holds that", () => {
+      expect(channelReadTarget(neverOpened, reading()("09"))).toBe("09");
+    });
+
+    it("is nothing while the window stops short, paged forward or not", () => {
+      const step = reading();
+      const linked = step("03", { hasNewer: true, atBottom: true });
+      expect(channelReadTarget(neverOpened, linked)).toBe("");
+      const paged = step("06", { hasNewer: true });
+      expect(channelReadTarget(neverOpened, paged)).toBe("");
+      expect(channelReadTarget(neverOpened, step("09"))).toBe("09");
+    });
+
+    it("is the newest when the last page brings nothing but quiet rows", () => {
+      const step = reading();
+      step("09", { hasNewer: true });
+      expect(channelReadTarget(neverOpened, step("09"))).toBe("09");
+    });
+
+    it("is the newest in a window put in the old one's place", () => {
+      const step = reading();
+      step("03", { hasNewer: true });
+      const latest = step("09", { generation: 2 });
+      expect(channelReadTarget(neverOpened, latest)).toBe("09");
+    });
+
+    it("stops at the page for what arrives out of view of a live window", () => {
+      const step = reading();
+      step("09");
+      const arrived = channel("general", "10");
+      expect(channelReadTarget(arrived, step("10"))).toBe("09");
+    });
+
+    it("is nothing with no messages, or only quiet ones", () => {
+      const nothing = reading()("", { atBottom: true, lastMessageId: "" });
+      expect(channelReadTarget(channel("general"), nothing)).toBe("");
+    });
+
+    it("goes by the marker once another device makes one", () => {
+      const old = reading()("03", { hasNewer: true });
+      expect(channelReadTarget(channel("general", "09", "09"), old)).toBe("");
+      expect(channelReadTarget(channel("general", "10", "09"), old)).toBe("");
+    });
   });
 
   it("is nothing while the window is at or before the marker", () => {

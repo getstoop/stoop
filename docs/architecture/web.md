@@ -286,7 +286,8 @@ only while the channel's timeline is on screen: a voice room's stage
 with its chat hidden or replaced shows the channel's page without it
 ([voice.md](voice.md#the-clients-track-registry)). Being on screen is not
 enough to be read: what the reader has reached there has to be past the
-read marker too ([below](#the-channel-log-store), When a channel is read).
+read marker too, or, with no marker yet, the window has to hold the newest
+message ([below](#the-channel-log-store), When a channel is read).
 `atBottom` beside it says whether that channel's list is at its bottom;
 `MessageList` sets it from the same reading its pill uses.
 
@@ -443,7 +444,11 @@ message in one of two ways:
   however much is unread. A window wholly at or before the marker (a link
   to an old message) reads nothing, and the channel stays unread until a
   page loaded forward passes the marker or "Jump to latest" replaces the
-  window.
+  window. A channel never opened has no marker for a page to pass, so a
+  page reads it only when the window then holds the newest message: opening
+  it as usual does, while a link to an old message leaves it unread, red
+  count and all, until the reader pages forward to the newest message or
+  jumps to it.
 - **It arrives while the list is at the bottom** of a window that holds
   the newest message, or the list gets to the bottom later, by hand or by
   the pill. `ws.ts` shows a message read as it lands in the first case,
