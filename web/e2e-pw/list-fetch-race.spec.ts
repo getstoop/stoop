@@ -58,14 +58,16 @@ test("a channel list from before a message does not land over it", async ({
 }) => {
   const { tokens, space, channels } = await seed();
   // The card a message's link draws asks for the channel list again as it
-  // mounts.
+  // mounts. Bea posts it herself, so #random has nothing unread: reading
+  // it would change the list too, and drop the held answer before the
+  // message under test does.
   const { message } = (await sendMessage(
     tokens.ada,
     channels.general,
     "the porch light",
   )) as { message: { id: string } };
   await sendMessage(
-    tokens.ada,
+    tokens.bea,
     channels.random,
     `${BASE}/s/${space.id}/c/${channels.general}?m=${message.id}`,
   );
@@ -75,6 +77,7 @@ test("a channel list from before a message does not land over it", async ({
   await focus(page);
   const general = channelLink(page, "general");
   await expect(general).not.toHaveClass(/unread/);
+  await expect(channelLink(page, "random")).not.toHaveClass(/unread/);
 
   const list = await holdNextAnswer(page, "ListChannels");
   await channelLink(page, "random").click();
