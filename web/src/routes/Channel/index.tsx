@@ -153,6 +153,10 @@ export function ChannelView() {
     setReplyTo(null);
     setEditingId(null);
   }, [channelId]);
+  // The list takes the open editor with it.
+  useEffect(() => {
+    if (away) setEditingId(null);
+  }, [away]);
   // A restored draft's quote becomes the reply once the log holds it.
   const restoreQuote = useRestoredQuote(channelId, undefined, setReplyTo);
   const editLast = () => {

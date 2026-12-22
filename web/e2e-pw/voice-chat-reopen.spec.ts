@@ -1,6 +1,7 @@
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
 import {
+  COMPOSER,
   expect,
   focus,
   hasVoice,
@@ -70,6 +71,7 @@ async function seedRoom(request: APIRequestContext, read = 60, unread = 0) {
   };
   return {
     tokens,
+    channelId,
     messageIds,
     post,
     mark,
@@ -156,10 +158,21 @@ const isFull = (page: Page) =>
 const covering: Way = {
   name: "covered by a full-screen stage",
   leave: async (page) => {
+    // Until the app has heard of it, not only until it is so: nothing it
+    // draws says so when the chat was hidden already. Its listeners were
+    // there first, and what they change is drawn before the timer runs.
+    const heard = await page.evaluateHandle(() => ({
+      change: new Promise<void>((resolve) => {
+        document.addEventListener(
+          "fullscreenchange",
+          () => setTimeout(resolve),
+          { once: true },
+        );
+      }),
+    }));
     await page.locator('.stage-bar [aria-label="Full screen"]').click();
-    await expect.poll(() => isFull(page)).toBe(true);
-    // The app has heard of it too.
-    await expect(chatButton(page, "Show chat")).toHaveCount(1);
+    await heard.evaluate(({ change }) => change);
+    expect(await isFull(page)).toBe(true);
   },
   comeBack: async (page) => {
     await page.evaluate(() => document.exitFullscreen());
@@ -387,6 +400,48 @@ for (const { name, leave, comeBack } of [hiding, covering]) {
     await expect(rowByText(page, "new 01")).toBeInViewport();
     await expect.poll(marker).toBe(last);
     await expect(pill(page)).toHaveText("Jump to latest ↓");
+  });
+}
+
+for (const { layout, viewport, way } of [
+  { layout: "beside the stage", viewport: WIDE, way: covering },
+  { layout: "under the stage", viewport: PHONE, way: covering },
+  { layout: "under the stage", viewport: PHONE, way: hiding },
+]) {
+  test(`an edit open in a chat ${layout} goes when it is ${way.name}`, async ({
+    browser,
+    request,
+  }) => {
+    const { tokens, channelId, post, mark, marker, path } = await seedRoom(
+      request,
+      10,
+    );
+    await rpc(tokens.bea, "SendMessage", { channelId, content: "mine" });
+    let last = "";
+    for (let number = 1; number <= 35; number++)
+      last = await post(`later ${two(number)}`);
+    // All read, so the window is the newest page and stays, her row in it.
+    await mark(last);
+    const page = await openPage(browser, tokens.bea, path, { viewport });
+    await expect(rowByText(page, "later 35")).toBeInViewport();
+    // ArrowUp edits her last message, far above, and brings it on screen.
+    await page.locator(COMPOSER).click();
+    await page.keyboard.press("ArrowUp");
+    const editor = page.locator(".message-editor");
+    await expect(editor).toBeInViewport();
+    await page.keyboard.type(" and more");
+
+    await way.leave(page);
+    for (let number = 1; number <= 3; number++)
+      last = await post(`new ${number}`);
+    await way.comeBack(page);
+    await expect(line(page)).toBeInViewport();
+    await expect(rowByText(page, "new 1")).toBeInViewport();
+    // An editor that came back would mount, and scroll to its row, late.
+    await page.waitForTimeout(500);
+    await expect(editor).toHaveCount(0);
+    await expect(line(page)).toBeInViewport();
+    await expect.poll(marker).toBe(last);
   });
 }
 

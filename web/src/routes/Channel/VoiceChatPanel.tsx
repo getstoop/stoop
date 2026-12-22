@@ -53,6 +53,10 @@ function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
   const label = channel ? <ChannelName channel={channel} /> : title;
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // The list takes the open editor with it.
+  useEffect(() => {
+    if (covered) setEditingId(null);
+  }, [covered]);
   const restoreQuote = useRestoredQuote(channelId, undefined, setReplyTo);
   const editLast = () => {
     const mine = messages.filter((m) => !m.event && m.author?.id === me?.id);
