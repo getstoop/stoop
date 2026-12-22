@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import { createServer } from "node:http";
+import type { Browser, Page } from "@playwright/test";
 import {
   conversation,
   expect,
@@ -336,5 +337,159 @@ test("a muted conversation counts nothing, and unmuting brings none back", async
   await expect(A).toHaveURL(new RegExp(`/dm/${other}$`));
   await expect(messagesBadge(A)).toHaveCount(0);
   await expect(A.locator(".dm-link")).toHaveCount(2);
+  await expect(dmRowBadge(A)).toHaveCount(0);
+});
+
+// Every frame for `ms`, the Messages badge's number and the conversation
+// row's, from the first frame after this call.
+async function sampleCounts(p: Page, ms: number) {
+  await p.evaluate((ms) => {
+    const seen: number[][] = [];
+    const w = window as unknown as { __counts: number[][]; __sampled: boolean };
+    w.__counts = seen;
+    w.__sampled = false;
+    const end = performance.now() + ms;
+    const count = (selector: string) =>
+      Number(document.querySelector(selector)?.textContent || 0);
+    const sample = () => {
+      seen.push([
+        count(".space-pill.dms .pill-badge"),
+        count(".dm-link .channel-badge"),
+      ]);
+      if (performance.now() < end) requestAnimationFrame(sample);
+      else w.__sampled = true;
+    };
+    requestAnimationFrame(sample);
+  }, ms);
+  return async () => {
+    await p.waitForFunction(
+      () => (window as unknown as { __sampled: boolean }).__sampled,
+    );
+    return p.evaluate(
+      () => (window as unknown as { __counts: number[][] }).__counts,
+    );
+  };
+}
+
+// An open conversation at its bottom, focused, its reads slowed by 600 ms
+// so the count's refetch can land before them.
+async function openSlowConversation(browser: Browser) {
+  const { tokens, ids } = await seed();
+  const dm = await conversation(tokens.ada, [ids.bea]);
+  await post(tokens.ada, dm, "hi");
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await A.route(
+    "**/stoop.chat.v1.ChatService/MarkChannelRead",
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    },
+  );
+  await signIn(A, tokens.ada, `/dm/${dm}`);
+  await pastGate(A);
+  await expect(rowByText(A, "hi")).toBeVisible();
+  await focus(A);
+  return { tokens, dm, A, reads };
+}
+
+// Taller than the view: measured before the scroll that follows it, the
+// list is off its end for a moment, which is not the reader leaving.
+test("a tall arrival read as it lands never raises the count", async ({
+  browser,
+}) => {
+  const { tokens, dm, A, reads } = await openSlowConversation(browser);
+  const counts = await sampleCounts(A, 2_000);
+  const lines = Array.from({ length: 30 }, (_, n) => `tall line ${n + 1}`);
+  const id = await post(tokens.bea, dm, lines.join("\n"));
+  const seen = await counts();
+  expect(seen.length, "sampled every frame").toBeGreaterThan(30);
+  expect(
+    seen.filter(([badge, row]) => badge > 0 || row > 0),
+    "neither the badge nor the row went up",
+  ).toEqual([]);
+  await expect
+    .poll(() => reads.channel(dm), { message: "the tall one is read" })
+    .toContain(id);
+  await expect(messagesBadge(A)).toHaveCount(0);
+});
+
+test("an arrival with a preview card never raises the count", async ({
+  browser,
+}) => {
+  const site = createServer((_req, res) => {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(`<html><head><title>fallback</title>
+<meta property="og:title" content="A card">
+<meta property="og:description" content="Long enough to take a line or two of the card's room.">
+</head><body>hello</body></html>`);
+  });
+  await new Promise<void>((r) => site.listen(0, "127.0.0.1", () => r()));
+  const link = `http://127.0.0.1:${(site.address() as { port: number }).port}/page`;
+  try {
+    const { tokens, dm, A, reads } = await openSlowConversation(browser);
+    // Her own post with the link fills the preview cache.
+    const warm = await post(tokens.ada, dm, `saw ${link}`);
+    await expect(A.locator(`#msg-${warm} .link-preview`)).toBeVisible();
+    const counts = await sampleCounts(A, 2_000);
+    const id = await post(tokens.bea, dm, `look ${link}`);
+    const seen = await counts();
+    await expect(A.locator(`#msg-${id} .link-preview`)).toBeVisible();
+    expect(
+      seen.filter(([badge, row]) => badge > 0 || row > 0),
+      "neither the badge nor the row went up",
+    ).toEqual([]);
+    await expect.poll(() => reads.channel(dm)).toContain(id);
+    await expect(messagesBadge(A)).toHaveCount(0);
+  } finally {
+    site.close();
+  }
+});
+
+// The first read's ChannelRead lands while the last arrival's read is
+// still out: the count holds for the newest arrival shown read.
+test("a burst read as it lands never raises the count", async ({ browser }) => {
+  const { tokens, dm, A, reads } = await openSlowConversation(browser);
+  const counts = await sampleCounts(A, 2_500);
+  const ids: string[] = [];
+  for (let n = 1; n <= 6; n++)
+    ids.push(await post(tokens.bea, dm, `burst ${n}`));
+  const seen = await counts();
+  expect(
+    seen.filter(([badge, row]) => badge > 0 || row > 0),
+    "neither the badge nor the row went up",
+  ).toEqual([]);
+  await expect
+    .poll(() => reads.channel(dm), { message: "read up to the last" })
+    .toContain(ids[5]);
+  await expect(messagesBadge(A)).toHaveCount(0);
+});
+
+// A read that fails at the bottom is sent again by itself: the reader
+// stays put and touches nothing.
+test("a failed read in a conversation goes again by itself", async ({
+  browser,
+}) => {
+  const { tokens, ids } = await seed();
+  const dm = await conversation(tokens.ada, [ids.bea]);
+  await post(tokens.ada, dm, "hi");
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(A, tokens.ada, `/dm/${dm}`);
+  await pastGate(A);
+  await expect(rowByText(A, "hi")).toBeVisible();
+  await focus(A);
+  await A.route(
+    "**/stoop.chat.v1.ChatService/MarkChannelRead",
+    (route) => route.abort("failed"),
+    { times: 1 },
+  );
+  const id = await post(tokens.bea, dm, "are you free?");
+  await expect
+    .poll(() => reads.channel(dm), {
+      message: "the failed read, and the same read again",
+    })
+    .toEqual([id, id]);
+  await expect(messagesBadge(A), "the count ends read").toHaveCount(0);
   await expect(dmRowBadge(A)).toHaveCount(0);
 });

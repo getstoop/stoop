@@ -109,7 +109,7 @@ test("at the bottom, an arrival is read once and its row never goes bold", async
 // (6 of 6) recorded "channel-link active unread" on the row before the
 // read, with the page focused and nothing scrolled; with five messages
 // already in the channel it never does.
-test.fixme("in an empty channel, the first arrival never makes its row bold", async ({
+test("in an empty channel, the first arrival never makes its row bold", async ({
   browser,
 }) => {
   const { tokens, channels } = await seed();
@@ -375,7 +375,7 @@ test("after a reconnect, the newest is read only once its row is drawn", async (
 // the way, stops with the row's top in view and "Jump to latest" showing,
 // and reads nothing (10 of 10 runs; a 15-line arrival is followed and
 // read, a 25-line one is not; the same with thirty tall rows above it).
-test.fixme("a tall arrival at the bottom is read, and so is each after it", async ({
+test("a tall arrival at the bottom is read, and so is each after it", async ({
   browser,
 }) => {
   const { tokens, channels } = await seed();
@@ -442,4 +442,69 @@ test("a hidden window reads nothing until it is shown", async ({ browser }) => {
     })
     .toEqual([id]);
   await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+});
+
+// A read that fails at the bottom is sent again by itself, with nobody
+// touching anything, and the row never goes bold.
+test("a failed read goes again by itself", async ({ browser }) => {
+  const { tokens, channels } = await seed();
+  await postMany(tokens.ada, channels.general, 5);
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(A, tokens.ada);
+  await expect(rowByText(A, "line 5")).toBeVisible();
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await recordRowClasses(A, "general");
+  await focus(A);
+  await A.route(
+    "**/stoop.chat.v1.ChatService/MarkChannelRead",
+    (route) => route.abort("failed"),
+    { times: 1 },
+  );
+  const id = await post(tokens.bea, channels.general, "are you there?");
+  await expect
+    .poll(() => reads.channel(channels.general), {
+      message: "the failed read, and the same read again",
+    })
+    .toEqual([id, id]);
+  await A.waitForTimeout(QUIET);
+  expect(
+    (await rowClasses(A)).filter((c) => /\bunread\b/.test(c)),
+    "#general's row never went bold",
+  ).toEqual([]);
+});
+
+// A burst at the bottom, read as it lands: the earlier reads' events never
+// take the marker back, so the row never goes bold.
+test("a burst at the bottom never makes its row bold", async ({ browser }) => {
+  const { tokens, channels } = await seed();
+  await postMany(tokens.ada, channels.general, 5);
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await A.route(
+    "**/stoop.chat.v1.ChatService/MarkChannelRead",
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      await route.continue();
+    },
+  );
+  await signIn(A, tokens.ada);
+  await expect(rowByText(A, "line 5")).toBeVisible();
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await recordRowClasses(A, "general");
+  await focus(A);
+  const ids: string[] = [];
+  for (let n = 1; n <= 6; n++) {
+    ids.push(await post(tokens.bea, channels.general, `burst ${n}`));
+  }
+  await expect
+    .poll(() => reads.channel(channels.general), {
+      message: "read up to the last",
+    })
+    .toContain(ids[5]);
+  await A.waitForTimeout(QUIET);
+  expect(
+    (await rowClasses(A)).filter((c) => /\bunread\b/.test(c)),
+    "#general's row never went bold",
+  ).toEqual([]);
 });

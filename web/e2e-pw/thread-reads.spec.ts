@@ -254,3 +254,35 @@ test("a thread panel opened again by a link to its reply still reads", async ({
     })
     .toContain(second);
 });
+
+// A read that fails with the panel at its newest is sent again by itself,
+// with nobody touching anything.
+test("a failed thread read goes again by itself", async ({ browser }) => {
+  const { tokens, channels } = await seed({ channels: ["general"] });
+  const root = await post(tokens.ada, channels.general, "who has a ladder?");
+  const first = await post(tokens.bea, channels.general, "I do", {
+    threadRootId: root,
+  });
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(A, tokens.ada);
+  await focus(A);
+  await openThread(A, root, first);
+  await expect.poll(() => reads.thread(root)).toEqual([first]);
+
+  await A.route(
+    "**/stoop.chat.v1.ChatService/MarkThreadRead",
+    (route) => route.abort("failed"),
+    { times: 1 },
+  );
+  const second = await post(tokens.bea, channels.general, "bring it round", {
+    threadRootId: root,
+  });
+  await expect(panel(A).locator(`#thread-msg-${second}`)).toBeVisible();
+  await expect
+    .poll(() => reads.thread(root), {
+      message: "the failed read, and the same read again",
+    })
+    .toEqual([first, second, second]);
+  await expect(newCount(A, root)).toHaveCount(0);
+});
