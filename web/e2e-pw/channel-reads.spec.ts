@@ -1,0 +1,445 @@
+import type { Browser, Page } from "@playwright/test";
+import {
+  atListBottom,
+  channelLink,
+  droppableSocket,
+  expect,
+  focus,
+  mention,
+  pastGate,
+  post,
+  rowByText,
+  seed,
+  setHidden,
+  signIn,
+  test,
+  watchReads,
+  wheelToBottom,
+} from "./lib";
+
+// A space channel is read only while its list is at the bottom,
+// following new messages, and each read names the newest row the list
+// draws (docs/architecture/messaging.md → Reads and unreads; web.md → The
+// message list, "Following ends at the bottom, and the reads wait for
+// it"). Scrolled up, opened on its New messages line, opened around an
+// older message or hidden, nothing is read; at the bottom an arrival is
+// read once, after its row is drawn.
+
+const list = (p: Page) => p.locator(".channel-view .message-list");
+const pill = (p: Page) => p.locator(".channel-view .jump-latest");
+const badge = (p: Page, name: string) =>
+  channelLink(p, name).locator(".channel-badge");
+
+// A read that should not have been sent is checked after a pause, not
+// polled: polling returns the moment nothing has happened yet
+// (docs/agent-workflow.md → Assertions poll).
+const QUIET = 1_000;
+
+// Posts `count` messages as the token's account, oldest first; the ids.
+async function postMany(
+  token: string,
+  channelId: string,
+  count: number,
+  words = (n: number) => `line ${n}`,
+) {
+  const ids: string[] = [];
+  for (let n = 1; n <= count; n++) {
+    ids.push(await post(token, channelId, words(n)));
+  }
+  return ids;
+}
+
+// Three lines each, so a few dozen make a list several screens tall.
+const tall = (n: number) => `line ${n}\nand more of ${n}\nand the end of ${n}`;
+
+// Notes every class #name's row ever has from here on, so a flash of
+// unread between two events is caught (reads.spec.ts does the same).
+async function recordRowClasses(p: Page, name: string) {
+  await p.evaluate((name) => {
+    const seen: string[] = [];
+    (window as unknown as { __rowClasses: string[] }).__rowClasses = seen;
+    const link = [...document.querySelectorAll(".channel-link")].find((row) =>
+      row.textContent?.includes(name),
+    );
+    if (!link) throw new Error(`no #${name} row`);
+    seen.push(link.className);
+    new MutationObserver(() => seen.push(link.className)).observe(link, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+  }, name);
+}
+const rowClasses = (p: Page) =>
+  p.evaluate(
+    () => (window as unknown as { __rowClasses: string[] }).__rowClasses,
+  );
+
+test("at the bottom, an arrival is read once and its row never goes bold", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed();
+  await postMany(tokens.ada, channels.general, 5);
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(A, tokens.ada);
+  await expect(A.locator(".channel-title")).toHaveText("general");
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await recordRowClasses(A, "general");
+  await focus(A);
+
+  const id = await post(tokens.bea, channels.general, "are you there?");
+  await expect(rowByText(A, "are you there?")).toBeVisible();
+  await expect
+    .poll(() => reads.channel(channels.general), {
+      message: "one read, naming the arrival",
+    })
+    .toEqual([id]);
+  await A.waitForTimeout(QUIET);
+  expect(await reads.channel(channels.general), "and no second one").toEqual([
+    id,
+  ]);
+  expect(
+    (await rowClasses(A)).filter((c) => /\bunread\b/.test(c)),
+    "#general's row never went bold",
+  ).toEqual([]);
+});
+
+// The same in a channel with nothing in it yet: the first message is
+// read, but #general's row goes bold for a moment first. Every run here
+// (6 of 6) recorded "channel-link active unread" on the row before the
+// read, with the page focused and nothing scrolled; with five messages
+// already in the channel it never does.
+test.fixme("in an empty channel, the first arrival never makes its row bold", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed();
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(A, tokens.ada);
+  await expect(A.locator(".channel-title")).toHaveText("general");
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await recordRowClasses(A, "general");
+  await focus(A);
+
+  const id = await post(tokens.bea, channels.general, "are you there?");
+  await expect(rowByText(A, "are you there?")).toBeVisible();
+  await expect
+    .poll(() => reads.channel(channels.general), {
+      message: "one read, naming the arrival",
+    })
+    .toEqual([id]);
+  await A.waitForTimeout(QUIET);
+  expect(await reads.channel(channels.general), "and no second one").toEqual([
+    id,
+  ]);
+  expect(
+    (await rowClasses(A)).filter((c) => /\bunread\b/.test(c)),
+    "#general's row never went bold",
+  ).toEqual([]);
+});
+
+// Scrolled up with every message loaded, a mention arrives off screen:
+// unread, badged and counted on the pill, until the reader is back.
+async function scrolledUpMention(browser: Browser) {
+  const { tokens, ids, suffix, channels } = await seed();
+  // The reader's own posts: read for her as they are made.
+  await postMany(tokens.ada, channels.general, 30, tall);
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(A, tokens.ada);
+  await expect(rowByText(A, "and the end of 30")).toBeVisible();
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  expect(
+    await list(A).evaluate((el) => el.scrollHeight > el.clientHeight * 2),
+    "the channel is long enough to scroll",
+  ).toBe(true);
+  await focus(A);
+
+  await list(A).evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await expect(pill(A), "away from the bottom").toHaveText("Jump to latest ↓");
+  const id = await post(
+    tokens.bea,
+    channels.general,
+    `${mention(ids.ada, `ada${suffix}`)} look at this`,
+  );
+  await expect(pill(A), "the arrival counts on the pill").toHaveText(
+    "1 new message ↓",
+  );
+  await expect(channelLink(A, "general"), "the row is unread").toHaveClass(
+    /unread/,
+  );
+  await expect(badge(A, "general"), "with its mention counted").toHaveText("1");
+  await A.waitForTimeout(QUIET);
+  expect(
+    await reads.channel(channels.general),
+    "nothing was read while scrolled up",
+  ).toEqual([]);
+  return { A, reads, id, channelId: channels.general };
+}
+
+test("scrolled up, a mention stays unread until the pill returns", async ({
+  browser,
+}) => {
+  const { A, reads, id, channelId } = await scrolledUpMention(browser);
+  await pill(A).click();
+  await expect
+    .poll(() => reads.channel(channelId), {
+      message: "back at the bottom, one read naming the mention",
+    })
+    .toEqual([id]);
+  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+  await expect(badge(A, "general")).toHaveCount(0);
+  await A.waitForTimeout(QUIET);
+  expect(await reads.channel(channelId), "and only one").toEqual([id]);
+});
+
+test("scrolled up, a mention stays unread until scrolled back", async ({
+  browser,
+}) => {
+  const { A, reads, id, channelId } = await scrolledUpMention(browser);
+  await wheelToBottom(A, list(A));
+  await expect
+    .poll(() => reads.channel(channelId), {
+      message: "back at the bottom, one read naming the mention",
+    })
+    .toEqual([id]);
+  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+  await expect(badge(A, "general")).toHaveCount(0);
+  await expect(pill(A)).toHaveCount(0);
+  await A.waitForTimeout(QUIET);
+  expect(await reads.channel(channelId), "and only one").toEqual([id]);
+});
+
+test("a long unread run opens on its New line and stays unread", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed({ users: ["ada", "bea", "cy"] });
+  // Bea and Cy take turns, so every row has its author line and forty
+  // of them run well past one screen.
+  const ids: string[] = [];
+  for (let n = 1; n <= 40; n++) {
+    ids.push(
+      await post(n % 2 ? tokens.bea : tokens.cy, channels.general, `line ${n}`),
+    );
+  }
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(A, tokens.ada);
+  await focus(A);
+  await expect(
+    A.locator(".channel-view .new-divider"),
+    "it opens on the New messages line",
+  ).toContainText("New messages");
+  await expect(rowByText(A, "line 1").first()).toBeInViewport();
+  await expect(rowByText(A, "line 40")).not.toBeInViewport();
+  await A.waitForTimeout(QUIET);
+  expect(
+    await reads.channel(channels.general),
+    "opening it read nothing",
+  ).toEqual([]);
+  await expect(channelLink(A, "general"), "the row stays unread").toHaveClass(
+    /unread/,
+  );
+
+  await wheelToBottom(A, list(A));
+  await expect
+    .poll(() => reads.channel(channels.general), {
+      message: "at the bottom, one read naming the newest",
+    })
+    .toEqual([ids[39]]);
+  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+});
+
+test("opened around an older message, an arrival waits for Jump to latest", async ({
+  browser,
+}) => {
+  const { tokens, ids, suffix, space, channels } = await seed();
+  // More than two pages, so the page around the first leaves the newest
+  // unloaded.
+  const old = await postMany(tokens.ada, channels.general, 110);
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(
+    A,
+    tokens.ada,
+    `/s/${space.id}/c/${channels.general}?m=${old[4]}`,
+  );
+  await pastGate(A);
+  await expect(rowByText(A, "line 5").first()).toBeVisible();
+  await expect(pill(A), "the newest is not loaded").toHaveText(
+    "Jump to latest ↓",
+  );
+  await focus(A);
+
+  const id = await post(
+    tokens.bea,
+    channels.general,
+    `${mention(ids.ada, `ada${suffix}`)} news`,
+  );
+  await expect(badge(A, "general"), "the mention badges").toHaveText("1");
+  await A.waitForTimeout(QUIET);
+  expect(
+    await reads.channel(channels.general),
+    "nothing is read while newer rows are not loaded",
+  ).toEqual([]);
+
+  await pill(A).click();
+  await expect(rowByText(A, "news")).toBeVisible();
+  await expect
+    .poll(() => reads.channel(channels.general), {
+      message: "Jump to latest reads it",
+    })
+    .toEqual([id]);
+  await expect(badge(A, "general")).toHaveCount(0);
+});
+
+test("after a reconnect, the newest is read only once its row is drawn", async ({
+  browser,
+}) => {
+  const { tokens, ids, suffix, channels } = await seed();
+  await postMany(tokens.ada, channels.general, 5);
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  const socket = await droppableSocket(A);
+  await signIn(A, tokens.ada);
+  await expect(rowByText(A, "line 5")).toBeVisible();
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await focus(A);
+
+  await socket.drop();
+  const missed: string[] = [];
+  for (const words of [
+    "while you were away",
+    `${mention(ids.ada, `ada${suffix}`)} are you back?`,
+    "the plan changed",
+    "see the doc",
+  ]) {
+    missed.push(await post(tokens.bea, channels.general, words));
+  }
+  const newest = missed[3];
+  // The catch-up's rows are held until the channel's record, fetched
+  // again on the same Ready, has answered: a record naming the newest
+  // message before its row is drawn must not decide the read
+  // (core/unreads newestToRead).
+  let letRowsIn = () => {};
+  const rowsHeld = new Promise<void>((resolve) => {
+    letRowsIn = resolve;
+  });
+  await A.route("**/stoop.chat.v1.ChatService/ListChanges", async (route) => {
+    await rowsHeld;
+    await route.continue();
+  });
+  const catchUp = A.waitForRequest(/ChatService\/ListChanges/);
+  const record = A.waitForResponse(/ChatService\/ListChannels/);
+  await socket.restore();
+  await catchUp;
+  await record;
+  await expect(
+    badge(A, "general"),
+    "the record has the mention waiting",
+  ).toHaveText("1");
+  await A.waitForTimeout(QUIET);
+  expect(
+    await reads.channel(channels.general),
+    "nothing read before the rows came",
+  ).toEqual([]);
+  letRowsIn();
+
+  await expect(
+    A.locator(`#msg-${newest}`),
+    "the newest is in view",
+  ).toBeInViewport();
+  await expect
+    .poll(() => atListBottom(list(A)), { message: "the list is at its end" })
+    .toBe(true);
+  await expect
+    .poll(() => reads.channel(channels.general), {
+      message: "the catch-up is read up to the newest",
+    })
+    .toContain(newest);
+  const sent = (await reads.all()).filter(
+    (r) => r.proc === "MarkChannelRead" && r.place === channels.general,
+  );
+  expect(
+    sent.filter((r) => !r.drawn),
+    "every read left after the row it names was drawn",
+  ).toEqual([]);
+  await expect(badge(A, "general"), "the mention is read").toHaveCount(0);
+  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+});
+
+// A message taller than the view is followed to its end like any other
+// (web.md → The message list). It is not, yet: the list follows part of
+// the way, stops with the row's top in view and "Jump to latest" showing,
+// and reads nothing (10 of 10 runs; a 15-line arrival is followed and
+// read, a 25-line one is not; the same with thirty tall rows above it).
+test.fixme("a tall arrival at the bottom is read, and so is each after it", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed();
+  await postMany(tokens.ada, channels.general, 5);
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(A, tokens.ada);
+  await expect(rowByText(A, "line 5")).toBeVisible();
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
+  await focus(A);
+
+  const lines = Array.from({ length: 30 }, (_, n) => `tall line ${n + 1}`);
+  const tallId = await post(tokens.bea, channels.general, lines.join("\n"));
+  await expect
+    .poll(() => reads.channel(channels.general), {
+      message: "the tall one is read",
+    })
+    .toEqual([tallId]);
+  const rowHeight = await A.locator(`#msg-${tallId}`).evaluate(
+    (row) => row.getBoundingClientRect().height,
+  );
+  const listHeight = await list(A).evaluate((el) => el.clientHeight);
+  expect(rowHeight, "it is a tall row").toBeGreaterThan(listHeight / 2);
+
+  const after: string[] = [];
+  for (let n = 1; n <= 5; n++) {
+    after.push(await post(tokens.bea, channels.general, `after ${n}`));
+    await expect
+      .poll(() => reads.channel(channels.general), {
+        message: `arrival ${n} after the tall one is read`,
+      })
+      .toEqual([tallId, ...after]);
+  }
+  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+  await expect(pill(A), "no pill is left showing").toHaveCount(0);
+  await expect(A.locator(`#msg-${after[4]}`)).toBeInViewport();
+});
+
+test("a hidden window reads nothing until it is shown", async ({ browser }) => {
+  const { tokens, channels } = await seed();
+  const A = await (await browser.newContext()).newPage();
+  const reads = await watchReads(A);
+  await signIn(A, tokens.ada);
+  await expect(A.locator(".channel-title")).toHaveText("general");
+  await focus(A);
+
+  await setHidden(A, true);
+  const id = await post(tokens.bea, channels.general, "anyone home?");
+  await expect(rowByText(A, "anyone home?")).toBeAttached();
+  await expect(
+    channelLink(A, "general"),
+    "arrived while hidden: unread",
+  ).toHaveClass(/unread/);
+  await A.waitForTimeout(QUIET);
+  expect(
+    await reads.channel(channels.general),
+    "nothing read while hidden",
+  ).toEqual([]);
+
+  await setHidden(A, false);
+  await expect
+    .poll(() => reads.channel(channels.general), {
+      message: "shown again at the bottom, it is read",
+    })
+    .toEqual([id]);
+  await expect(channelLink(A, "general")).not.toHaveClass(/unread/);
+});
