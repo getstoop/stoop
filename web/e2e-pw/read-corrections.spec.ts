@@ -5,6 +5,7 @@ import {
   conversation,
   expect,
   focus,
+  mention,
   pastGate,
   post,
   rowByText,
@@ -136,10 +137,15 @@ test("a conversation read that never took is counted from the server", async ({
   await expect(messagesBadge(A)).toHaveCount(0);
 });
 
-test("a thread read that never took leaves its line unread", async ({
+// A mention, since that is what the arrival shown read moved ahead of
+// the server: the alert it was not counted in. A plain reply's "1 new"
+// was never taken off the line on arrival, and would stand either way.
+test("a thread read that never took leaves its mention unread and badged", async ({
   browser,
 }) => {
-  const { tokens, channels } = await seed({ channels: ["general"] });
+  const { tokens, channels, ids, suffix } = await seed({
+    channels: ["general"],
+  });
   const root = await post(tokens.ada, channels.general, "notes from today");
   let last = "";
   for (let n = 1; n <= 25; n++) {
@@ -157,18 +163,25 @@ test("a thread read that never took leaves its line unread", async ({
   await expect.poll(() => reads.thread(root)).toEqual([last]);
   const fail = await holdNextRead(A, "MarkThreadRead");
 
-  const reply = await post(tokens.bea, channels.general, "did you see this?", {
-    threadRootId: root,
-  });
+  const reply = await post(
+    tokens.bea,
+    channels.general,
+    `${mention(ids.ada, `ada${suffix}`)} did you see this?`,
+    { threadRootId: root },
+  );
   await expect.poll(() => reads.thread(root)).toEqual([last, reply]);
   await scrollUp(A, panelList(A));
   fail();
   // Settled, not sampled: the line moves on ThreadChanged and clears on
   // ThreadRead, which never comes here.
   await expect(line(A, root).locator(".thread-new")).toHaveText(
-    "1 new",
+    /1 new/,
     CORRECTED,
   );
+  await expect(
+    channelLink(A, "general").locator(".channel-badge"),
+    "the alert is counted",
+  ).toHaveText("1", CORRECTED);
 
   await wheelToBottom(A, panelList(A));
   await expect

@@ -20,8 +20,10 @@ import {
 // conversation, a thread with no replies, or one whose last message was
 // deleted) is at its bottom, and the first message into it is an arrival
 // like any other: followed to its end and read, never an opening that
-// lands on its New line. A tall one used to be centred on its line,
-// left not following, and never read (web.md → The message list).
+// lands on its New line. In a channel or a conversation a tall one used
+// to be centred on its line, left not following, and never read (web.md
+// → The message list). A thread never has a New line (ThreadView passes
+// none), so its case never had that fault and is here as a guard.
 
 const QUIET = 1_000;
 const list = (p: Page) => p.locator(".channel-view .message-list");
@@ -150,17 +152,20 @@ test("after the last message is deleted, the next arrival is read", async ({
   browser,
 }) => {
   const { tokens, channels } = await seed();
-  const only = await post(tokens.bea, channels.general, "soon gone");
+  // The reader's own, so nothing is unread: an unread one would have the
+  // channel open on its New line, and that one landing spent, the tall
+  // arrival was followed whatever the list held.
+  const only = await post(tokens.ada, channels.general, "soon gone");
   const A = await (await browser.newContext()).newPage();
   const reads = await watchReads(A);
   await signIn(A, tokens.ada);
   await focus(A);
   await expect(rowByText(A, "soon gone")).toBeVisible();
-  await expect.poll(() => reads.channel(channels.general)).toEqual([only]);
+  await expect.poll(() => atListBottom(list(A))).toBe(true);
   await rpc(
     "chat.v1.ChatService/DeleteMessage",
     { messageId: only },
-    tokens.bea,
+    tokens.ada,
   );
   await expect(rowByText(A, "soon gone")).toHaveCount(0);
   await recordRowClasses(A, "general");
@@ -168,7 +173,7 @@ test("after the last message is deleted, the next arrival is read", async ({
   const id = await post(tokens.bea, channels.general, TALL);
   await expect
     .poll(() => reads.channel(channels.general), { message: "it is read" })
-    .toEqual([only, id]);
+    .toEqual([id]);
   await followedToItsEnd(list(A), `msg-${id}`);
   await A.waitForTimeout(QUIET);
   expect(
