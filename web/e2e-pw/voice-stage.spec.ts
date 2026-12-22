@@ -11,6 +11,7 @@ import {
   signIn,
   test,
   voiceRoom,
+  wheelToBottom,
 } from "./lib";
 
 // A voice room's page before joining (STOOP-723): its row opens the room
@@ -407,7 +408,10 @@ test("a full-screen stage covers its chat, and Show chat leaves it", async ({
   await row.click();
   await expect(B.locator(".side-panel-title")).toHaveText("Chat");
   await focus(B);
-  await expect(row, "the chat on screen reads the room").not.toHaveClass(
+  // The chat opens at its New messages line, as a channel does, and the
+  // room stays unread until its bottom.
+  await wheelToBottom(B, B.locator(".side-panel .message-list"));
+  await expect(row, "the chat at its bottom reads the room").not.toHaveClass(
     /\bunread\b/,
   );
 
