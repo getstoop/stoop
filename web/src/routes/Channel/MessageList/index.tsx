@@ -748,6 +748,15 @@ export function MessageList({
     else await jumpViewToLatest(view);
   };
 
+  // An empty view is at its bottom once its first page has come: with no
+  // row to land on nothing else would say so, and the first message to
+  // arrive would count unread before its own landing read it.
+  useLayoutEffect(() => {
+    if (opened && messages.length === 0 && !landedOnce.current) {
+      landedAt("toEnd");
+    }
+  }, [opened, messages.length, landedAt]);
+
   // Land on the "New messages" line when there is one, else the bottom;
   // subsequent arrivals scroll to the bottom as before. A page or a jump
   // that replaces the range is neither an arrival nor a reason to move.
@@ -773,14 +782,13 @@ export function MessageList({
     const first = change === "first";
     // A deep link is landing instead.
     if (first && (jumpTarget || jumping.current)) return;
-    // Land on the "New messages" line when opening (or reading live); a
-    // divider appearing while someone is deep in history must not move them.
+    // Land on the "New messages" line when opening. A divider appearing
+    // with an arrival is not landed on: deep in history it must not move
+    // the reader, and following, the arrival is followed to the end like
+    // any other, so a tall one is not left centred on its line, no longer
+    // followed and never read.
     const newLine = indexOfNewLine(items);
-    if (
-      newLine >= 0 &&
-      !scrolledToDivider.current &&
-      (first || bottom.current.following)
-    ) {
+    if (newLine >= 0 && !scrolledToDivider.current && first) {
       scrolledToDivider.current = true;
       onDividerLanded?.();
       scrollToItem(newLine);

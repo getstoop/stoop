@@ -477,10 +477,19 @@ are testable and reusable:
   `api/landsRead.ts`), no answer of the list moves that conversation's
   count until the server has the read (`holdCount`, `api/dms.ts`): any
   answer meanwhile, from an item's event or a component mounting the
-  list, may predate the read and count the arrival. The read's
-  `ChannelRead` or `ThreadRead` lets go and asks at once; so does a read
-  that fails or is never sent (`useMarkChannelRead`,
-  `useMarkThreadRead`), and the hold ends by itself after 5 s. A message landing in the channel
+  list, may predate the read and count the arrival. There is one hold
+  for a conversation's timeline and one for each thread in it, each up
+  to the newest arrival shown read there: a `ChannelRead` or `ThreadRead`
+  whose marker reaches that arrival lets go and asks at once, and an
+  earlier read's leaves a newer arrival held. A read covering it that
+  fails for good lets go too, and so does leaving the conversation or
+  the thread with no such read sent (`useMarkChannelRead`,
+  `useMarkThreadRead`; not the read's target going, which a tall arrival
+  does for a moment); the hold ends by itself after 5 s, which is also
+  what a reader scrolling up before the read went out falls to. In a
+  space a `ChannelRead` moves the held marker only forward, so an
+  earlier read's event in a burst shown read does not make the channel
+  bold. A message landing in the channel
   being read is shown read at once by `ws.ts` and noted here; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
@@ -921,11 +930,18 @@ window" is what the view's range holds.
   of the list's or its rows' size (a `ResizeObserver`), never from row
   estimates alone. A message taller than the view is followed to its end
   like any other, so the reader stays at the bottom and later arrivals
-  are followed and read. Whether the list is at the bottom is held on the
-  view's status (`atBottom`, `setAtBottom` in `api/channelLogStore.ts`)
-  from the first landing on; the reads go by it as it stands when they
-  are sent (`followsNewest` in `api/channelLogStore.ts`, by `isFollowing`
-  in `core/unreads.ts`), so nothing is read while a follow is still under
+  are followed and read; a "New messages" line that appears with an
+  arrival is not landed on (only an opening lands on it), so a tall
+  arrival is not left centred on its line. Where the list is is held on
+  the view's status (`setAtBottom` in `api/channelLogStore.ts`) from the
+  first landing on, an empty list's included (it is at its bottom once
+  its first page has come), as two values: `atBottom`, following, with a
+  follow scroll still on its way to the end counted, which is what an
+  arrival is shown read by (`followsNewest`), so a tall one measured
+  before the scroll that follows it is not taken for the reader leaving;
+  and `atEnd`, at the end now, which the reads go by as it stands when
+  they are sent (`readsNewest`, `useAtEnd`; both by `isFollowing` in
+  `core/unreads.ts`), so nothing is read while a follow is still under
   way, and the read goes out once the list arrives. Not following, an
   arrival counts on the "Jump to latest" pill and stays unread until the
   reader is back at the bottom. Only the list that last set the reading
@@ -936,7 +952,10 @@ window" is what the view's range holds.
   unchanged reading (`shouldTell`). A view's log and status that the
   last holder lets go go after the commit, so a thread panel remounting
   on the same thread takes them over (`holdView`). Each message is read
-  once (`api/readSender.ts`).
+  once (`api/readSender.ts`); a read that fails is tried again by itself,
+  a second after and doubling, four tries in all, while the place is
+  still on screen at its newest row with the window's attention, and not
+  once a newer read for it has gone out.
 - **What the window holds is on the list element:** `data-rows` and
   `data-oldest`. A browser spec reads those rather than counting
   `.message` elements, which are only the rows near the viewport.
