@@ -59,8 +59,10 @@ type Store = {
   // server refuses.
   readThread: (rootId: string, replyId: string) => Promise<void>;
   // Moves a conversation's read marker up to the message named (the
-  // newest its card showed), which reads its activity that far, its
-  // threads' too, and its Messages count. Throws when the server refuses.
+  // newest its card showed), which reads its timeline's activity that far
+  // and lowers its Messages count by those items. Its threads' cards are
+  // their own: of theirs it reads only the items about replies also sent
+  // to the timeline that it passes. Throws when the server refuses.
   readConversation: (channelId: string, messageId: string) => Promise<void>;
 };
 
