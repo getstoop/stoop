@@ -80,6 +80,7 @@ import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
 import { readOnlyPartner } from "./readOnlyPartner";
 import { type FocusAsk, sameAsk } from "./focusAsk";
+import { createEdgeHold } from "./edgeHold";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
 import { createNewerAsk, NEAR } from "./newerAsk";
@@ -396,6 +397,12 @@ export default function Channel({
   // event there either: the server refuses every write but a delete.
   const gonePartner = header ? readOnlyPartner(header.dm, header.myUserId) : undefined;
   const posting = !gonePartner && canPost(header?.space, header?.channel);
+  // Android's list held at its newest edge while what arrives there is
+  // drawn (edgeHold); each list has its own.
+  const edgeHold = useMemo(
+    () => createEdgeHold(() => list.current?.scrollToOffset({ offset: 0, animated: false })),
+    [mount],
+  );
   const actions = useMessageActions({
     scope: channelId,
     shown: messages,
@@ -407,6 +414,7 @@ export default function Channel({
     composing: posting,
     list,
     items,
+    onScrollToRow: edgeHold.release,
   });
   const { menuFor, menuMessage, notify } = actions;
   const polls = usePollActions({ scope: channelId, shown: messages, myUserId: readerId, engine, notify });
@@ -472,15 +480,17 @@ export default function Channel({
   // so, whose rows are a page arriving at that edge and not a message.
   const [following, setFollowing] = useState(!hasNewer);
   useEffect(() => setFollowing(!hasNewer), [hasNewer]);
-  // What arrives with the reader at that edge is read, so it has to be in
-  // view. Android's own following is a scroll over some frames, which
-  // another row landing meanwhile stops for good, so there the list is put
-  // at the edge as well, unless a finger is moving it.
-  const dragging = useRef(false);
+  // What arrives with the reader at that edge is read, so it has to come
+  // into view, which Android's own following can't be left to (edgeHold).
+  const lastHeld = useRef("");
   useEffect(() => {
-    if (Platform.OS !== "android" || !following || hasNewer || !atEdge || dragging.current) return;
-    list.current?.scrollToOffset({ offset: 0, animated: false });
+    const several = (messages.at(-2)?.id ?? "") > lastHeld.current;
+    lastHeld.current = newestHeld;
+    if (Platform.OS === "android" && following && !hasNewer) edgeHold.arrived(several, atEdge);
   }, [newestHeld]);
+  useEffect(() => {
+    if (landOn !== null || !active) edgeHold.release();
+  }, [edgeHold, landOn, active]);
   const links = useChannelLinks(server, spaceId, channelId, header);
   const mentionNames = useMentionNames(header);
   // What the viewer steps through: not a hidden row's pictures.
@@ -952,12 +962,9 @@ export default function Channel({
                 landing.onScrolled();
               }}
               scrollEventThrottle={16}
-              onScrollBeginDrag={() => {
-                dragging.current = true;
-              }}
-              onScrollEndDrag={() => {
-                dragging.current = false;
-              }}
+              onContentSizeChange={edgeHold.resized}
+              onScrollBeginDrag={edgeHold.dragStarted}
+              onScrollEndDrag={edgeHold.dragEnded}
               // Scrolling leaves the keyboard, and so the composer's card, in
               // place. On iOS a drag down into the keyboard puts it away,
               // the card riding down on it (ComposerDock's avoiding view
