@@ -7,15 +7,10 @@ import Channel from "./index";
 import { roomRoute } from "./routes";
 import { useChannelLog } from "./useChannelLog";
 
-// What a space channel's route shows: the channel screen, unless the
-// channel turns out to be a voice room, whose chat is only ever shown
-// inside the room's own screen. A notification and a shared link name a
-// channel by its ID alone, so its kind is known only once its header
-// has loaded, which the channel screen is waiting for too: until then
-// it stands here as it opens, and then the room takes its place, even
-// if the channel's messages fail to load: on
-// Chat at the message asked for, on Chat alone with `toChat`, and on
-// Call with neither. No message of a room's chat is drawn here, or read.
+// What a space channel's route shows: the channel screen, or, once the
+// channel is known to be a voice room, the room's own screen in this
+// one's place. It is for a caller that couldn't tell the two apart
+// (mobile/README.md → Voice).
 export default function ChannelOrRoom({
   toChat,
   ...props

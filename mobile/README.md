@@ -3029,7 +3029,10 @@ change to them needs a native rebuild, not only Metro.
   channel's route, whose `ChannelOrRoom.tsx` puts the room in its place
   once the channel's header has loaded, before any message is drawn or
   read, and even if its messages fail to load (the channel engine's
-  `isVoice`). A thread in a room's chat opens as a thread, as a channel's does.
+  `isVoice`). "Go to channel" on an Activity stack names no message and
+  means the chat, so it says so (`side=chat`), on that route too when
+  the channel's kind hasn't loaded. A thread in a room's chat opens as a
+  thread, as a channel's does.
 - **A room is on its server's stack once.** With its screen there
   already, in front or under others, `hooks/useOpenPlace.ts` goes back
   to it and gives it the side and the message (`focusAt` marks the ask,
