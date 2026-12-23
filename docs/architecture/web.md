@@ -428,7 +428,12 @@ posts), the newest page is kept: there is no second try. Only the page
 chosen goes into the log, so the newest is never drawn and then replaced.
 The range stops short of the newest row, as after a jump: newer pages load
 on scroll, and the "Jump to latest" pill is offered. A channel never opened
-has no marker and opens on its newest page. A channel whose log a thread
+has no marker and opens on its newest page. A direct message never opened
+(`Reader.dm`: one-to-one, group or the reader's own notes) opens on its
+oldest page instead, every message in it having been sent to the reader:
+the page after an id lower than any message's, with nothing older than it,
+so the line stays above its first message. One longer than a page is
+therefore not read by opening it (below). A channel whose log a thread
 in the side panel kept has rows drawn before the answer, so its list is
 told to land on the line again (`landOn: "new"`).
 
@@ -481,7 +486,8 @@ message in one of two ways:
   page loaded forward passes the marker or "Jump to latest" replaces the
   window. A channel never opened has no marker for a page to pass, so a
   page reads it only when the window then holds the newest message: opening
-  it as usual does, while a link to an old message leaves it unread, red
+  it as usual does, while a link to an old message, or opening a direct
+  message longer than a page (at its first message), leaves it unread, red
   count and all, until the reader pages forward to the newest message or
   jumps to it.
 - **It arrives while the list is at the bottom** of a window that holds

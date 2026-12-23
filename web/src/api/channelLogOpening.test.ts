@@ -60,6 +60,8 @@ const reader = (marker: number): Reader => ({
   myUserId: "me",
 });
 
+const neverOpenedDM: Reader = { markerId: "", myUserId: "me", dm: true };
+
 describe("openingPage", () => {
   it("is the newest page while that reaches the marker", async () => {
     const { list, newest } = channel();
@@ -67,11 +69,58 @@ describe("openingPage", () => {
     expect(list).not.toHaveBeenCalled();
   });
 
-  it("is the newest page for a channel never opened", async () => {
+  it("is the newest page for a space's channel never opened", async () => {
     const { list, newest } = channel();
     const never = { ...reader(0), markerId: "" };
     expect(await openingPage(list, newest, never)).toBe(newest);
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it("is the first page of a conversation never opened", async () => {
+    const { list, newest } = channel();
+    const page = await openingPage(list, newest, neverOpenedDM);
+    expect(list.mock.calls).toEqual([
+      [{ afterId: "00000000-0000-0000-0000-000000000000" }],
+    ]);
+    expect(page.messages[0].id).toBe(id(0));
+    expect(page.hasNewer).toBe(true);
+  });
+
+  it("has nothing older on a conversation's first page, whatever the server says", async () => {
+    const { list, newest } = channel();
+    const paged = async (paging: Paging) => ({
+      ...(await list(paging)),
+      hasOlder: true,
+    });
+    const page = await openingPage(paged, newest, neverOpenedDM);
+    expect(page.hasOlder).toBe(false);
+  });
+
+  it("is the newest page of a conversation never opened that fits it", async () => {
+    const { list, newest } = channel();
+    const short = { ...newest, hasOlder: false };
+    expect(await openingPage(list, short, neverOpenedDM)).toBe(short);
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("is a conversation's page around the marker once it has one", async () => {
+    const { list, newest } = channel();
+    const opened = { ...reader(100), dm: true };
+    const page = await openingPage(list, newest, opened);
+    expect(page.messages[0].id).toBe(id(75));
+  });
+
+  // A token of the reader's posts as them without moving their marker.
+  it("is that first page when it starts with the reader's own", async () => {
+    const { list, newest } = channel({ mine: (index) => index < 10 });
+    const page = await openingPage(list, newest, neverOpenedDM);
+    expect(firstNewMessageId(page.messages, "", "me")).toBe(id(10));
+  });
+
+  it("is the newest page when the first is all the reader's own", async () => {
+    const { list, newest } = channel({ mine: (index) => index < 60 });
+    expect(await openingPage(list, newest, neverOpenedDM)).toBe(newest);
+    expect(list).toHaveBeenCalledTimes(1);
   });
 
   it("is the page around a marker further back", async () => {
