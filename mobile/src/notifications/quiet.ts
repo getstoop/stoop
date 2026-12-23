@@ -29,17 +29,20 @@ export type Arrival = {
 // Whether an arrival gets no notification: it came from somewhere muted
 // (the server's stamp, so it holds for a space never opened here), do not
 // disturb holds it, its kind's or its server's switch is off, or the
-// person is reading where it landed. A thread's reply is quiet only on
-// that thread's screen, so it still rings while its channel is the
-// screen; anything else is quiet on its channel's. In a direct message,
-// one to one, a group or the reader's own notes, only what the screen
-// reveals is: one that lands out of view, the reader scrolled up, rings
-// as it would with the conversation off screen.
+// person is reading where it landed. A thread's reply can be quiet only
+// on that thread's screen, so it still rings while its channel is the
+// screen; anything else only on its channel's. In a thread, and in a
+// direct message (one to one, a group or the reader's own notes), only
+// what the screen reveals is: one that lands out of view, the reader
+// scrolled up, rings as it would with the thread or the conversation off
+// screen. A space's channel is quiet wherever the reader is in it.
 export function staysQuiet(arrival: Arrival, focused: FocusedPlace | null): boolean {
   if (arrival.muted || arrival.held || arrival.serverOff) return true;
   if (arrival.alerts && arrival.kind !== undefined && !kindAlerts(arrival.alerts, arrival.kind)) return true;
   if (!focused || focused.serverId !== arrival.serverId) return false;
-  if (arrival.threadRootId) return focused.threadRootId === arrival.threadRootId;
+  if (arrival.threadRootId) {
+    return focused.threadRootId === arrival.threadRootId && focused.reveals(arrival.messageId);
+  }
   if (focused.threadRootId || focused.channelId !== arrival.channelId) return false;
-  return arrival.spaceId !== "" || !!focused.reveals?.(arrival.messageId);
+  return arrival.spaceId !== "" || focused.reveals(arrival.messageId);
 }

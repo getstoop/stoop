@@ -10,8 +10,8 @@ export type FocusedPlace = {
   channelId: string;
   threadRootId?: string;
   // Whether the screen shows this message, or will as it arrives, rather
-  // than leaving it out of the reader's view. The channel screen's alone.
-  reveals?: (messageId: string) => boolean;
+  // than leaving it out of the reader's view (screens/Channel/reveals.ts).
+  reveals: (messageId: string) => boolean;
 };
 
 let place: FocusedPlace | null = null;
@@ -41,7 +41,7 @@ export function useFocusedPlace({ serverId, channelId, threadRootId, reveals }: 
       serverId,
       channelId,
       threadRootId,
-      reveals: (messageId: string) => !!latest.current?.(messageId),
+      reveals: (messageId: string) => latest.current(messageId),
     };
     setFocusedPlace(mine);
     return () => clearFocusedPlace(mine);

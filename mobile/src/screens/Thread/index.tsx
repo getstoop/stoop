@@ -43,6 +43,7 @@ import ScreenHeader, { useHeaderClearance, useHeaderReach } from "../Channel/Scr
 import SystemRow from "../Channel/SystemRow";
 import { readOnlyPartner } from "../Channel/readOnlyPartner";
 import { newestToRead } from "../Channel/readPass";
+import { reveals } from "../Channel/reveals";
 import { threadMute } from "../Channel/headerActions";
 import { useChannelLinks } from "../Channel/useChannelLinks";
 import Unavailable from "../Channel/Unavailable";
@@ -57,6 +58,7 @@ import { useMessageActions } from "../Channel/useMessageActions";
 import { useScrollRetry } from "../Channel/useScrollRetry";
 import { countAndNewLabel, newUnderHead } from "./countLine";
 import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
+import { focusMove } from "./focusMove";
 import ThreadHead from "./ThreadHead";
 import ThreadTitle from "./ThreadTitle";
 import { useThreadRead } from "./useThreadRead";
@@ -79,10 +81,14 @@ import { useThreadRead } from "./useThreadRead";
 // screen with the app open, by the channel's rule (readPass): whole once
 // the replies loaded pass the reader's marker, or, in one they never read,
 // reach the newest; and a reply that arrives out of view stays unread
-// until they are back at the newest. Opened on a reply (`focusId`: one
-// also sent to the channel, or one the channel was opened at), it lands
-// on that reply instead, ringed for a moment (useFlash), when it is among
-// the replies loaded.
+// until they are back at the newest, and rings as it would with the
+// thread off screen, where one that lands in view rings nothing. Opened
+// on a reply (`focusId`: one also sent to the channel, or one the channel
+// was opened at), it lands on that reply instead, ringed for a moment
+// (useFlash), when it is among the replies loaded. A notification or a
+// link tapped for another reply while it is open takes it there, as it
+// takes the channel to a message (focusMove.ts): the page around the
+// reply is loaded first where the range doesn't hold it.
 // The composer replies in the thread, and to the channel as well when
 // asked (Composer `inThread`); a deleted root or an announcement channel
 // takes no replies, and a line says so in its place, as on web (a
@@ -158,8 +164,6 @@ export default function Thread({
   const thread = threads[rootId];
   const view = log.threads[rootId];
   const active = useAppActive();
-  // A reply arriving here while it is being read rings nothing.
-  useFocusedPlace({ serverId: server.id, channelId, threadRootId: rootId }, focused && active);
   const list = useRef<FlatList<GroupedRow>>(null);
   const followSend = useFollowSend(list);
   const { flashId, flash } = useFlash();
@@ -179,15 +183,24 @@ export default function Thread({
     () => firstNewMessageId(replies, thread?.newAfter ?? null, header?.myUserId),
     [replies, thread?.newAfter, header?.myUserId],
   );
-  // Where the list lands, decided once, when the replies first show: on
+  // Where the list lands, decided when the replies first show: on
   // the reply the thread was opened on, ringed for a moment, if it is
   // among them, or else on the "New" line; null for neither, and once it
   // has landed.
   const [landOn, setLandOn] = useState<Landing | null | undefined>(undefined);
   const decided = landOn !== undefined;
+  // And once open, on another reply its route comes to name, as the
+  // channel goes to a message (focusMove.ts).
+  const [goneTo, setGoneTo] = useState(focusId);
+  const move = focusMove(focusId, goneTo, replies);
   if (!decided && opened && root && header && blocks.ready) {
-    if (focusId && replies.some((reply) => reply.id === focusId)) setLandOn({ id: focusId });
-    else setLandOn(firstNew ? { newLine: true } : null);
+    if (focusId && replies.some((reply) => reply.id === focusId)) {
+      setLandOn({ id: focusId });
+      setGoneTo(focusId);
+    } else setLandOn(firstNew ? { newLine: true } : null);
+  } else if (decided && move.do === "land") {
+    setLandOn({ id: move.id });
+    setGoneTo(move.id);
   }
 
   // Newest first, for a list drawn from the bottom up.
@@ -227,6 +240,18 @@ export default function Thread({
     landing: landOn !== null,
     active,
   });
+  // A reply arriving here rings nothing if this screen reveals it, as in
+  // a direct message (reveals.ts).
+  useFocusedPlace(
+    {
+      serverId: server.id,
+      channelId,
+      threadRootId: rootId,
+      reveals: (messageId) =>
+        reveals(messageId, { loaded: decided, seenTo: seenRange.to, hasNewer, atEdge, holding: edgeHold.holding() }),
+    },
+    focused && active,
+  );
   const readTo = root?.thread?.lastReadMessageId ?? "";
   const newestId = useMemo(() => newestToRead(replies, "", seenRange.to), [replies, seenRange.to]);
   useClearedToMarker({ serverId: server.id, threadRootId: rootId }, readTo, focused && active);
@@ -312,6 +337,25 @@ export default function Thread({
   const [muting, setMuting] = useState(false);
   const mutingNow = useRef(false);
   const { notify } = actions;
+  // The page around a reply to go to that isn't loaded: once it is, the
+  // reply is landed on in the same render (above). It is wanted until
+  // another reply is named, this one comes some other way, or the reader
+  // goes to the newest instead (`dropLoad`).
+  const loadFor = decided && move.do === "load" ? move.id : null;
+  useEffect(() => {
+    if (!loadFor) return;
+    let wanted = true;
+    void engine.repliesAround(rootId, loadFor, () => wanted).then((outcome) => {
+      if (!wanted || outcome === "found" || outcome === "superseded") return;
+      setGoneTo(loadFor);
+      if (outcome === "missing") notify("Couldn't find that message");
+      else notify("Couldn't open that message");
+    });
+    return () => {
+      wanted = false;
+    };
+  }, [engine, rootId, loadFor, notify]);
+  const dropLoad = useCallback(() => setGoneTo(focusId), [focusId]);
   const toggleMute = useCallback(() => {
     if (mutingNow.current) return;
     const muted = !engine.current().log.rows.get(rootId)?.thread?.muted;
@@ -366,12 +410,13 @@ export default function Thread({
   const sendHere = useCallback(
     async (content: string, replyToMessageId: string, alsoSend: boolean, attachmentIds: string[]) => {
       await send(content, { replyToMessageId, threadRootId: rootId, alsoSendToChannel: alsoSend, attachmentIds });
+      dropLoad();
       // As the channel's: from a range short of the newest reply, the
       // newest page again, so that the reader sees their own.
       if (engine.current().log.threads[rootId]?.hasNewer) void engine.latestReplies(rootId);
       else followSend();
     },
-    [send, engine, rootId, followSend],
+    [send, engine, rootId, followSend, dropLoad],
   );
 
   // The header in every state, the channel once it is known, Search once
@@ -567,6 +612,7 @@ export default function Thread({
             shown={away || hasNewer}
             count={unseen}
             onPress={() => {
+              dropLoad();
               if (hasNewer) {
                 void engine.latestReplies(rootId);
                 return;

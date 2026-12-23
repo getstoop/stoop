@@ -66,9 +66,8 @@ export default function OpenTappedNotification({ server }: { server: SavedServer
       return;
     }
     if (action.close === "sheet") router.dismiss();
-    // A channel jumps to the message; a thread lands only as it opens,
-    // so one already in front stays where it is.
-    // A link that names no message leaves the screen in front alone.
+    // A channel or a thread goes to the message. A link that names none
+    // leaves the screen in front alone.
     if (action.how === "focus") {
       if (tap.messageId) router.setParams({ focus: tap.messageId });
     } else if (action.how === "back") router.dismissTo(action.route);

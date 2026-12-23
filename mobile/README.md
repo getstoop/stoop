@@ -1679,18 +1679,22 @@ cases are web's alone.
   marker for the channel's. With the reader at the newest reply,
   Android's list is held there while replies arrive in quick succession,
   as the channel's is (`useEdgeHold.ts`). Opened on a reply the newest
-  page holds, it opens on that page and lands on the reply. It marks the
-  thread read (`MarkThreadRead`) while on screen with the app open, by
-  the channel's rule and code (`readPass.ts`): whole, up to its newest
-  reply, once the replies loaded pass the marker; in a thread never
-  read, only once they reach the newest reply; and up to each new reply
-  as it arrives with the reader at the newest. One that arrives while
-  they are scrolled away reads nothing: the thread stays unread until
-  they are back at the newest. The count on the channel's line follows,
-  as it does on a ThreadRead from another device, which may stop short
-  of the newest reply too: what is left is counted from the replies held
-  when they are all there, and otherwise the thread's root is asked for
-  again and the line keeps its count until the answer
+  page holds, it opens on that page and lands on the reply; a tapped
+  notification or link for a reply in the thread already open lands on
+  it there, loading the page around it when the range doesn't hold it,
+  as the channel goes to a message. It marks the thread read
+  (`MarkThreadRead`) while on screen with the app open, by the channel's
+  rule and code (`readPass.ts`): whole, up to its newest reply, once the
+  replies loaded pass the marker; in a thread never read, only once they
+  reach the newest reply; and up to each new reply as it arrives with
+  the reader at the newest. One that arrives while they are scrolled
+  away reads nothing: it raises its notification (Notifications, below),
+  and the thread stays unread until they are back at the newest. The
+  count on the channel's line follows, as it does on a ThreadRead from
+  another device, which may stop short of the newest reply too: what is
+  left is counted from the replies held when they are all there, and
+  otherwise the thread's root is asked for again and the line keeps its
+  count until the answer
   (`channelEngine.ts` `askThreadLine`). A reply deleted while the line
   counts unread is settled the same way. A new reply's event carries
   only the shared half of the summary, so the reader's count moves on by
@@ -2531,11 +2535,13 @@ push (below), in a build with a relay set.
   read, or what is being read as it arrives (`quiet.ts`): a channel's
   or a conversation's arrival while that screen is in front, a thread's
   reply while that thread is, asked again once the names have landed.
-  In a direct message, a group or the reader's own notes, that holds
-  only for what the screen reveals: the reader at the newest message, or
-  the message already seen. One that lands out of view, counted on the
-  jump button, rings as it would from another screen, and its
-  notification goes once the marker passes it.
+  In a thread, and in a direct message, a group or the reader's own
+  notes, that holds only for what the screen reveals (`reveals.ts`, by
+  what the read rule counts as seen): the reader at the newest message,
+  or the message already seen. One that lands out of view, counted on
+  the jump button, rings as it would from another screen, and its
+  notification goes once the marker passes it. A space's channel is
+  quiet wherever the reader has scrolled in it.
   A thread's reply still rings over the channel or conversation it is
   in. The channel and thread screens say when they are the place
   on screen (`focus.ts`).
@@ -2643,12 +2649,12 @@ push (below), in a build with a relay set.
   space) is
   closed first, and the screen is then pushed even if it was the one
   beneath. On the screen it points at nothing is pushed: a channel
-  jumps to the message, and a thread, which lands only as it opens,
-  stays where it is. From one of the channel's threads the app goes
-  back to the channel. A voice room's screen that is open, in front or
-  under others, shows the message on its Chat side. Data that isn't ours, or a server forgotten
-  since, does nothing more than open the app, and a tap not opened
-  within ten seconds is dropped.
+  jumps to the message, and a thread to the reply
+  (`screens/Thread/focusMove.ts`). From one of the channel's threads the
+  app goes back to the channel. A voice room's screen that is open, in
+  front or under others, shows the message on its Chat side. Data that
+  isn't ours, or a server forgotten since, does nothing more than open
+  the app, and a tap not opened within ten seconds is dropped.
 - A shared link the web's open-in-app page hands over
   (`stoop://open?server=<origin>&path=<web's path>`) is opened the same
   way. `app/+native-intent.tsx` hears it before anything has rendered:

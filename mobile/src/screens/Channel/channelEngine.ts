@@ -886,6 +886,31 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       }
     },
 
+    // The thread's page around a reply its range does not hold, in the
+    // range's place, for its screen to land on, as jumpOnce's for the
+    // channel. A reply the server has no row for in the thread is missing.
+    // Whether the answer is still wanted (the reader hasn't gone
+    // elsewhere, nor the reply come meanwhile) is asked as it lands: if
+    // so it goes in whatever range is there by then, if not nowhere.
+    async repliesAround(rootId: string, replyId: string, wanted: () => boolean): Promise<JumpResult["outcome"]> {
+      const mine = life;
+      const epoch = state.threads[rootId]?.epoch;
+      let res: ListMessagesResponse;
+      try {
+        res = await loadReplies(server.origin, await token(), channelId, rootId, { aroundId: replyId });
+      } catch (err) {
+        if (mine.ended) return "superseded";
+        if (ended(err)) dispatch({ type: "failed", outcome: "ended" });
+        return notFound(err) ? "missing" : "failed";
+      }
+      const thread = state.threads[rootId];
+      const view = state.log.threads[rootId];
+      if (mine.ended || !wanted() || !view || thread?.epoch !== epoch) return "superseded";
+      const { generation } = view;
+      dispatch({ type: "threadOpened", rootId, epoch, res, generation, newAfter: thread.newAfter });
+      return "found";
+    },
+
     // The thread's newest page in place of a range that stops short of
     // it, as jumpToLatest: the jump button's, and for the reader's own reply
     // to be seen. The list is then another one, which starts at its bottom.
