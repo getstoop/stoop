@@ -1,4 +1,4 @@
-import { type Channel, ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
+import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import {
   ChannelDeletedSchema,
   type ServerEvent,
@@ -15,12 +15,12 @@ export function leaveKey(serverId: string, channelId: string): string {
   return `${serverId}:${channelId}`;
 }
 
-// Where Leave channel is offered: a private text channel of a space.
-// Web offers it in any private channel, a voice room included; here a
-// voice room's chat has no title menu yet. The server has no leaving a
+// Where Leave channel is offered: a private channel of a space. Web
+// offers it in a private voice room too; here a room's chat is only in
+// the room's screen, which has no title menu yet. The server has no leaving a
 // public channel; a direct message is closed, not left.
-export function offersLeave(channel: Pick<Channel, "private" | "kind">, inSpace: boolean): boolean {
-  return inSpace && channel.private && channel.kind === ChannelKind.TEXT;
+export function offersLeave(channel: Pick<Channel, "private">, inSpace: boolean): boolean {
+  return inSpace && channel.private;
 }
 
 // What the reader is asked first, in web's words.

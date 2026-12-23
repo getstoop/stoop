@@ -17,6 +17,7 @@ import {
 import { askForRoom } from "../call/pendingRoom";
 import { usePushOnce } from "../hooks/usePushOnce";
 import { useCurrentServer, useServers } from "../servers";
+import { roomRoute } from "../screens/Channel/routes";
 import { type ServerNavigation, swapServer } from "../servers/swapServer";
 import { type Theme, tokens, useTheme } from "../theme";
 import { HangUpIcon, MicIcon, MicOffIcon, VideoIcon } from "./Icons";
@@ -85,10 +86,7 @@ export default function CallBarContent({ style, held }: { style?: StyleProp<View
         navigation.dispatch({ type: "POP", payload: { count: over }, source: routes[index].key, target: key });
         return;
       }
-      router.push({
-        pathname: "/s/[id]/space/[spaceId]/voice/[channelId]",
-        params: { id: room.serverId, spaceId: room.spaceId, channelId: room.channelId },
-      });
+      router.push(roomRoute(room.serverId, room.spaceId, room.channelId));
     });
 
   return (

@@ -1,9 +1,11 @@
 import { useGlobalSearchParams, useNavigation, useRouter, useSegments } from "expo-router";
 import { useEffect, useEffectEvent } from "react";
 import { useActivity } from "../activity/ActivityProvider";
+import { screensOverRoom } from "../call/callBar";
+import { useOpenPlace } from "../hooks/useOpenPlace";
 import { useLastSpaceStore } from "../lastSpace/LastSpaceProvider";
 import { type SavedServer, useServers } from "../servers";
-import { backToServer, type ServerNavigation, swapServer } from "../servers/swapServer";
+import { backToServer, type ServerNavigation, serverStack, swapServer } from "../servers/swapServer";
 import { tapAction } from "./open";
 import { dropTap, onTap, pendingTap, takeTap } from "./pendingTap";
 
@@ -20,6 +22,7 @@ import { dropTap, onTap, pendingTap, takeTap } from "./pendingTap";
 // rail if the account is in it (src/lastSpace).
 export default function OpenTappedNotification({ server }: { server: SavedServer }) {
   const router = useRouter();
+  const openPlace = useOpenPlace();
   const navigation = useNavigation<ServerNavigation>();
   const { servers, switchTo } = useServers();
   const { markRead } = useActivity();
@@ -31,7 +34,9 @@ export default function OpenTappedNotification({ server }: { server: SavedServer
     const tap = pendingTap();
     if (!tap) return;
     const saved = servers.map((each) => each.id);
-    const action = tapAction(tap, { serverId: server.id, saved, mounting, segments, params });
+    const stack = serverStack(navigation);
+    const roomOpen = !!stack && screensOverRoom(stack.routes, stack.index, tap) !== undefined;
+    const action = tapAction(tap, { serverId: server.id, saved, mounting, segments, params, roomOpen });
     if (action.do === "drop") {
       dropTap();
       return;
@@ -56,7 +61,11 @@ export default function OpenTappedNotification({ server }: { server: SavedServer
     }
     if (tap.itemId) markRead({ ids: [tap.itemId] }).catch(() => {});
     if (action.close === "over") backToServer(navigation);
-    else if (action.close === "sheet") router.dismiss();
+    if (action.do === "room") {
+      openPlace(action.route);
+      return;
+    }
+    if (action.close === "sheet") router.dismiss();
     // A channel jumps to the message; a thread lands only as it opens,
     // so one already in front stays where it is.
     // A link that names no message leaves the screen in front alone.

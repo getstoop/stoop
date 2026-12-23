@@ -16,7 +16,8 @@ import { useServerChipRoom } from "../../hooks/useServerChipRoom";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
-import { channelRoute, threadRoute } from "../Channel/routes";
+import { chatRoute } from "../Channel/chatRoute";
+import { threadRoute } from "../Channel/routes";
 import ActivityCard from "./ActivityCard";
 import {
   cardReadByOpening,
@@ -44,7 +45,8 @@ import { usePlaces } from "./usePlaces";
 // Threads New, then Seen; with no new cards a side says "You're all
 // caught up!" instead. A conversation opens at its first unread; a
 // thread at its first unread reply (its newest once read); a single
-// mention at it in its channel; any card of more than one item is a
+// mention at it in its channel (a voice room's chat in the room's own
+// screen); any card of more than one item is a
 // stack that opens in place, its lines each opening their message, then
 // a link to its place. A new card swipes left to Read the whole place: a
 // conversation's or a thread's marker moves, a mention card is read by
@@ -71,6 +73,7 @@ export default function Activity({ server }: { server: SavedServer }) {
   const tabFailed = !!ready && !held && ready.failed === tab;
   const rows = useMemo(() => rowsOf(tab, cards, expanded), [tab, cards, expanded]);
   const places = usePlaces(server.origin, token, cards);
+  const { channelKind } = places;
   const handle = ready?.reader.username ?? "";
 
   const pull = async () => {
@@ -92,11 +95,11 @@ export default function Activity({ server }: { server: SavedServer }) {
         router.push(
           target.kind === "thread"
             ? threadRoute(server.id, spaceId, channelId, target.rootId, messageId || undefined)
-            : channelRoute(server.id, spaceId, channelId, messageId || undefined),
+            : chatRoute(server.id, spaceId, channelId, channelKind(spaceId, channelId), messageId || undefined),
         ),
       );
     },
-    [pushOnce, router, server.id],
+    [pushOnce, router, channelKind, server.id],
   );
 
   // Opening reads what it opens on the way; a refusal doesn't hold the

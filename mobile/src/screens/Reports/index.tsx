@@ -1,7 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import { type MessageReport, MessageReportOutcome } from "@stoop/gen/stoop/chat/v1/report_pb";
-import { useIsFocused, useRouter } from "expo-router";
+import { useIsFocused } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,12 +8,13 @@ import { useActivity } from "../../activity/ActivityProvider";
 import { errorText, unreached } from "../../api/errors";
 import { hostOf } from "../../api/probe";
 import { REPORTS_PAGE, resolveReport } from "../../api/reports";
+import { useOpenPlace } from "../../hooks/useOpenPlace";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EdgeFade from "../Channel/EdgeFade";
-import { channelRoute, roomRoute } from "../Channel/routes";
+import { chatRoute } from "../Channel/chatRoute";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import Unavailable from "../Channel/Unavailable";
 import ReportCard from "./ReportCard";
@@ -50,9 +50,9 @@ export default function Reports({ server, spaceId }: { server: SavedServer; spac
   const styles = makeStyles(theme);
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderClearance();
-  const router = useRouter();
   const focused = useIsFocused();
   const pushOnce = usePushOnce();
+  const openPlace = useOpenPlace();
   const signInAgain = useSignInAgain(server.origin);
   const { feed } = useActivity();
   const myUserId = feed.state === "ready" ? feed.reader.id : "";
@@ -141,16 +141,11 @@ export default function Reports({ server, spaceId }: { server: SavedServer; spac
   // as a search result there does.
   const view = useCallback(
     (report: MessageReport) => {
-      const voice = channels?.find((channel) => channel.id === report.channelId)?.kind === ChannelKind.VOICE;
-      pushOnce(() =>
-        router.push(
-          voice
-            ? roomRoute(server.id, spaceId, report.channelId, report.messageId)
-            : channelRoute(server.id, spaceId, report.channelId, report.messageId, `${Date.now()}.${++asks.current}`),
-        ),
-      );
+      const kind = channels?.find((channel) => channel.id === report.channelId)?.kind;
+      const ask = `${Date.now()}.${++asks.current}`;
+      pushOnce(() => openPlace(chatRoute(server.id, spaceId, report.channelId, kind, report.messageId, ask)));
     },
-    [channels, pushOnce, router, server.id, spaceId],
+    [channels, pushOnce, openPlace, server.id, spaceId],
   );
 
   const pull = async () => {

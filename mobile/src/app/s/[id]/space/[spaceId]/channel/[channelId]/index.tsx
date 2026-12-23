@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from "expo-router";
-import Channel from "../../../../../../../screens/Channel";
+import ChannelOrRoom from "../../../../../../../screens/Channel/ChannelOrRoom";
 import { useCurrentServer } from "../../../../../../../servers";
 
 export default function ChannelRoute() {
@@ -10,6 +10,12 @@ export default function ChannelRoute() {
     focusAt?: string;
   }>();
   return (
-    <Channel server={useCurrentServer()} spaceId={spaceId} channelId={channelId} focusId={focus} focusAt={focusAt} />
+    <ChannelOrRoom
+      server={useCurrentServer()}
+      spaceId={spaceId}
+      channelId={channelId}
+      focusId={focus}
+      focusAt={focusAt}
+    />
   );
 }

@@ -4,10 +4,11 @@ import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import type { ChannelLinks } from "../../components/MessageBody/channelLinks";
 import type { SavedServer } from "../../servers";
+import { channelRoute } from "./routes";
 
 // What a channel link in a message opens, for the channel and thread
-// screens' MessageBody: the space's channels the header holds, each
-// pushed as its channel screen; none from a private channel, as on web.
+// screens' MessageBody: the space's channels the header holds (public
+// text channels, never a voice room), each pushed as its channel screen; none from a private channel, as on web.
 // A link to the channel shown opens nothing; from its thread, it goes
 // back to the channel.
 export function useChannelLinks(
@@ -22,10 +23,7 @@ export function useChannelLinks(
   return useMemo(() => {
     if (!channels) return null;
     const open = (channel: Channel) => {
-      const href = {
-        pathname: "/s/[id]/space/[spaceId]/channel/[channelId]",
-        params: { id: server.id, spaceId, channelId: channel.id },
-      } as const;
+      const href = channelRoute(server.id, spaceId, channel.id);
       if (channel.id !== channelId) router.push(href);
       else if (inThread) router.dismissTo(href);
     };

@@ -1,5 +1,5 @@
 import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
-import { channelRoute, reportsRoute, threadRoute, userReportsRoute } from "../screens/Channel/routes";
+import { channelRoute, reportsRoute, roomRoute, threadRoute, userReportsRoute } from "../screens/Channel/routes";
 import type { Tap } from "./pendingTap";
 
 // What a tapped notification opens, and how: the route its data names,
@@ -8,7 +8,10 @@ import type { Tap } from "./pendingTap";
 // space, at the message; a report its space's Reports; a report about a
 // person the server's Reports), and what the
 // server layout that finds the tap waiting does about it
-// (OpenTappedNotification.tsx performs it).
+// (OpenTappedNotification.tsx performs it). A tap doesn't say that its
+// channel is a voice room: one whose screen is open already is gone to
+// there ("room"), and otherwise the channel's route hands it to the
+// room's screen (screens/Channel/ChannelOrRoom).
 
 export type NotificationRoute =
   | ReturnType<typeof channelRoute>
@@ -61,6 +64,9 @@ export type TapScene = {
   mounting: boolean;
   segments: string[];
   params: Record<string, unknown>;
+  // Whether the tap's channel is a voice room whose screen is on the
+  // server's stack, in front or under others.
+  roomOpen: boolean;
 };
 
 export type TapAction =
@@ -79,7 +85,11 @@ export type TapAction =
   // (New message, Add a space). Then the
   // screen in front goes to the message ("focus"), the app goes back to
   // the channel under its thread ("back"), or the route is pushed.
-  | { do: "open"; route: NotificationRoute; close?: "over" | "sheet"; how: "focus" | "back" | "push" };
+  | { do: "open"; route: NotificationRoute; close?: "over" | "sheet"; how: "focus" | "back" | "push" }
+  // This server's, in a voice room whose screen is open already: that
+  // screen shows the message on its Chat side (or its Call with none),
+  // whatever is over it closed, a sheet included.
+  | { do: "room"; route: ReturnType<typeof roomRoute>; close?: "over" };
 
 // The server's own sheets over its tabs, by their route segment.
 const SHEETS = new Set(["new-message", "add-space"]);
@@ -96,8 +106,13 @@ export function tapAction(tap: Tap, scene: TapScene): TapAction {
   if (!tap.channelId && !isReport(tap) && !isUserReport(tap)) {
     return { do: "space", spaceId: tap.spaceId, shown: scene.mounting };
   }
+  const onServer = scene.segments[0] === "s";
+  if (scene.roomOpen && !scene.mounting && tap.channelId && !tap.threadRootId) {
+    const route = roomRoute(tap.serverId, tap.spaceId, tap.channelId, { focus: tap.messageId });
+    return { do: "room", route, ...(onServer ? {} : { close: "over" }) };
+  }
   const route = notificationRoute(tap);
-  if (scene.mounting || scene.segments[0] !== "s") return { do: "open", route, close: "over", how: "push" };
+  if (scene.mounting || !onServer) return { do: "open", route, close: "over", how: "push" };
   if (SHEETS.has(scene.segments[2])) return { do: "open", route, close: "sheet", how: "push" };
   const place = placeOf(route, scene.segments, scene.params);
   return { do: "open", route, how: place === "here" ? "focus" : place === "under" ? "back" : "push" };
