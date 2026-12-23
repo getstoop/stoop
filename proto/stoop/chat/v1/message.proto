@@ -378,6 +378,9 @@ message ThreadSummary {
   // one of their messages, as an Activity thread card's at_you says.
   // False unless unread_count is set.
   bool at_you = 7;
+  // The caller's read marker in the thread (empty if they've never read
+  // it). Set whether or not they are participating or muted it.
+  string last_read_message_id = 8;
 }
 
 // LinkPreview is the unfurled metadata of a URL in a message.

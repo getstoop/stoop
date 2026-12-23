@@ -75,6 +75,10 @@ func TestThreadReplies(t *testing.T) {
 	if authors := changed.Thread.RecentAuthors; len(authors) != 1 || authors[0].Username != "bea" {
 		t.Errorf("recent authors = %v, want [bea]", authors)
 	}
+	// Replying moved bea's marker, and the event everyone gets leaves it out.
+	if got := changed.Thread.LastReadMessageId; got != "" {
+		t.Errorf("ThreadChanged last_read_message_id = %q, want none", got)
+	}
 	// The event carries the position the reply stamped its root with: the
 	// one after the reply's own.
 	if stamped := messageSeq(t, pool, root.Id); changed.Seq != stamped || stamped != first.Seq+1 {
