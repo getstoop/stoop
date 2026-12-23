@@ -10,7 +10,6 @@ import { SidePanelFrame } from "../../components/SidePanel/SidePanelFrame";
 import { useStageFullscreen } from "../../components/VoiceStage/useStageFullscreen";
 import { canPost, canStartThreads } from "../../core/permissions";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
-import { useNarrowScreen } from "../../hooks/useNarrowScreen";
 import { useSidePanelStore } from "../../stores/sidePanel";
 import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
@@ -45,8 +44,6 @@ function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
   const { leaving } = usePanelMotion();
   const landing = useChatLanding(channelId, leaving);
   const covered = useStageFullscreen();
-  // Sliding out as the window narrows, its list is under the stage by now.
-  const moved = useNarrowScreen() && leaving;
   const messages = useChannelItems(channelId);
   const { channel } = useChannelRecord(spaceId, channelId);
   const { data: spaces } = useSpaces();
@@ -93,7 +90,7 @@ function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
         </>
       }
     >
-      {!covered && !moved && (
+      {!covered && (
         <MessageList
           key={channelId}
           spaceId={spaceId}

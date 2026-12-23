@@ -60,3 +60,14 @@ export function arrivedSince(
   if (!seen.live || seen.generation !== generation) return [];
   return messages.filter((message) => message.id > seen.newestId);
 }
+
+// Whether the list's first rows land on its "New messages" line: once per
+// opening. A list mounted later in the same opening goes to the bottom
+// instead, unless the window stops short of the newest message: its bottom
+// is nowhere in particular then, so it lands on the line again.
+export function landsOnNewLine(at: {
+  live: boolean;
+  landedBefore: boolean;
+}): boolean {
+  return !at.landedBefore || !at.live;
+}

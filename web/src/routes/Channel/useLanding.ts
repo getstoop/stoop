@@ -11,23 +11,15 @@ import { type NewLine, newLineFrom } from "./newLine";
 // sits in the side panel beside the stage, reads the same through
 // useChatLanding, so it lands and divides as the page's timeline would.
 //
-// A link lands once, and so does an opening. A voice room's chat that
-// comes back on screen is a new opening. A list that mounts later in the
-// same one (the chat moving between the side panel and the page as the
-// window is resized) takes the place the one before it had. Links and
-// openings are numbered for the app's life, so each is its own.
+// A link lands once, and the line is landed on once per opening. A voice
+// room's chat that comes back on screen is a new opening. A list that
+// mounts later in the same one (the chat moving from the side panel to the
+// page as the window narrows) neither jumps nor scrolls to the line again,
+// except in a window that stops short of the newest message (landsOnNewLine
+// in MessageList/edges.ts). Links and openings are numbered for the app's
+// life, so each is its own.
 
 let links = 0;
-
-// Where a list stands: the message across its middle, or null at the
-// newest, and how many arrivals its pill counts.
-export interface Place {
-  messageId: string | null;
-  unseen: number;
-}
-
-// Of the last opening that had a list on screen.
-let kept: { opening: number; place: Place } | null = null;
 
 // MessageList's props for it.
 export interface ListLanding {
@@ -36,8 +28,8 @@ export interface ListLanding {
   jumpVisit?: number;
   jumpQuiet?: boolean;
   onJumped?: () => void;
-  placeNow?: () => Place | undefined;
-  onPlace?: (place: Place) => void;
+  dividerLanded?: boolean;
+  onDividerLanded?: () => void;
 }
 
 interface Landing {
@@ -59,10 +51,15 @@ interface Link {
 const useLandingStore = create<{
   landing: Landing | null;
   jumped: ReadonlySet<number>;
-}>(() => ({ landing: null, jumped: new Set() }));
+  divided: ReadonlySet<number>;
+}>(() => ({ landing: null, jumped: new Set(), divided: new Set() }));
 
 const markJumped = (visit: number) =>
   useLandingStore.setState((s) => ({ jumped: new Set(s.jumped).add(visit) }));
+const markDivided = (opening: number) =>
+  useLandingStore.setState((s) => ({
+    divided: new Set(s.divided).add(opening),
+  }));
 
 export function useLink(channelId: string): Link {
   // ?m=<messageId>: open the view around that message rather than the
@@ -150,11 +147,12 @@ export function useLanding(
 }
 
 // A landing as MessageList's props: the jump until it has landed, and the
-// line with the place an earlier list had in the same opening.
+// line with whether it was landed on already.
 export function useListLanding(landing: Landing | null): ListLanding {
   const visit = landing?.jump?.visit ?? 0;
   const opening = landing?.opening ?? 0;
   const jumped = useLandingStore((s) => s.jumped.has(visit));
+  const dividerLanded = useLandingStore((s) => s.divided.has(opening));
   return useMemo(() => {
     const jump = !jumped ? landing?.jump : null;
     return {
@@ -163,12 +161,10 @@ export function useListLanding(landing: Landing | null): ListLanding {
       jumpVisit: jump?.visit,
       jumpQuiet: jump?.quiet,
       onJumped: () => markJumped(visit),
-      placeNow: () => (kept?.opening === opening ? kept.place : undefined),
-      onPlace: (place) => {
-        kept = { opening, place };
-      },
+      dividerLanded,
+      onDividerLanded: () => markDivided(opening),
     };
-  }, [landing, jumped, visit, opening]);
+  }, [landing, jumped, dividerLanded, visit, opening]);
 }
 
 // The landing of the page showing this channel, for its chat in the side

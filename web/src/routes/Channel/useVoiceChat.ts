@@ -50,7 +50,7 @@ export function useVoiceChat(
   // so a chat on screen never leaves it on the way.
   const [under, setUnder] = useState(stage && narrow);
   if (under !== narrow && (narrow ? stage : !stage)) setUnder(narrow);
-  const panelEmpty = useSidePanelStore((s) => !s.open);
+  const panelEmpty = useSidePanelStore((state) => !state.open);
   // Per room visit: the stored choice, until a link reveals the chat.
   // Links are counted for the page's life, so only a new one reveals.
   const [chat, setChat] = useState(() => ({

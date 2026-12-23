@@ -4,7 +4,12 @@ import {
   type Message,
   MessageSchema,
 } from "../../../gen/stoop/chat/v1/message_pb";
-import { anchorMoved, arrivedSince, edgesReached } from "./edges";
+import {
+  anchorMoved,
+  arrivedSince,
+  edgesReached,
+  landsOnNewLine,
+} from "./edges";
 
 const message = (id: string): Message =>
   create(MessageSchema, { id, channelId: "c1" });
@@ -104,5 +109,20 @@ describe("arrivedSince", () => {
 
   it("is nothing for a window a jump replaced", () => {
     expect(arrivedSince(seen, 2, rows)).toEqual([]);
+  });
+});
+
+describe("landsOnNewLine", () => {
+  it("lands once per opening, wherever the window ends", () => {
+    expect(landsOnNewLine({ live: true, landedBefore: false })).toBe(true);
+    expect(landsOnNewLine({ live: false, landedBefore: false })).toBe(true);
+  });
+
+  it("goes to the bottom of a live window when mounted again", () => {
+    expect(landsOnNewLine({ live: true, landedBefore: true })).toBe(false);
+  });
+
+  it("lands again when mounted on a window short of the newest", () => {
+    expect(landsOnNewLine({ live: false, landedBefore: true })).toBe(true);
   });
 });
