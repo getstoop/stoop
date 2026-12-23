@@ -314,6 +314,8 @@ describe("a thread with replies new to the reader", () => {
     const engine = await open(55);
     expect(range(engine)).toEqual({ oldestId: id(30), newestId: id(39), hasNewer: true });
     expect(engine.current().threads[ROOT].newAfter).toBe(id(34));
+    // The newest reply, though the page opened on stops short of it.
+    expect(engine.current().threads[ROOT].lastAtOpening).toBe(id(89));
     vi.mocked(markThreadRead).mockResolvedValue(id(89));
     await engine.readThread(ROOT);
     expect(engine.current().threads[ROOT].newAfter).toBe(id(34));

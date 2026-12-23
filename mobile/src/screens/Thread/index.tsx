@@ -25,6 +25,7 @@ import { useFocusedPlace } from "../../notifications/focus";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AccountClosed from "../Channel/AccountClosed";
+import { AT_LATEST, FOLLOWS_WITHIN } from "../Channel/atLatest";
 import BlockedMessage from "../Channel/BlockedMessage";
 import CallPill, { useCallPill } from "../Channel/CallPill";
 import { olderFits } from "../Channel/channelEngine";
@@ -33,6 +34,7 @@ import PageRetry from "../Channel/PageRetry";
 import Composer from "../Channel/Composer";
 import ComposerDock from "../Channel/ComposerDock";
 import Divider from "../Channel/Divider";
+import JumpToLatest from "../Channel/JumpToLatest";
 import MessageMenu from "../Channel/MessageMenu";
 import MessageRow from "../Channel/MessageRow";
 import { showsLanding } from "../Channel/landing";
@@ -43,6 +45,7 @@ import { readOnlyPartner } from "../Channel/readOnlyPartner";
 import { threadMute } from "../Channel/headerActions";
 import { useChannelLinks } from "../Channel/useChannelLinks";
 import Unavailable from "../Channel/Unavailable";
+import { newCount, nextSeen, type Seen } from "../Channel/unseen";
 import { useChannelLog } from "../Channel/useChannelLog";
 import { useFlash } from "../Channel/useFlash";
 import { useFollowSend } from "../Channel/useFollowSend";
@@ -67,9 +70,12 @@ import { threadReadDue } from "./threadReadDue";
 // the thread as it opened (core/channelScreen `newAfter`), on the page
 // around that marker when more is new than the newest page holds, or the
 // oldest page of a thread they never read (api/openingPage
-// openingReplies): newer replies then load as they scroll down. It marks
-// the thread read while it is on screen with the app open, again for each
-// new reply not the reader's own; opened on a reply (`focusId`: one also sent to the channel,
+// openingReplies): newer replies then load as they scroll down. Away from
+// the newest reply, or while the replies loaded stop short of it, the
+// channel's button takes the reader to it and counts what arrives out of
+// view (JumpToLatest, unseen.ts). It marks the thread read while it is on
+// screen with the app open, again for each new reply not the reader's own,
+// in view or not; opened on a reply (`focusId`: one also sent to the channel,
 // or one the channel was opened at), it lands on that reply instead,
 // ringed for a moment (useFlash), when it is among the replies loaded.
 // The composer replies in the thread, and to the channel as well when
@@ -104,8 +110,6 @@ const READ_RETRY_MS = 5000;
 
 // The room over and under the rows.
 const EDGE = 12;
-// How near its newest edge the list follows new rows from.
-const FOLLOWS_WITHIN = 80;
 
 const noop = () => {};
 
@@ -218,6 +222,32 @@ export default function Thread({
   // and the first one shown, is a list of its own (`mount`).
   const hasNewer = !!view?.hasNewer;
   const mount = decided ? `${rootId}/${view?.generation}` : "";
+  // Whether the reader has scrolled up from the newest reply, by the list
+  // they did it in: one that takes its place starts at its newest edge.
+  const [awayIn, setAwayIn] = useState<string | null>(null);
+  const away = awayIn === mount;
+  // How far they have seen the thread, as the channel's (unseen.ts), and
+  // how many replies came after that, which the jump control says. It
+  // counts from the newest reply as the thread opened, not from the
+  // reader's marker, which moves past a reply that is still out of view.
+  const newestHeld = view?.newestId ?? "";
+  const [heldSeen, setSeen] = useState<Seen>({ mount: "", live: false, to: "" });
+  const seenRange = nextSeen(heldSeen, {
+    mount,
+    live: !hasNewer,
+    newestId: newestHeld,
+    atEdge: !away && landOn === null,
+  });
+  if (seenRange !== heldSeen) setSeen(seenRange);
+  const myId = decided ? header?.myUserId : undefined;
+  const lastAtOpening = thread?.lastAtOpening ?? "";
+  const unseen = useMemo(
+    () =>
+      myId !== undefined
+        ? newCount(log.rows, seenRange.to, "", lastAtOpening, myId, blocks.blocked, (row) => row.threadRootId === rootId)
+        : 0,
+    [log.rows, seenRange.to, lastAtOpening, myId, blocks.blocked, rootId],
+  );
   const newerAsk = useMemo(() => createNewerAsk(() => void engine.newerReplies(rootId)), [engine, rootId, mount]);
   const landing = useLanding({
     list,
@@ -483,6 +513,7 @@ export default function Thread({
               onStartReachedThreshold={NEAR}
               onScroll={(event) => {
                 const { contentOffset, layoutMeasurement } = event.nativeEvent;
+                setAwayIn(contentOffset.y > AT_LATEST ? mount : null);
                 newerAsk.scrolled(contentOffset.y, layoutMeasurement.height);
                 landing.onScrolled();
               }}
@@ -528,6 +559,22 @@ export default function Thread({
             />
           </MessageContexts>
         )}
+        corner={
+          // As the channel's: a scroll while the range reaches the newest
+          // reply, the newest page in its place while it doesn't.
+          <JumpToLatest
+            shown={away || hasNewer}
+            count={unseen}
+            onPress={() => {
+              if (hasNewer) {
+                void engine.latestReplies(rootId);
+                return;
+              }
+              setSeen({ ...seenRange, to: newestHeld });
+              list.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         composer={
           header && gonePartner ? (
             <AccountClosed name={headerPlace(header)} deleted={gonePartner.deleted} />
