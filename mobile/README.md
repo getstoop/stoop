@@ -1667,9 +1667,15 @@ cases are web's alone.
   `openingReplies`), or on its oldest page when the reader has never read
   it. The list lands on the line as the channel's does (`useLanding.ts`),
   the page after the range loads as the reader scrolls down
-  (`newerAsk.ts`), and their own reply brings the newest page back, but
-  there is no jump button here. Opened on a reply the newest page holds,
-  it opens on that page and lands on the reply. It marks the thread read
+  (`newerAsk.ts`), and their own reply brings the newest page back. The
+  channel's button (`JumpToLatest.tsx`) is here too: while the reader is
+  away from the newest reply, or the replies loaded stop short of it, it
+  takes them there, and counts the replies that arrive out of view
+  meanwhile by the channel's rules (`unseen.ts`), but for the read
+  marker: a thread on screen is read whole, in view or not, so the count
+  goes by what has been in view since the thread opened. Opened on a
+  reply the newest page holds, it opens on that page and lands on the
+  reply. It marks the thread read
   (`MarkThreadRead`) while on screen with the app open, again for each
   new reply not the reader's own, whose send moved the marker already;
   the count clears there and on the channel's line, and on
@@ -2012,8 +2018,8 @@ holds again; rows below the server's retention floor go unless pinned.
 The log holds at most 2,000 rows: the channel paging older past that
 drops the newest, so the range stops short of the newest message and
 the pill brings the reader back (above); a thread paging older past it
-would drop the newest replies, the edge its screen keeps live with no
-pill yet, so a thread's history ends a page short of the cap.
+would drop the newest replies, the edge its screen keeps live, so a
+thread's history ends a page short of the cap.
 The header's rules (a rename, the member count, the events that mean the
 channel is gone) are `core/channelHeader.ts`, and the screen's state
 over both (the header, why the channel can't be shown, the "New" line's

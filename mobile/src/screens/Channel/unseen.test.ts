@@ -180,6 +180,35 @@ describe("a range that stops short of the newest message", () => {
   });
 });
 
+describe("a thread's replies", () => {
+  const inThread = (row: Message) => row.threadRootId === "10";
+  const reply = (id: string, more: Parameters<typeof message>[1] = {}) => message(id, { threadRootId: "10", ...more });
+  const held = (...rows: Message[]): ChannelLog["rows"] => new Map(rows.map((row) => [row.id, row]));
+  const count = (rows: ChannelLog["rows"], seenTo: string, lastAtOpening: string) =>
+    newCount(rows, seenTo, "", lastAtOpening, ME, new Set(["blocked"]), inThread);
+
+  it("counts them by the channel's rules, and nothing outside the thread", () => {
+    const rows = held(
+      message("10"),
+      reply("11"),
+      reply("12"),
+      reply("13", { by: ME }),
+      reply("14", { quiet: true }),
+      reply("15", { by: "blocked" }),
+      reply("16", { deleted: true }),
+      message("17"),
+      reply("18", { threadRootId: "9" }),
+      reply("19"),
+    );
+    expect(count(rows, "11", "11")).toBe(2);
+    expect(count(rows, "19", "11")).toBe(0);
+  });
+
+  it("does not count what was there as it opened, beyond a range that stops short", () => {
+    expect(count(held(reply("11"), reply("29"), reply("30"), reply("31")), "11", "30")).toBe(1);
+  });
+});
+
 describe("nextSeen", () => {
   it("is the same object while nothing changed", () => {
     const seen: Seen = { mount: "c/1", live: true, to: "5" };

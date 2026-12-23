@@ -42,8 +42,8 @@ export default function ComposerDock({
   notice: Notice | null;
   // Drawn over the composer, under its lists and a refusal's line.
   standing?: ReactNode;
-  // What sits over the composer's right end (the channel's jump to the
-  // latest message); a notice or what the composer shows over itself
+  // What sits over the composer's right end (the jump to the latest
+  // message); a notice or what the composer shows over itself
   // draws over it.
   corner?: ReactNode;
 }) {

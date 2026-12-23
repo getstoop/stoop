@@ -28,7 +28,7 @@ import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, PixelRatio, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Platform, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../api/errors";
 import { useServerStatus } from "../../api/instance";
 import { markRead } from "../../api/messages";
@@ -49,6 +49,7 @@ import { useClearedToMarker } from "../../notifications/useClearedToMarker";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AccountClosed from "./AccountClosed";
+import { AT_LATEST, FOLLOWS_WITHIN } from "./atLatest";
 import BlockedMessage from "./BlockedMessage";
 import CallPill, { useCallPill } from "./CallPill";
 import ChannelOutcome from "./ChannelOutcome";
@@ -1241,15 +1242,6 @@ export default function Channel({
     </View>
   );
 }
-
-// How far from the bottom edge the reader still counts as at the newest
-// message: the list follows a new row from this near, and the jump back
-// shows from further. Android compares the list's threshold with its
-// scroll position in pixels, not points as iOS does, so it is given the
-// same distance in pixels: otherwise it would follow only from much
-// nearer, and a row that arrived in between would be read out of sight.
-const AT_LATEST = 80;
-const FOLLOWS_WITHIN = Platform.OS === "android" ? PixelRatio.getPixelSizeForLayoutSize(AT_LATEST) : AT_LATEST;
 
 // The room between the list's first and last rows and what floats over
 // its ends.

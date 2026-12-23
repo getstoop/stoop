@@ -1,17 +1,19 @@
-// What arrived in the channel out of the reader's view: how far they have
-// seen it on this screen, and how many messages lie after that, which the
-// jump control says as "3 new" (JumpToLatest). What is unseen is not read
-// (readPass): the channel stays unread until the reader is at the latest
-// message again, or a page passes the marker.
+// What arrived in the channel, or in a thread, out of the reader's view:
+// how far they have seen it on this screen, and how many messages lie
+// after that, which the jump control says as "3 new" (JumpToLatest). In a
+// channel what is unseen is not read (readPass): it stays unread until the
+// reader is at the latest message again, or a page passes the marker. A
+// thread is read whole while it is on screen, seen or not (screens/Thread).
 
 import { type BlockedIds, isByBlocked } from "@stoop/core/blocks";
 import { type ChannelLog, isShown, showsInChannel } from "@stoop/core/channelLog";
 import { isOwnSend } from "@stoop/core/unreads";
+import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 
 export type Seen = {
-  // The range this is about (channel and generation).
+  // The range this is about (channel or thread, and generation).
   mount: string;
-  // Whether that range reached the channel's newest message.
+  // Whether that range reached the newest message.
   live: boolean;
   // The newest message seen: its id, "" with none.
   to: string;
@@ -45,7 +47,9 @@ export function nextSeen(held: Seen, { mount, live, newestId, atEdge }: Showing)
 // whichever device moved it, so nothing read counts. A channel never
 // opened has no marker (""), and what was in it already is not new: there
 // it counts what came after `lastAtOpening`, the channel's last message as
-// the screen opened.
+// the screen opened. `lists` says which rows are the view's: the
+// channel's, unless given. A thread gives its own replies, and no marker,
+// since being on screen moves it past what is still out of view.
 export function newCount(
   rows: ChannelLog["rows"],
   seenTo: string,
@@ -53,11 +57,12 @@ export function newCount(
   lastAtOpening: string,
   myUserId: string,
   blocked: BlockedIds,
+  lists: (row: Message) => boolean = showsInChannel,
 ): number {
   const from = readTo || lastAtOpening;
   let count = 0;
   for (const row of rows.values()) {
-    if (row.id <= seenTo || row.id <= from || !showsInChannel(row) || !isShown(row)) continue;
+    if (row.id <= seenTo || row.id <= from || !lists(row) || !isShown(row)) continue;
     if (!row.quiet && !isOwnSend(row, myUserId) && !isByBlocked(row, blocked)) count++;
   }
   return count;

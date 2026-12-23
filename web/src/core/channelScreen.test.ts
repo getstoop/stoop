@@ -1074,7 +1074,7 @@ describe("a thread over the channel", () => {
     page(replies, { hasOlder: false, channelSeq: 12 });
   const openThread = (
     from = ready,
-    init: { root?: Message; newAfter?: string } = {},
+    init: { root?: Message; newAfter?: string; lastAtOpening?: string } = {},
   ) =>
     run(
       [
@@ -1103,8 +1103,24 @@ describe("a thread over the channel", () => {
       olderFailedAt: null,
       newerFailedAt: null,
       newAfter: null,
+      lastAtOpening: "",
       epoch: 1,
     });
+  });
+
+  it("keeps its newest reply as it opened when the newest page takes the range's place", () => {
+    const opened = openThread(ready, { lastAtOpening: "r9" });
+    expect(opened.threads[root].lastAtOpening).toBe("r9");
+    const latest = screenReducer(opened, {
+      type: "threadOpened",
+      newAfter: null,
+      epoch: 1,
+      rootId: root,
+      generation: opened.log.threads[root].generation,
+      res: page([reply(3, 13)], { hasOlder: true, channelSeq: 13 }),
+    });
+    expect(ids(threadItems(latest.log, root))).toEqual([root, "r3"]);
+    expect(latest.threads[root].lastAtOpening).toBe("r9");
   });
 
   it("drops a page for a thread no screen has open", () => {

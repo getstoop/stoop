@@ -126,8 +126,7 @@ const pageOutcome = (err: unknown): "ended" | "gone" | null =>
 
 // Whether another older page of replies fits in a thread's view. A view
 // holds at most LOG_CAP rows and an older page past that prunes the
-// newest, which the thread screen has no jump back to, so a thread's
-// history ends a page short of the cap. Newer pages, for a thread opened
+// newest, so a thread's history ends a page short of the cap. Newer pages, for a thread opened
 // short of its newest reply, aren't held to this: past the cap they prune
 // the oldest rows, and no older page fits after that. The channel pages
 // on: past its cap the newest end goes, and the pill back to the latest
@@ -519,7 +518,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
           : newest;
       if (stale()) return;
       const newAfter = summary && summary.unreadCount > 0 ? summary.lastReadMessageId : null;
-      dispatch({ type: "threadOpened", rootId, epoch, res, generation, newAfter, root });
+      const lastAtOpening = newest.messages.at(-1)?.id ?? "";
+      dispatch({ type: "threadOpened", rootId, epoch, res, generation, newAfter, lastAtOpening, root });
       if (state.log.needsCatchUp) void catchUp();
     } catch (err) {
       if (stale()) return;
@@ -852,8 +852,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     },
 
     // The thread's newest page in place of a range that stops short of
-    // it, as jumpToLatest, for the reader's own reply to be seen. The list
-    // is then another one, which starts at its bottom.
+    // it, as jumpToLatest: the jump button's, and for the reader's own reply
+    // to be seen. The list is then another one, which starts at its bottom.
     async latestReplies(rootId: string) {
       const mine = life;
       const view = state.log.threads[rootId];

@@ -74,6 +74,9 @@ export type ThreadScreen = {
   // when they had never read it; null for no "New" line, with nothing
   // unread.
   newAfter: string | null;
+  // The thread's newest reply as it opened, "" with none, whether or not
+  // the page it opened on reaches it: what came after is new here.
+  lastAtOpening: string;
   // Which opening of the thread this is: a page asked for under an
   // earlier one (the thread closed and opened again since, its view's
   // generation counting afresh) is dropped.
@@ -207,7 +210,8 @@ export type ScreenAction =
   // The page of replies the thread opens on (the mobile app's
   // openingReplies), or its newest page in place of a range that stopped
   // short of it, under the thread view's generation when it was asked
-  // for; an opening's with its root, merged as an answer's row.
+  // for; an opening's with its root, merged as an answer's row, and the
+  // thread's newest reply (ThreadScreen lastAtOpening).
   | {
       type: "threadOpened";
       rootId: string;
@@ -215,6 +219,7 @@ export type ScreenAction =
       res: ListMessagesResponse;
       generation: number;
       newAfter: string | null;
+      lastAtOpening?: string;
       root?: Message;
     }
   | { type: "threadFailed"; rootId: string; outcome: "gone" | "failed" }
@@ -476,6 +481,7 @@ export function screenReducer(
         olderFailedAt: null,
         newerFailedAt: null,
         newAfter: null,
+        lastAtOpening: "",
         epoch,
       });
     }
@@ -501,6 +507,7 @@ export function screenReducer(
         olderFailedAt: null,
         newerFailedAt: null,
         newAfter: action.newAfter,
+        lastAtOpening: action.lastAtOpening ?? thread.lastAtOpening,
       });
     }
     case "threadFailed": {
@@ -633,6 +640,7 @@ function withThread(
     held.olderFailedAt === thread.olderFailedAt &&
     held.newerFailedAt === thread.newerFailedAt &&
     held.newAfter === thread.newAfter &&
+    held.lastAtOpening === thread.lastAtOpening &&
     held.epoch === thread.epoch
   )
     return state;
