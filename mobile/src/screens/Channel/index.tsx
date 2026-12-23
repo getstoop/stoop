@@ -45,6 +45,7 @@ import { useBlockedRows } from "../../blocks/useBlockedRows";
 import { useAppActive } from "../../hooks/useAppActive";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useFocusedPlace } from "../../notifications/focus";
+import { useClearedToMarker } from "../../notifications/useClearedToMarker";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AccountClosed from "./AccountClosed";
@@ -350,6 +351,7 @@ export default function Channel({
   const lastMessageId = header?.channel.lastMessageId ?? "";
   const readTo = header?.channel.lastReadMessageId ?? "";
   if (header) lastAtOpening.current ??= lastMessageId;
+  useClearedToMarker(server.id, channelId, readTo, focused && active);
   // How far the reader has seen it: what arrives while they are away from
   // the newest message is not seen, so not read, until they are back
   // there (unseen.ts).
