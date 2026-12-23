@@ -498,9 +498,11 @@ export function MessageList({
     [virtualizer, landedAt],
   );
 
-  // The row a jump landed on flashes once it is rendered: at once when it
-  // already is (a jump may not render anything), else after the render
-  // that brings it in.
+  // The row a jump landed on flashes once it is rendered: on the next
+  // frame when it is by then (a jump may not render anything), else after
+  // the render that brings it in. Not before that frame, which starts with
+  // the landing's scroll event: a row rendered from where the view was may
+  // be dropped there and mounted again, without the flash.
   const pendingFlash = useRef<string | null>(null);
   // The message a quiet jump (jumpQuiet) is landing on, which must not
   // flash when it lands.
@@ -514,6 +516,15 @@ export function MessageList({
     flash(element);
   }, [rowIdPrefix]);
   useEffect(flashPending);
+  const flashLanded = useCallback(
+    (id: string) => {
+      requestAnimationFrame(() => {
+        pendingFlash.current = id;
+        flashPending();
+      });
+    },
+    [flashPending],
+  );
 
   // After every change to the rows, before it is painted. The edges start
   // over: the rows on screen keep their indexes when a page is appended,
@@ -544,7 +555,7 @@ export function MessageList({
       landed(view);
       scrollToItem(index);
       if (quietJump.current === land.id) quietJump.current = null;
-      else pendingFlash.current = land.id;
+      else flashLanded(land.id);
       return;
     }
     const pinned = anchor.current;
@@ -605,19 +616,20 @@ export function MessageList({
   // Jump to a message and flash it. If the view doesn't hold it, one round
   // trip replaces the range with a page centred on it.
   // `onLanded` is told as soon as the jump has its answer, before a
-  // thread it names opens over this list.
+  // thread it names opens over this list. A thread opened again on another
+  // reply jumps with the rows of the opening it replaces still drawn, their
+  // view closed as this list mounted: rows without a view are not held.
   const jumpTo = useCallback(
     async (id: string, onLanded?: () => void) => {
       const index = indexOfMessage(itemsRef.current, id);
-      if (index >= 0) {
+      if (index >= 0 && readView(view)) {
         scrollToItem(index);
         onLanded?.();
         if (quietJump.current === id) {
           quietJump.current = null;
           return true;
         }
-        pendingFlash.current = id;
-        flashPending();
+        flashLanded(id);
         return true;
       }
       const { found, threadRootId: thread } = await jumpViewTo(view, id);
@@ -634,7 +646,7 @@ export function MessageList({
       }
       return found;
     },
-    [scrollToItem, flashPending, view, spaceId, channelId],
+    [scrollToItem, flashLanded, view, spaceId, channelId],
   );
 
   // A deep link: the jump brings the page around the message and lands on
@@ -665,7 +677,9 @@ export function MessageList({
     void jumpTo(jumpTarget, () => {
       if (mounted.current) onJumped?.();
     }).then(async (ok) => {
-      if (ok) return;
+      // Gone, its view closed or another opening's: a later link's thread is
+      // not to be taken to its newest page.
+      if (ok || !mounted.current) return;
       // Nothing landed, so nothing is left to keep from flashing.
       quietJump.current = null;
       await jumpViewToLatest(view);

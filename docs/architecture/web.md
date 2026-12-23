@@ -1015,6 +1015,9 @@ window" is what the view's range holds.
   A deep link is the same jump: the view is not opened on its newest page
   for it (`useOpenView`), so the page around the message is the first
   the reader sees; a message that isn't there opens the newest page.
+  The same goes for a thread already open and opened again on one of its
+  replies: the view of the opening it replaces has closed, so the page
+  around the reply is asked for even when that view held it.
   Without a link, the first page a list draws, a channel's or a thread's,
   lands on its "New messages" line, or at the bottom when it has none.
   A voice room's chat shown again is a new opening. A list mounted later in
