@@ -50,6 +50,7 @@ vi.mock("../../api/messages", () => ({
   loadRoot: vi.fn(),
   markThreadRead: vi.fn(),
   sendMessage: vi.fn(),
+  setThreadMuted: vi.fn(),
 }));
 
 const SERVER = { id: "server", origin: "https://stoop.example" } as SavedServer;
@@ -328,7 +329,8 @@ describe("a thread with replies new to the reader", () => {
     // The newest reply, though the page opened on stops short of it.
     expect(engine.current().threads[ROOT].lastAtOpening).toBe(id(89));
     vi.mocked(markThreadRead).mockResolvedValue(id(89));
-    await engine.readThread(ROOT);
+    await engine.readThread(ROOT, "");
+    expect(vi.mocked(markThreadRead).mock.lastCall?.slice(2)).toEqual([ROOT, ""]);
     expect(engine.current().threads[ROOT].newAfter).toBe(id(34));
     expect(engine.current().log.rows.get(ROOT)?.thread).toMatchObject({ unreadCount: 0, lastReadMessageId: id(89) });
   });
@@ -344,7 +346,31 @@ describe("a thread with replies new to the reader", () => {
     releases.push(holdEngine(engine, ROOT).release);
     await flush();
     expect(engine.current().threads[ROOT].newAfter).toBe(id(34));
+    expect(engine.current().log.rows.get(ROOT)?.thread?.lastReadMessageId).toBe(id(34));
     expect(range(engine).newestId).toBe(id(39));
+  });
+
+  it("keeps a mute made while its root was out, and takes the server's count otherwise", async () => {
+    vi.mocked(loadReplies).mockResolvedValue(newest);
+    vi.mocked(loadOpeningReplies).mockResolvedValue(around);
+    const root = (unreadCount: number) =>
+      message(ROOT, { seq: 5n, thread: { replyCount: 60, participating: true, unreadCount, lastReadMessageId: id(34) } });
+    for (const muted of [true, false]) {
+      const { engine, release } = await openEngine(undefined, {
+        page: page([root(4), ...rows(10, 20)], { channelSeq: 20 }),
+      });
+      let answer: (root: Message) => void = () => {};
+      vi.mocked(loadRoot).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      releases.push(holdEngine(engine, ROOT).release);
+      await flush();
+      if (muted) await engine.muteThread(ROOT, true);
+      answer(root(2));
+      await flush();
+      expect(engine.current().threads[ROOT].newAfter).toBe(id(34));
+      expect(engine.current().log.rows.get(ROOT)?.thread).toMatchObject({ muted, unreadCount: muted ? 0 : 2 });
+      release();
+      for (const letGo of releases.splice(0)) letGo();
+    }
   });
 
   it("has no New line with nothing unread", async () => {
@@ -379,6 +405,99 @@ describe("a thread with replies new to the reader", () => {
     const before = asked(loadReplies);
     await engine.latestReplies(ROOT);
     expect(asked(loadReplies)).toBe(before);
+  });
+});
+
+describe("a thread read elsewhere, up to a reply short of its newest", () => {
+  const line = (unreadCount: number, marker: number, seq = 5n) =>
+    message(ROOT, { seq, thread: { replyCount: 9, participating: true, unreadCount, lastReadMessageId: id(marker) } });
+
+  // The channel's log with the thread's line, and no thread open.
+  async function openLine() {
+    vi.mocked(loadChannel).mockResolvedValue({
+      header,
+      page: page([...rows(10, 20), line(5, 30)], { channelSeq: 20 }),
+      found: false,
+    });
+    let say: (event: ServerEvent) => void = () => {};
+    const { engine, release } = holdEngine(
+      channelEngine(SERVER, "s1", CHANNEL, (_serverId, listener) => {
+        say = listener;
+        return () => {};
+      }),
+    );
+    releases.push(release);
+    await flush();
+    const read = (marker: number) =>
+      say(
+        event({
+          case: "threadRead",
+          value: { channelId: CHANNEL, rootMessageId: ROOT, lastReadMessageId: id(marker) },
+        }),
+      );
+    const deleted = (replyCount: number, seq: bigint) =>
+      say(
+        event({
+          case: "threadChanged",
+          value: { channelId: CHANNEL, rootMessageId: ROOT, seq, thread: { replyCount, recentAuthors: [{ id: "them" }] } },
+        }),
+      );
+    const thread = () => engine.current().log.rows.get(ROOT)?.thread;
+    return { engine, read, deleted, thread };
+  }
+
+  it("has the server count what is left", async () => {
+    const { read, thread } = await openLine();
+    vi.mocked(loadAround).mockResolvedValue(page([line(2, 33)]));
+    read(33);
+    expect(thread()).toMatchObject({ unreadCount: 5, lastReadMessageId: id(33) });
+    await flush();
+    expect(vi.mocked(loadAround).mock.lastCall?.slice(2)).toEqual([CHANNEL, ROOT]);
+    expect(thread()).toMatchObject({ unreadCount: 2, lastReadMessageId: id(33) });
+  });
+
+  it("asks again when the line moved while the answer was out", async () => {
+    const { read, thread } = await openLine();
+    vi.mocked(loadAround).mockResolvedValueOnce(page([line(2, 33)])).mockResolvedValue(page([line(0, 35)]));
+    read(33);
+    read(35);
+    await flush();
+    expect(asked(loadAround)).toBe(2);
+    expect(thread()).toMatchObject({ unreadCount: 0, lastReadMessageId: id(35) });
+  });
+
+  it("has the server count again once a reply is deleted", async () => {
+    const { deleted, thread } = await openLine();
+    vi.mocked(loadAround).mockResolvedValue(page([line(4, 30, 21n)]));
+    deleted(8, 21n);
+    expect(thread()?.unreadCount).toBe(5);
+    await flush();
+    expect(asked(loadAround)).toBe(1);
+    expect(thread()?.unreadCount).toBe(4);
+  });
+
+  it("asks nothing with nothing counted, and keeps the count when it can't be asked", async () => {
+    const { read, thread } = await openLine();
+    vi.mocked(loadAround).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(page([line(0, 35)]));
+    read(33);
+    await flush();
+    expect(thread()?.unreadCount).toBe(5);
+    read(35);
+    await flush();
+    expect(thread()?.unreadCount).toBe(0);
+    const before = asked(loadAround);
+    read(36);
+    await flush();
+    expect(asked(loadAround)).toBe(before);
+  });
+
+  it("asks for its own read whose thread closed before the answer", async () => {
+    const { engine, thread } = await openLine();
+    vi.mocked(markThreadRead).mockResolvedValue(id(38));
+    vi.mocked(loadAround).mockResolvedValue(page([line(0, 38)]));
+    await engine.readThread(ROOT, id(38));
+    await flush();
+    expect(thread()).toMatchObject({ unreadCount: 0, lastReadMessageId: id(38) });
   });
 });
 

@@ -1,7 +1,9 @@
 // When the channel screen marks its channel read, given the facts, and
-// what a failed move of the marker leaves behind. The rule: once the
-// newest message in the loaded range is after the reader's marker, the
-// whole channel is read, up to its last message, however far beyond the
+// what a failed move of the marker leaves behind. The thread screen reads
+// its thread by the same rule, its replies for the messages and the
+// thread's own marker for the channel's. The rule: once the newest
+// message in the loaded range is after the reader's marker, the whole
+// channel is read, up to its last message, however far beyond the
 // range that is. A range that ends at or before the marker (opened at an
 // old message) reads nothing, and neither does a message that arrives
 // while the reader is away from the latest, until they are back there. A
@@ -28,7 +30,8 @@ import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 // after it is quiet, and the range reaches past it. That covers a newest
 // page of nothing but quiet rows, whose last message is on an older page.
 // A last message after `seenTo` is not in the range, or not seen, so it is
-// never compared. "" when there is no message.
+// never compared. "" when there is no message. A thread has no quiet
+// rows, and gives no last message ("").
 export function newestToRead(messages: Message[], lastMessageId: string, seenTo: string): string {
   const newest = messages.findLast((message) => !message.quiet && message.id <= seenTo)?.id ?? "";
   return lastMessageId > newest && lastMessageId <= seenTo ? lastMessageId : newest;
@@ -43,8 +46,8 @@ export function markDue(newestId: string, readTo: string, marked: string, live: 
 }
 
 // What the screen remembers between passes: the newest message it last
-// marked the channel read for. A ref, so the screen can start it afresh
-// for another channel.
+// marked the channel read for, until the marker gets there. A ref, so the
+// screen can start it afresh for another channel.
 export type ReadMemory = { marked: { current: string } };
 
 export type Shown = {
@@ -61,15 +64,18 @@ export type Shown = {
 };
 
 // One pass over what the screen shows. `readTo` moves when the server's
-// channelRead comes back (core/channelHeader); until then `marked` is what
-// stops the channel being marked twice for one message. A move that fails
-// can be made again.
-export function readShown(memory: ReadMemory, shown: Shown, markChannel: () => Promise<unknown>): Promise<void> | undefined {
+// channelRead comes back (core/channelHeader), a thread's with the answer
+// or its threadRead (core/channelScreen); until then `marked` is what
+// stops it being marked twice for one message. Once it has moved that is
+// forgotten, so a marker put back by an answer the server gave before the
+// read is moved again. A move that fails can be made again.
+export function readShown(memory: ReadMemory, shown: Shown, mark: () => Promise<unknown>): Promise<void> | undefined {
   const { marked } = memory;
+  if (shown.readTo >= marked.current) marked.current = "";
   if (!shown.loaded || !shown.onScreen) return;
   if (!markDue(shown.newestId, shown.readTo, marked.current, shown.live)) return;
   marked.current = shown.newestId;
-  return markChannel().then(
+  return mark().then(
     () => {},
     () => {
       if (marked.current === shown.newestId) marked.current = "";

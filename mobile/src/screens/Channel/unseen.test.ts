@@ -4,7 +4,7 @@ import { type ChannelLog, emptyLog, FROM_EVENT, FROM_PAGE, opened, paged, withAr
 import { ListMessagesResponseSchema } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import { type Message, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { describe, expect, it } from "vitest";
-import { newCount, nextSeen, nextSeenInThread, type Seen } from "./unseen";
+import { newCount, nextSeen, type Seen } from "./unseen";
 
 const ME = "me";
 const NOBODY: BlockedIds = new Set();
@@ -184,8 +184,8 @@ describe("a thread's replies", () => {
   const inThread = (row: Message) => row.threadRootId === "10";
   const reply = (id: string, more: Parameters<typeof message>[1] = {}) => message(id, { threadRootId: "10", ...more });
   const held = (...rows: Message[]): ChannelLog["rows"] => new Map(rows.map((row) => [row.id, row]));
-  const count = (rows: ChannelLog["rows"], seenTo: string, lastAtOpening: string) =>
-    newCount(rows, seenTo, "", lastAtOpening, ME, new Set(["blocked"]), inThread);
+  const count = (rows: ChannelLog["rows"], seenTo: string, lastAtOpening: string, marker = "") =>
+    newCount(rows, seenTo, marker, lastAtOpening, ME, new Set(["blocked"]), inThread);
 
   it("counts them by the channel's rules, and nothing outside the thread", () => {
     const rows = held(
@@ -204,26 +204,14 @@ describe("a thread's replies", () => {
     expect(count(rows, "19", "11")).toBe(0);
   });
 
-  it("does not count what was there as it opened, beyond a range that stops short", () => {
+  it("does not count what the thread's marker is past", () => {
+    const rows = held(reply("11"), reply("12"), reply("13"));
+    expect(count(rows, "11", "11", "11")).toBe(2);
+    expect(count(rows, "11", "11", "12")).toBe(1);
+  });
+
+  it("does not count what was there as one never read opened, beyond a range that stops short", () => {
     expect(count(held(reply("11"), reply("29"), reply("30"), reply("31")), "11", "30")).toBe(1);
-  });
-});
-
-describe("nextSeenInThread", () => {
-  const held: Seen = { mount: "t/1", live: true, to: "50" };
-  const pruned = { mount: "t/1", live: false, newestId: "40", atEdge: false };
-
-  it("keeps what was seen when older pages prune the newest end", () => {
-    const seen = nextSeenInThread(held, pruned);
-    expect(seen).toEqual({ mount: "t/1", live: false, to: "50" });
-    expect(nextSeenInThread(seen, pruned)).toBe(seen);
-    expect(nextSeenInThread(seen, { ...pruned, atEdge: true })).toBe(seen);
-  });
-
-  it("moves on once the range passes it, and starts afresh with another range", () => {
-    const seen = nextSeenInThread(held, pruned);
-    expect(nextSeenInThread(seen, { ...pruned, live: true, newestId: "60" }).to).toBe("60");
-    expect(nextSeenInThread(seen, { ...pruned, mount: "t/2", newestId: "45" }).to).toBe("45");
   });
 });
 

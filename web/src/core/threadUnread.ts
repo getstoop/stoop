@@ -5,10 +5,11 @@ import type { ThreadOverlay } from "./channelLog";
 // fills it per request; between requests each client moves it on from the
 // shared half a ThreadChanged carries (docs/architecture/messaging.md →
 // Threads): a reply by someone else adds to the count of a thread the
-// reader is in and hasn't muted, and reading it clears it. atYou is only
-// ever the server's: here it is kept while the thread counts and cleared
-// by a read or a mute, and the server is asked again when it may have
-// changed (api/threads.ts recheckAtYou).
+// reader is in and hasn't muted, and reading it all clears it (a read may
+// stop short of the newest reply). atYou is only ever the server's: here
+// it is kept while the thread counts and cleared by a whole read or a
+// mute, and the server is asked again when it may have changed (web's
+// api/threads.ts recheckAtYou, mobile's channelEngine askThreadLine).
 
 // Whether a reply names the reader, which counts them in to its thread
 // when its ThreadChanged lands (@channel and @here don't).

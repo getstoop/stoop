@@ -1,13 +1,13 @@
 import { ActivityKind, ActivitySection, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import type { NotificationData } from "./content";
-import type { FocusedPlace } from "./focus";
 
 // Which notifications a read takes out of the system's list: one stays
 // only while what it points at is unread. Always one server's: a
 // channel's read clears what landed in the channel itself up to the
 // reader's marker (`upTo`, a message id), here or moved on another
 // device, and leaves what came after it, and its threads' replies, which
-// only the thread's read clears; marking
+// only the thread's read clears, up to the thread's own marker; marking
 // activity read clears those items, or one Activity tab's or section's
 // (inTab, below); and everything goes when the server is forgotten or its
 // session ends. A channel or a conversation that has gone for the reader
@@ -25,7 +25,7 @@ export type Read = { serverId: string } & (
   | { channelId: string; upTo: string }
   | { goneChannelId: string }
   | { conversationId: string }
-  | { threadRootId: string }
+  | { threadRootId: string; upTo: string }
 );
 
 export function clears(read: Read, data: NotificationData): boolean {
@@ -33,18 +33,25 @@ export function clears(read: Read, data: NotificationData): boolean {
   if ("all" in read) return true;
   if ("itemIds" in read) return read.itemIds.includes(data.itemId);
   if ("activityTab" in read) return inTab(read.activityTab, read.section, data);
-  if ("threadRootId" in read) return data.threadRootId === read.threadRootId;
+  if ("threadRootId" in read) {
+    return data.threadRootId === read.threadRootId && data.messageId <= read.upTo;
+  }
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
   if ("conversationId" in read) return data.channelId === read.conversationId;
   return !data.threadRootId && data.channelId === read.channelId && data.messageId <= read.upTo;
 }
 
-// What a place coming on screen reads by that alone: the thread on a
-// thread's screen. A channel's nothing: it can be opened at an old
-// message, or come back to away from its latest, and stay unread, so its
-// own go with its marker (useClearedToMarker).
-export function readOfPlace({ serverId, threadRootId }: FocusedPlace): Read | null {
-  return threadRootId ? { serverId, threadRootId } : null;
+// What an event says was read: a channel or a thread up to the marker it
+// moved, here or on another device; null for any other event.
+export function readOfEvent(serverId: string, { payload }: ServerEvent): Read | null {
+  switch (payload.case) {
+    case "channelRead":
+      return { serverId, channelId: payload.value.channelId, upTo: payload.value.lastReadMessageId };
+    case "threadRead":
+      return { serverId, threadRootId: payload.value.rootMessageId, upTo: payload.value.lastReadMessageId };
+    default:
+      return null;
+  }
 }
 
 // Whether a notification's item is one Mark all read reads in a tab, or

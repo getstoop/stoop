@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { ChannelSchema } from "../gen/stoop/chat/v1/channel_pb";
+import type { ListMessagesResponse } from "../gen/stoop/chat/v1/chat_pb";
 import {
   type Message,
   ThreadSummarySchema,
@@ -21,8 +22,10 @@ import {
 } from "./channelLog/testing";
 import {
   type ChannelScreen,
+  deleteLeavesUnsure,
   emptyScreen,
   type Landing,
+  readLeavesUnsure,
   type ScreenAction,
   screenReducer,
 } from "./channelScreen";
@@ -1074,7 +1077,13 @@ describe("a thread over the channel", () => {
     page(replies, { hasOlder: false, channelSeq: 12 });
   const openThread = (
     from = ready,
-    init: { root?: Message; newAfter?: string; lastAtOpening?: string } = {},
+    init: {
+      root?: Message;
+      rootChanged?: boolean;
+      newAfter?: string;
+      lastAtOpening?: string;
+      res?: ListMessagesResponse;
+    } = {},
   ) =>
     run(
       [
@@ -1279,12 +1288,13 @@ describe("a thread over the channel", () => {
       type: "threadRead",
       rootId: root,
       lastReadMessageId: "r2",
+      whole: false,
     });
     expect(read.log.rows.get(root)?.thread).toMatchObject({
       unreadCount: 0,
       lastReadMessageId: "r2",
     });
-    const elsewhere = screenReducer(ready, {
+    const elsewhere = screenReducer(openThread(), {
       type: "event",
       event: event({
         case: "threadRead",
@@ -1303,7 +1313,11 @@ describe("a thread over the channel", () => {
       [
         { type: "threadMuted", rootId: root, muted: true },
         { type: "threadMuted", rootId: root, muted: false },
-        { type: "event", event: changed(3, "them", 11) },
+        {
+          type: "event",
+          event: event({ case: "messageCreated", value: reply(3, 11) }),
+        },
+        { type: "event", event: changed(3, "them", 12) },
       ],
       elsewhere,
     );
@@ -1327,11 +1341,193 @@ describe("a thread over the channel", () => {
     ).toBe(ready);
   });
 
+  it("still counts a reply after the one it was read up to", () => {
+    const arrived = run(
+      [
+        {
+          type: "event",
+          event: event({ case: "messageCreated", value: reply(3, 13) }),
+        },
+        { type: "event", event: changed(3, "them", 14) },
+      ],
+      openThread(),
+    );
+    const read = (lastReadMessageId: string) =>
+      screenReducer(arrived, {
+        type: "threadRead",
+        rootId: root,
+        lastReadMessageId,
+        whole: false,
+      }).log.rows.get(root)?.thread?.unreadCount;
+    expect(read("r2")).toBe(1);
+    expect(read("r3")).toBe(0);
+  });
+
+  it("does not count a reply read before its summary came", () => {
+    const at = (lastReadMessageId: string) =>
+      run(
+        [
+          {
+            type: "threadRead",
+            rootId: root,
+            lastReadMessageId: "r2",
+            whole: false,
+          },
+          {
+            type: "event",
+            event: event({ case: "messageCreated", value: reply(3, 13) }),
+          },
+          {
+            type: "threadRead",
+            rootId: root,
+            lastReadMessageId,
+            whole: false,
+          },
+          { type: "event", event: changed(3, "them", 14) },
+        ],
+        openThread(),
+      ).log.rows.get(root)?.thread?.unreadCount;
+    expect(at("r3")).toBe(0);
+    expect(at("r2")).toBe(1);
+  });
+
+  it("keeps the count, for the server to settle, where not every reply is held", () => {
+    const read = (from: ChannelScreen, lastReadMessageId: string) => {
+      const next = screenReducer(from, {
+        type: "event",
+        event: event({
+          case: "threadRead",
+          value: { channelId: CHANNEL, rootMessageId: root, lastReadMessageId },
+        }),
+      });
+      return {
+        unsure: readLeavesUnsure(from, root, lastReadMessageId, false),
+        thread: next.log.rows.get(root)?.thread,
+      };
+    };
+    // The channel alone holds none of the thread's replies.
+    expect(read(ready, "r1")).toMatchObject({
+      unsure: true,
+      thread: { unreadCount: 1, lastReadMessageId: "r1" },
+    });
+    // The open thread holds them all.
+    expect(read(openThread(), "r2")).toMatchObject({
+      unsure: false,
+      thread: { unreadCount: 0 },
+    });
+    expect(read(openThread(), "r1")).toMatchObject({
+      unsure: false,
+      thread: { unreadCount: 1 },
+    });
+    // One whose range starts after the marker, with older replies to load.
+    const part = openThread(ready, {
+      res: page([reply(2, 12)], { hasOlder: true, channelSeq: 12 }),
+    });
+    expect(read(part, "r1").unsure).toBe(true);
+    expect(read(part, "r2")).toMatchObject({
+      unsure: false,
+      thread: { unreadCount: 0 },
+    });
+  });
+
+  it("stops counting a deleted reply, or leaves it for the server to settle", () => {
+    // Read up to r2; r3 arrives, and is deleted.
+    const arrive = (from: ChannelScreen) =>
+      run(
+        [
+          {
+            type: "threadRead",
+            rootId: root,
+            lastReadMessageId: "r2",
+            whole: true,
+          },
+          {
+            type: "event",
+            event: event({ case: "messageCreated", value: reply(3, 13) }),
+          },
+          { type: "event", event: changed(3, "them", 14) },
+        ],
+        from,
+      );
+    const gone = (from: ChannelScreen) => {
+      const next = run(
+        [
+          {
+            type: "event",
+            event: event({
+              case: "messageDeleted",
+              value: {
+                messageId: "r3",
+                channelId: CHANNEL,
+                threadRootId: root,
+                seq: 15n,
+              },
+            }),
+          },
+          { type: "event", event: changed(2, "them", 16) },
+        ],
+        from,
+      );
+      return {
+        unsure: deleteLeavesUnsure(from, next, root),
+        count: next.log.rows.get(root)?.thread?.unreadCount,
+      };
+    };
+    const open = arrive(openThread());
+    expect(open.log.rows.get(root)?.thread?.unreadCount).toBe(1);
+    expect(deleteLeavesUnsure(ready, open, root)).toBe(false);
+    expect(gone(open)).toEqual({ unsure: false, count: 0 });
+    expect(gone(arrive(ready))).toEqual({ unsure: true, count: 1 });
+  });
+
+  it("takes the server's count as it opens", () => {
+    const served = message(root, {
+      seq: ready.log.rows.get(root)?.seq,
+      thread: { replyCount: 2, participating: true, lastReadMessageId: "r2" },
+    });
+    expect(
+      openThread(ready, { root: served }).log.rows.get(root)?.thread,
+    ).toMatchObject({ unreadCount: 0, lastReadMessageId: "r2" });
+  });
+
+  it("is read by a move to the newest reply, whatever is held", () => {
+    expect(readLeavesUnsure(ready, root, "r2", true)).toBe(false);
+    const read = screenReducer(ready, {
+      type: "threadRead",
+      rootId: root,
+      lastReadMessageId: "r2",
+      whole: true,
+    });
+    expect(read.log.rows.get(root)?.thread?.unreadCount).toBe(0);
+  });
+
+  it("takes the server's marker as it opens, forward only", () => {
+    const from = (held: string, lastReadMessageId: string) => {
+      const marked = screenReducer(ready, {
+        type: "threadRead",
+        rootId: root,
+        lastReadMessageId: held,
+        whole: false,
+      });
+      const served = message(root, {
+        seq: 1n,
+        thread: { replyCount: 2, lastReadMessageId },
+      });
+      return openThread(marked, {
+        root: served,
+        rootChanged: true,
+      }).log.rows.get(root)?.thread?.lastReadMessageId;
+    };
+    expect(from("", "r1")).toBe("r1");
+    expect(from("r2", "r1")).toBe("r2");
+  });
+
   it("keeps the marker it opened by for its New line once read", () => {
     const read = screenReducer(openThread(ready, { newAfter: "r1" }), {
       type: "threadRead",
       rootId: root,
       lastReadMessageId: "r2",
+      whole: false,
     });
     expect(read.log.rows.get(root)?.thread?.lastReadMessageId).toBe("r2");
     expect(read.threads[root].newAfter).toBe("r1");
@@ -1539,6 +1735,7 @@ describe("a thread over the channel", () => {
       type: "threadRead",
       rootId: root,
       lastReadMessageId: "r3",
+      whole: true,
     });
     expect(read.log.rows.get(root)?.thread).toMatchObject({
       unreadCount: 0,
@@ -1599,6 +1796,7 @@ describe("a thread over the channel", () => {
       type: "threadRead",
       rootId: root,
       lastReadMessageId: "r2",
+      whole: false,
     });
     const again = screenReducer(read, {
       type: "refreshed",

@@ -1,6 +1,8 @@
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { ActivityKind, ActivitySection, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import { ServerEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
-import { clears, readOfPlace } from "./clear";
+import { clears, type Read, readOfEvent } from "./clear";
 import type { NotificationData } from "./content";
 
 const inChannel: NotificationData = {
@@ -51,10 +53,21 @@ describe("what a read clears", () => {
   });
 
   it("is the thread's notifications for a thread", () => {
-    const read = { serverId: "a", threadRootId: "root" };
+    const read = { serverId: "a", threadRootId: "root", upTo: "m1" };
     expect(clears(read, inThread)).toBe(true);
     expect(clears(read, inChannel)).toBe(false);
     expect(clears(read, { ...inThread, threadRootId: "another" })).toBe(false);
+  });
+
+  it("is a thread's up to its marker, a mention there and one in a direct message too", () => {
+    const read = { serverId: "a", threadRootId: "root", upTo: "m2" };
+    for (const spaceId of ["space", ""]) {
+      const reply = { ...inThread, spaceId, kind: ActivityKind.THREAD_REPLY };
+      expect(clears(read, { ...reply, messageId: "m2" })).toBe(true);
+      expect(clears(read, { ...reply, messageId: "m3" })).toBe(false);
+      expect(clears(read, { ...reply, kind: ActivityKind.MENTION, messageId: "m3" })).toBe(false);
+    }
+    expect(clears({ ...read, upTo: "" }, inThread)).toBe(false);
   });
 
   it("is the items marked read", () => {
@@ -101,21 +114,31 @@ describe("what a read clears", () => {
   it("is never another server's", () => {
     expect(clears({ serverId: "b", all: true }, inChannel)).toBe(false);
     expect(clears({ serverId: "b", channelId: "general", upTo: "m1" }, inChannel)).toBe(false);
-    expect(clears({ serverId: "b", threadRootId: "root" }, inThread)).toBe(false);
+    expect(clears({ serverId: "b", threadRootId: "root", upTo: "m1" }, inThread)).toBe(false);
     expect(clears({ serverId: "b", itemIds: ["one"] }, inChannel)).toBe(false);
   });
 });
 
-describe("what a place on screen reads", () => {
-  it("is the thread on a thread's screen", () => {
-    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: "root" })).toEqual({
-      serverId: "a",
-      threadRootId: "root",
+describe("what an event says was read", () => {
+  const readEvent = (payload: MessageInitShape<typeof ServerEventSchema>["payload"]) =>
+    readOfEvent("a", create(ServerEventSchema, { payload }));
+
+  it("is a thread up to its marker, which leaves a later reply's notification", () => {
+    const read = readEvent({
+      case: "threadRead",
+      value: { channelId: "general", rootMessageId: "root", lastReadMessageId: "m1" },
     });
+    expect(read).toEqual({ serverId: "a", threadRootId: "root", upTo: "m1" });
+    expect(clears(read as Read, inThread)).toBe(true);
+    expect(clears(read as Read, { ...inThread, messageId: "m2" })).toBe(false);
   });
 
-  it("is nothing on a channel's, whose marker says", () => {
-    expect(readOfPlace({ serverId: "a", channelId: "general" })).toBeNull();
-    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: undefined })).toBeNull();
+  it("is a channel up to its marker, and nothing for another event", () => {
+    expect(readEvent({ case: "channelRead", value: { channelId: "general", lastReadMessageId: "m1" } })).toEqual({
+      serverId: "a",
+      channelId: "general",
+      upTo: "m1",
+    });
+    expect(readEvent({ case: "messageCreated", value: { id: "m1" } })).toBeNull();
   });
 });

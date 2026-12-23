@@ -20,6 +20,8 @@ import {
   closedThread,
   emptyLog,
   FROM_ANSWER,
+  FROM_PAGE,
+  isShown,
   jumped,
   opened,
   paged,
@@ -35,12 +37,7 @@ import {
 } from "./channelLog";
 import { firstNewMessageId } from "./grouping";
 import { newBeforePage } from "./newBeforePage";
-import {
-  mutedOverlay,
-  namesMe,
-  readOverlay,
-  viewerHalfAfter,
-} from "./threadUnread";
+import { mutedOverlay, namesMe, viewerHalfAfter } from "./threadUnread";
 
 // A channel screen's state over its log: the log itself (channelLog owns
 // every rule about the rows), the header beside it (channelHeader), and
@@ -75,7 +72,8 @@ export type ThreadScreen = {
   // unread.
   newAfter: string | null;
   // The thread's newest reply as it opened, "" with none, whether or not
-  // the page it opened on reaches it: what came after is new here.
+  // the page it opened on reaches it: what came after is new here to a
+  // reader with no marker in the thread.
   lastAtOpening: string;
   // Which opening of the thread this is: a page asked for under an
   // earlier one (the thread closed and opened again since, its view's
@@ -221,6 +219,8 @@ export type ScreenAction =
       newAfter: string | null;
       lastAtOpening?: string;
       root?: Message;
+      // The held root changed while this one was out.
+      rootChanged?: boolean;
     }
   | { type: "threadFailed"; rootId: string; outcome: "gone" | "failed" }
   | { type: "threadPagingOlder"; rootId: string }
@@ -258,8 +258,13 @@ export type ScreenAction =
   // The thread screen has gone: the view goes with the rows only it kept.
   | { type: "threadClosed"; rootId: string }
   // The reader's own MarkThreadRead, answered with where it left their
-  // marker: nothing in it is new.
-  | { type: "threadRead"; rootId: string; lastReadMessageId: string }
+  // marker; whole when it was asked for the newest reply, not up to one.
+  | {
+      type: "threadRead";
+      rootId: string;
+      lastReadMessageId: string;
+      whole: boolean;
+    }
   // The reader's own SetThreadMuted, answered (the ThreadMuted event
   // that follows says the same).
   | { type: "threadMuted"; rootId: string; muted: boolean };
@@ -400,10 +405,11 @@ export function screenReducer(
       // Read on another device, or by this one's MarkThreadRead.
       if (payload.case === "threadRead") {
         if (payload.value.channelId !== state.log.channelId) return state;
-        const log = withThreadOverlay(
-          state.log,
+        const log = withThreadReadTo(
+          state,
           payload.value.rootMessageId,
-          readOverlay(payload.value.lastReadMessageId),
+          payload.value.lastReadMessageId,
+          false,
         );
         return log === state.log ? state : { ...state, log };
       }
@@ -494,7 +500,7 @@ export function screenReducer(
       )
         return state;
       const held = action.root
-        ? withArrivals(state.log, [action.root], FROM_ANSWER)
+        ? withOpeningRoot(state.log, action.root, !!action.rootChanged)
         : state.log;
       const log = opened(held, {
         rootId: action.rootId,
@@ -605,16 +611,114 @@ export function screenReducer(
       };
     }
     case "threadRead": {
-      const log = withThreadOverlay(
-        state.log,
+      const log = withThreadReadTo(
+        state,
         action.rootId,
-        readOverlay(action.lastReadMessageId),
+        action.lastReadMessageId,
+        action.whole,
       );
       return log === state.log ? state : { ...state, log };
     }
     case "threadMuted":
       return withMuted(state, action.rootId, action.muted);
   }
+}
+
+// The root an opening thread was answered with. The reader's half is the
+// server's, unless the held root changed while it was out (a read, a
+// mute), which it may be older than. Even then its marker is taken,
+// forward only: a root held from an event may have none, which would say
+// the thread was never read.
+function withOpeningRoot(
+  log: ChannelLog,
+  root: Message,
+  changed: boolean,
+): ChannelLog {
+  const source = changed ? FROM_ANSWER : FROM_PAGE;
+  return withThreadOverlay(withArrivals(log, [root], source), root.id, {
+    lastReadMessageId: root.thread?.lastReadMessageId ?? "",
+  });
+}
+
+// How many replies by others are left after a marker, where the rows held
+// say so: the thread's range reaches its newest reply and back to the
+// marker, or the marker was moved to the newest reply (`whole`), since
+// which each has come by an event. Undefined where some may not be held.
+function repliesLeft(
+  { log, header }: ChannelScreen,
+  rootId: string,
+  marker: string,
+  whole: boolean,
+): number | undefined {
+  const view = viewOf(log, rootId);
+  const holdsAll =
+    !!view &&
+    view.generation > 0 &&
+    !view.hasNewer &&
+    (!view.hasOlder || (view.oldestId !== null && marker >= view.oldestId));
+  if (!holdsAll && !whole) return undefined;
+  let left = 0;
+  for (const row of log.rows.values()) {
+    if (row.threadRootId !== rootId || row.id <= marker) continue;
+    if (isShown(row) && row.author?.id !== header?.myUserId) left++;
+  }
+  return left;
+}
+
+// The reader's marker in a thread moved, here or on another device. A read
+// goes up to a reply, which may be short of the newest, so the count is
+// what is left after it; where the rows held can't say, it stays as it was
+// for the server to settle (readLeavesUnsure).
+function withThreadReadTo(
+  state: ChannelScreen,
+  rootId: string,
+  lastReadMessageId: string,
+  whole: boolean,
+): ChannelLog {
+  const held = state.log.rows.get(rootId)?.thread;
+  const left = repliesLeft(state, rootId, lastReadMessageId, whole);
+  if (!held || left === undefined)
+    return withThreadOverlay(state.log, rootId, { lastReadMessageId });
+  const unreadCount = Math.min(held.unreadCount, left);
+  return withThreadOverlay(state.log, rootId, {
+    lastReadMessageId,
+    unreadCount,
+    atYou: held.atYou && unreadCount > 0,
+  });
+}
+
+// Whether a marker moved from `before` leaves a thread's line for the
+// server to settle: replies counted that may be read, or, with some left,
+// whether one of them is still at the reader (atYou, only ever the
+// server's).
+export function readLeavesUnsure(
+  before: ChannelScreen,
+  rootId: string,
+  lastReadMessageId: string,
+  whole: boolean,
+): boolean {
+  const held = before.log.rows.get(rootId)?.thread;
+  if (!held?.unreadCount || lastReadMessageId <= held.lastReadMessageId)
+    return false;
+  const left = repliesLeft(before, rootId, lastReadMessageId, whole);
+  return left === undefined || (left > 0 && held.atYou);
+}
+
+// The same after a summary with fewer replies than `before` held: the one
+// gone may have been counted, or the one at the reader.
+export function deleteLeavesUnsure(
+  before: ChannelScreen,
+  after: ChannelScreen,
+  rootId: string,
+): boolean {
+  const was = before.log.rows.get(rootId)?.thread;
+  const now = after.log.rows.get(rootId)?.thread;
+  if (!was || !now?.unreadCount || now.replyCount >= was.replyCount)
+    return false;
+  return (
+    now.atYou ||
+    repliesLeft(after, rootId, now.lastReadMessageId, false) === undefined
+  );
 }
 
 function withMuted(
@@ -662,20 +766,40 @@ function withThreadChanged(
   let log = withEvent(state.log, event);
   const after = log.rows.get(rootId);
   if (root && after && after !== root && next) {
-    log = withThreadOverlay(
-      log,
-      rootId,
-      viewerHalfAfter(
-        root,
-        next,
-        state.header?.myUserId,
-        !!state.namedIn[rootId],
-      ),
+    const half = viewerHalfAfter(
+      root,
+      next,
+      state.header?.myUserId,
+      !!state.namedIn[rootId],
     );
+    // The reply came first, and may have been read before its summary.
+    if (newestReplyRead(log, rootId, half.lastReadMessageId))
+      half.unreadCount = Math.min(
+        half.unreadCount,
+        root.thread?.unreadCount ?? 0,
+      );
+    // A reply gone may have been one of those counted.
+    if (next.replyCount < (root.thread?.replyCount ?? 0))
+      half.unreadCount = Math.min(
+        half.unreadCount,
+        repliesLeft({ ...state, log }, rootId, half.lastReadMessageId, false) ??
+          half.unreadCount,
+      );
+    half.atYou &&= half.unreadCount > 0;
+    log = withThreadOverlay(log, rootId, half);
   }
   const { [rootId]: _counted, ...namedIn } = state.namedIn;
   if (log === state.log && !(rootId in state.namedIn)) return state;
   return { ...state, log, namedIn };
+}
+
+// Whether the newest reply held in a thread is at or before the reader's
+// marker in it. False with none held, which says nothing.
+function newestReplyRead(log: ChannelLog, rootId: string, marker: string) {
+  let newest = "";
+  for (const row of log.rows.values())
+    if (row.threadRootId === rootId && row.id > newest) newest = row.id;
+  return newest !== "" && newest <= marker;
 }
 
 // Whether the event means the reader can no longer see the channel. With
