@@ -696,8 +696,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         const looking = item.channelId === activeChannelId && hasAttention();
         // The message's own event came first (the server publishes it first,
         // on the same socket) and moved our marker to it if it landed in
-        // view (messageCreated, above). A thread's reply moves the thread's
-        // marker instead, so it cannot be judged by the channel's.
+        // view (messageCreated, above). Any reply in a thread, one also sent
+        // to the channel included, is not judged by that: a DM item is held
+        // while its DM is on screen, any other while its thread is read.
         const marker =
           heldChannel(queryClient, item.spaceId, item.channelId)
             ?.lastReadMessageId ?? "";
