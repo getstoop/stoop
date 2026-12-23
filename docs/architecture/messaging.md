@@ -1617,10 +1617,14 @@ tables leave room for, none of it started:
 
 | Parameter | Meaning | `has_older` / `has_newer` |
 | --------- | ------- | ------------------------- |
-| *(none)* | The newest page. | `len == limit` / `false` |
-| `before_id` | The page older than this message. | `len == limit` / `true` |
-| `after_id` | The page newer than this message, oldest-first internally then reversed. | `true` / `len == limit` |
-| `around_id` | A page centred on one message: `limit/2` older, the rest newer including the target. | measured per half |
+| *(none)* | The newest page. | measured / `false` |
+| `before_id` | The page older than this message. | measured / `true` |
+| `after_id` | The page newer than this message: the oldest `limit` of them, oldest-first. | `true` / measured |
+| `around_id` | A page centred on one message: `limit/2` older, the rest newer including the target. | measured / measured |
+
+Measured means the query asks for one row more than the page holds and
+the server drops it (`trimPage`), so a page that is exactly full says
+there is more only when there is.
 
 `around_id` exists so that reply quotes, activity rows and `?m=<id>` links
 open at the right place **in one round trip**, rather than fetching the

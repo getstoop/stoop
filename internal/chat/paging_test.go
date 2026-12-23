@@ -71,7 +71,7 @@ func TestListMessagesModes(t *testing.T) {
 	expect("before", list(&chatv1.ListMessagesRequest{Limit: 4, BeforeId: ids[8]}), []string{"m4", "m5", "m6", "m7"}, true, true)
 	expect("before-end", list(&chatv1.ListMessagesRequest{Limit: 5, BeforeId: ids[4]}), []string{"m0", "m1", "m2", "m3"}, false, true)
 
-	// Forwards from m3: strictly newer, oldest-first; a full page may have more.
+	// Forwards from m3: strictly newer, oldest-first.
 	expect("after", list(&chatv1.ListMessagesRequest{Limit: 4, AfterId: ids[3]}), []string{"m4", "m5", "m6", "m7"}, true, true)
 	expect("after-end", list(&chatv1.ListMessagesRequest{Limit: 4, AfterId: ids[9]}), []string{"m10", "m11"}, true, false)
 
@@ -94,4 +94,74 @@ func TestListMessagesModes(t *testing.T) {
 	// The modes don't combine.
 	_, err := svc.ListMessages(owner, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: channelID, BeforeId: ids[5], AfterId: ids[2]}))
 	apierrtest.ExpectCode(t, err, connect.CodeInvalidArgument, "before+after")
+}
+
+// TestListMessagesFullPages: a page that comes back exactly full reports
+// more only when there is more, at both edges and in a thread.
+func TestListMessagesFullPages(t *testing.T) {
+	pool, _, svc := newTestService(t)
+	owner := newUser(t, pool, "owner", authctx.RoleMember)
+	sp, err := svc.CreateSpace(owner, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	channelID := sp.Msg.DefaultChannel.Id
+	post := func(prefix, rootID string, count int) []string {
+		t.Helper()
+		ids := make([]string, count)
+		for index := range ids {
+			res, err := svc.SendMessage(owner, connect.NewRequest(&chatv1.SendMessageRequest{
+				ChannelId: channelID, Content: fmt.Sprintf("%s%d", prefix, index), ThreadRootId: rootID,
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids[index] = res.Msg.Message.Id
+		}
+		return ids
+	}
+	ids := post("m", "", 6)
+	root := ids[5]
+	replies := post("r", root, 4)
+
+	for _, tc := range []struct {
+		name         string
+		req          *chatv1.ListMessagesRequest
+		want         string
+		older, newer bool
+	}{
+		{"newest, all of it", &chatv1.ListMessagesRequest{Limit: 6}, "[m0 m1 m2 m3 m4 m5]", false, false},
+		{"newest, one older", &chatv1.ListMessagesRequest{Limit: 5}, "[m1 m2 m3 m4 m5]", true, false},
+		{"before, nothing older", &chatv1.ListMessagesRequest{Limit: 4, BeforeId: ids[4]}, "[m0 m1 m2 m3]", false, true},
+		{"before, one older", &chatv1.ListMessagesRequest{Limit: 3, BeforeId: ids[4]}, "[m1 m2 m3]", true, true},
+		{"after, nothing newer", &chatv1.ListMessagesRequest{Limit: 4, AfterId: ids[1]}, "[m2 m3 m4 m5]", true, false},
+		{"after, one newer", &chatv1.ListMessagesRequest{Limit: 3, AfterId: ids[1]}, "[m2 m3 m4]", true, true},
+		{"around, nothing beyond either half", &chatv1.ListMessagesRequest{Limit: 6, AroundId: ids[3]}, "[m0 m1 m2 m3 m4 m5]", false, false},
+		{"around, one older", &chatv1.ListMessagesRequest{Limit: 5, AroundId: ids[3]}, "[m1 m2 m3 m4 m5]", true, false},
+		{"around, one newer", &chatv1.ListMessagesRequest{Limit: 5, AroundId: ids[2]}, "[m0 m1 m2 m3 m4]", false, true},
+		{"around, the first message alone", &chatv1.ListMessagesRequest{Limit: 1, AroundId: ids[0]}, "[m0]", false, true},
+		{"around, the newest message alone", &chatv1.ListMessagesRequest{Limit: 1, AroundId: ids[5]}, "[m5]", true, false},
+		{"thread, all of it", &chatv1.ListMessagesRequest{ThreadId: root, Limit: 4}, "[r0 r1 r2 r3]", false, false},
+		{"thread, one older", &chatv1.ListMessagesRequest{ThreadId: root, Limit: 3}, "[r1 r2 r3]", true, false},
+		{"thread after, nothing newer", &chatv1.ListMessagesRequest{ThreadId: root, Limit: 3, AfterId: replies[0]}, "[r1 r2 r3]", true, false},
+		{"thread after, one newer", &chatv1.ListMessagesRequest{ThreadId: root, Limit: 2, AfterId: replies[0]}, "[r1 r2]", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.req.ChannelId = channelID
+			res, err := svc.ListMessages(owner, connect.NewRequest(tc.req))
+			if err != nil {
+				t.Fatal(err)
+			}
+			listed := make([]string, len(res.Msg.Messages))
+			for index, message := range res.Msg.Messages {
+				listed[index] = message.Content
+			}
+			if fmt.Sprint(listed) != tc.want {
+				t.Errorf("messages = %v, want %v", listed, tc.want)
+			}
+			if res.Msg.HasOlder != tc.older || res.Msg.HasNewer != tc.newer {
+				t.Errorf("has_older=%v has_newer=%v, want %v/%v", res.Msg.HasOlder, res.Msg.HasNewer, tc.older, tc.newer)
+			}
+		})
+	}
 }
