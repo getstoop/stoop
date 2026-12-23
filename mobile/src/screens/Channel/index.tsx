@@ -83,7 +83,6 @@ import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
 import { readOnlyPartner } from "./readOnlyPartner";
 import { askPending, type FocusAsk, sameAsk } from "./focusAsk";
-import { createEdgeHold } from "./edgeHold";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
 import { createNewerAsk, NEAR } from "./newerAsk";
@@ -94,6 +93,7 @@ import { newCount, nextSeen, type Seen } from "./unseen";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useConversationMenu } from "./useConversationMenu";
+import { useEdgeHold } from "./useEdgeHold";
 import { useEventActions } from "./useEventActions";
 import { useEventForm } from "./useEventForm";
 import { useFlash } from "./useFlash";
@@ -418,12 +418,16 @@ export default function Channel({
   // event there either: the server refuses every write but a delete.
   const gonePartner = header ? readOnlyPartner(header.dm, header.myUserId) : undefined;
   const posting = !gonePartner && canPost(header?.space, header?.channel);
-  // Android's list held at its newest edge while what arrives there is
-  // drawn (edgeHold); each list has its own.
-  const edgeHold = useMemo(
-    () => createEdgeHold(() => list.current?.scrollToOffset({ offset: 0, animated: false })),
-    [mount],
-  );
+  const { edgeHold, following } = useEdgeHold({
+    list,
+    mount,
+    messages,
+    newestId: newestHeld,
+    hasNewer,
+    atEdge,
+    landing: landOn !== null,
+    active,
+  });
   // What arrives here while it is being read rings nothing. In a direct
   // message that is only what this screen reveals (reveals.ts).
   useFocusedPlace(
@@ -509,22 +513,6 @@ export default function Channel({
     },
   });
   const retryScroll = useScrollRetry(list, items, landing.placementOf);
-  // Whether the list follows new rows at its newest edge: while the range
-  // reaches the newest message, and not yet in the render that makes it
-  // so, whose rows are a page arriving at that edge and not a message.
-  const [following, setFollowing] = useState(!hasNewer);
-  useEffect(() => setFollowing(!hasNewer), [hasNewer]);
-  // What arrives with the reader at that edge is read, so it has to come
-  // into view, which Android's own following can't be left to (edgeHold).
-  const lastHeld = useRef("");
-  useEffect(() => {
-    const several = (messages.at(-2)?.id ?? "") > lastHeld.current;
-    lastHeld.current = newestHeld;
-    if (Platform.OS === "android" && following && !hasNewer) edgeHold.arrived(several, atEdge);
-  }, [newestHeld]);
-  useEffect(() => {
-    if (landOn !== null || !active) edgeHold.release();
-  }, [edgeHold, landOn, active]);
   const links = useChannelLinks(server, spaceId, channelId, header);
   const mentionNames = useMentionNames(header);
   // What the viewer steps through: not a hidden row's pictures.

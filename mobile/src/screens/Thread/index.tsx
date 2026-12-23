@@ -46,6 +46,7 @@ import { useChannelLinks } from "../Channel/useChannelLinks";
 import Unavailable from "../Channel/Unavailable";
 import { newCount, nextSeenInThread, type Seen } from "../Channel/unseen";
 import { useChannelLog } from "../Channel/useChannelLog";
+import { useEdgeHold } from "../Channel/useEdgeHold";
 import { useFlash } from "../Channel/useFlash";
 import { useFollowSend } from "../Channel/useFollowSend";
 import { useLanding } from "../Channel/useLanding";
@@ -230,14 +231,27 @@ export default function Thread({
   // counts from the newest reply as the thread opened, not from the
   // reader's marker, which moves past a reply that is still out of view.
   const newestHeld = view?.newestId ?? "";
+  const atEdge = !away && landOn === null;
   const [heldSeen, setSeen] = useState<Seen>({ mount: "", live: false, to: "" });
   const seenRange = nextSeenInThread(heldSeen, {
     mount,
     live: !hasNewer,
     newestId: newestHeld,
-    atEdge: !away && landOn === null,
+    atEdge,
   });
   if (seenRange !== heldSeen) setSeen(seenRange);
+  // As the channel's: the list follows new replies at its newest edge, and
+  // on Android is held there while they are drawn.
+  const { edgeHold, following } = useEdgeHold({
+    list,
+    mount,
+    messages: replies,
+    newestId: newestHeld,
+    hasNewer,
+    atEdge,
+    landing: landOn !== null,
+    active,
+  });
   const myId = decided ? header?.myUserId : undefined;
   const lastAtOpening = thread?.lastAtOpening ?? "";
   const unseen = useMemo(
@@ -265,11 +279,6 @@ export default function Thread({
     },
   });
   const retryScroll = useScrollRetry(list, rows, landing.placementOf);
-  // As the channel's: the list follows new rows at its newest edge only
-  // while the range reaches the newest reply, from the render after the
-  // one that made it so.
-  const [following, setFollowing] = useState(!hasNewer);
-  useEffect(() => setFollowing(!hasNewer), [hasNewer]);
 
   const shown = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
   // Why the thread takes no replies, if it doesn't: then there is no
@@ -291,6 +300,7 @@ export default function Thread({
     composing: replying,
     list,
     items: rows,
+    onScrollToRow: edgeHold.release,
   });
   const { send, edit, muteThread } = engine;
   const links = useChannelLinks(server, spaceId, channelId, header, true);
@@ -516,6 +526,9 @@ export default function Thread({
                 landing.onScrolled();
               }}
               scrollEventThrottle={16}
+              onContentSizeChange={edgeHold.resized}
+              onScrollBeginDrag={edgeHold.dragStarted}
+              onScrollEndDrag={edgeHold.dragEnded}
               onScrollToIndexFailed={retryScroll}
               // As the channel's: scrolling leaves the keyboard in place.
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
