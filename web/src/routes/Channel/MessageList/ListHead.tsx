@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 import { FirstRunCard } from "../FirstRunCard";
+import { replyCountLabel } from "./items";
 import { MessageSkeleton } from "./MessageSkeleton";
 
 // The view's older edge, the first virtual row: skeleton rows while
@@ -36,7 +37,8 @@ export function ListHead({
   threadRoot?: Message;
   // The root's rendered row, when this is a thread's head.
   rootRow?: ReactNode;
-  replyCount: number;
+  // Undefined when the "New messages" line below carries the count.
+  replyCount: number | undefined;
   channelId: string;
   channelName: string;
   channelLabel?: ReactNode;
@@ -79,16 +81,13 @@ export function ListHead({
       {threadRoot && atStart && (
         <>
           {rootRow}
-          <div className="day-divider eyebrow">
-            <span>{replyCountLabel(replyCount)}</span>
-          </div>
+          {replyCount !== undefined && (
+            <div className="day-divider eyebrow">
+              <span>{replyCountLabel(replyCount)}</span>
+            </div>
+          )}
         </>
       )}
     </div>
   );
-}
-
-function replyCountLabel(count: number): string {
-  if (count === 0) return "No replies yet";
-  return `${count} ${count === 1 ? "reply" : "replies"}`;
 }

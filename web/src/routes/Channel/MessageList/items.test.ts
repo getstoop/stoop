@@ -307,6 +307,54 @@ describe("listItems", () => {
   });
 });
 
+describe("a thread's reply count and the unread line", () => {
+  const thread = (over: {
+    firstNewId?: string;
+    replyCount?: number;
+    rootShownId?: string;
+  }) => {
+    const items = listItems({
+      messages: [
+        message("01", new Date(2026, 9, 20, 9, 0)),
+        message("02", new Date(2026, 9, 21, 9, 0)),
+      ],
+      firstNewId: "01",
+      inThread: true,
+      rootShownId: "root",
+      replyCount: 120,
+      now,
+      ...over,
+    });
+    const [head] = items;
+    const line = items[indexOfNewLine(items)];
+    return {
+      onLine: head.kind === "head" && head.countOnLine,
+      label: line?.kind === "new" ? line.label : undefined,
+    };
+  };
+
+  it("share one divider above the first reply, which follows the count", () => {
+    expect(thread({})).toEqual({
+      onLine: true,
+      label: "120 replies · New messages",
+    });
+    expect(thread({ replyCount: 1 }).label).toBe("1 reply · New messages");
+  });
+
+  it("are two with the line further down, or the root not shown", () => {
+    const apart = { onLine: false, label: "New messages" };
+    expect(thread({ firstNewId: "02" })).toEqual(apart);
+    expect(thread({ rootShownId: undefined })).toEqual(apart);
+  });
+
+  it("leave the count on the head with no line", () => {
+    expect(thread({ firstNewId: undefined })).toEqual({
+      onLine: false,
+      label: undefined,
+    });
+  });
+});
+
 describe("indexOfMessage", () => {
   const messages = [
     message("01", new Date(2026, 9, 21, 9, 0)),

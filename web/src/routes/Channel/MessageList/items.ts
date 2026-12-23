@@ -26,9 +26,13 @@ import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 // is its own kind again with `blocked` set (core/blocks.ts).
 
 export type ListItem =
-  | { kind: "head"; key: "head"; rootId?: string }
+  // countOnLine: the "New messages" line right below carries the thread's
+  // reply count, so the head draws none.
+  | { kind: "head"; key: "head"; rootId?: string; countOnLine: boolean }
   | { kind: "foot"; key: "foot" }
   | { kind: "day"; key: string; label: string }
+  // startsDay: it stands in for the divider above it, a day's or a thread's
+  // reply count, and is spaced as that one is.
   | { kind: "new"; key: string; label: string; startsDay: boolean }
   | {
       kind: "message";
@@ -69,6 +73,7 @@ export function listItems({
   firstNewId,
   inThread,
   rootShownId,
+  replyCount = 0,
   blocked = NOTHING,
   opened = NOTHING,
   now = new Date(),
@@ -80,14 +85,18 @@ export function listItems({
   // A thread's root, when the head shows it (nothing older than the
   // window): a jump to it lands on the head.
   rootShownId?: string;
+  // The replies that head counts.
+  replyCount?: number;
   // The people the reader blocked, and the ids of the rows of theirs the
   // reader opened.
   blocked?: BlockedIds;
   opened?: ReadonlySet<string>;
   now?: Date;
 }): ListItem[] {
+  const countOnLine =
+    !!rootShownId && !!firstNewId && messages[0]?.id === firstNewId;
   const items: ListItem[] = [
-    { kind: "head", key: "head", rootId: rootShownId },
+    { kind: "head", key: "head", rootId: rootShownId, countOnLine },
   ];
   messages.forEach((message, index) => {
     const previous = messages[index - 1];
@@ -97,12 +106,14 @@ export function listItems({
         : null;
     if (message.id === firstNewId) {
       // When the unread line falls on a day boundary the two share one
-      // divider, in the unread line's colour.
+      // divider, in the unread line's colour. So do the line above a
+      // thread's first reply and the head's reply count.
+      const above = countOnLine ? replyCountLabel(replyCount) : day;
       items.push({
         kind: "new",
         key: `new-${message.id}`,
-        label: day ? `${day} · New messages` : "New messages",
-        startsDay: !!day,
+        label: above ? `${above} · New messages` : "New messages",
+        startsDay: !!above,
       });
     } else if (day) {
       items.push({ kind: "day", key: `day-${message.id}`, label: day });
@@ -148,6 +159,12 @@ export function listItems({
   });
   items.push({ kind: "foot", key: "foot" });
   return items;
+}
+
+// The divider between a thread's root and its replies.
+export function replyCountLabel(count: number): string {
+  if (count === 0) return "No replies yet";
+  return `${count} ${count === 1 ? "reply" : "replies"}`;
 }
 
 // The index of the item a jump to messageId lands on: its row, or the head

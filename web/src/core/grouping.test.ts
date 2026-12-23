@@ -157,6 +157,11 @@ describe("startsDay", () => {
 });
 
 describe("firstNewMessageId", () => {
+  it("is the first the window holds when that starts past the marker", () => {
+    const window = [from("05", "me"), from("06", "ada"), from("07", "ada")];
+    expect(firstNewMessageId(window, "01", "me")).toBe("06");
+  });
+
   const from = (id: string, author: string) =>
     message(id, "10:00:00", { author: { id: author } });
   const list = [from("01", "ada"), from("02", "me"), from("03", "bea")];

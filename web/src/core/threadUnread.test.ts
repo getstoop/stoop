@@ -10,6 +10,7 @@ import {
   mutedOverlay,
   namesMe,
   readOverlay,
+  threadNewAfterId,
   viewerHalfAfter,
 } from "./threadUnread";
 
@@ -136,6 +137,22 @@ describe("the read marker", () => {
       atYou: false,
       lastReadMessageId: "r3",
     });
+  });
+});
+
+describe("threadNewAfterId", () => {
+  const opened = (half: Parameters<typeof summary>[2]) =>
+    threadNewAfterId(root({ thread: summary(9, "dee", half) }));
+
+  it("is the read marker, or the root of a thread never read", () => {
+    expect(opened({ unreadCount: 3, lastReadMessageId: "r6" })).toBe("r6");
+    expect(opened({ unreadCount: 9 })).toBe("root");
+  });
+
+  it("is no line with nothing unread, or no replies", () => {
+    expect(opened({ lastReadMessageId: "r6" })).toBeNull();
+    expect(opened({})).toBeNull();
+    expect(threadNewAfterId(root())).toBeNull();
   });
 });
 

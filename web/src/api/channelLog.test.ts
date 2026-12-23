@@ -125,6 +125,50 @@ describe("opening", () => {
   });
 });
 
+describe("a thread longer than a page", () => {
+  const ROOT = id(390);
+  const reply = (index: number) => `r${String(index).padStart(3, "0")}`;
+  const opened = async (markerId?: string) => {
+    for (let index = 0; index < 120; index++)
+      postOnServer(
+        reply(index),
+        { threadRootId: ROOT, inChannel: false },
+        false,
+      );
+    await openThread(
+      CHANNEL,
+      ROOT,
+      markerId ? { markerId, myUserId: "me" } : undefined,
+    );
+    return logOf().threads[ROOT];
+  };
+
+  it("opens on its newest page with nothing new", async () => {
+    expect(await opened()).toMatchObject({
+      oldestId: reply(70),
+      hasOlder: true,
+      hasNewer: false,
+    });
+  });
+
+  it("opens on the page around the read marker", async () => {
+    expect(await opened(reply(40))).toMatchObject({
+      oldestId: reply(15),
+      newestId: reply(64),
+      hasNewer: true,
+    });
+  });
+
+  it("opens on its first page when never read", async () => {
+    expect(await opened(ROOT)).toMatchObject({
+      oldestId: reply(0),
+      newestId: reply(49),
+      hasOlder: false,
+      hasNewer: true,
+    });
+  });
+});
+
 describe("a gap", () => {
   it("asks for the changes since the held seq and clears the flag", async () => {
     await openChannel(CHANNEL);

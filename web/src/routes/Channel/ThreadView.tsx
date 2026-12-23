@@ -33,7 +33,7 @@ import { useCloseSidePanel } from "../../components/SidePanel/context";
 import { SidePanelFrame } from "../../components/SidePanel/SidePanelFrame";
 import { SidePanelUnavailable } from "../../components/SidePanel/SidePanelUnavailable";
 import { Tooltip } from "../../components/Tooltip";
-import { isShown } from "../../core/channelLog";
+import { inRange, isShown } from "../../core/channelLog";
 import {
   dmClosedNotice,
   dmClosedOther,
@@ -43,6 +43,7 @@ import {
 } from "../../core/dms";
 import { canDeleteAnyMessage } from "../../core/permissions";
 import { threadRepliesClosed } from "../../core/threadReplies";
+import { threadNewAfterId } from "../../core/threadUnread";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useMarkThreadRead } from "../../hooks/useMarkThreadRead";
 import { confirm, notice } from "../../stores/dialogs";
@@ -59,22 +60,45 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
   const { spaceId = "", channelId = "", rootId = "", focusId } = params;
   const queryClient = useQueryClient();
   const close = useCloseSidePanel();
-  // The channel's log, held while the thread is open, with the thread's
-  // replies as a view on it (or, with focusId, the page around that reply,
-  // which the list's jump brings).
-  useOpenView({ channelId, rootId }, focusId);
+  const { data: me } = useMe();
   // The root comes from the log when the channel's page holds it; a
   // thread opened from the activity feed or a link fetches it and hands
-  // it to the log, where its edits and summary reach it from then on.
+  // it to the log, where its edits and summary reach it from then on. Not
+  // a copy cached by an earlier opening, whose read marker is of then.
   const held = useRow(channelId, rootId);
-  const root = useThreadRoot(channelId, rootId, !held);
-  const fetched = root.data?.[0];
+  const channelView = useView(channelId);
+  const listed =
+    !!channelView && hasOpened(channelView) && inRange(channelView, rootId);
+  // Where the "New messages" line goes, taken once, from the root as the
+  // thread opens: reading it moves the marker, and the line stays. Another
+  // opening is another ThreadView (SidePanel keys it). A thread opened on
+  // one reply lands there and draws the line too, as a linked channel does.
+  const [line, setLine] = useState<{ afterId: string | null } | null>(null);
+  const root = useThreadRoot(channelId, rootId, !held || (!listed && !line));
+  const answer = root.isFetchedAfterMount ? root.data : undefined;
+  const fetched = answer?.[0];
+  // Only a page has the reader's half of the summary. A root in the
+  // channel's range came with one, or was posted since and is counted
+  // from its first reply; one held outside it may have come by an event
+  // (an old message edited), with that half empty, so the fetched one says.
+  const asOpened = listed ? held : fetched;
+  if (asOpened && !line) setLine({ afterId: threadNewAfterId(asOpened) });
+  const newAfterId = line?.afterId ?? null;
+  // The channel's log, held while the thread is open, with the thread's
+  // replies as a view on it: the newest page, or the one with the first
+  // reply new to the reader (or, with focusId, the page around that reply,
+  // which the list's jump brings).
+  useOpenView(
+    { channelId, rootId },
+    focusId,
+    line &&
+      (newAfterId ? { markerId: newAfterId, myUserId: me?.id } : undefined),
+  );
   useEffect(() => {
     if (fetched) holdRow(channelId, fetched);
   }, [channelId, fetched]);
   const replies = useThreadItems(channelId, rootId);
   const view = useView(channelId, rootId);
-  const { data: me } = useMe();
   const { data: spaces } = useSpaces();
   const space = spaces?.find((s) => s.id === spaceId);
   const { channel } = useChannelRecord(spaceId, channelId);
@@ -109,7 +133,7 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
   // A root held as a tombstone with no replies left is gone, as is one the
   // server has no row for.
   const rootMessage = held && isShown(held) ? held : undefined;
-  const rootGone = (held && !isShown(held)) || (root.data && !fetched);
+  const rootGone = (held && !isShown(held)) || (answer && !fetched);
   const summary = rootMessage?.thread;
   // Nothing is read until the replies are on screen.
   const shown = hasOpened(view);
@@ -283,7 +307,9 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
         )
       }
     >
-      {rootMessage && (
+      {/* With the line known, so that it never comes in under a reply
+          landed on. */}
+      {rootMessage && line && (
         <MessageList
           spaceId={spaceId}
           channelId={channelId}
@@ -291,7 +317,7 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
           channelLabel={channelLabel}
           dm={isDM}
           group={!!dm && (dmIsGroup(dm) || dmIsNotes(dm))}
-          newAfterId={null}
+          newAfterId={line.afterId}
           jumpTarget={focusId}
           editingId={editingId}
           onEdit={setEditingId}
