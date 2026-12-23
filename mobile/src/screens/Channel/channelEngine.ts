@@ -5,15 +5,12 @@ import type { EventUpdate } from "@stoop/core/eventEdit";
 import type { EventRequest } from "@stoop/core/eventForm";
 import { changesMentionNames } from "@stoop/core/channelHeader";
 import {
-  type ChannelLog,
   forgetItems,
   hasPage,
   inRange,
   isShown,
-  LOG_CAP,
   nextSince,
   showsInChannel,
-  threadItems,
   viewOf,
 } from "@stoop/core/channelLog";
 import { emptyScreen, type Outcome, type ScreenAction, screenReducer } from "@stoop/core/channelScreen";
@@ -123,15 +120,6 @@ const ended = (err: unknown) => err instanceof ConnectError && err.code === Code
 // the draft is now kept on the device and comes back if access returns.
 const pageOutcome = (err: unknown): "ended" | "gone" | null =>
   ended(err) ? "ended" : notFound(err) || denied(err) ? "gone" : null;
-
-// Whether another older page of replies fits in a thread's view. A view
-// holds at most LOG_CAP rows and an older page past that prunes the
-// newest, so a thread's history ends a page short of the cap. Newer pages, for a thread opened
-// short of its newest reply, aren't held to this: past the cap they prune
-// the oldest rows, and no older page fits after that. The channel pages
-// on: past its cap the newest end goes, and the pill back to the latest
-// message reloads it (jumpToLatest).
-export const olderFits = (log: ChannelLog, rootId: string) => threadItems(log, rootId).length + PAGE <= LOG_CAP;
 
 // Where a jump landed: on the message (or on its root, naming the thread
 // to open on it, for a reply that shows only there), or not: missing
@@ -798,13 +786,14 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       if (cooledDown(state.threads[rootId]?.olderFailedAt ?? null)) await self.retryOlderReplies(rootId);
     },
 
-    // The thread's replies above the oldest held, the same way.
+    // The thread's replies above the oldest held, the same way, past the
+    // cap too (latestReplies brings the reader back).
     async retryOlderReplies(rootId: string) {
       const mine = life;
       const { log, threads } = state;
       const view = log.threads[rootId];
       const thread = threads[rootId];
-      if (!thread || thread.loadingOlder || !view?.hasOlder || !view.oldestId || !olderFits(log, rootId)) return;
+      if (!thread || thread.loadingOlder || !view?.hasOlder || !view.oldestId) return;
       dispatch({ type: "threadPagingOlder", rootId });
       try {
         const res = await loadReplies(server.origin, await token(), channelId, rootId, { beforeId: view.oldestId });

@@ -28,7 +28,6 @@ import AccountClosed from "../Channel/AccountClosed";
 import { AT_LATEST, FOLLOWS_WITHIN } from "../Channel/atLatest";
 import BlockedMessage from "../Channel/BlockedMessage";
 import CallPill, { useCallPill } from "../Channel/CallPill";
-import { olderFits } from "../Channel/channelEngine";
 import ChannelOutcome from "../Channel/ChannelOutcome";
 import PageRetry from "../Channel/PageRetry";
 import Composer from "../Channel/Composer";
@@ -45,7 +44,7 @@ import { readOnlyPartner } from "../Channel/readOnlyPartner";
 import { threadMute } from "../Channel/headerActions";
 import { useChannelLinks } from "../Channel/useChannelLinks";
 import Unavailable from "../Channel/Unavailable";
-import { newCount, nextSeen, type Seen } from "../Channel/unseen";
+import { newCount, nextSeenInThread, type Seen } from "../Channel/unseen";
 import { useChannelLog } from "../Channel/useChannelLog";
 import { useFlash } from "../Channel/useFlash";
 import { useFollowSend } from "../Channel/useFollowSend";
@@ -232,7 +231,7 @@ export default function Thread({
   // reader's marker, which moves past a reply that is still out of view.
   const newestHeld = view?.newestId ?? "";
   const [heldSeen, setSeen] = useState<Seen>({ mount: "", live: false, to: "" });
-  const seenRange = nextSeen(heldSeen, {
+  const seenRange = nextSeenInThread(heldSeen, {
     mount,
     live: !hasNewer,
     newestId: newestHeld,
@@ -446,9 +445,8 @@ export default function Thread({
   }
 
   const { space, channel, myUserId } = header;
-  // The root heads the list once nothing older is left to load, or none
-  // fits.
-  const atTop = !view?.hasOlder || !olderFits(log, rootId);
+  // The root heads the list once nothing older is left to load.
+  const atTop = !view?.hasOlder;
   // The "New" line right under the head's count is one divider with it.
   const countedNew = newUnderHead(rows, atTop && !thread?.loadingOlder);
   const { menuMessage } = actions;

@@ -65,7 +65,7 @@ export type ThreadScreen = {
   outcome: "gone" | "failed" | null;
   loadingOlder: boolean;
   // A page beyond the newest edge is out, as the channel's: only while
-  // the thread opened on a page that stops short of its newest reply.
+  // the thread's range stops short of its newest reply.
   loadingNewer: boolean;
   // As the channel's.
   olderFailedAt: number | null;

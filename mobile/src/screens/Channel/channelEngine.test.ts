@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { type ChannelHeader, NO_ROOMS } from "@stoop/core/channelHeader";
-import { channelItems } from "@stoop/core/channelLog";
+import { channelItems, LOG_CAP, threadItems } from "@stoop/core/channelLog";
 import { CHANNEL, event, id, ids, message, page, rows } from "@stoop/core/channelLog/testing";
 import { NO_CHANNELS } from "@stoop/core/mentions";
 import { ChannelKind, ChannelSchema } from "@stoop/gen/stoop/chat/v1/channel_pb";
@@ -368,6 +368,91 @@ describe("a thread with replies new to the reader", () => {
     const before = asked(loadReplies);
     await engine.latestReplies(ROOT);
     expect(asked(loadReplies)).toBe(before);
+  });
+});
+
+describe("a thread paged older past the cap", () => {
+  const replyRows = (from: number, to: number) =>
+    rows(from, to, from + 1).map((row) => ({ ...row, threadRootId: ROOT, inChannel: false }));
+  const FIRST = 30;
+  const END = FIRST + LOG_CAP;
+  const newest = page(replyRows(FIRST, END), { hasOlder: true, channelSeq: END });
+
+  // Full to the cap, then the last older page: the newest end goes.
+  async function openPast() {
+    vi.mocked(loadReplies).mockResolvedValue(newest);
+    vi.mocked(loadOpeningReplies).mockResolvedValue(newest);
+    vi.mocked(loadRoot).mockResolvedValue(message(ROOT, { seq: 5n, thread: { replyCount: END } }));
+    let say: (event: ServerEvent) => void = () => {};
+    vi.mocked(loadChannel).mockResolvedValue({
+      header,
+      page: page([], { hasOlder: false, channelSeq: END }),
+      found: false,
+    });
+    const { engine, release } = holdEngine(
+      channelEngine(SERVER, "s1", CHANNEL, (_serverId, listener) => {
+        say = listener;
+        return () => {};
+      }),
+      ROOT,
+    );
+    releases.push(release);
+    await flush();
+    vi.mocked(loadReplies).mockResolvedValue(page(replyRows(0, FIRST), { hasOlder: false }));
+    await engine.olderReplies(ROOT);
+    const reply = (index: number) => {
+      const [value] = replyRows(index, index + 1);
+      say(create(ServerEventSchema, { payload: { case: "messageCreated", value } }));
+    };
+    return { engine, reply };
+  }
+  const view = (engine: ReturnType<typeof channelEngine>) => engine.current().log.threads[ROOT];
+  const replies = (engine: ReturnType<typeof channelEngine>) =>
+    ids(threadItems(engine.current().log, ROOT)).filter((held) => held !== ROOT);
+
+  it("reaches the first reply, and stops short of the newest", async () => {
+    const { engine } = await openPast();
+    expect(vi.mocked(loadReplies).mock.lastCall?.[4]).toEqual({ beforeId: id(FIRST) });
+    expect(view(engine)).toMatchObject({
+      oldestId: id(0),
+      newestId: id(LOG_CAP - 1),
+      hasOlder: false,
+      hasNewer: true,
+    });
+    expect(replies(engine)).toHaveLength(LOG_CAP);
+  });
+
+  it("holds a reply that arrives beyond it, out of the list", async () => {
+    const { engine, reply } = await openPast();
+    reply(END);
+    expect(view(engine)).toMatchObject({ newestId: id(LOG_CAP - 1), hasNewer: true, pendingNewer: 1 });
+    expect(engine.current().log.rows.has(id(END))).toBe(true);
+    expect(replies(engine).at(-1)).toBe(id(LOG_CAP - 1));
+  });
+
+  it("pages back down to the newest reply, the oldest end going", async () => {
+    const { engine, reply } = await openPast();
+    reply(END);
+    vi.mocked(loadReplies).mockResolvedValue(page(replyRows(LOG_CAP, END + 1), { hasNewer: false }));
+    await engine.newerReplies(ROOT);
+    expect(vi.mocked(loadReplies).mock.lastCall?.[4]).toEqual({ afterId: id(LOG_CAP - 1) });
+    expect(view(engine)).toMatchObject({
+      oldestId: id(FIRST + 1),
+      newestId: id(END),
+      hasOlder: true,
+      hasNewer: false,
+      pendingNewer: 0,
+    });
+    expect(replies(engine)).toHaveLength(LOG_CAP);
+  });
+
+  it("is back at the newest page by the jump, and live again", async () => {
+    const { engine, reply } = await openPast();
+    vi.mocked(loadReplies).mockResolvedValue(page(replyRows(END - 10, END), { hasOlder: true }));
+    await engine.latestReplies(ROOT);
+    expect(view(engine)).toMatchObject({ oldestId: id(END - 10), newestId: id(END - 1), hasOlder: true, hasNewer: false });
+    reply(END);
+    expect(replies(engine).at(-1)).toBe(id(END));
   });
 });
 
