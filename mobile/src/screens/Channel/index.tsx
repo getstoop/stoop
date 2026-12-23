@@ -88,6 +88,7 @@ import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
 import { createNewerAsk, NEAR } from "./newerAsk";
 import { newestToRead, readShown } from "./readPass";
+import { reveals } from "./reveals";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { newCount, nextSeen, type Seen } from "./unseen";
 import { useChannelLinks } from "./useChannelLinks";
@@ -249,8 +250,6 @@ export default function Channel({
   // space only (a direct message has an empty spaceId).
   const blocks = useBlockedRows(server.id, channelId, spaceId !== "");
   const active = useAppActive();
-  // What arrives here while it is being read rings nothing.
-  useFocusedPlace({ serverId: server.id, channelId }, focused && active);
   // The thread Reply in thread opens once the menu has gone, by its root.
   const threadAfterMenu = useRef<string | null>(null);
   // The event whose Add to calendar was picked in its menu, opened once
@@ -372,11 +371,12 @@ export default function Channel({
     () => newestToRead(messages, lastMessageId, seenRange.to),
     [messages, lastMessageId, seenRange.to],
   );
+  const loaded = !!token && !!header && blocks.ready && !onItsWay;
   useEffect(() => {
     void readShown(
       { marked },
       {
-        loaded: !!newestId && !!token && !!header && blocks.ready && !onItsWay,
+        loaded: !!newestId && loaded,
         newestId,
         readTo,
         live: !hasNewer,
@@ -422,6 +422,17 @@ export default function Channel({
   const edgeHold = useMemo(
     () => createEdgeHold(() => list.current?.scrollToOffset({ offset: 0, animated: false })),
     [mount],
+  );
+  // What arrives here while it is being read rings nothing. In a direct
+  // message that is only what this screen reveals (reveals.ts).
+  useFocusedPlace(
+    {
+      serverId: server.id,
+      channelId,
+      reveals: (messageId) =>
+        reveals(messageId, { loaded, seenTo: seenRange.to, hasNewer, atEdge, holding: edgeHold.holding() }),
+    },
+    focused && active,
   );
   const actions = useMessageActions({
     scope: channelId,

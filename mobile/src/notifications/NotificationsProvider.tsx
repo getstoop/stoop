@@ -98,13 +98,15 @@ function ServerNotifications({ server, manyServers }: { server: SavedServer; man
   const dndHolds = useDndHolds();
   const alertPrefs = useAlertPrefsNow();
   const ring = (item: ActivityItem) => {
-    const { channelId, threadRootId, muted } = item;
+    const { spaceId, channelId, messageId, threadRootId, muted } = item;
     // Asked each time: do not disturb may turn on, or end, in between.
     const quiet = () =>
       staysQuiet(
         {
           serverId: server.id,
+          spaceId,
           channelId,
+          messageId,
           threadRootId,
           muted,
           held: dndHolds(server.id),

@@ -26,17 +26,19 @@ export function createEdgeHold(toEdge: () => void, now: () => number = Date.now)
     until = 0;
     lastArrival = Number.NEGATIVE_INFINITY;
   };
+  // Whether what arrives now counts as arriving at the edge, wherever the
+  // list is: it is held there, or the last row is still sliding in.
+  const holding = () => now() < until || now() - lastArrival < SLIDE_MS;
   return {
+    holding,
     // Rows arrived, one or `several` at once, with the list at its edge or
     // not as it last told.
     arrived(several: boolean, atEdge: boolean) {
       if (dragging) return;
-      const at = now();
-      const holding = at < until;
-      const sliding = at - lastArrival < SLIDE_MS;
-      if (!atEdge && !holding && !sliding) return;
-      lastArrival = at;
-      if (several || holding || sliding) until = at + HOLD_MS;
+      const held = holding();
+      if (!atEdge && !held) return;
+      lastArrival = now();
+      if (several || held) until = lastArrival + HOLD_MS;
     },
     // The list's content changed size.
     resized() {

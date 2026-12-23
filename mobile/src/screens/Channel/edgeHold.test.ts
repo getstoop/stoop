@@ -120,4 +120,24 @@ describe("createEdgeHold", () => {
     hold.resized();
     expect(toEdge).toHaveBeenCalledTimes(1);
   });
+
+  it("says it holds while a row slides in and while the list is held, and not once let go", () => {
+    const { hold, clock } = held();
+    expect(hold.holding()).toBe(false);
+    hold.arrived(false, true);
+    expect(hold.holding()).toBe(true);
+    clock.now += 300;
+    expect(hold.holding()).toBe(false);
+    hold.arrived(true, true);
+    clock.now += 900;
+    expect(hold.holding()).toBe(true);
+    hold.dragStarted();
+    expect(hold.holding()).toBe(false);
+  });
+
+  it("does not hold for what arrives away from the edge", () => {
+    const { hold } = held();
+    hold.arrived(true, false);
+    expect(hold.holding()).toBe(false);
+  });
 });
