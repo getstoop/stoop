@@ -1,9 +1,8 @@
 // What arrived in the channel, or in a thread, out of the reader's view:
 // how far they have seen it on this screen, and how many messages lie
-// after that, which the jump control says as "3 new" (JumpToLatest). In a
-// channel what is unseen is not read (readPass): it stays unread until the
-// reader is at the latest message again, or a page passes the marker. A
-// thread is read whole while it is on screen, seen or not (screens/Thread).
+// after that, which the jump control says as "3 new" (JumpToLatest). What
+// is unseen is not read (readPass): it stays unread until the reader is at
+// the latest message again, or a page passes the marker.
 
 import { type BlockedIds, isByBlocked } from "@stoop/core/blocks";
 import { type ChannelLog, isShown, showsInChannel } from "@stoop/core/channelLog";
@@ -39,16 +38,6 @@ export function nextSeen(held: Seen, { mount, live, newestId, atEdge }: Showing)
   return held.mount === mount && held.live === live && held.to === to ? held : { mount, live, to };
 }
 
-// The same for a thread, where what has been seen stays seen in a range
-// whose newest end is pruned as older pages load (core/channelLog prune).
-// The log may still hold the rows pruned, for the channel, or be given them
-// again by a reconnect, and with no marker to say they were read (newCount)
-// they would count as new.
-export function nextSeenInThread(held: Seen, showing: Showing): Seen {
-  const pruned = held.mount === showing.mount && held.to > showing.newestId;
-  return nextSeen(held, pruned ? { ...showing, newestId: held.to } : showing);
-}
-
 // How many messages new to the reader the log holds after what is seen:
 // past the range too, where the log keeps what arrives beyond one that
 // stops short of the newest. (Its own count of those, pendingNewer, has
@@ -58,8 +47,8 @@ export function nextSeenInThread(held: Seen, showing: Showing): Seen {
 // opened has no marker (""), and what was in it already is not new: there
 // it counts what came after `lastAtOpening`, the channel's last message as
 // the screen opened. `lists` says which rows are the view's: the
-// channel's, unless given. A thread gives its own replies, and no marker,
-// since being on screen moves it past what is still out of view.
+// channel's, unless given. A thread gives its own replies, and its own
+// marker and newest reply for the channel's.
 export function newCount(
   rows: ChannelLog["rows"],
   seenTo: string,

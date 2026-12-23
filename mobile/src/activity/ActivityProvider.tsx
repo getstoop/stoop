@@ -216,8 +216,9 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
     async (rootId: string) => {
       const session = await token();
       if (!session) throw new Error("Signed out.");
+      let upTo: string;
       try {
-        await markThreadRead(server.origin, session, rootId);
+        upTo = await markThreadRead(server.origin, session, rootId);
       } catch (err) {
         if (unauthenticated(err)) end();
         throw err;
@@ -225,7 +226,7 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
       // The marker read the thread's items; the flags come with the load.
       stamp({ threadRootId: rootId });
       // Its notifications go now, ahead of the ThreadRead event.
-      void dismissNotifications({ serverId: server.id, threadRootId: rootId });
+      void dismissNotifications({ serverId: server.id, threadRootId: rootId, upTo });
     },
     [server.origin, server.id, token, stamp, end],
   );

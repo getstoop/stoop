@@ -11,10 +11,10 @@ import { useServerEvents } from "../realtime/RealtimeProvider";
 import { type SavedServer, useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
 import AppIconBadge from "./AppIconBadge";
-import { readOfPlace } from "./clear";
+import { readOfEvent } from "./clear";
 import { notificationContent } from "./content";
 import { dismissNotifications } from "./dismiss";
-import { focusedPlace, onFocusedPlace } from "./focus";
+import { focusedPlace } from "./focus";
 import { placesCache } from "./places";
 import { present } from "./present";
 import { staysQuiet } from "./quiet";
@@ -35,27 +35,17 @@ import { useNotificationTaps } from "./taps";
 //
 // A notification stays in the system's list only while what it points
 // at is unread (clear.ts for which, dismiss.ts for the taking out): a
-// thread coming on screen clears its own, which coming back to the app
-// on it does again; a channel's go up to its read marker, as its screen
-// shows (useClearedToMarker.ts) and as the marker moves, on this device
-// or another; a session's all go when it ends or its
-// server is forgotten. A read that lands while a notification still
-// waits for its names doesn't stop it showing. Tapping one is heard
-// here too (taps.ts) and opened by the server's layout. The app's icon
-// badge is kept from here as well (AppIconBadge.tsx), and so is the
-// copy of what words a push, for the notification service extension
-// (src/push/PushMirror.tsx).
+// channel's or a thread's go up to its read marker, as its screen shows
+// (useClearedToMarker.ts) and as the marker moves, on this device or
+// another; a session's all go when it ends or its server is forgotten.
+// A read that lands while a notification still waits for its names
+// doesn't stop it showing. Tapping one is heard here too (taps.ts) and
+// opened by the server's layout. The app's icon badge is kept from here
+// as well (AppIconBadge.tsx), and so is the copy of what words a push,
+// for the notification service extension (src/push/PushMirror.tsx).
 export default function NotificationsProvider({ children }: { children: ReactNode }) {
   const { servers } = useServers();
   useNotificationTaps(servers);
-  useEffect(
-    () =>
-      onFocusedPlace((place) => {
-        const read = readOfPlace(place);
-        if (read) void dismissNotifications(read);
-      }),
-    [],
-  );
   return (
     <>
       <AppIconBadge />
@@ -129,20 +119,13 @@ function ServerNotifications({ server, manyServers }: { server: SavedServer; man
       .catch(() => {});
   };
 
-  useServerEvents(server.id, ({ payload }: ServerEvent) => {
+  useServerEvents(server.id, (event: ServerEvent) => {
+    const read = readOfEvent(server.id, event);
+    if (read) void dismissNotifications(read);
+    const { payload } = event;
     switch (payload.case) {
       case "activityItemCreated":
         if (payload.value.item) ring(payload.value.item);
-        break;
-      case "channelRead":
-        void dismissNotifications({
-          serverId: server.id,
-          channelId: payload.value.channelId,
-          upTo: payload.value.lastReadMessageId,
-        });
-        break;
-      case "threadRead":
-        void dismissNotifications({ serverId: server.id, threadRootId: payload.value.rootMessageId });
         break;
       case "credentialRevoked":
         live.current = false;

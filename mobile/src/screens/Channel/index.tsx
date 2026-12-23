@@ -353,7 +353,7 @@ export default function Channel({
   const lastMessageId = header?.channel.lastMessageId ?? "";
   const readTo = header?.channel.lastReadMessageId ?? "";
   if (header) lastAtOpening.current ??= lastMessageId;
-  useClearedToMarker(server.id, channelId, readTo, focused && active);
+  useClearedToMarker({ serverId: server.id, channelId }, readTo, focused && active);
   // How far the reader has seen it: what arrives while they are away from
   // the newest message is not seen, so not read, until they are back
   // there (unseen.ts).

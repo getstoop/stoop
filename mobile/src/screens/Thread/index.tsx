@@ -22,6 +22,7 @@ import { useBlockedRows } from "../../blocks/useBlockedRows";
 import { useAppActive } from "../../hooks/useAppActive";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useFocusedPlace } from "../../notifications/focus";
+import { useClearedToMarker } from "../../notifications/useClearedToMarker";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AccountClosed from "../Channel/AccountClosed";
@@ -41,10 +42,11 @@ import { createNewerAsk, NEAR } from "../Channel/newerAsk";
 import ScreenHeader, { useHeaderClearance, useHeaderReach } from "../Channel/ScreenHeader";
 import SystemRow from "../Channel/SystemRow";
 import { readOnlyPartner } from "../Channel/readOnlyPartner";
+import { newestToRead } from "../Channel/readPass";
 import { threadMute } from "../Channel/headerActions";
 import { useChannelLinks } from "../Channel/useChannelLinks";
 import Unavailable from "../Channel/Unavailable";
-import { newCount, nextSeenInThread, type Seen } from "../Channel/unseen";
+import { newCount, nextSeen, type Seen } from "../Channel/unseen";
 import { useChannelLog } from "../Channel/useChannelLog";
 import { useEdgeHold } from "../Channel/useEdgeHold";
 import { useFlash } from "../Channel/useFlash";
@@ -57,7 +59,7 @@ import { countAndNewLabel, newUnderHead } from "./countLine";
 import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
 import ThreadHead from "./ThreadHead";
 import ThreadTitle from "./ThreadTitle";
-import { threadReadDue } from "./threadReadDue";
+import { useThreadRead } from "./useThreadRead";
 
 // A thread, pushed over its channel: the root at the top, ruled off, how
 // many replies it has, and the replies under it, newest at the bottom,
@@ -74,10 +76,13 @@ import { threadReadDue } from "./threadReadDue";
 // the newest reply, or while the replies loaded stop short of it, the
 // channel's button takes the reader to it and counts what arrives out of
 // view (JumpToLatest, unseen.ts). It marks the thread read while it is on
-// screen with the app open, again for each new reply not the reader's own,
-// in view or not; opened on a reply (`focusId`: one also sent to the channel,
-// or one the channel was opened at), it lands on that reply instead,
-// ringed for a moment (useFlash), when it is among the replies loaded.
+// screen with the app open, by the channel's rule (readPass): whole once
+// the replies loaded pass the reader's marker, or, in one they never read,
+// reach the newest; and a reply that arrives out of view stays unread
+// until they are back at the newest. Opened on a reply (`focusId`: one
+// also sent to the channel, or one the channel was opened at), it lands
+// on that reply instead, ringed for a moment (useFlash), when it is among
+// the replies loaded.
 // The composer replies in the thread, and to the channel as well when
 // asked (Composer `inThread`); a deleted root or an announcement channel
 // takes no replies, and a line says so in its place, as on web (a
@@ -104,9 +109,6 @@ import { threadReadDue } from "./threadReadDue";
 // Hide message in its menu puts it back, and what is opened here is
 // forgotten when the screen is left. Nothing is drawn, decided or read
 // before the server's block list has answered.
-
-// How long after a failed read it is asked for again.
-const READ_RETRY_MS = 5000;
 
 // The room over and under the rows.
 const EDGE = 12;
@@ -188,30 +190,6 @@ export default function Thread({
     else setLandOn(firstNew ? { newLine: true } : null);
   }
 
-  // Read while on screen, again for each new reply, and again whenever
-  // the count comes back above nothing (a page read on the server before
-  // the read landed after it), so the read wins. A read that fails is
-  // asked for again after a moment, or on the next change (threadReadDue).
-  const replyCount = root?.thread?.replyCount ?? 0;
-  const unread = root?.thread?.unreadCount ?? 0;
-  const readAt = useRef(-1);
-  const [retries, setRetries] = useState(0);
-  useEffect(() => {
-    if (!decided || replyCount === 0 || !focused || !active) return;
-    if (threadReadDue(readAt.current, replyCount, unread) === "done") return;
-    readAt.current = replyCount;
-    let left = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    engine.readThread(rootId).catch(() => {
-      readAt.current = -1;
-      if (!left) timer = setTimeout(() => setRetries((count) => count + 1), READ_RETRY_MS);
-    });
-    return () => {
-      left = true;
-      clearTimeout(timer);
-    };
-  }, [decided, replyCount, unread, focused, active, engine, rootId, retries]);
-
   // Newest first, for a list drawn from the bottom up.
   const rows = useMemo(
     () => (decided ? threadRows(replies, firstNew, blocks.blocked, blocks.opened).reverse() : []),
@@ -226,14 +204,11 @@ export default function Thread({
   // they did it in: one that takes its place starts at its newest edge.
   const [awayIn, setAwayIn] = useState<string | null>(null);
   const away = awayIn === mount;
-  // How far they have seen the thread, as the channel's (unseen.ts), and
-  // how many replies came after that, which the jump control says. It
-  // counts from the newest reply as the thread opened, not from the
-  // reader's marker, which moves past a reply that is still out of view.
+  // How far they have seen the thread, as the channel's (unseen.ts).
   const newestHeld = view?.newestId ?? "";
   const atEdge = !away && landOn === null;
   const [heldSeen, setSeen] = useState<Seen>({ mount: "", live: false, to: "" });
-  const seenRange = nextSeenInThread(heldSeen, {
+  const seenRange = nextSeen(heldSeen, {
     mount,
     live: !hasNewer,
     newestId: newestHeld,
@@ -252,14 +227,28 @@ export default function Thread({
     landing: landOn !== null,
     active,
   });
+  const readTo = root?.thread?.lastReadMessageId ?? "";
+  const newestId = useMemo(() => newestToRead(replies, "", seenRange.to), [replies, seenRange.to]);
+  useClearedToMarker({ serverId: server.id, threadRootId: rootId }, readTo, focused && active);
+  useThreadRead({
+    engine,
+    rootId,
+    header,
+    loaded: decided,
+    newestId,
+    readTo,
+    hasNewer,
+    onScreen: focused && active,
+  });
+  // What the jump control counts.
   const myId = decided ? header?.myUserId : undefined;
   const lastAtOpening = thread?.lastAtOpening ?? "";
   const unseen = useMemo(
     () =>
       myId !== undefined
-        ? newCount(log.rows, seenRange.to, "", lastAtOpening, myId, blocks.blocked, (row) => row.threadRootId === rootId)
+        ? newCount(log.rows, seenRange.to, readTo, lastAtOpening, myId, blocks.blocked, (row) => row.threadRootId === rootId)
         : 0,
-    [log.rows, seenRange.to, lastAtOpening, myId, blocks.blocked, rootId],
+    [log.rows, seenRange.to, readTo, lastAtOpening, myId, blocks.blocked, rootId],
   );
   const newerAsk = useMemo(() => createNewerAsk(() => void engine.newerReplies(rootId)), [engine, rootId, mount]);
   const landing = useLanding({
@@ -460,6 +449,7 @@ export default function Thread({
   // The "New" line right under the head's count is one divider with it.
   const countedNew = newUnderHead(rows, atTop && !thread?.loadingOlder);
   const { menuMessage } = actions;
+  const replyCount = root.thread?.replyCount ?? 0;
 
   return (
     <Screen title={title}>

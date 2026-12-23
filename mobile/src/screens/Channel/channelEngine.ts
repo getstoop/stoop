@@ -13,7 +13,14 @@ import {
   showsInChannel,
   viewOf,
 } from "@stoop/core/channelLog";
-import { emptyScreen, type Outcome, type ScreenAction, screenReducer } from "@stoop/core/channelScreen";
+import {
+  deleteLeavesUnsure,
+  emptyScreen,
+  type Outcome,
+  readLeavesUnsure,
+  type ScreenAction,
+  screenReducer,
+} from "@stoop/core/channelScreen";
 import { toggledReactions } from "@stoop/core/reactions";
 import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { ListMessagesResponse } from "@stoop/gen/stoop/chat/v1/chat_pb";
@@ -167,6 +174,8 @@ type Lifetime = {
   focus: PendingJump | null;
   // The newest page is out for a jump back to the latest message.
   jumpingLatest: boolean;
+  // The threads whose line is being asked for, by root (askThreadLine).
+  askingLines: Set<string>;
 };
 
 const newLifetime = (): Lifetime => ({
@@ -180,6 +189,7 @@ const newLifetime = (): Lifetime => ({
   muteChanges: 0,
   focus: null,
   jumpingLatest: false,
+  askingLines: new Set(),
 });
 
 export type ChannelEngine = ReturnType<typeof createEngine>;
@@ -479,6 +489,7 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       return;
     }
     const generation = viewOf(state.log, rootId)?.generation ?? 0;
+    const held = state.log.rows.get(rootId);
     try {
       const [newest, root] = await Promise.all([
         loadReplies(server.origin, session, channelId, rootId),
@@ -507,13 +518,41 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       if (stale()) return;
       const newAfter = summary && summary.unreadCount > 0 ? summary.lastReadMessageId : null;
       const lastAtOpening = newest.messages.at(-1)?.id ?? "";
-      dispatch({ type: "threadOpened", rootId, epoch, res, generation, newAfter, lastAtOpening, root });
+      const rootChanged = state.log.rows.get(rootId) !== held;
+      dispatch({ type: "threadOpened", rootId, epoch, res, generation, newAfter, lastAtOpening, root, rootChanged });
       if (state.log.needsCatchUp) void catchUp();
     } catch (err) {
       if (stale()) return;
       const outcome = outcomeOf(err);
       if (outcome === "ended") dispatch({ type: "failed", outcome });
       else dispatch({ type: "threadFailed", rootId, outcome });
+    }
+  }
+
+  // A thread's line as the server has it, after a read or a deleted reply
+  // whose rows are not all held (core/channelScreen readLeavesUnsure,
+  // deleteLeavesUnsure): its root around itself,
+  // one request per root at a time. An answer the held root has changed
+  // under (a reply, a later read, a mute) may be older than that, so it is
+  // asked for again. A failure leaves the line as held, for the next read,
+  // page or reconnect.
+  async function askThreadLine(rootId: string) {
+    const mine = life;
+    if (mine.askingLines.has(rootId)) return;
+    mine.askingLines.add(rootId);
+    try {
+      for (;;) {
+        const held = state.log.rows.get(rootId);
+        const res = await loadAround(server.origin, await token(), channelId, rootId);
+        if (mine.ended) return;
+        if (state.log.rows.get(rootId) !== held) continue;
+        dispatch({ type: "refreshed", res });
+        return;
+      }
+    } catch {
+      // Left as held.
+    } finally {
+      mine.askingLines.delete(rootId);
     }
   }
 
@@ -524,7 +563,14 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     }
     if (event.payload.case !== "ready") {
       const before = state.header;
+      const held = state;
+      const read = event.payload.case === "threadRead" ? event.payload.value : null;
+      const changed = event.payload.case === "threadChanged" ? event.payload.value : null;
+      const unsure =
+        read?.channelId === channelId && readLeavesUnsure(state, read.rootMessageId, read.lastReadMessageId, false);
       dispatch({ type: "event", event });
+      if (read && unsure) void askThreadLine(read.rootMessageId);
+      if (changed && deleteLeavesUnsure(held, state, changed.rootMessageId)) void askThreadLine(changed.rootMessageId);
       if (before && state.header !== before) life.headerChanges++;
       if (before && state.header && state.header.channel.muted !== before.channel.muted) life.muteChanges++;
       if (state.log.needsCatchUp) void catchUp();
@@ -870,13 +916,19 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       if (threadHolders.has(rootId)) void openThread(rootId);
     },
 
-    // The reader's marker in the thread moved to its newest reply, and its
-    // count cleared here at once (the ThreadRead event that follows says
-    // the same). A failure is the caller's, which asks again later.
-    async readThread(rootId: string) {
+    // The reader's marker in the thread moved up to a reply, or to its
+    // newest with none named, and its count brought in line here at once
+    // (the ThreadRead event that follows says the same). A failure is the
+    // caller's, which asks again later.
+    async readThread(rootId: string, replyId: string) {
       const mine = life;
-      const lastReadMessageId = await markThreadRead(server.origin, await token(), rootId);
-      if (!mine.ended) dispatch({ type: "threadRead", rootId, lastReadMessageId });
+      const lastReadMessageId = await markThreadRead(server.origin, await token(), rootId, replyId);
+      if (mine.ended) return;
+      const whole = !replyId;
+      // The thread's screen may have closed meanwhile, its rows with it.
+      const unsure = readLeavesUnsure(state, rootId, lastReadMessageId, whole);
+      dispatch({ type: "threadRead", rootId, lastReadMessageId, whole });
+      if (unsure) void askThreadLine(rootId);
     },
 
     // The reader's own mute of the channel (a conversation's too), or its

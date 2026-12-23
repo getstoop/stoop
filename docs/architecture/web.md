@@ -1693,9 +1693,11 @@ within 250 ms go together, and a thread read or mute while a request is
 out, or the log being forgotten, wins over its answer (`recheckAtYou`,
 `api/threads.ts`). Plain replies cost no request. The line draws the
 kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
-each fetch and clears it on a read or mute, but never asks. `MessageUpdated` and
-the `EditMessage` answer carry only the shared half too, so the log keeps
-the held half when it merges an edited root (`withViewerHalf`,
+each fetch and clears it on a mute or a read that leaves nothing, and
+asks only when a read or a deleted reply leaves the line unsure
+(`askThreadLine`, `mobile/src/screens/Channel/channelEngine.ts`).
+`MessageUpdated` and the `EditMessage` answer carry only the shared half
+too, so the log keeps the held half when it merges an edited root (`withViewerHalf`,
 `core/channelLog/rows.ts`). The open thread marks itself read as the
 channel does ([When a thread is read](#the-channel-log-store)); the server
 reads the activity each marker passes, which takes the alerts with it, so neither reads feed items

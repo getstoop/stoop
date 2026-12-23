@@ -1398,6 +1398,11 @@ landing out of view leaves the thread unread, on its line, in Activity
 and on their other devices, until they get to the bottom. A thread never
 read stays unread until they get to its newest reply.
 
+On mobile a thread on screen is read by the same rule, with the same
+effect on their other devices: `MarkThreadRead` with no `reply_id` from a
+range that stops short of the newest reply, else up to the newest reply
+the reader has seen.
+
 **Only the app reads.** A read marker, a channel's or a thread's, moves
 only for a sign-in session, and moving one always reads the activity it
 passes. `MarkChannelRead`, `MarkThreadRead` and `MarkActivityRead`

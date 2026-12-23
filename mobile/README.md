@@ -1675,27 +1675,37 @@ cases are web's alone.
   channel's button (`JumpToLatest.tsx`) is here too: while the reader is
   away from the newest reply, or the replies loaded stop short of it, it
   takes them there, and counts the replies that arrive out of view
-  meanwhile by the channel's rules (`unseen.ts`), but for the read
-  marker: a thread on screen is read whole, in view or not, so the count
-  goes by what has been in view since the thread opened. With the reader
-  at the newest reply, Android's list is held there while replies arrive
-  in quick succession, as the channel's is (`useEdgeHold.ts`). Opened on a
-  reply the newest page holds, it opens on that page and lands on the
-  reply. It marks the thread read
-  (`MarkThreadRead`) while on screen with the app open, again for each
-  new reply not the reader's own, whose send moved the marker already;
-  the count clears there and on the channel's line, and on
-  a ThreadRead from another device. A new reply's event carries only the
-  shared half of the summary, so the reader's count moves on by web's
-  rule (`core/threadUnread`, which web runs too): a reply by someone
-  else adds to a thread the reader is in and hasn't muted. A read wins
-  over a page read on the server before it: the thread is marked again
-  whenever its count comes back while on screen, and a read that fails
-  is asked for again after a moment. After a reconnect's catch-up the
-  channel's newest page, and each open thread's with its root, are asked
-  for again, for reads and mutes made elsewhere meanwhile. The thread
-  has the channel's composer (`inThread`): the pill reads "Reply in
-  thread", and the card has "Also send to #channel" over the field, a
+  meanwhile by the channel's rules (`unseen.ts`), the thread's own read
+  marker for the channel's. With the reader at the newest reply,
+  Android's list is held there while replies arrive in quick succession,
+  as the channel's is (`useEdgeHold.ts`). Opened on a reply the newest
+  page holds, it opens on that page and lands on the reply. It marks the
+  thread read (`MarkThreadRead`) while on screen with the app open, by
+  the channel's rule and code (`readPass.ts`): whole, up to its newest
+  reply, once the replies loaded pass the marker; in a thread never
+  read, only once they reach the newest reply; and up to each new reply
+  as it arrives with the reader at the newest. One that arrives while
+  they are scrolled away reads nothing: the thread stays unread until
+  they are back at the newest. The count on the channel's line follows,
+  as it does on a ThreadRead from another device, which may stop short
+  of the newest reply too: what is left is counted from the replies held
+  when they are all there, and otherwise the thread's root is asked for
+  again and the line keeps its count until the answer
+  (`channelEngine.ts` `askThreadLine`). A reply deleted while the line
+  counts unread is settled the same way. A new reply's event carries
+  only the shared half of the summary, so the reader's count moves on by
+  web's rule (`core/threadUnread`, which web runs too): a reply by
+  someone else adds to a thread the reader is in and hasn't muted. A
+  read wins over a page read on the server before it: a marker that page
+  puts back is moved again while the thread is on screen. A read that
+  fails is asked for again, as the channel's, the next time something
+  changes on screen (a reply, the reader coming back to it) or the
+  socket is back, which loads the channel's header again
+  (`src/screens/Thread/useThreadRead.ts`). After a reconnect's catch-up
+  the channel's newest page, and each open thread's with its root, are
+  asked for again, for reads and mutes made elsewhere meanwhile. The
+  thread has the channel's composer (`inThread`): the pill reads "Reply
+  in thread", and the card has "Also send to #channel" over the field, a
   checkbox (the whole line toggles it) that sends the reply to the
   channel's timeline too (`also_send_to_channel`); as on web each send
   clears it and a refusal sets it back. Sending is the channel's,
@@ -2676,9 +2686,9 @@ push (below), in a build with a relay set.
   (`useClearedToMarker.ts`), for one read elsewhere while the app was
   closed. So one opened at an old message, or come back to away from
   its latest, keeps the notifications for what is still unread, and one
-  never opened keeps all of its own until it is read. A thread's screen
-  clears that thread's, all of them, as it comes on screen, coming back
-  to the app on it included, and so does ThreadRead.
+  never opened keeps all of its own until it is read. A thread's go the
+  same way, up to its own marker: when ThreadRead arrives, and while its
+  screen is on top.
   Reading activity clears what was read (`ActivityProvider`'s
   `markRead`, rules in `clear.ts`): items and whole cards by the ids the
   server says it read; Mark all read a tab's notifications, For you's
@@ -2691,8 +2701,8 @@ push (below), in a build with a relay set.
   to the channel, by the channel's read (its data doesn't say it is in
   the channel; the thread's read clears it); a notification still
   waiting for its names when the read lands, which then shows; and one
-  for a channel's newest message, deleted before it was read, which
-  stays until a later message there is read. The
+  for the newest message in a channel or a thread, deleted before it was
+  read, which stays until a later one there is read. The
   person's own message sent from another device clears what it read:
   the server sends its ChannelRead or ThreadRead too.
 - The icon's badge is every saved server's total added up

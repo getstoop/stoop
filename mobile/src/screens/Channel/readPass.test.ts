@@ -86,6 +86,16 @@ function reader() {
 }
 
 describe("readShown", () => {
+  it("moves the marker again when an older answer puts it back, not while a move is out", async () => {
+    const { pass, moveMarker } = reader();
+    await pass({ newestId: "6", readTo: "5" });
+    await pass({ newestId: "6", readTo: "5" });
+    expect(moveMarker).toHaveBeenCalledTimes(1);
+    await pass({ newestId: "6", readTo: "6" });
+    await pass({ newestId: "6", readTo: "5" });
+    expect(moveMarker).toHaveBeenCalledTimes(2);
+  });
+
   it("moves the marker for each live row", async () => {
     const { pass, moveMarker } = reader();
     await pass({ newestId: "6" });
