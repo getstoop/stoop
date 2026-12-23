@@ -137,7 +137,7 @@ export function MessageList({
   group?: boolean;
   // The reader's own notes: a conversation with nobody else in it.
   notes?: boolean;
-  // Messages with an ID above this were unread when the channel opened;
+  // Messages with an ID above this were unread when the list came on screen;
   // "" means every message was (never opened before), null means the
   // snapshot isn't taken yet.
   newAfterId: string | null;
@@ -151,7 +151,7 @@ export function MessageList({
   // The jump has landed (or found nothing), told once per link from the
   // list that made it, so a list mounted later does not jump again.
   onJumped?: () => void;
-  // The "New messages" line was already landed on this visit, by an
+  // The "New messages" line was already landed on this opening, by an
   // earlier mount: draw it, but open at the bottom (landsOnNewLine).
   dividerLanded?: boolean;
   onDividerLanded?: () => void;
@@ -532,6 +532,7 @@ export function MessageList({
         landed(view);
         const newLine = indexOfNewLine(items);
         if (newLine >= 0) scrollToItem(newLine);
+        else if (live) scrollToBottom();
         return;
       }
       const index = indexOfMessage(items, land.id);

@@ -909,15 +909,20 @@ the page's pane.
 The chat in the panel lands where the page's own timeline would:
 `routes/Channel/useLanding.ts` works out the message a link names
 (`?m=`, `?t=`, `?at=`) and the "New messages" line from the read marker
-as it was when the page opened, the page's timeline takes it, and the
+as it was when the chat came on screen, the page's timeline takes it, and the
 page publishes it for the panel's (`useChatLanding`). A link lands
 once and the line is landed on once per opening, counted from the list
-that did it while it was still mounted: a list mounted later (the chat
-shown again, back from a thread opened in it, a channel returned to by
-a plain click) neither jumps nor scrolls to the line again, though it
-still draws the line. The exception is a window that stops short of the
-newest message, whose bottom is nowhere in particular: there it lands on
-the line again (`landsOnNewLine`). The page holds the
+that did it while it was still mounted. The chat shown again, back from a
+thread opened in it or out from behind a full-screen stage is a new
+opening, with its line where the marker is by then
+([web.md](web.md#the-channel-log-store)). A list mounted later in the same
+opening (the window resized past the breakpoint, which moves the chat
+between the panel and the page; on widening the page keeps it under the
+stage until the panel has it, `useVoiceChat`)
+neither jumps nor scrolls to the line again, though it still draws the
+line. The exception is a window that stops short of the newest message,
+whose bottom is nowhere in particular: there it lands on the line again
+(`landsOnNewLine`). The page holds the
 room's log (`useOpenView`); the panel shows only beside it. Until the
 channel's record has arrived the page does not know a room is a voice
 room, so it draws no timeline at all for a space's channel until then:
@@ -934,10 +939,11 @@ The chat is read only while it is on screen: the page passes
 the panel, and while the stage has it hidden or a thread has replaced
 it the marker stays put and the channel is not the one being read
 (`connection.activeChannelId`), so what arrives meanwhile counts on the
-room's row as it would anywhere else. Showing the chat again reads it.
+room's row as it would anywhere else. Showing the chat again opens the
+channel, which reads it.
 A full-screen stage covers its chat, wherever the chat is, so it counts
-as hidden too (`useStageFullscreen`): the bar offers Show chat, and
-pressing it leaves full screen.
+as hidden too (`useStageFullscreen`) and its timeline is not drawn: the
+bar offers Show chat, and pressing it leaves full screen.
 So that the row's badge leads somewhere, the stage's chat button wears
 the room's mark while the chat is hidden
 (`components/VoiceStage/ChatMark.tsx`), by the row's rule: the red

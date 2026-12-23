@@ -103,6 +103,14 @@ describe("opening", () => {
     expect(statusOf()?.landOn).toBe("new");
   });
 
+  it("lands on the newest page too when a list came back to a range", async () => {
+    await openChannel(CHANNEL, { markerId: id(100), myUserId: "me" });
+    const reader = { markerId: id(399), myUserId: "me" };
+    await openChannel(CHANNEL, reader, true);
+    expect(logOf().channel.hasNewer).toBe(false);
+    expect(statusOf()?.landOn).toBe("new");
+  });
+
   it("opens a thread beside the channel", async () => {
     await openChannel(CHANNEL);
     postOnServer("r1", { threadRootId: id(390), inChannel: false });

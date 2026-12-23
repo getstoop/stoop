@@ -26,7 +26,7 @@ import { Composer } from "./Composer";
 import { MessageList } from "./MessageList";
 import { PostingClosed } from "./PostingClosed";
 import { TypingIndicator } from "./TypingIndicator";
-import { useLanding, useListLanding } from "./useLanding";
+import { useLanding, useLink, useListLanding } from "./useLanding";
 import { useRestoredQuote } from "./useRestoredQuote";
 import { useVoiceChat } from "./useVoiceChat";
 
@@ -63,9 +63,31 @@ export function ChannelView() {
   // A 1:1 with someone who deleted their account or whose account is
   // deactivated: read-only, no threads.
   const closedOther = dmClosedOther(dm, me?.id);
+  const link = useLink(channelId);
+  // A voice room always shows its stage, joined or not; the connection
+  // decides what it shows (VoiceStage).
+  const stage = channel?.kind === ChannelKind.VOICE;
+  // On a wide screen the stage has the pane and the chat moves to the
+  // side panel; on a phone it stays under the stage unless hidden. A
+  // text channel always has its timeline.
+  const { inPanel, chatHidden, toggleChat } = useVoiceChat(
+    stage,
+    spaceId,
+    channelId,
+    link.reveal,
+  );
+  const hideChat = stage && (inPanel || chatHidden);
+  // A full-screen stage covers its chat, wherever the chat is; showing
+  // the chat leaves full screen.
+  const stageFull = useStageFullscreen();
+  const chatShown = !chatHidden && !stageFull;
+  // The room's page without its chat: hidden, replaced (a thread in the
+  // panel) or covered. Its timeline is not drawn, and coming back is
+  // opening the channel again.
+  const away = stage && !chatShown;
   // Where the timeline lands: a linked message, and the "New messages"
-  // line from the read marker as it was on opening.
-  const landing = useLanding(channelId, channel);
+  // line from the read marker as it was when the timeline came on screen.
+  const landing = useLanding(channelId, channel, link.jump, away);
   const list = useListLanding(landing);
   const jumpTarget = list.jumpTarget;
   // The channel's log, held while this page shows it: its newest page, the
@@ -78,6 +100,7 @@ export function ChannelView() {
     landing.newAfterId === null
       ? null
       : { markerId: landing.newAfterId, myUserId: me?.id },
+    away,
   );
   const messages = useChannelItems(channelId);
   // Deleted (or never existed), or its space is no longer the reader's
@@ -105,41 +128,22 @@ export function ChannelView() {
       navigate({ to: "/dm", replace: true });
     }
   }, [gone, navigate, spaceId, inActivity]);
-  // A voice room always shows its stage, joined or not; the connection
-  // decides what it shows (VoiceStage).
-  const stage = channel?.kind === ChannelKind.VOICE;
-  // On a wide screen the stage has the pane and the chat moves to the
-  // side panel; on a phone it stays under the stage unless hidden. A
-  // text channel always has its timeline.
-  const { inPanel, chatHidden, toggleChat } = useVoiceChat(
-    stage,
-    spaceId,
-    channelId,
-    landing.reveal,
-  );
-  const hideChat = stage && (inPanel || chatHidden);
   // Whether a space's channel is a voice room is known only from its
   // record; until then no timeline is drawn, so a voice room's chat never
   // takes the pane, even for a moment. The page holds the log meanwhile.
   const known = isDM || !!channel;
-  // A full-screen stage covers its chat, wherever the chat is; showing
-  // the chat leaves full screen.
-  const stageFull = useStageFullscreen();
-  const chatShown = !chatHidden && !stageFull;
   const onToggleChat = () => {
     if (!stageFull) return toggleChat();
     document.exitFullscreen();
     if (chatHidden) toggleChat();
   };
   // The channel is read only while its timeline is on screen: here, or
-  // in the side panel beside the stage. A stage whose chat is hidden,
-  // replaced (a thread in the panel) or covered leaves it unread, and so
-  // does a link's jump until it lands.
+  // in the side panel beside the stage. A stage without its chat leaves
+  // it unread, and so does a link's jump until it lands.
   useMarkChannelRead(
     spaceId,
     channelId,
     isBeingRead({ known, stage, chatShown, jumpTarget }),
-    stage && !chatShown,
   );
   // The message being replied to, if any; cleared on send or Esc.
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -149,6 +153,10 @@ export function ChannelView() {
     setReplyTo(null);
     setEditingId(null);
   }, [channelId]);
+  // The list takes the open editor with it.
+  useEffect(() => {
+    if (away) setEditingId(null);
+  }, [away]);
   // A restored draft's quote becomes the reply once the log holds it.
   const restoreQuote = useRestoredQuote(channelId, undefined, setReplyTo);
   const editLast = () => {
@@ -186,22 +194,24 @@ export function ChannelView() {
       )}
       {known && !hideChat && (
         <>
-          <MessageList
-            key={channelId}
-            spaceId={spaceId}
-            channelId={channelId}
-            channelName={title}
-            channelLabel={label}
-            dm={isDM}
-            group={isGroup}
-            notes={isNotes}
-            {...list}
-            editingId={editingId}
-            onEdit={setEditingId}
-            onReply={setReplyTo}
-            threadsAllowed={!closedOther && canStartThreads(space, channel)}
-            readOnly={!!closedOther}
-          />
+          {!away && (
+            <MessageList
+              key={channelId}
+              spaceId={spaceId}
+              channelId={channelId}
+              channelName={title}
+              channelLabel={label}
+              dm={isDM}
+              group={isGroup}
+              notes={isNotes}
+              {...list}
+              editingId={editingId}
+              onEdit={setEditingId}
+              onReply={setReplyTo}
+              threadsAllowed={!closedOther && canStartThreads(space, channel)}
+              readOnly={!!closedOther}
+            />
+          )}
           {closedOther ? (
             <AccountClosed other={closedOther} />
           ) : canPost(space, channel) ? (

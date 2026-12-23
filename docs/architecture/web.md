@@ -398,7 +398,7 @@ seen above where the pass settled); a refusal that won't change (no
 access, not found, signed out, a bad request) ends it with `needsCatchUp`
 still set.
 
-**Who holds a log.** `useOpenView(view, landing?, reader?)` in `api/channelLog.ts`
+**Who holds a log.** `useOpenView(view, landing?, reader?, away?)` in `api/channelLog.ts`
 is how a page or a panel takes a channel: it holds the log while mounted
 and opens the view on its newest page, or a channel on the page with the
 reader's first unread message (next paragraph), asked for again a few
@@ -431,6 +431,22 @@ has no marker and opens on its newest page. A channel whose log a thread
 in the side panel kept has rows drawn before the answer, so its list is
 told to land on the line again (`landOn: "new"`).
 
+**A voice room's chat that comes back is the channel opened again.** The
+chat can leave the screen while the room's page stays: hidden, replaced by
+a thread in the side panel, or covered by a full-screen stage. In all
+three no list is drawn meanwhile (`away` in `routes/Channel/index.tsx`),
+and the list that mounts when the chat is back opens as a channel does:
+the "New messages" line is drawn from the read marker as it is then
+(`routes/Channel/newLine.ts` follows the marker while the chat is away),
+and the list lands on it, or at the bottom with nothing unread. A window
+that holds the newest message has what an opening would bring, more than a
+page of it included, and stays; one that stops short is asked for again
+through `openingPage`, and lands when it comes. A chat not shown since the
+page opened asks for its first page only when it shows. A chat back after
+a link was followed to it lands on the message instead. Resizing the
+window past the breakpoint, which moves a chat on screen between the side
+panel and the page, is not a return: it stays in the same opening.
+
 **When a channel is read.** The channel on screen is marked read once
 what the reader has reached in it is after the read marker, and only
 while the page has attention (`reachedAfter` and `channelReadTarget`,
@@ -452,9 +468,10 @@ message in one of two ways:
 - **It arrives while the list is at the bottom** of a window that holds
   the newest message, or the list gets to the bottom later, by hand or by
   the pill. `ws.ts` shows a message read as it lands in the first case,
-  given attention. A voice room's chat covered by its full-screen stage
-  stays mounted where it was scrolled to; showing it again is opening it,
-  so what came meanwhile is read then, wherever the list stands.
+  given attention. While a voice room's chat is away from the screen
+  there is no list to hold anything back: nothing is read, and what came
+  meanwhile is read once the chat is back, which opens the channel again
+  (above).
 
 A message that arrives out of view, by an event or a reconnect's catch-up, with the reader scrolled up or the
 window short of the newest message, is not reached: the pill counts it,
@@ -957,10 +974,11 @@ window" is what the view's range holds.
   for it (`useOpenView`), so the page around the message is the first
   the reader sees; a message that isn't there opens the newest page.
   Without a link, the first page a list draws lands on its "New messages"
-  line, or at the bottom when it has none. A list mounted later in the same
-  opening (a voice room's chat shown again) lands at the bottom, or on the
-  line again when the window stops short of the newest message
-  (`landsOnNewLine` in `MessageList/edges.ts`).
+  line, or at the bottom when it has none. A voice room's chat shown again
+  is a new opening. A list mounted later in the same one (that chat moving
+  between the side panel and the page as the window is resized) lands at the
+  bottom, or on the line again when the window stops short of the newest
+  message (`landsOnNewLine` in `MessageList/edges.ts`).
 - **Edge loading is by the rows on screen** (`MessageList/edges.ts`): on
   each of the virtualiser's changes, the rows at the list's own
   `scrollTop` and its bottom edge are looked up, and when they come within

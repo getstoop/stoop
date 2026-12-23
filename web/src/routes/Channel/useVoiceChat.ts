@@ -44,7 +44,13 @@ export function useVoiceChat(
   reveal: number,
 ): { inPanel: boolean; chatHidden: boolean; toggleChat: () => void } {
   const narrow = useNarrowScreen();
-  const inPanel = stage && !narrow;
+  const wide = stage && !narrow;
+  // The chat last stood under the stage. A window widened past the
+  // breakpoint keeps it there until the panel has it (the effect below),
+  // so a chat on screen never leaves it on the way.
+  const [under, setUnder] = useState(stage && narrow);
+  if (under !== narrow && (narrow ? stage : !stage)) setUnder(narrow);
+  const panelEmpty = useSidePanelStore((state) => !state.open);
   // Per room visit: the stored choice, until a link reveals the chat.
   // Links are counted for the page's life, so only a new one reveals.
   const [chat, setChat] = useState(() => ({
@@ -64,14 +70,16 @@ export function useVoiceChat(
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
   const panelShown = useSidePanelStore((s) => isChatOf(s.open, channelId));
+  const inPanel = wide && !(under && panelEmpty && !hidden);
 
   // On the stage an empty panel is the chat's: it opens on arrival unless
   // something else is showing there, comes back when whatever replaced
   // it (a thread opened from it) closes, and goes when we leave the page.
   useEffect(() => {
-    if (!inPanel) return;
+    if (!wide) return;
     const show = () => openSidePanel(VOICE_CHAT_PANEL, { spaceId, channelId });
     if (!hiddenRef.current && !useSidePanelStore.getState().open) show();
+    setUnder(false);
     const unsubscribe = useSidePanelStore.subscribe((state, prev) => {
       if (
         !state.open &&
@@ -86,7 +94,7 @@ export function useVoiceChat(
       const store = useSidePanelStore.getState();
       if (isChatOf(store.open, channelId)) store.close();
     };
-  }, [inPanel, spaceId, channelId]);
+  }, [wide, spaceId, channelId]);
 
   // A link to a message in the chat shows it, over whatever the panel
   // held.

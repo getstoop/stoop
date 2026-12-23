@@ -20,7 +20,8 @@ export type ViewStatus = {
   // A page or a jump is out for the view.
   loading: boolean;
   // After a jump, or a channel opened again, replaced the range: where the
-  // list lands once it has rendered ("new" is the "New messages" line),
+  // list lands once it has rendered ("new" is the "New messages" line, or
+  // the bottom of a window that has none and holds the newest message),
   // cleared by the list through landed().
   landOn: { id: string } | "bottom" | "new" | null;
 };
