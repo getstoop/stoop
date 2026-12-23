@@ -30,9 +30,10 @@ import { chatClient } from "./clients";
 // A thread's summary as this person sees it: the shared half comes from
 // ThreadChanged, and participating, muted, unreadCount, atYou and
 // lastReadMessageId are theirs, filled by ListMessages and kept here,
-// patched on the held root with no seq (channelLog patchThread). atYou is only ever the server's:
-// this file decides when to ask for it again (recheckAtYou), and asks for
-// the count again too after a reconnect (recheckAfterReconnect).
+// patched on the held root with no seq (channelLog patchThread). atYou is
+// only ever the server's: this file decides when to ask for it again
+// (recheckAtYou), and asks for the count again too after a reconnect
+// (recheckAfterReconnect).
 // docs/architecture/messaging.md → Threads.
 
 // Threads a new reply named this person in, by root: MessageCreated lands
