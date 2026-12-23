@@ -13,7 +13,8 @@ import { patchList } from "./stale";
 // instant without refetches, except of a list whose fetch was out when it
 // changed (patchList, api/stale.ts).
 
-// How far the reader has got in the channel on screen: `id`, the newest
+// How far the reader has got in a timeline on screen, the channel's or an
+// open thread's, which are read by one rule: `id`, the newest
 // message a loaded page brought or that arrived while the list was at its
 // bottom, or while there was no list. One that arrived out of view, live
 // or by a catch-up, is in the window (`newestId`) but not reached until the
@@ -21,10 +22,11 @@ import { patchList } from "./stale";
 export interface Reached {
   id: string;
   newestId: string;
-  channelId: string;
+  // The channel's id, or the thread's root's.
+  timelineId: string;
   generation: number;
   hasNewer: boolean;
-  // The channel's newest message when the last page came, which a window
+  // The timeline's newest message when the last page came, which a window
   // short of it was read to: one that arrives since is beyond the window.
   readTo: string;
 }
@@ -33,24 +35,24 @@ export interface Reached {
 // `before` itself when nothing moved. `newestId` is the window's newest
 // message that is not quiet: a quiet row is after the marker of a channel
 // that is read. A window grows at its newest end by a page only while it
-// stops short of the channel's newest message, and by arrivals only when
+// stops short of the timeline's newest message, and by arrivals only when
 // it does not. With no list on screen (a voice room's chat hidden,
 // replaced or covered) nothing is held back, atBottom being true then:
 // showing it again is opening it.
 export function reachedAfter(
   before: Reached | null,
   now: {
-    channelId: string;
+    timelineId: string;
     view: View | undefined;
     newestId: string;
     atBottom: boolean;
     lastMessageId: string;
   },
 ): Reached {
-  const { channelId, newestId } = now;
+  const { timelineId, newestId } = now;
   const { generation, hasNewer } = now.view ?? emptyView;
   const paged =
-    before?.channelId !== channelId ||
+    before?.timelineId !== timelineId ||
     before.generation !== generation ||
     (before.hasNewer && newestId > before.newestId);
   const id = paged || now.atBottom ? newestId : before.id;
@@ -62,7 +64,7 @@ export function reachedAfter(
   )
     return before;
   const readTo = paged ? now.lastMessageId : before.readTo;
-  return { id, newestId, channelId, generation, hasNewer, readTo };
+  return { id, newestId, timelineId, generation, hasNewer, readTo };
 }
 
 // A message shown read the moment it landed in the channel being read
@@ -85,18 +87,29 @@ function readOnArrivalTarget(channel: Channel): string {
   return pending && pending === channel.lastReadMessageId ? pending : "";
 }
 
-// The message to read the channel on screen up to, "" for nothing: once
-// what the reader reached is past the marker, the channel's newest, short
-// of what arrived out of view since. Else one shown read as it arrived. A
-// window wholly at or before the marker (a link to an old message, history)
-// reads nothing. A channel never opened has no marker to be past: only a
-// window that reaches its newest message reads it.
-export function channelReadTarget(channel: Channel, reached: Reached): string {
-  if (!isUnread(channel)) return readOnArrivalTarget(channel);
-  if (reached.id <= channel.lastReadMessageId) return "";
-  if (!channel.lastReadMessageId && reached.hasNewer) return "";
+// The message to read a timeline on screen up to, "" for nothing: once
+// what the reader reached is past the marker, the timeline's newest, short
+// of what arrived out of view since. A window wholly at or before the
+// marker (a link to an old message, history) reads nothing. A timeline
+// never read has no marker to be past: only a window that reaches its
+// newest message reads it.
+export function readTarget(
+  marker: string,
+  lastMessageId: string,
+  reached: Reached,
+): string {
+  if (reached.id <= marker) return "";
+  if (!marker && reached.hasNewer) return "";
   if (reached.id < reached.newestId) return reached.id;
-  return (reached.hasNewer && reached.readTo) || channel.lastMessageId;
+  return (reached.hasNewer && reached.readTo) || lastMessageId;
+}
+
+// The same for the channel on screen, or a message shown read there as it
+// arrived.
+export function channelReadTarget(channel: Channel, reached: Reached): string {
+  return isUnread(channel)
+    ? readTarget(channel.lastReadMessageId, channel.lastMessageId, reached)
+    : readOnArrivalTarget(channel);
 }
 
 export function clearReadOnArrival(channelId: string, messageId: string) {

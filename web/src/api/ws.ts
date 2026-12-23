@@ -64,8 +64,8 @@ import {
   applyThreadMuted,
   applyThreadRead,
   askAtYou,
+  isReadingThread,
   noteMentionInThread,
-  openThreadRootId,
   recheckAfterChannelRead,
   recheckAfterReconnect,
   recheckAtYou,
@@ -357,15 +357,13 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         useConnectionStore.getState();
       // A reply that stays in its thread is not in the channel's timeline
       // and does not make the channel unread. Addressed to us, it is an
-      // alert against the thread's marker, unless the thread is the one
-      // open and being looked at. Our own reply from the app moved that
+      // alert against the thread's marker, unless it is read as it lands
+      // in the open thread. Our own reply from the app moved that
       // marker, and its ThreadRead came first.
       if (m.threadRootId && !m.inChannel) {
-        const readingThread =
-          m.threadRootId === openThreadRootId() && hasAttention();
         if (
           addressesMe(m, userId) &&
-          !readingThread &&
+          !isReadingThread(m.channelId, m.threadRootId) &&
           !fromBlocked(queryClient, m)
         ) {
           noteAlert(queryClient, m.spaceId, m.channelId, m.threadRootId);
@@ -710,8 +708,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
             : item.messageId <= marker);
         const readingThread =
           item.threadRootId !== "" &&
-          item.threadRootId === openThreadRootId() &&
-          hasAttention();
+          isReadingThread(item.channelId, item.threadRootId);
         maybeDesktopNotify(
           item,
           activityPath(item),

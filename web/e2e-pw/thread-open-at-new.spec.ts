@@ -99,8 +99,8 @@ const summary = (page: Page) => page.locator(".channel-view .thread-summary");
 const line = (page: Page) => panel(page).locator(".new-divider");
 
 // The line is wholly on screen with this reply under it, and stays so
-// once the thread is read.
-async function expectLineAbove(page: Page, below: string) {
+// once the thread is read, or while it stays `unread`: its count.
+async function expectLineAbove(page: Page, below: string, unread?: string) {
   const where = () =>
     page.evaluate(() => {
       const list = document.querySelector(".side-panel .message-list");
@@ -117,10 +117,10 @@ async function expectLineAbove(page: Page, below: string) {
   await expect
     .poll(where, { message: "the line is in view above the first new reply" })
     .toEqual(there);
-  await expect(
-    summary(page).locator(".thread-new"),
-    "opening the thread reads it",
-  ).toHaveCount(0);
+  const count = summary(page).locator(".thread-new");
+  if (unread)
+    await expect(count, "opening it reads nothing").toHaveText(unread);
+  else await expect(count, "opening the thread reads it").toHaveCount(0);
   expect(await where(), "and the line stays").toEqual(there);
 }
 
@@ -234,7 +234,9 @@ test("a thread never read opens above its first reply", async ({ browser }) => {
   test.setTimeout(120_000);
   const { page, ids, more } = await setup(browser, { count: 70, read: 0 });
   await summary(page).click();
-  await expectLineAbove(page, ids[0]);
+  // A page short of the newest reply reads nothing of a thread never read
+  // (thread-reads.spec.ts).
+  await expectLineAbove(page, ids[0], "70 new");
   await expect(
     panel(page).locator(".message-list-head"),
     "under the root, with nothing older to load",

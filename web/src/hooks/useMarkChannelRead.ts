@@ -1,8 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useChannelItems, useView } from "../api/channelLog";
 import { useChannelRecord } from "../api/dms";
-import { hasAttention } from "../api/notifications";
 import {
   channelReadTarget,
   markChannelRead,
@@ -11,6 +10,7 @@ import {
 } from "../api/unreads";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import { useConnectionStore } from "../stores/connection";
+import { useSendRead } from "./useSendRead";
 
 // While a channel's timeline is on screen and the window has attention,
 // move the server-side read marker to the channel's newest message once
@@ -42,7 +42,7 @@ export function useMarkChannelRead(
   const setActiveChannel = useConnectionStore((s) => s.setActiveChannel);
   const [held, setReached] = useState<Reached | null>(null);
   const reached = reachedAfter(held, {
-    channelId,
+    timelineId: channelId,
     view,
     newestId,
     atBottom,
@@ -57,24 +57,12 @@ export function useMarkChannelRead(
     return () => setActiveChannel(null);
   }, [channelId, onScreen, setActiveChannel]);
 
-  useEffect(() => {
-    if (!target || !onScreen) return;
-    let done = false;
-    const run = () => {
-      if (done || !hasAttention()) return;
-      done = true;
-      markChannelRead(queryClient, spaceId, channelId, target).catch(() => {
-        done = false;
-      });
-    };
-    run();
-    document.addEventListener("visibilitychange", run);
-    window.addEventListener("focus", run);
-    return () => {
-      document.removeEventListener("visibilitychange", run);
-      window.removeEventListener("focus", run);
-    };
-  }, [target, onScreen, channelId, spaceId, queryClient]);
+  const send = useCallback(
+    (messageId: string) =>
+      markChannelRead(queryClient, spaceId, channelId, messageId),
+    [queryClient, spaceId, channelId],
+  );
+  useSendRead(onScreen ? target : "", send);
 }
 
 // The newest message that is not quiet, "" for none.

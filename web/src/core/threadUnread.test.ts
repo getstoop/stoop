@@ -206,13 +206,15 @@ describe("at you", () => {
     );
   });
 
-  it("asks only when a reply goes while the line is at me", () => {
+  it("asks only when a reply goes while the line shows unread", () => {
     const asks = (
       held: ReturnType<typeof root>,
       next: ReturnType<typeof summary>,
     ) => asksAtYou(held, next, viewerHalfAfter(held, next, "me", false));
     expect(asks(counted(true), summary(1, "dee")), "a reply gone").toBe(true);
-    expect(asks(counted(false), summary(1, "dee"))).toBe(false);
+    expect(asks(counted(false), summary(1, "dee")), "not at me").toBe(true);
+    const read = root({ thread: summary(2, "dee", { participating: true }) });
+    expect(asks(read, summary(1, "dee")), "none unread").toBe(false);
     expect(asks(counted(false), summary(3, "dee")), "a new reply").toBe(false);
     expect(asks(counted(true), summary(3, "dee"))).toBe(false);
     const muted = root({

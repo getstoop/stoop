@@ -284,6 +284,9 @@ export function MessageList({
     });
   }, []);
   const atBottomRef = useRef(true);
+  const tellBottom = useConnectionStore((s) =>
+    threadRootId ? s.setThreadAtBottom : s.setAtBottom,
+  );
   const noteBottom = useCallback(() => {
     const list = listRef.current;
     if (!list) return;
@@ -292,17 +295,15 @@ export function MessageList({
     atBottomRef.current = near;
     setAtBottom(near);
     if (near) setUnseen(0);
-    // What arrives in a channel is read only here (api/unreads.ts).
-    if (!threadRootId) useConnectionStore.getState().setAtBottom(near);
-  }, [threadRootId]);
-  // Gone, or not landed yet, the channel's list holds nothing back. In a
-  // layout effect, so one leaving is done before the next one lands.
+    // What arrives is read only here (api/unreads.ts).
+    tellBottom(near);
+  }, [tellBottom]);
+  // Gone, or not landed yet, the list holds nothing back. In a layout
+  // effect, so one leaving is done before the next one lands.
   useLayoutEffect(() => {
-    if (threadRootId) return;
-    const { setAtBottom: tell } = useConnectionStore.getState();
-    tell(atBottomRef.current);
-    return () => tell(true);
-  }, [threadRootId]);
+    tellBottom(atBottomRef.current);
+    return () => tellBottom(true);
+  }, [tellBottom]);
   useEffect(() => {
     const list = listRef.current;
     if (!list) return;

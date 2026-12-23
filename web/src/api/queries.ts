@@ -206,7 +206,7 @@ export const linkedMessageKey = (channelId: string, messageId: string) => [
 ];
 
 // A thread's root, for a thread opened before its channel's page holds
-// it; the panel hands the answer to the channel log (holdRow), and asks
+// it; the panel hands the answer to the channel log (holdThreadRoot), and asks
 // only while the log lacks it. An empty page is a root that is gone.
 export function useThreadRoot(
   channelId: string,

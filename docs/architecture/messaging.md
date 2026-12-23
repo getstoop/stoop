@@ -1359,7 +1359,7 @@ In the direct message on screen, with the window focused, a message outside
 a thread fires none if it is read as it lands, whatever the item's kind, and
 fires if it lands out of view. A reply in a thread, one also sent to the
 channel included, does not go by that: it fires none while its thread is
-being read, nor, when its item is of the direct message kind, while its
+being read, open at the bottom, nor, when its item is of the direct message kind, while its
 conversation is on screen, the thread open or not. A push is queued
 per message, which the device shows as one notification per conversation
 or thread; a delivery whose item has a newer unread one for the same
@@ -1390,6 +1390,13 @@ everything loaded older than the marker, leaves it unread until the reader
 pages forward past the marker. A channel never opened has no marker, and
 stays unread there until the reader gets to its newest message
 ([web.md](web.md#the-channel-log-store), When a channel is read).
+
+A thread open on web is read by the same rule, against the reader's
+marker in it (`thread_reads`): a page of replies that passes the marker
+reads all of it, a reply landing at the bottom is read at once, and one
+landing out of view leaves the thread unread, on its line, in Activity
+and on their other devices, until they get to the bottom. A thread never
+read stays unread until they get to its newest reply.
 
 **Only the app reads.** A read marker, a channel's or a thread's, moves
 only for a sign-in session, and moving one always reads the activity it
@@ -3473,7 +3480,8 @@ in the root's thread and not in the channel's timeline
   from the items themselves so the line and the card agree; it is false
   while `unread_count` is 0. Reading the thread reads those items
   (`MarkThreadActivityRead`), and reading the card in Activity clears
-  `at_you` but leaves the count. `SetThreadMuted` and `MarkThreadRead` tell the
+  `at_you` but leaves the count. When an open thread is read is
+  [Reads and unreads](#reads-and-unreads)' to say. `SetThreadMuted` and `MarkThreadRead` tell the
   person's other devices with `ThreadMuted` and `ThreadRead`.
 - **Where a thread opens.** On the web, with unread replies and no reply
   asked for, at the "New messages" line above the first reply new to the

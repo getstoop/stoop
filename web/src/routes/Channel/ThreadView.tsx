@@ -2,7 +2,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   hasOpened,
-  holdRow,
   patchRow,
   useOpenView,
   useRow,
@@ -20,7 +19,7 @@ import {
   useThreadRoot,
 } from "../../api/queries";
 import { copyShareLink, shareUrl, threadPath } from "../../api/shareLinks";
-import { setThreadMuted } from "../../api/threads";
+import { holdThreadRoot, setThreadMuted } from "../../api/threads";
 import { ChannelName } from "../../components/ChannelName";
 import {
   BellIcon,
@@ -95,10 +94,9 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
       (newAfterId ? { markerId: newAfterId, myUserId: me?.id } : undefined),
   );
   useEffect(() => {
-    if (fetched) holdRow(channelId, fetched);
+    if (fetched) holdThreadRoot(channelId, fetched);
   }, [channelId, fetched]);
   const replies = useThreadItems(channelId, rootId);
-  const view = useView(channelId, rootId);
   const { data: spaces } = useSpaces();
   const space = spaces?.find((s) => s.id === spaceId);
   const { channel } = useChannelRecord(spaceId, channelId);
@@ -135,9 +133,7 @@ export function ThreadView({ params }: { params: Record<string, string> }) {
   const rootMessage = held && isShown(held) ? held : undefined;
   const rootGone = (held && !isShown(held)) || (answer && !fetched);
   const summary = rootMessage?.thread;
-  // Nothing is read until the replies are on screen.
-  const shown = hasOpened(view);
-  useMarkThreadRead(channelId, rootId, shown ? summary : undefined);
+  useMarkThreadRead(channelId, rootId);
   // A space that has gone leaves its queries as they were: the spaces
   // list is what says so.
   const spaceGone = !isDM && !!spaces && !space;

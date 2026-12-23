@@ -99,7 +99,7 @@ const reading = () => {
     } = at;
     const view = { ...emptyView, newestId, hasNewer, generation };
     reached = reachedAfter(reached, {
-      channelId,
+      timelineId: channelId,
       view,
       newestId,
       atBottom,
@@ -158,7 +158,7 @@ describe("reachedAfter", () => {
 
   it("is nothing before the first page", () => {
     const now = {
-      channelId: "general",
+      timelineId: "general",
       newestId: "",
       atBottom: true,
       lastMessageId: "",

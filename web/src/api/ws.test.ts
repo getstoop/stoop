@@ -15,8 +15,9 @@ import {
   ServerEventSchema,
 } from "../gen/stoop/realtime/v1/realtime_pb";
 import { useConnectionStore } from "../stores/connection";
+import { useSidePanelStore } from "../stores/sidePanel";
 import { useVoiceStore } from "../stores/voice";
-import { jumpTo, openChannel } from "./channelLog";
+import { jumpTo, openChannel, openThread } from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
 import {
   CHANNEL,
@@ -423,6 +424,20 @@ describe("the desktop banner for a message in the channel on screen", () => {
     expect(banners(DM, { threadRootId })).toBe(0);
     expect(banners(MENTION, { threadRootId })).toBe(1);
     expect(banners(THREAD_REPLY, { threadRootId })).toBe(1);
+  });
+
+  it("goes by the open thread's bottom for a reply in it", async () => {
+    const threadRootId = id(390);
+    await openThread(CHANNEL, threadRootId);
+    useSidePanelStore.setState({
+      open: { kind: "thread", params: { rootId: threadRootId } },
+    });
+    const at = { spaceId: "s1", threadRootId };
+    expect(banners(THREAD_REPLY, at), "read as it lands").toBe(0);
+    useConnectionStore.setState({ threadAtBottom: false });
+    expect(banners(THREAD_REPLY, at), "out of view").toBe(1);
+    useConnectionStore.setState({ threadAtBottom: true });
+    useSidePanelStore.setState({ open: null });
   });
 
   it("fires for a mention in a space's channel, at the bottom or not", () => {
