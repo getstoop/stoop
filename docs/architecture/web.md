@@ -346,8 +346,9 @@ rules, one file each, all pure:
   dropped. `refreshed` merges a view's newest page asked for again after
   a reconnect, moving neither the range nor the position.
 - **Overlay** (`overlay.ts`): the reader's half of a root's thread summary
-  (`participating`, `muted`, `unreadCount`) is not a row fact and has no
-  seq; `withThreadOverlay` patches it on the held copy, for the app's own
+  (`participating`, `muted`, `unreadCount`, `atYou`, `lastReadMessageId`)
+  is not a row fact and has no seq; the read marker in it only moves
+  forward. `withThreadOverlay` patches it on the held copy, for the app's own
   read and mute events.
 - **Items** (`items.ts`): `channelItems` and `threadItems` remember their
   last answer per view and hand it back while the rows are the same map,
@@ -495,9 +496,9 @@ and `useViewStatus` for `loading` and `landOn`. The composer `holdRow`s
 the send's answer, or `jumpToLatest` when the view stops short of the
 newest row. `api/reactions.ts` and `api/pins.ts` `patchRow` before the
 server answers. `api/threads.ts` keeps the reader's half of a root's
-thread summary (`participating`, `muted`, `unreadCount`, `atYou`, which
-are not row facts and carry no seq) through `patchThread`, computing it from the
-held root before the `thread_changed` event is applied and only when the
+thread summary (`participating`, `muted`, `unreadCount`, `atYou`,
+`lastReadMessageId`, which are not row facts and carry no seq) through
+`patchThread`, computing it from the held root before the `thread_changed` event is applied and only when the
 log applied it, so a copy the catch-up already brought is never counted
 twice. A row's author is drawn through `core/author.ts`, which overlays
 the member from the members list the sidebar already holds on the row's
@@ -1616,11 +1617,15 @@ and closing it drops the thread's view and the rows only that view kept
 the last holder leaves.
 
 The summary under a root carries the reader's own half (`participating`,
-`muted`, `unreadCount`, `atYou`), which `ThreadChanged` never does,
-since every viewer gets the same event. `api/threads.ts` keeps it through
+`muted`, `unreadCount`, `atYou`, `lastReadMessageId`), which
+`ThreadChanged` never does, since every viewer gets the same event. `api/threads.ts` keeps it through
 `patchThread`: a new summary keeps the held half and adds others'
 replies to the count of a thread the reader is in and hasn't muted, and
-a first reply works that out from the held root. `atYou` is only ever
+a first reply works that out from the held root. `lastReadMessageId` is
+the reader's read marker in the thread: a new summary and a mute leave it
+alone, a read moves it to where `ThreadRead` or the `MarkThreadRead`
+answer says, and a patch never moves it back (`withThreadOverlay`, which
+mobile uses too). `atYou` is only ever
 the server's: the client keeps it while the thread counts and clears it
 when the reader reads or mutes the thread, and asks the server again
 (`ListMessages` around the root) whenever it may have changed. That is:
