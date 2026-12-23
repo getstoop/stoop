@@ -453,7 +453,8 @@ import a screen; the screens themselves live in `src/screens`, so
   stops short of the newest message (below) it stays, and reloads the
   newest page. Messages that arrive while it shows are counted on it
   ("3 new", in the accent, `unseen.ts`; not quiet rows, the reader's own, a blocked
-  person's, or any the read marker is past) and are not read: the channel
+  person's, or any the read marker is past, nor, in a channel never
+  opened, any there before the screen opened) and are not read: the channel
   stays unread, here and on the reader's other devices, until they tap it
   or scroll back to the newest message, which moves the marker and takes
   the count away. One that arrives while the reader is at the newest
@@ -518,6 +519,13 @@ import a screen; the screens themselves live in `src/screens`, so
   range is after the reader's marker (`readPass.ts`): so on opening at
   the "New" line, however much is new beyond the page, and not from a page
   wholly before the marker until scrolling down loads one that passes it.
+  A channel never opened has no marker, and nothing in it is read yet: a
+  page that stops short of its newest message marks nothing, so opened at
+  an old message it stays unread, its mentions too, until the range
+  reaches the newest, by scrolling down to it or by the jump button.
+  Nothing is marked while the channel is still on its way to the message
+  it is opened at (`focusAsk.ts` `askPending`): a thread under it may hold
+  the newest page already, which the reader is not shown.
   What arrives beyond the range after that is unread until a page passes
   the marker again. It is counted on the jump button rather than shown,
   and the button, or the

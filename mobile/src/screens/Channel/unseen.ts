@@ -42,17 +42,22 @@ export function nextSeen(held: Seen, { mount, live, newestId, atEdge }: Showing)
 // stops short of the newest. (Its own count of those, pendingNewer, has
 // the reader's own and blocked people's in it, and whatever a reconnect's
 // newest page brought back.) None the reader's marker is past (`readTo`),
-// whichever device moved it, so nothing read counts.
+// whichever device moved it, so nothing read counts. A channel never
+// opened has no marker (""), and what was in it already is not new: there
+// it counts what came after `lastAtOpening`, the channel's last message as
+// the screen opened.
 export function newCount(
   rows: ChannelLog["rows"],
   seenTo: string,
   readTo: string,
+  lastAtOpening: string,
   myUserId: string,
   blocked: BlockedIds,
 ): number {
+  const from = readTo || lastAtOpening;
   let count = 0;
   for (const row of rows.values()) {
-    if (row.id <= seenTo || row.id <= readTo || !showsInChannel(row) || !isShown(row)) continue;
+    if (row.id <= seenTo || row.id <= from || !showsInChannel(row) || !isShown(row)) continue;
     if (!row.quiet && !isOwnSend(row, myUserId) && !isByBlocked(row, blocked)) count++;
   }
   return count;

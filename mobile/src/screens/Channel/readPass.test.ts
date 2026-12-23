@@ -58,13 +58,20 @@ describe("newestToRead", () => {
 
 describe("markDue", () => {
   it("is due for a row past the marker that this screen has not marked", () => {
-    expect(markDue("5", "4", "")).toBe(true);
-    expect(markDue("6", "4", "5")).toBe(true);
+    expect(markDue("5", "4", "", true)).toBe(true);
+    expect(markDue("6", "4", "5", true)).toBe(true);
+    expect(markDue("5", "4", "", false)).toBe(true);
   });
 
   it("is not due with the marker there, or once marked", () => {
-    expect(markDue("5", "5", "")).toBe(false);
-    expect(markDue("5", "4", "5")).toBe(false);
+    expect(markDue("5", "5", "", true)).toBe(false);
+    expect(markDue("5", "4", "5", true)).toBe(false);
+  });
+
+  it("is due with no marker only once the range reaches the newest message", () => {
+    expect(markDue("5", "", "", false)).toBe(false);
+    expect(markDue("5", "", "", true)).toBe(true);
+    expect(markDue("5", "", "5", true)).toBe(false);
   });
 });
 
@@ -74,7 +81,7 @@ function reader() {
   const memory = { marked: { current: "" } };
   const moveMarker = vi.fn<() => Promise<unknown>>(async () => {});
   const pass = (shown: Partial<Shown>) =>
-    readShown(memory, { loaded: true, newestId: "5", readTo: "5", onScreen: true, ...shown }, moveMarker);
+    readShown(memory, { loaded: true, newestId: "5", readTo: "5", live: true, onScreen: true, ...shown }, moveMarker);
   return { memory, moveMarker, pass };
 }
 
@@ -108,10 +115,36 @@ describe("readShown", () => {
 
   it("marks nothing while the range ends before the marker, then once a page passes it", async () => {
     const { pass, moveMarker } = reader();
-    await pass({ newestId: "3" });
-    await pass({ newestId: "5" });
+    await pass({ newestId: "3", live: false });
+    await pass({ newestId: "5", live: false });
     expect(moveMarker).not.toHaveBeenCalled();
-    await pass({ newestId: "6" });
+    await pass({ newestId: "6", live: false });
+    expect(moveMarker).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a channel never opened once a page reaches its newest message, not before", async () => {
+    const { pass, moveMarker } = reader();
+    await pass({ readTo: "", newestId: "3", live: false });
+    await pass({ readTo: "", newestId: "6", live: false });
+    expect(moveMarker).not.toHaveBeenCalled();
+    // The last page can bring nothing to compare, only that it was the last.
+    await pass({ readTo: "", newestId: "6", live: true });
+    expect(moveMarker).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks a channel never opened at once when it opens at its newest message", async () => {
+    const { pass, moveMarker } = reader();
+    await pass({ readTo: "", newestId: "6" });
+    expect(moveMarker).toHaveBeenCalledTimes(1);
+  });
+
+  // Read on another device while an old page is shown here.
+  it("goes by the marker once a channel never opened gets one", async () => {
+    const { pass, moveMarker } = reader();
+    await pass({ readTo: "", newestId: "3", live: false });
+    await pass({ readTo: "5", newestId: "3", live: false });
+    expect(moveMarker).not.toHaveBeenCalled();
+    await pass({ readTo: "5", newestId: "6", live: false });
     expect(moveMarker).toHaveBeenCalledTimes(1);
   });
 

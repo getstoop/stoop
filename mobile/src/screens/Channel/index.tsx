@@ -79,7 +79,7 @@ import SystemRow from "./SystemRow";
 import TimePollForm from "./TimePollForm";
 import type { ChannelEngine } from "./channelEngine";
 import { readOnlyPartner } from "./readOnlyPartner";
-import { type FocusAsk, sameAsk } from "./focusAsk";
+import { askPending, type FocusAsk, sameAsk } from "./focusAsk";
 import { createEdgeHold } from "./edgeHold";
 import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
@@ -106,7 +106,8 @@ import { useScrollRetry } from "./useScrollRetry";
 // adding, changing and removing messages as they happen. It opens at the
 // "New" line when there is one, on the page around it when that is far
 // back (api/openingPage), and marks the whole channel read while it is on
-// screen once what it has loaded passes the reader's marker (readPass).
+// screen once what it has loaded passes the reader's marker, or, in a
+// channel never opened, reaches the newest message (readPass).
 // Opened at a message (`focusId`, the search's row), it opens on the
 // page around it instead, the row
 // scrolled to the middle, or by its top under the header when it is too
@@ -259,14 +260,19 @@ export default function Channel({
   const [away, setAway] = useState(false);
   const followSend = useFollowSend(list);
   // What this screen remembers about the channel shown: the newest
-  // message it marked the channel read for, and the message it jumped to
-  // on which log. Another channel starts afresh.
+  // message it marked the channel read for, the channel's last message as
+  // the screen opened (null before the header), and the message it jumped
+  // to on which log. Another channel starts afresh.
   const marked = useRef("");
+  const lastAtOpening = useRef<string | null>(null);
   const jumped = useRef<FocusAsk | null>(null);
+  // The last such jump that has settled, found or not.
+  const [settledAsk, setSettledAsk] = useState<FocusAsk | null>(null);
   const shownChannel = useRef(channelId);
   if (shownChannel.current !== channelId) {
     shownChannel.current = channelId;
     marked.current = "";
+    lastAtOpening.current = null;
     jumped.current = null;
     threadAfterMenu.current = null;
     calendarAfterMenu.current = null;
@@ -326,7 +332,8 @@ export default function Channel({
   );
   // The whole channel is marked read while it is on screen with the app
   // open, once the newest message in the range is after the reader's
-  // marker, even where the range stops short of the newest (readPass).
+  // marker, even where the range stops short of the newest; one never
+  // opened, with no marker, only once the range reaches it (readPass).
   // In a range that reaches the newest the server is told which message
   // that is, so one arriving meanwhile, out of view, is not read with it.
   // In one that stops short it is asked to read up to the channel's last
@@ -335,9 +342,14 @@ export default function Channel({
   // the server, and its channelRead event is what reloads the badges
   // (src/alerts, the space's screen) and moves the header's marker, so
   // what arrives beyond the range afterwards is unread until a page
-  // passes the marker again.
+  // passes the marker again. Not while the channel is on its way to the
+  // message it is opened at: a thread under this screen may hold the
+  // newest page, which would be read before the page around that message
+  // comes (focusAsk).
+  const onItsWay = askPending(focusId ? { engine, id: focusId, at: focusAt } : null, jumped.current, settledAsk);
   const lastMessageId = header?.channel.lastMessageId ?? "";
   const readTo = header?.channel.lastReadMessageId ?? "";
+  if (header) lastAtOpening.current ??= lastMessageId;
   // How far the reader has seen it: what arrives while they are away from
   // the newest message is not seen, so not read, until they are back
   // there (unseen.ts).
@@ -360,14 +372,15 @@ export default function Channel({
     void readShown(
       { marked },
       {
-        loaded: !!newestId && !!token && !!header && blocks.ready,
+        loaded: !!newestId && !!token && !!header && blocks.ready && !onItsWay,
         newestId,
         readTo,
+        live: !hasNewer,
         onScreen: focused && active,
       },
       () => markRead(server.origin, token, channelId, hasNewer ? "" : newestId),
     );
-  }, [newestId, token, focused, active, server.origin, channelId, header, blocks.ready]);
+  }, [newestId, hasNewer, token, focused, active, server.origin, channelId, header, blocks.ready, onItsWay]);
 
   // Newest first, for a list drawn from the bottom up. Of the header only
   // who is reading matters here, so a member joining doesn't regroup. The
@@ -378,7 +391,10 @@ export default function Channel({
   const readerId = blocks.ready ? header?.myUserId : undefined;
   // What the jump control counts.
   const unseen = useMemo(
-    () => (readerId !== undefined ? newCount(log.rows, seenRange.to, readTo, readerId, blocks.blocked) : 0),
+    () =>
+      readerId !== undefined
+        ? newCount(log.rows, seenRange.to, readTo, lastAtOpening.current ?? "", readerId, blocks.blocked)
+        : 0,
     [log.rows, seenRange.to, readTo, readerId, blocks.blocked],
   );
   const today = new Date().toDateString();
@@ -432,7 +448,7 @@ export default function Channel({
   // longer has is said over the composer, the channel staying as it was.
   const jumpToMessage = useCallback(
     (messageId: string) =>
-      void engine.jumpTo(messageId).then(({ outcome, threadRootId }) => {
+      engine.jumpTo(messageId).then(({ outcome, threadRootId }) => {
         if (!alive.current) return;
         if (outcome === "missing") notify("Couldn't find that message");
         else if (outcome === "failed") notify("Couldn't open that message");
@@ -448,7 +464,9 @@ export default function Channel({
     const ask = { engine, id: focusId, at: focusAt };
     if (sameAsk(jumped.current, ask)) return;
     jumped.current = ask;
-    jumpToMessage(focusId);
+    void jumpToMessage(focusId).then(() => {
+      if (alive.current && jumped.current === ask) setSettledAsk(ask);
+    });
   }, [focusId, focusAt, engine, jumpToMessage]);
   // Where the log says to land, once this screen is the one on top: at
   // the bottom (the newest page back), on a row, placed and ringed for a
