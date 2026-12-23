@@ -111,6 +111,20 @@ const scrollUp = (page: Page) =>
   list(page).evaluate((element) => {
     element.scrollTop = element.scrollHeight / 3;
   });
+// The panel slides in when it opens. A hover that finds its row still
+// moving tries again by scrolling the row to the list's bottom edge, where
+// the "Jump to latest" pill comes up under the pointer and takes the hover
+// from the row, and with it the row's actions.
+const panelAtRest = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page
+          .locator(".side-panel")
+          .evaluate((element) => element.getAnimations().length),
+      { message: "the side panel has slid in" },
+    )
+    .toBe(0);
 const fromBottom = (page: Page) =>
   list(page).evaluate(
     (element) =>
@@ -135,6 +149,7 @@ const hiding: Way = {
 const threading: Way = {
   name: "replaced by a thread",
   leave: async (page) => {
+    await panelAtRest(page);
     // The one across the middle, so that reaching for it scrolls nothing.
     const id = await list(page).evaluate((element) => {
       const box = element.getBoundingClientRect();
