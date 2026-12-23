@@ -915,12 +915,11 @@ once and the line is landed on once per opening, counted from the list
 that did it while it was still mounted. The chat shown again, back from a
 thread opened in it or out from behind a full-screen stage is a new
 opening, with its line where the marker is by then
-([web.md](web.md#the-channel-log-store)). A list mounted later in the same
-opening (the window narrowed, which moves the chat under the stage)
-neither jumps nor scrolls to the line again, though it still draws the
-line. The exception is a window that stops short of the newest message,
-whose bottom is nowhere in particular: there it lands on the line again
-(`landsOnNewLine`). The page holds the
+([web.md](web.md#the-channel-log-store)). Resizing the
+window past the breakpoint moves the chat between the panel and the page
+without a new opening: the page keeps it under the stage until the panel
+has it (`useVoiceChat`), and the list that mounts takes the place of the
+one that goes. The page holds the
 room's log (`useOpenView`); the panel shows only beside it. Until the
 channel's record has arrived the page does not know a room is a voice
 room, so it draws no timeline at all for a space's channel until then:

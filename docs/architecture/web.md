@@ -443,7 +443,10 @@ that holds the newest message has what an opening would bring, more than a
 page of it included, and stays; one that stops short is asked for again
 through `openingPage`, and lands when it comes. A chat not shown since the
 page opened asks for its first page only when it shows. A chat back after
-a link was followed to it lands on the message instead.
+a link was followed to it lands on the message instead. Resizing the
+window past the breakpoint, which moves a chat on screen between the side
+panel and the page, is not a return: it keeps its opening and its place,
+and what was unread stays so.
 
 **When a channel is read.** The channel on screen is marked read once
 what the reader has reached in it is after the read marker, and only
@@ -974,9 +977,9 @@ window" is what the view's range holds.
   Without a link, the first page a list draws lands on its "New messages"
   line, or at the bottom when it has none. A voice room's chat shown again
   is a new opening. A list mounted later in the same one (that chat moving
-  from the side panel to the page as the window narrows) lands at the
-  bottom, or on the line again when the window stops short of the newest
-  message (`landsOnNewLine` in `MessageList/edges.ts`).
+  between the side panel and the page as the window is resized) takes the
+  place the one before it had, the pill's count included (`Place` in
+  `routes/Channel/useLanding.ts`).
 - **Edge loading is by the rows on screen** (`MessageList/edges.ts`): on
   each of the virtualiser's changes, the rows at the list's own
   `scrollTop` and its bottom edge are looked up, and when they come within

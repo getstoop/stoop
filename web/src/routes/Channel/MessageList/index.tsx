@@ -57,6 +57,7 @@ import { useConnectionStore } from "../../../stores/connection";
 import { openSidePanel, useSidePanelStore } from "../../../stores/sidePanel";
 import { MessageRow } from "../MessageRow";
 import { ReportMessageModal } from "../ReportMessageModal";
+import type { Place } from "../useLanding";
 import { BlockedRow } from "./BlockedRow";
 import { EventLineRow } from "./EventLineRow";
 import { EventRow } from "./EventRow";
@@ -66,7 +67,6 @@ import {
   arrivedSince,
   type Edges,
   edgesReached,
-  landsOnNewLine,
   type Seen,
 } from "./edges";
 import {
@@ -75,6 +75,7 @@ import {
   indexOfNewLine,
   isOwnPost,
   listItems,
+  messageFrom,
 } from "./items";
 import { ListHead } from "./ListHead";
 import { MessageSkeleton } from "./MessageSkeleton";
@@ -96,6 +97,10 @@ const EDGE_LEAD = 4;
 // hides, and a row growing (an image arriving) keeps the view at the end.
 const NEAR_BOTTOM = 120;
 const NO_MESSAGES: Message[] = [];
+// The channel's list on screen, which alone says whether it is at the
+// bottom: a voice room's chat has two for a moment as it moves between the
+// side panel and the page, the one leaving gone after the other is up.
+let speaking: object | null = null;
 
 // A view's rows, virtualised: only the rows near the viewport are in the
 // DOM, positioned by the virtualiser from measured heights, inside a body
@@ -115,8 +120,8 @@ export function MessageList({
   jumpVisit = 0,
   jumpQuiet = false,
   onJumped,
-  dividerLanded = false,
-  onDividerLanded,
+  placeNow,
+  onPlace,
   editingId,
   onEdit,
   onReply,
@@ -151,10 +156,10 @@ export function MessageList({
   // The jump has landed (or found nothing), told once per link from the
   // list that made it, so a list mounted later does not jump again.
   onJumped?: () => void;
-  // The "New messages" line was already landed on this opening, by an
-  // earlier mount: draw it, but open at the bottom (landsOnNewLine).
-  dividerLanded?: boolean;
-  onDividerLanded?: () => void;
+  // Where an earlier list stood in this opening, for this one to take, and
+  // where this one stands, told as it moves.
+  placeNow?: () => Place | undefined;
+  onPlace?: (place: Place) => void;
   // The message open in the inline editor, if any.
   editingId: string | null;
   onEdit: (id: string | null) => void;
@@ -265,7 +270,8 @@ export function MessageList({
   // view; they count up on the "Jump to latest" pill instead. Read on
   // every scroll, and once a landing has put the view somewhere.
   const [atBottom, setAtBottom] = useState(true);
-  const [unseen, setUnseen] = useState(0);
+  const [taken] = useState(() => placeNow?.());
+  const [unseen, setUnseen] = useState(taken?.unseen ?? 0);
   // The system rows whose list of people is unfolded, by message id. Held
   // here, not in the row: a row unmounts when it leaves the window, and
   // the list remembers its unfolded height, so a row coming back must
@@ -281,6 +287,7 @@ export function MessageList({
     });
   }, []);
   const atBottomRef = useRef(true);
+  const self = useRef({});
   const noteBottom = useCallback(() => {
     const list = listRef.current;
     if (!list) return;
@@ -290,15 +297,22 @@ export function MessageList({
     setAtBottom(near);
     if (near) setUnseen(0);
     // What arrives in a channel is read only here (api/unreads.ts).
-    if (!threadRootId) useConnectionStore.getState().setAtBottom(near);
+    if (!threadRootId && speaking === self.current)
+      useConnectionStore.getState().setAtBottom(near);
   }, [threadRootId]);
   // Gone, or not landed yet, the channel's list holds nothing back. In a
   // layout effect, so one leaving is done before the next one lands.
   useLayoutEffect(() => {
     if (threadRootId) return;
     const { setAtBottom: tell } = useConnectionStore.getState();
+    const me = self.current;
+    speaking = me;
     tell(atBottomRef.current);
-    return () => tell(true);
+    return () => {
+      if (speaking !== me) return;
+      speaking = null;
+      tell(true);
+    };
   }, [threadRootId]);
   useEffect(() => {
     const list = listRef.current;
@@ -493,6 +507,29 @@ export function MessageList({
     },
     [virtualizer, landedAt],
   );
+
+  // Where the list stands, for one that takes its place (useLanding.ts),
+  // told for the opening it landed in: a chat on its way off the screen may
+  // hear of the next one first.
+  const tellPlace = useRef<typeof onPlace>(undefined);
+  const notePlace = useCallback(() => {
+    const list = listRef.current;
+    if (!list || !landedOnce.current || speaking !== self.current) return;
+    const middle = virtualizer.getVirtualItemForOffset(
+      list.scrollTop + list.clientHeight / 2,
+    );
+    const newest = atBottomRef.current && liveRef.current;
+    const messageId =
+      newest || !middle ? null : messageFrom(itemsRef.current, middle.index);
+    tellPlace.current?.({ messageId, unseen });
+  }, [virtualizer, unseen]);
+  useEffect(() => {
+    notePlace();
+    const list = listRef.current;
+    if (!list) return;
+    list.addEventListener("scroll", notePlace, { passive: true });
+    return () => list.removeEventListener("scroll", notePlace);
+  }, [notePlace]);
 
   // The row a jump landed on flashes once it is rendered: at once when it
   // already is (a jump may not render anything), else after the render
@@ -692,12 +729,12 @@ export function MessageList({
     else await jumpViewToLatest(view);
   };
 
-  // The first rows land on the "New messages" line when there is one, else
-  // the bottom. What arrives after them, one message or a reconnect's
-  // batch, is followed at the bottom or counted on the pill. A page or a
-  // jump that replaces the range is neither an arrival nor a reason to
-  // move.
-  const scrolledToDivider = useRef(dividerLanded);
+  // The first rows land where an earlier list stood in this opening, else
+  // on the "New messages" line when there is one, else at the bottom. What
+  // arrives after them, one message or a reconnect's batch, is followed at
+  // the bottom or counted on the pill. A page or a jump that replaces the
+  // range is neither an arrival nor a reason to move.
+  const landedFirst = useRef(false);
   const seenRef = useRef<Seen | undefined>(undefined);
   const newestId = messages[messages.length - 1]?.id;
   const generation = range?.generation ?? 0;
@@ -710,22 +747,20 @@ export function MessageList({
       seenRef.current = undefined;
       return;
     }
-    const newLine = indexOfNewLine(items);
-    const passLine = () => {
-      if (newLine < 0 || scrolledToDivider.current) return;
-      scrolledToDivider.current = true;
-      onDividerLanded?.();
-    };
     const seen = seenRef.current;
     seenRef.current = { newestId, live, generation };
     if (!seen) {
+      tellPlace.current ??= onPlace;
       // A deep link is landing instead.
       if (jumpTarget || jumping.current) return;
-      const landedBefore = scrolledToDivider.current;
-      if (newLine >= 0 && landsOnNewLine({ live, landedBefore })) {
-        passLine();
-        scrollToItem(newLine);
-      } else scrollToBottom();
+      const again = landedFirst.current;
+      landedFirst.current = true;
+      const place = again ? undefined : taken;
+      const stood = place ? indexOfMessage(items, place.messageId ?? "") : -1;
+      const newLine = again || place ? -1 : indexOfNewLine(items);
+      if (stood >= 0) scrollToItem(stood);
+      else if (newLine >= 0) scrollToItem(newLine);
+      else scrollToBottom();
       return;
     }
     const arrived = arrivedSince(seen, generation, messages);
@@ -734,9 +769,6 @@ export function MessageList({
       atBottomRef.current ||
       arrived.some((message) => isOwnPost(message, me?.id))
     ) {
-      // Followed past a line above them: a list mounted later in this
-      // opening does not go back to it.
-      passLine();
       scrollToBottom();
       return;
     }

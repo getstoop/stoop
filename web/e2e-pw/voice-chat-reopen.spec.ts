@@ -445,6 +445,129 @@ for (const { layout, viewport, way } of [
   });
 }
 
+// Widening or narrowing the window past the breakpoint moves a chat between
+// the page and the side panel. It never left the screen.
+const inPanel = (page: Page) => page.locator(".side-panel .message-list");
+const underStage = (page: Page) => page.locator(".channel-view .message-list");
+const acrossMiddle = (page: Page) =>
+  list(page).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const middle = box.top + box.height / 2;
+    const rows = [...element.querySelectorAll('[id^="msg-"]')];
+    const row = rows.find((r) => r.getBoundingClientRect().bottom > middle);
+    return Number(row?.textContent?.match(/message (\d+)/)?.[1]);
+  });
+async function resizeTo(page: Page, viewport: typeof WIDE) {
+  await page.setViewportSize(viewport);
+  const [here, gone] =
+    viewport === WIDE
+      ? [inPanel(page), underStage(page)]
+      : [underStage(page), inPanel(page)];
+  await expect(here).toHaveCount(1);
+  await expect(gone).toHaveCount(0);
+  // The panel's slide-out, and anything that would move the list late.
+  await page.waitForTimeout(500);
+}
+
+for (const { from, to } of [
+  { from: PHONE, to: WIDE },
+  { from: WIDE, to: PHONE },
+]) {
+  const change =
+    from === PHONE ? "widened and narrowed" : "narrowed and widened";
+  test(`a chat scrolled up keeps its place in a window ${change}`, async ({
+    browser,
+    request,
+  }) => {
+    const { tokens, messageIds, post, marker, path } = await seedRoom(request);
+    const page = await openPage(browser, tokens.bea, path, { viewport: from });
+    await expect(rowByText(page, "message 60")).toBeInViewport();
+    await scrollUp(page);
+    await expect(pill(page)).toHaveText("Jump to latest ↓");
+    const middle = await acrossMiddle(page);
+    // What opening a window asks: a taller list may page back as ever.
+    const openings: string[] = [];
+    page.on("request", (sent) => {
+      if (!sent.url().includes("ChatService/ListMessages")) return;
+      const asked = sent.postData() ?? "";
+      if (!asked.includes("beforeId")) openings.push(asked);
+    });
+
+    for (const viewport of [to, from]) {
+      await resizeTo(page, viewport);
+      expect(Math.abs((await acrossMiddle(page)) - middle)).toBeLessThan(5);
+      await expect(line(page)).toHaveCount(0);
+      await expect(pill(page)).toHaveText("Jump to latest ↓");
+      await expect(room(page)).not.toHaveClass(/\bunread\b/);
+    }
+    expect(openings, "the window is not opened again").toEqual([]);
+
+    // What the pill counts is still unread after it, either way.
+    for (let number = 1; number <= 3; number++) await post(`new ${number}`);
+    await expect(pill(page)).toHaveText("3 new messages ↓");
+    for (const viewport of [to, from]) {
+      await resizeTo(page, viewport);
+      await expect(pill(page)).toHaveText("3 new messages ↓");
+      await expect(room(page)).toHaveClass(/\bunread\b/);
+      expect(await marker()).toBe(messageIds[59]);
+    }
+    const last = await post("one more");
+    await expect(pill(page)).toHaveText("4 new messages ↓");
+    expect(await marker()).toBe(messageIds[59]);
+    await pill(page).click();
+    await expect(rowByText(page, "one more")).toBeInViewport();
+    await expect.poll(marker).toBe(last);
+    await expect(room(page)).not.toHaveClass(/\bunread\b/);
+  });
+}
+
+test("a chat at the bottom, or in a short window, is not opened again by a resize", async ({
+  browser,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const { tokens, messageIds, marker, path } = await seedRoom(request, 30, 120);
+  const page = await openPage(browser, tokens.bea, path, { viewport: PHONE });
+  await expect(line(page)).toBeInViewport();
+  await expect.poll(marker).toBe(messageIds[149]);
+  const oldest = await list(page).getAttribute("data-oldest");
+  for (const viewport of [WIDE, PHONE]) {
+    await resizeTo(page, viewport);
+    await expect(line(page), "the line it opened on").toBeInViewport();
+    await expect(list(page)).toHaveAttribute("data-oldest", oldest ?? "");
+  }
+  await pill(page).click();
+  await expect(rowByText(page, "message 150")).toBeInViewport();
+  for (const viewport of [WIDE, PHONE]) {
+    await resizeTo(page, viewport);
+    await expect(rowByText(page, "message 150")).toBeInViewport();
+    await expect(pill(page)).toHaveCount(0);
+  }
+});
+
+test("a chat hidden while the window is widened opens again when it is back", async ({
+  browser,
+  request,
+}) => {
+  const { tokens, messageIds, post, marker, path } = await seedRoom(request);
+  const page = await openPage(browser, tokens.bea, path, { viewport: PHONE });
+  await expect(rowByText(page, "message 60")).toBeInViewport();
+  await scrollUp(page);
+  await hiding.leave(page);
+  const last = await post("while away");
+  for (const viewport of [WIDE, PHONE, WIDE]) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(400);
+    await expect(list(page)).toHaveCount(0);
+    expect(await marker()).toBe(messageIds[59]);
+  }
+  await hiding.comeBack(page);
+  await expect(inPanel(page)).toHaveCount(1);
+  await expect(line(page)).toBeInViewport();
+  await expect(rowByText(page, "while away")).toBeInViewport();
+  await expect.poll(marker).toBe(last);
+});
+
 test("inside Activity, the room's chat comes back the same", async ({
   browser,
   request,

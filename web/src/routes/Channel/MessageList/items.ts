@@ -167,6 +167,15 @@ export function indexOfMessage(items: ListItem[], messageId: string): number {
   );
 }
 
+// The first message at or after an index, "" for none.
+export function messageFrom(items: ListItem[], index: number): string {
+  for (let at = index; at < items.length; at++) {
+    const item = items[at];
+    if ("message" in item) return item.message.id;
+  }
+  return "";
+}
+
 // The index of the "New messages" line, or -1.
 export function indexOfNewLine(items: ListItem[]): number {
   return items.findIndex((item) => item.kind === "new");
