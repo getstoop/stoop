@@ -2641,12 +2641,17 @@ push (below), in a build with a relay set.
   address (the LAN's) counts as not signed in to.
 - A notification stays in the list only while what it points at is
   unread (`clear.ts` for which, `dismiss.ts` for the taking out, by the
-  data each presented notification carries). A channel or a
-  conversation coming on screen clears what landed in it, not its
-  threads' replies; a thread's screen clears that thread's; the same
-  when ChannelRead or ThreadRead arrives on the server's socket, so
-  reading on another device clears them here. Coming back to the app
-  on one of those screens puts it on screen again, and clears the same.
+  data each presented notification carries). A channel's or a
+  conversation's go up to the reader's marker, not what came after it,
+  nor its threads' replies: when ChannelRead arrives on the server's
+  socket, so reading here or on another device clears them, and while
+  its screen is on top, by the marker its header holds
+  (`useClearedToMarker.ts`), for one read elsewhere while the app was
+  closed. So one opened at an old message, or come back to away from
+  its latest, keeps the notifications for what is still unread, and one
+  never opened keeps all of its own until it is read. A thread's screen
+  clears that thread's, all of them, as it comes on screen, coming back
+  to the app on it included, and so does ThreadRead.
   Reading activity clears what was read (`ActivityProvider`'s
   `markRead`, rules in `clear.ts`): items and whole cards by the ids the
   server says it read; Mark all read a tab's notifications, For you's
@@ -2657,8 +2662,10 @@ push (below), in a build with a relay set.
   server clear all of that server's. Both systems take a tapped
   notification out themselves. Not cleared: a thread's reply also sent
   to the channel, by the channel's read (its data doesn't say it is in
-  the channel; the thread's read clears it); and a notification still
-  waiting for its names when the read lands, which then shows. The
+  the channel; the thread's read clears it); a notification still
+  waiting for its names when the read lands, which then shows; and one
+  for a channel's newest message, deleted before it was read, which
+  stays until a later message there is read. The
   person's own message sent from another device clears what it read:
   the server sends its ChannelRead or ThreadRead too.
 - The icon's badge is every saved server's total added up

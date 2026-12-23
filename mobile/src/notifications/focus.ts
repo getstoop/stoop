@@ -18,8 +18,8 @@ export function setFocusedPlace(next: FocusedPlace) {
   for (const listener of listeners) listener(next);
 }
 
-// Calls back as a place comes on screen (its notifications are cleared
-// then, NotificationsProvider.tsx), until the returned function is
+// Calls back as a place comes on screen (a thread's notifications are
+// cleared then, NotificationsProvider.tsx), until the returned function is
 // called.
 export function onFocusedPlace(listener: (place: FocusedPlace) => void): () => void {
   listeners.add(listener);

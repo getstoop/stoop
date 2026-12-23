@@ -35,9 +35,10 @@ import { useNotificationTaps } from "./taps";
 //
 // A notification stays in the system's list only while what it points
 // at is unread (clear.ts for which, dismiss.ts for the taking out): a
-// channel or a thread coming on screen clears its own, which coming
-// back to the app on one does again, as does its read marker moving,
-// on this device or another; a session's all go when it ends or its
+// thread coming on screen clears its own, which coming back to the app
+// on it does again; a channel's go up to its read marker, as its screen
+// shows (useClearedToMarker.ts) and as the marker moves, on this device
+// or another; a session's all go when it ends or its
 // server is forgotten. A read that lands while a notification still
 // waits for its names doesn't stop it showing. Tapping one is heard
 // here too (taps.ts) and opened by the server's layout. The app's icon
@@ -47,7 +48,14 @@ import { useNotificationTaps } from "./taps";
 export default function NotificationsProvider({ children }: { children: ReactNode }) {
   const { servers } = useServers();
   useNotificationTaps(servers);
-  useEffect(() => onFocusedPlace((place) => void dismissNotifications(readOfPlace(place))), []);
+  useEffect(
+    () =>
+      onFocusedPlace((place) => {
+        const read = readOfPlace(place);
+        if (read) void dismissNotifications(read);
+      }),
+    [],
+  );
   return (
     <>
       <AppIconBadge />
@@ -125,7 +133,11 @@ function ServerNotifications({ server, manyServers }: { server: SavedServer; man
         if (payload.value.item) ring(payload.value.item);
         break;
       case "channelRead":
-        void dismissNotifications({ serverId: server.id, channelId: payload.value.channelId });
+        void dismissNotifications({
+          serverId: server.id,
+          channelId: payload.value.channelId,
+          upTo: payload.value.lastReadMessageId,
+        });
         break;
       case "threadRead":
         void dismissNotifications({ serverId: server.id, threadRootId: payload.value.rootMessageId });

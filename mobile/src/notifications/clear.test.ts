@@ -16,10 +16,21 @@ const inThread = { ...inChannel, itemId: "two", threadRootId: "root" };
 
 describe("what a read clears", () => {
   it("is the channel's own notifications for a channel, not its threads'", () => {
-    const read = { serverId: "a", channelId: "general" };
+    const read = { serverId: "a", channelId: "general", upTo: "m1" };
     expect(clears(read, inChannel)).toBe(true);
     expect(clears(read, inThread)).toBe(false);
     expect(clears(read, { ...inChannel, channelId: "other" })).toBe(false);
+  });
+
+  it("is a channel's up to the marker, not what came after it", () => {
+    const read = { serverId: "a", channelId: "general", upTo: "m2" };
+    expect(clears(read, { ...inChannel, messageId: "m1" })).toBe(true);
+    expect(clears(read, { ...inChannel, messageId: "m2" })).toBe(true);
+    expect(clears(read, { ...inChannel, messageId: "m3" })).toBe(false);
+  });
+
+  it("is nothing of a channel with no marker", () => {
+    expect(clears({ serverId: "a", channelId: "general", upTo: "" }, inChannel)).toBe(false);
   });
 
   it("is everything in a channel that has gone, its thread replies too", () => {
@@ -34,7 +45,7 @@ describe("what a read clears", () => {
 
   it("leaves a direct message's thread notification when its conversation is read", () => {
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
-    const read = { serverId: "a", channelId: "d1" };
+    const read = { serverId: "a", channelId: "d1", upTo: "m1" };
     expect(clears(read, dm)).toBe(true);
     expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(false);
   });
@@ -89,22 +100,22 @@ describe("what a read clears", () => {
 
   it("is never another server's", () => {
     expect(clears({ serverId: "b", all: true }, inChannel)).toBe(false);
-    expect(clears({ serverId: "b", channelId: "general" }, inChannel)).toBe(false);
+    expect(clears({ serverId: "b", channelId: "general", upTo: "m1" }, inChannel)).toBe(false);
     expect(clears({ serverId: "b", threadRootId: "root" }, inThread)).toBe(false);
     expect(clears({ serverId: "b", itemIds: ["one"] }, inChannel)).toBe(false);
   });
 });
 
 describe("what a place on screen reads", () => {
-  it("is the thread on a thread's screen, the channel on a channel's", () => {
+  it("is the thread on a thread's screen", () => {
     expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: "root" })).toEqual({
       serverId: "a",
       threadRootId: "root",
     });
-    expect(readOfPlace({ serverId: "a", channelId: "general" })).toEqual({ serverId: "a", channelId: "general" });
-    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: undefined })).toEqual({
-      serverId: "a",
-      channelId: "general",
-    });
+  });
+
+  it("is nothing on a channel's, whose marker says", () => {
+    expect(readOfPlace({ serverId: "a", channelId: "general" })).toBeNull();
+    expect(readOfPlace({ serverId: "a", channelId: "general", threadRootId: undefined })).toBeNull();
   });
 });
