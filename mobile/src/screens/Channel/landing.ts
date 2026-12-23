@@ -1,4 +1,5 @@
 import type { Landing } from "@stoop/core/channelScreen";
+import type { GroupedRow } from "@stoop/core/grouping";
 
 // Where a list's scrollToIndex puts a row: `viewPosition` is how far
 // along the room left around the row its near edge sits (0.5 the middle),
@@ -25,6 +26,13 @@ export function rowPlacement(height: number | undefined, viewport: number, head:
   if (foot > 0) return { viewPosition: foot / (viewport - height), viewOffset: 0 };
   return { viewPosition: 0, viewOffset: foot };
 }
+
+// A landing on a row of the list.
+export type RowLanding = Exclude<Landing, "bottom">;
+
+// Whether the row is the one landed on: the message's, or the "New" line.
+export const showsLanding = (row: GroupedRow, landOn: RowLanding) =>
+  "id" in landOn ? "message" in row && row.message.id === landOn.id : row.kind === "new";
 
 // A landing the channel's log asks of its list (core/channelScreen
 // `landOn`), as the list's screen works through it (useLanding): what is

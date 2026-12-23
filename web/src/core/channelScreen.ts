@@ -64,8 +64,16 @@ export type Landing = { id: string } | { newLine: true } | "bottom";
 export type ThreadScreen = {
   outcome: "gone" | "failed" | null;
   loadingOlder: boolean;
-  // As the channel's olderFailedAt.
+  // A page beyond the newest edge is out, as the channel's: only while
+  // the thread opened on a page that stops short of its newest reply.
+  loadingNewer: boolean;
+  // As the channel's.
   olderFailedAt: number | null;
+  newerFailedAt: number | null;
+  // As the channel's: the reader's marker in the thread as it opened, ""
+  // when they had never read it; null for no "New" line, with nothing
+  // unread.
+  newAfter: string | null;
   // Which opening of the thread this is: a page asked for under an
   // earlier one (the thread closed and opened again since, its view's
   // generation counting afresh) is dropped.
@@ -196,15 +204,17 @@ export type ScreenAction =
   // A thread screen opening (again, after a failure): its replies' first
   // page is asked for.
   | { type: "threadOpening"; rootId: string }
-  // The thread's newest page of replies, under the thread view's
-  // generation when it was asked for, with its root when that had to be
-  // fetched (not held from the channel's page), merged as an answer's row.
+  // The page of replies the thread opens on (the mobile app's
+  // openingReplies), or its newest page in place of a range that stopped
+  // short of it, under the thread view's generation when it was asked
+  // for; an opening's with its root, merged as an answer's row.
   | {
       type: "threadOpened";
       rootId: string;
       epoch: number;
       res: ListMessagesResponse;
       generation: number;
+      newAfter: string | null;
       root?: Message;
     }
   | { type: "threadFailed"; rootId: string; outcome: "gone" | "failed" }
@@ -218,6 +228,23 @@ export type ScreenAction =
     }
   | {
       type: "threadPageFailed";
+      rootId: string;
+      epoch: number;
+      generation: number;
+      at: number;
+    }
+  // The page beyond the newest edge of a thread's range that stops short
+  // of its newest reply, as the channel's.
+  | { type: "threadPagingNewer"; rootId: string }
+  | {
+      type: "threadPagedNewer";
+      rootId: string;
+      epoch: number;
+      res: ListMessagesResponse;
+      generation: number;
+    }
+  | {
+      type: "threadNewerFailed";
       rootId: string;
       epoch: number;
       generation: number;
@@ -445,7 +472,10 @@ export function screenReducer(
       return withThread({ ...state, threadEpoch: epoch }, action.rootId, {
         outcome: null,
         loadingOlder: false,
+        loadingNewer: false,
         olderFailedAt: null,
+        newerFailedAt: null,
+        newAfter: null,
         epoch,
       });
     }
@@ -469,6 +499,8 @@ export function screenReducer(
         ...thread,
         outcome: null,
         olderFailedAt: null,
+        newerFailedAt: null,
+        newAfter: action.newAfter,
       });
     }
     case "threadFailed": {
@@ -520,6 +552,42 @@ export function screenReducer(
         olderFailedAt: same ? action.at : thread.olderFailedAt,
       });
     }
+    case "threadPagingNewer": {
+      const thread = state.threads[action.rootId];
+      return thread
+        ? withThread(state, action.rootId, {
+            ...thread,
+            loadingNewer: true,
+            newerFailedAt: null,
+          })
+        : state;
+    }
+    case "threadPagedNewer": {
+      const thread = state.threads[action.rootId];
+      if (thread?.epoch !== action.epoch) return state;
+      const log = paged(state.log, "newer", {
+        rootId: action.rootId,
+        generation: action.generation,
+        res: action.res,
+      });
+      return withThread({ ...state, log }, action.rootId, {
+        ...thread,
+        loadingNewer: false,
+        newerFailedAt: null,
+      });
+    }
+    case "threadNewerFailed": {
+      const thread = state.threads[action.rootId];
+      if (!thread) return state;
+      const same =
+        thread.epoch === action.epoch &&
+        viewOf(state.log, action.rootId)?.generation === action.generation;
+      return withThread(state, action.rootId, {
+        ...thread,
+        loadingNewer: false,
+        newerFailedAt: same ? action.at : thread.newerFailedAt,
+      });
+    }
     case "threadClosed": {
       if (!(action.rootId in state.threads)) return state;
       const { [action.rootId]: _closed, ...threads } = state.threads;
@@ -561,7 +629,10 @@ function withThread(
     held &&
     held.outcome === thread.outcome &&
     held.loadingOlder === thread.loadingOlder &&
+    held.loadingNewer === thread.loadingNewer &&
     held.olderFailedAt === thread.olderFailedAt &&
+    held.newerFailedAt === thread.newerFailedAt &&
+    held.newAfter === thread.newAfter &&
     held.epoch === thread.epoch
   )
     return state;

@@ -1,7 +1,8 @@
 import { blockView, isByBlocked, isHidden } from "@stoop/core/blocks";
 import { headerPlace } from "@stoop/core/channelHeader";
 import { isShown, threadItems } from "@stoop/core/channelLog";
-import { firstUnreadReplyId, type GroupedRow, threadRows } from "@stoop/core/grouping";
+import type { Landing } from "@stoop/core/channelScreen";
+import { firstNewMessageId, type GroupedRow, threadRows } from "@stoop/core/grouping";
 import { canDeleteAnyMessage, canReportMessage } from "@stoop/core/permissions";
 import { threadRepliesClosed } from "@stoop/core/threadReplies";
 import { useIsFocused, useRouter } from "expo-router";
@@ -34,6 +35,8 @@ import ComposerDock from "../Channel/ComposerDock";
 import Divider from "../Channel/Divider";
 import MessageMenu from "../Channel/MessageMenu";
 import MessageRow from "../Channel/MessageRow";
+import { showsLanding } from "../Channel/landing";
+import { createNewerAsk, NEAR } from "../Channel/newerAsk";
 import ScreenHeader, { useHeaderClearance, useHeaderReach } from "../Channel/ScreenHeader";
 import SystemRow from "../Channel/SystemRow";
 import { readOnlyPartner } from "../Channel/readOnlyPartner";
@@ -43,9 +46,9 @@ import Unavailable from "../Channel/Unavailable";
 import { useChannelLog } from "../Channel/useChannelLog";
 import { useFlash } from "../Channel/useFlash";
 import { useFollowSend } from "../Channel/useFollowSend";
+import { useLanding } from "../Channel/useLanding";
 import { useMentionNames } from "../Channel/useMentionNames";
 import { useMessageActions } from "../Channel/useMessageActions";
-import { useRowPlacement } from "../Channel/useRowPlacement";
 import { useScrollRetry } from "../Channel/useScrollRetry";
 import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
 import ThreadHead from "./ThreadHead";
@@ -59,9 +62,12 @@ import { threadReadDue } from "./threadReadDue";
 // the root's id), so a reply, an edit or a deletion of a reply or of the
 // root lands here as it does in the channel; a root deleted while
 // replies live stays as the channel's placeholder. It opens at the "New"
-// line above the replies the reader hadn't read (the root's unread
-// count, as the server gave it when the thread opened) and marks the
-// thread read while it is on screen with the app open, again for each
+// line above the first reply the reader hadn't read, by their marker in
+// the thread as it opened (core/channelScreen `newAfter`), on the page
+// around that marker when more is new than the newest page holds, or the
+// oldest page of a thread they never read (api/openingPage
+// openingReplies): newer replies then load as they scroll down. It marks
+// the thread read while it is on screen with the app open, again for each
 // new reply not the reader's own; opened on a reply (`focusId`: one also sent to the channel,
 // or one the channel was opened at), it lands on that reply instead,
 // ringed for a moment (useFlash), when it is among the replies loaded.
@@ -95,6 +101,13 @@ import { threadReadDue } from "./threadReadDue";
 // How long after a failed read it is asked for again.
 const READ_RETRY_MS = 5000;
 
+// The room over and under the rows.
+const EDGE = 12;
+// How near its newest edge the list follows new rows from.
+const FOLLOWS_WITHIN = 80;
+
+const noop = () => {};
+
 export default function Thread({
   server,
   spaceId,
@@ -121,7 +134,7 @@ export default function Thread({
   const router = useRouter();
   const focused = useIsFocused();
   const status = useServerStatus(server.origin);
-  const { state, engine } = useChannelLog(server, spaceId, channelId, rootId);
+  const { state, engine } = useChannelLog(server, spaceId, channelId, rootId, focusId);
   const { header, outcome, token, threads } = state;
   // The log drawn from: the live one, but for this screen's own Delete
   // thread, which keeps the thread as it last stood while it is out and
@@ -142,7 +155,6 @@ export default function Thread({
   useFocusedPlace({ serverId: server.id, channelId, threadRootId: rootId }, focused && active);
   const list = useRef<FlatList<GroupedRow>>(null);
   const followSend = useFollowSend(list);
-  const landed = useRef(false);
   const { flashId, flash } = useFlash();
 
   const held = log.rows.get(rootId);
@@ -154,12 +166,21 @@ export default function Thread({
   // space's thread only.
   const blocks = useBlockedRows(server.id, rootId, spaceId !== "");
 
-  // Where the "New" line goes, decided once, when the replies first show:
-  // the read that follows clears the count it is worked out from.
-  const [firstNew, setFirstNew] = useState<string | undefined | null>(null);
-  const decided = firstNew !== null;
+  // The "New" line goes by the reader's marker as the thread opened: the
+  // read that follows moves the one the root holds.
+  const firstNew = useMemo(
+    () => firstNewMessageId(replies, thread?.newAfter ?? null, header?.myUserId),
+    [replies, thread?.newAfter, header?.myUserId],
+  );
+  // Where the list lands, decided once, when the replies first show: on
+  // the reply the thread was opened on, ringed for a moment, if it is
+  // among them, or else on the "New" line; null for neither, and once it
+  // has landed.
+  const [landOn, setLandOn] = useState<Landing | null | undefined>(undefined);
+  const decided = landOn !== undefined;
   if (!decided && opened && root && header && blocks.ready) {
-    setFirstNew(firstUnreadReplyId(replies, root.thread?.unreadCount ?? 0, header.myUserId));
+    if (focusId && replies.some((reply) => reply.id === focusId)) setLandOn({ id: focusId });
+    else setLandOn(firstNew ? { newLine: true } : null);
   }
 
   // Read while on screen, again for each new reply, and again whenever
@@ -188,39 +209,37 @@ export default function Thread({
 
   // Newest first, for a list drawn from the bottom up.
   const rows = useMemo(
-    () => (decided ? threadRows(replies, firstNew ?? undefined, blocks.blocked, blocks.opened).reverse() : []),
+    () => (decided ? threadRows(replies, firstNew, blocks.blocked, blocks.opened).reverse() : []),
     [decided, replies, firstNew, blocks.blocked, blocks.opened],
   );
-  // A row scrolled to goes in the middle, or by its top under the header
-  // when it is taller than the room (useRowPlacement). The row the
-  // opening lands on is put there once it is laid out, by where the list
-  // has it: the newest reply too, which no scroll would otherwise reach,
-  // and whose foot alone would show when it is taller than the room.
-  const landingKey = useRef<string | null>(null);
-  const latestRows = useRef(rows);
-  latestRows.current = rows;
-  const placement = useRowPlacement(headerHeight + 12, () => {
-    const key = landingKey.current;
-    if (key === null || !placement.laidOut(key)) return;
-    landingKey.current = null;
-    const index = latestRows.current.findIndex((row) => row.key === key);
-    if (index >= 0) list.current?.scrollToIndex({ index, animated: false, ...placement.placementOf(key) });
+  // The landing, made as the channel's (useLanding), and newer pages asked
+  // for as the reader scrolls down from it (newerAsk). A range replaced,
+  // and the first one shown, is a list of its own (`mount`).
+  const hasNewer = !!view?.hasNewer;
+  const mount = decided ? `${rootId}/${view?.generation}` : "";
+  const newerAsk = useMemo(() => createNewerAsk(() => void engine.newerReplies(rootId)), [engine, rootId, mount]);
+  const landing = useLanding({
+    list,
+    rows,
+    landOn: landOn ?? null,
+    mount,
+    ready: decided && !!root,
+    onTop: focused,
+    head: headerHeight + EDGE,
+    shows: showsLanding,
+    flash,
+    onBottom: noop,
+    onLanded: () => {
+      setLandOn(null);
+      newerAsk.landed();
+    },
   });
-  const retryScroll = useScrollRetry(list, rows, placement.placementOf);
-
-  // Opening lands on the reply it was opened on, ringed for a moment, or
-  // else the "New" line, once. The list has laid nothing out by then, so
-  // a scroll to a row past the first fails, and its retry brings the list
-  // near enough to draw the row.
-  const focusIndex = focusId ? rows.findIndex((row) => "message" in row && row.message.id === focusId) : -1;
-  const landIndex = focusIndex >= 0 ? focusIndex : rows.findIndex((row) => row.kind === "new");
-  useEffect(() => {
-    if (landed.current || rows.length === 0) return;
-    landed.current = true;
-    if (landIndex >= 0) landingKey.current = rows[landIndex].key;
-    if (landIndex > 0) list.current?.scrollToIndex({ index: landIndex, viewPosition: 0.5, animated: false });
-    if (focusId && focusIndex >= 0) flash(focusId);
-  }, [rows, landIndex, focusId, focusIndex, flash]);
+  const retryScroll = useScrollRetry(list, rows, landing.placementOf);
+  // As the channel's: the list follows new rows at its newest edge only
+  // while the range reaches the newest reply, from the render after the
+  // one that made it so.
+  const [following, setFollowing] = useState(!hasNewer);
+  useEffect(() => setFollowing(!hasNewer), [hasNewer]);
 
   const shown = useMemo(() => (root ? [root, ...replies] : replies), [root, replies]);
   // Why the thread takes no replies, if it doesn't: then there is no
@@ -318,9 +337,12 @@ export default function Thread({
   const sendHere = useCallback(
     async (content: string, replyToMessageId: string, alsoSend: boolean, attachmentIds: string[]) => {
       await send(content, { replyToMessageId, threadRootId: rootId, alsoSendToChannel: alsoSend, attachmentIds });
-      followSend();
+      // As the channel's: from a range short of the newest reply, the
+      // newest page again, so that the reader sees their own.
+      if (engine.current().log.threads[rootId]?.hasNewer) void engine.latestReplies(rootId);
+      else followSend();
     },
-    [send, rootId, followSend],
+    [send, engine, rootId, followSend],
   );
 
   // The header in every state, the channel once it is known, Search once
@@ -403,12 +425,17 @@ export default function Thread({
       <ComposerDock
         notice={actions.notice}
         list={(clearance) => (
-          <MessageContexts links={links} previews={previews} view={viewer.open} audio={audio} cells={placement.cells}>
+          <MessageContexts links={links} previews={previews} view={viewer.open} audio={audio} cells={landing.cells}>
             <FlatList
+              key={mount}
               ref={list}
               inverted
               CellRendererComponent={RowCell}
-              onLayout={placement.onListLayout}
+              onLayout={landing.onListLayout}
+              // Opening on a row, the whole page is drawn at once, unseen
+              // until the row is placed (useLanding).
+              initialNumToRender={landing.unseen ? rows.length : undefined}
+              style={landing.unseen ? styles.unseen : undefined}
               data={rows}
               keyExtractor={(row) => row.key}
               renderItem={({ item }) =>
@@ -443,13 +470,34 @@ export default function Thread({
               }
               onEndReached={() => engine.olderReplies(rootId)}
               onEndReachedThreshold={0.5}
+              // The newest edge: the page below it, for the screen on top
+              // only, and not while the landing is owed, when the list
+              // reports that edge reached before it has scrolled.
+              onStartReached={focused && !landOn ? newerAsk.reached : undefined}
+              onStartReachedThreshold={NEAR}
+              onScroll={(event) => {
+                const { contentOffset, layoutMeasurement } = event.nativeEvent;
+                newerAsk.scrolled(contentOffset.y, layoutMeasurement.height);
+                landing.onScrolled();
+              }}
+              scrollEventThrottle={16}
               onScrollToIndexFailed={retryScroll}
               // As the channel's: scrolling leaves the keyboard in place.
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
               // Drawn upside down, so the top padding is the bottom edge, and
               // the bottom padding the top, under the floating header.
-              contentContainerStyle={{ paddingTop: 12 + clearance, paddingBottom: 12 + headerHeight }}
-              maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 80 }}
+              contentContainerStyle={{ paddingTop: EDGE + clearance, paddingBottom: EDGE + headerHeight }}
+              maintainVisibleContentPosition={{
+                minIndexForVisible: 0,
+                autoscrollToTopThreshold: following && !hasNewer && !landing.unseen ? FOLLOWS_WITHIN : undefined,
+              }}
+              ListHeaderComponent={
+                thread?.loadingNewer ? (
+                  <ActivityIndicator style={styles.edge} color={theme.textMuted} />
+                ) : hasNewer && thread && thread.newerFailedAt !== null ? (
+                  <PageRetry onPress={() => engine.retryNewerReplies(rootId)} />
+                ) : undefined
+              }
               ListFooterComponent={
                 thread?.loadingOlder ? (
                   <ActivityIndicator style={styles.edge} color={theme.textMuted} />
@@ -572,6 +620,7 @@ function makeStyles(theme: Theme) {
     center: {
       marginTop: 24,
     },
+    unseen: { opacity: 0 },
     edge: {
       marginVertical: 16,
     },

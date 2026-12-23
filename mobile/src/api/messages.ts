@@ -3,10 +3,10 @@ import { type ChannelHeader, NO_ROOMS, voiceRooms } from "@stoop/core/channelHea
 import { SEND_STALL_MS } from "@stoop/core/drafts";
 import { linkableChannels, NO_CHANNELS } from "@stoop/core/mentions";
 import type { ListChangesResponse, ListMessagesResponse } from "@stoop/gen/stoop/chat/v1/chat_pb";
-import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
+import type { Message, ThreadSummary } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { authClient, chatClient } from "./clients";
 import { conversationMentionMembers } from "./conversationMembers";
-import { openingPage, type Paging } from "./openingPage";
+import { openingPage, openingReplies, type Paging } from "./openingPage";
 
 // A channel's screen: the channel and its space for the title, how many
 // people can read it, who is reading (for the "New" line and what
@@ -149,19 +149,39 @@ export function loadNewer(
   return chatClient(origin, token).listMessages({ channelId, afterId, limit: PAGE }, { timeoutMs: TIMEOUT_MS });
 }
 
-// A thread's replies: its newest page, or the page before beforeId. The
+// A thread's replies: its newest page, or the page `paging` names. The
 // root is not among them.
 export function loadReplies(
   origin: string,
   token: string,
   channelId: string,
   rootId: string,
-  beforeId = "",
+  paging: Paging = {},
 ): Promise<ListMessagesResponse> {
   return chatClient(origin, token).listMessages(
-    { channelId, threadId: rootId, beforeId, limit: PAGE },
+    { channelId, threadId: rootId, ...paging, limit: PAGE },
     { timeoutMs: TIMEOUT_MS },
   );
+}
+
+// The page of replies a thread opens on, given its newest one and its
+// summary from loadRoot (openingReplies). Who is reading is asked
+// for when the channel's header isn't there to say (a thread opened
+// straight from a notification), and only when a page may need choosing.
+export async function loadOpeningReplies(
+  origin: string,
+  token: string,
+  channelId: string,
+  rootId: string,
+  newest: ListMessagesResponse,
+  summary: ThreadSummary,
+  myUserId: string | undefined,
+): Promise<ListMessagesResponse> {
+  if (summary.unreadCount === 0 || !newest.hasOlder) return newest;
+  const me = myUserId ?? (await authClient(origin, token).getMe({}, { timeoutMs: TIMEOUT_MS })).user?.id;
+  if (!me) throw new Error("The server answered with nothing.");
+  const list = (paging: Paging) => loadReplies(origin, token, channelId, rootId, paging);
+  return openingReplies(list, newest, { rootId, summary, myUserId: me });
 }
 
 // The channel's newest page: on opening, asked for again after a
@@ -188,8 +208,8 @@ export function loadAround(
   );
 }
 
-// A thread's root, for a thread opened with the channel's page not
-// holding it; undefined when the server has no such message.
+// A thread's root as the server has it now, the reader's half of its
+// summary filled in; undefined when the server has no such message.
 export async function loadRoot(
   origin: string,
   token: string,

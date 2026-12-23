@@ -1,7 +1,7 @@
 import type { Landing } from "@stoop/core/channelScreen";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { FlatList } from "react-native";
-import { CENTRED, type LandingEvent, type LandingTimer, landingNext, NO_LANDING } from "./landing";
+import { CENTRED, type LandingEvent, type LandingTimer, landingNext, NO_LANDING, type RowLanding } from "./landing";
 import { useRowPlacement } from "./useRowPlacement";
 
 // How long a landing waits for the list's word before it is taken as
@@ -9,9 +9,6 @@ import { useRowPlacement } from "./useRowPlacement";
 // list was there already), and for a row to be laid out at all.
 const SETTLE_MS = 250;
 const GIVE_UP_MS = 2000;
-
-// A landing on a row of the list.
-export type RowLanding = Exclude<Landing, "bottom">;
 
 // The channel's list landing where its log says (`landOn`), once this
 // screen is the one on top: at the bottom, or on a row, placed by where

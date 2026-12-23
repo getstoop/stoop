@@ -653,9 +653,8 @@ with web). `scripts/check-core.mjs` refuses any import from outside
 - `grouping.ts` — where a day line goes, which message continues the one
   before (same author, five minutes apart or less, same day), the first
   message under the "New messages" line, and `groupedRows`, a channel's
-  rows with those lines in place, with `threadRows` and
-  `firstUnreadReplyId` for a thread's (the mobile app's lists; web's own
-  form is `routes/Channel/MessageList/items.ts`).
+  rows with those lines in place, with `threadRows` for a thread's (the
+  mobile app's lists; web's own form is `routes/Channel/MessageList/items.ts`).
 - `blocks.ts` — which rows a block hides from the reader (a message, a
   poll or a delivered reminder by someone blocked), whether one is hidden
   or opened, and a thread line's faces without blocked people

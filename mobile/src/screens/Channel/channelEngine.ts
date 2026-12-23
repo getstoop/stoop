@@ -38,6 +38,7 @@ import {
   loadAround,
   loadNewer,
   loadOlder,
+  loadOpeningReplies,
   loadPage,
   loadReplies,
   loadRoot,
@@ -215,11 +216,12 @@ export function channelEngine(
 
 // The engine a mounted screen holds: the one held for the channel already,
 // or this one, which starts and becomes it. Let go with the function
-// returned; the last to let go ends it.
-export function holdEngine(engine: ChannelEngine, rootId?: string) {
+// returned; the last to let go ends it. A thread's screen names its root,
+// and the reply it is opened on, if any.
+export function holdEngine(engine: ChannelEngine, rootId?: string, focusId?: string) {
   const held = engines.get(engine.key) ?? engine;
   const release = held.hold();
-  const close = rootId === undefined ? undefined : held.holdThread(rootId);
+  const close = rootId === undefined ? undefined : held.holdThread(rootId, focusId);
   return {
     engine: held,
     release: () => {
@@ -240,6 +242,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
   // By root: how many screens show the thread, and its latest open.
   const threadHolders = new Map<string, number>();
   const threadOpens = new Map<string, number>();
+  // And the reply its first screen was opened on.
+  const threadFocus = new Map<string, string>();
 
   // The state's latest value is readable as soon as an action is
   // dispatched, not only after React renders it.
@@ -461,11 +465,17 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     if (gone && !mine.ended && threadHolders.has(rootId)) dispatch({ type: "threadFailed", rootId, outcome: "gone" });
   }
 
-  // A thread's newest replies, with its root when the log doesn't hold
-  // it (a thread opened before the channel's page, or on a root beyond
-  // it). The latest open per thread is the one whose answer is wanted,
-  // and none once its screen has let go. A root the server has no row
-  // for is the thread gone.
+  // A thread's newest replies, or the page with the first one new to the
+  // reader when that is further back (api/openingPage openingReplies),
+  // unless the newest page holds the reply the thread is opened on. Its
+  // root is asked for each time: the log may not hold it, or may hold it
+  // from an event or an answer, which leaves the reader's half of its
+  // summary empty, and an empty marker is only "never read" from the
+  // server's list. The marker is dispatched as it was when the page was
+  // chosen, for the "New" line, since the read that follows moves it. The
+  // latest open per thread is the one whose answer is wanted, and none
+  // once its screen has let go. A root the server has no row for is the
+  // thread gone.
   async function openThread(rootId: string) {
     const mine = life;
     const attempt = (threadOpens.get(rootId) ?? 0) + 1;
@@ -480,23 +490,34 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       return;
     }
     const generation = viewOf(state.log, rootId)?.generation ?? 0;
-    const held = state.log.rows.has(rootId);
     try {
-      const [res, fetched] = await Promise.all([
+      const [newest, root] = await Promise.all([
         loadReplies(server.origin, session, channelId, rootId),
-        held ? undefined : loadRoot(server.origin, session, channelId, rootId),
+        loadRoot(server.origin, session, channelId, rootId),
       ]);
-      if (stale()) return;
-      // A held root the log let go of meanwhile (pruned at its cap) is
-      // asked for after all.
-      const root =
-        held && !state.log.rows.has(rootId) ? await loadRoot(server.origin, session, channelId, rootId) : fetched;
       if (stale()) return;
       if (!root && !state.log.rows.has(rootId)) {
         dispatch({ type: "threadFailed", rootId, outcome: "gone" });
         return;
       }
-      dispatch({ type: "threadOpened", rootId, epoch, res, generation, root });
+      const summary = root?.thread;
+      const focus = threadFocus.get(rootId);
+      const onFocus = newest.messages.some((reply) => reply.id === focus);
+      const res =
+        summary && !onFocus
+          ? await loadOpeningReplies(
+              server.origin,
+              session,
+              channelId,
+              rootId,
+              newest,
+              summary,
+              state.header?.myUserId,
+            )
+          : newest;
+      if (stale()) return;
+      const newAfter = summary && summary.unreadCount > 0 ? summary.lastReadMessageId : null;
+      dispatch({ type: "threadOpened", rootId, epoch, res, generation, newAfter, root });
       if (state.log.needsCatchUp) void catchUp();
     } catch (err) {
       if (stale()) return;
@@ -617,6 +638,7 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     unlisten?.();
     unlisten = null;
     threadHolders.clear();
+    threadFocus.clear();
     forgetItems(channelId);
     if (engines.get(key) === self) engines.delete(key);
   }
@@ -649,10 +671,13 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
 
     // A screen showing a thread, held the same way, inside a hold of the
     // channel: the first opens its view, the last closes it.
-    holdThread(rootId: string) {
+    holdThread(rootId: string, focusId?: string) {
       const count = (threadHolders.get(rootId) ?? 0) + 1;
       threadHolders.set(rootId, count);
-      if (count === 1) void openThread(rootId);
+      if (count === 1) {
+        if (focusId) threadFocus.set(rootId, focusId);
+        void openThread(rootId);
+      }
       let held = true;
       return () => {
         if (!held) return;
@@ -663,6 +688,7 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
           return;
         }
         threadHolders.delete(rootId);
+        threadFocus.delete(rootId);
         dispatch({ type: "threadClosed", rootId });
         forgetItems(channelId, rootId);
       };
@@ -779,7 +805,7 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       if (!thread || thread.loadingOlder || !view?.hasOlder || !view.oldestId || !olderFits(log, rootId)) return;
       dispatch({ type: "threadPagingOlder", rootId });
       try {
-        const res = await loadReplies(server.origin, await token(), channelId, rootId, view.oldestId);
+        const res = await loadReplies(server.origin, await token(), channelId, rootId, { beforeId: view.oldestId });
         if (!mine.ended) {
           dispatch({ type: "threadPaged", rootId, epoch: thread.epoch, res, generation: view.generation });
         }
@@ -789,6 +815,55 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
         // As openThread: a NotFound here may be the root's, and a
         // PermissionDenied is about reading the replies, so it is the
         // thread that is gone, not the channel.
+        const outcome = pageOutcome(err);
+        if (outcome === "ended") dispatch({ type: "failed", outcome });
+        else if (outcome) dispatch({ type: "threadFailed", rootId, outcome });
+      }
+    },
+
+    // The thread's list reached its newest edge, the same way.
+    async newerReplies(rootId: string): Promise<void> {
+      if (cooledDown(state.threads[rootId]?.newerFailedAt ?? null)) await self.retryNewerReplies(rootId);
+    },
+
+    // The thread's replies below the newest held, while its range stops
+    // short of the newest reply, the same way. The thread's screen holds
+    // its list's asking back while it lands.
+    async retryNewerReplies(rootId: string) {
+      const mine = life;
+      const { log, threads } = state;
+      const view = log.threads[rootId];
+      const thread = threads[rootId];
+      if (!thread || thread.loadingNewer || !view?.hasNewer || !view.newestId) return;
+      dispatch({ type: "threadPagingNewer", rootId });
+      const asked = { rootId, epoch: thread.epoch, generation: view.generation };
+      try {
+        const res = await loadReplies(server.origin, await token(), channelId, rootId, { afterId: view.newestId });
+        if (!mine.ended) dispatch({ type: "threadPagedNewer", ...asked, res });
+      } catch (err) {
+        if (mine.ended) return;
+        dispatch({ type: "threadNewerFailed", ...asked, at: Date.now() });
+        const outcome = pageOutcome(err);
+        if (outcome === "ended") dispatch({ type: "failed", outcome });
+        else if (outcome) dispatch({ type: "threadFailed", rootId, outcome });
+      }
+    },
+
+    // The thread's newest page in place of a range that stops short of
+    // it, as jumpToLatest, for the reader's own reply to be seen. The list
+    // is then another one, which starts at its bottom.
+    async latestReplies(rootId: string) {
+      const mine = life;
+      const view = state.log.threads[rootId];
+      const thread = state.threads[rootId];
+      if (!thread || !view?.hasNewer) return;
+      const { epoch, newAfter } = thread;
+      const { generation } = view;
+      try {
+        const res = await loadReplies(server.origin, await token(), channelId, rootId);
+        if (!mine.ended) dispatch({ type: "threadOpened", rootId, epoch, res, generation, newAfter });
+      } catch (err) {
+        if (mine.ended) return;
         const outcome = pageOutcome(err);
         if (outcome === "ended") dispatch({ type: "failed", outcome });
         else if (outcome) dispatch({ type: "threadFailed", rootId, outcome });
