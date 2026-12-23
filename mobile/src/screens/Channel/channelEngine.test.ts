@@ -408,6 +408,104 @@ describe("a thread with replies new to the reader", () => {
   });
 });
 
+describe("an open thread going to a reply", () => {
+  const replyRows = (from: number, to: number) =>
+    rows(from, to, 21).map((row) => ({ ...row, threadRootId: ROOT, inChannel: false }));
+  const view = (engine: ReturnType<typeof channelEngine>) => engine.current().log.threads[ROOT];
+
+  // Open on its newest replies, the reader's marker before them.
+  async function open() {
+    vi.mocked(loadReplies).mockResolvedValue(page(replyRows(80, 90), { hasOlder: true, channelSeq: 40 }));
+    vi.mocked(loadOpeningReplies).mockImplementation(async (...args) => args[4]);
+    vi.mocked(loadRoot).mockResolvedValue(
+      message(ROOT, { seq: 5n, thread: { replyCount: 60, participating: true, unreadCount: 3, lastReadMessageId: id(86) } }),
+    );
+    return (await openEngine(ROOT)).engine;
+  }
+
+  it("puts the page around it in the range's place, the New line kept", async () => {
+    const engine = await open();
+    const { generation } = view(engine);
+    vi.mocked(loadReplies).mockResolvedValue(page(replyRows(30, 40), { hasOlder: true, hasNewer: true }));
+    expect(await engine.repliesAround(ROOT, id(35), () => true)).toBe("found");
+    expect(vi.mocked(loadReplies).mock.lastCall?.[4]).toEqual({ aroundId: id(35) });
+    expect(view(engine)).toMatchObject({ oldestId: id(30), newestId: id(39), hasNewer: true, generation: generation + 1 });
+    expect(engine.current().threads[ROOT].newAfter).toBe(id(86));
+  });
+
+  it("says one that is gone is missing, and one not reached failed, the range as it was", async () => {
+    const engine = await open();
+    const before = view(engine);
+    vi.mocked(loadReplies).mockRejectedValue(new ConnectError("message not found", Code.NotFound));
+    expect(await engine.repliesAround(ROOT, id(35), () => true)).toBe("missing");
+    vi.mocked(loadReplies).mockRejectedValue(new Error("offline"));
+    expect(await engine.repliesAround(ROOT, id(35), () => true)).toBe("failed");
+    expect(view(engine)).toBe(before);
+    expect(engine.current().threads[ROOT].outcome).toBeNull();
+    vi.mocked(loadReplies).mockRejectedValue(new ConnectError("ended", Code.Unauthenticated));
+    await engine.repliesAround(ROOT, id(35), () => true);
+    expect(engine.current().outcome).toBe("ended");
+  });
+
+  // Two asks, each with its answer to give when the test says.
+  async function askTwice(engine: ReturnType<typeof channelEngine>, first: () => boolean) {
+    const answers: ((res: ReturnType<typeof page>) => void)[] = [];
+    vi.mocked(loadReplies).mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const asks = [engine.repliesAround(ROOT, id(35), first), engine.repliesAround(ROOT, id(55), () => true)];
+    await flush();
+    return {
+      asks,
+      answerFirst: () => answers[0](page(replyRows(30, 40), { hasOlder: true, hasNewer: true })),
+      answerSecond: () => answers[1](page(replyRows(50, 60), { hasOlder: true, hasNewer: true })),
+    };
+  }
+
+  it("goes to the latest of two asked for, whichever answers first", async () => {
+    for (const inOrder of [true, false]) {
+      const engine = await open();
+      const { asks, answerFirst, answerSecond } = await askTwice(engine, () => false);
+      if (inOrder) answerFirst();
+      else answerSecond();
+      await flush();
+      if (inOrder) answerSecond();
+      else answerFirst();
+      expect(await Promise.all(asks)).toEqual(["superseded", "found"]);
+      expect(view(engine)).toMatchObject({ oldestId: id(50), newestId: id(59) });
+      for (const release of releases.splice(0)) release();
+    }
+  });
+
+  it("leaves the range alone for one no longer wanted", async () => {
+    const engine = await open();
+    const before = view(engine);
+    let wanted = true;
+    let answer: (res: ReturnType<typeof page>) => void = () => {};
+    vi.mocked(loadReplies).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const asked = engine.repliesAround(ROOT, id(35), () => wanted);
+    await flush();
+    wanted = false;
+    answer(page(replyRows(30, 40), { hasOlder: true, hasNewer: true }));
+    expect(await asked).toBe("superseded");
+    expect(view(engine)).toBe(before);
+  });
+
+  it("takes the place of a range replaced while it was out, still wanted", async () => {
+    const engine = await open();
+    vi.mocked(loadReplies).mockResolvedValue(page(replyRows(50, 60), { hasOlder: true, hasNewer: true }));
+    await engine.repliesAround(ROOT, id(55), () => true);
+    let answer: (res: ReturnType<typeof page>) => void = () => {};
+    vi.mocked(loadReplies).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const asked = engine.repliesAround(ROOT, id(35), () => true);
+    await flush();
+    vi.mocked(loadReplies).mockResolvedValue(page(replyRows(80, 90), { hasOlder: true }));
+    await engine.latestReplies(ROOT);
+    expect(view(engine).newestId).toBe(id(89));
+    answer(page(replyRows(30, 40), { hasOlder: true, hasNewer: true }));
+    expect(await asked).toBe("found");
+    expect(view(engine)).toMatchObject({ oldestId: id(30), newestId: id(39) });
+  });
+});
+
 describe("a thread read elsewhere, up to a reply short of its newest", () => {
   const line = (unreadCount: number, marker: number, seq = 5n) =>
     message(ROOT, { seq, thread: { replyCount: 9, participating: true, unreadCount, lastReadMessageId: id(marker) } });

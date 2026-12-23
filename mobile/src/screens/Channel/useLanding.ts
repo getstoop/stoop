@@ -11,10 +11,11 @@ const SETTLE_MS = 250;
 const GIVE_UP_MS = 2000;
 
 // A channel's or a thread's list landing where it is told (`landOn`: the
-// channel's log says, the thread's screen decides as it opens), once this
-// screen is the one on top: at the bottom, or on a row, placed by where
-// the list has laid it out (landing.ts) and ringed (`flash`; not the
-// "New" line, which either opens at). Under another screen (a thread
+// channel's log says; the thread's screen decides, as it opens and when
+// it is sent to a reply after that), once this screen is the one on top:
+// at the bottom, or on a row, placed by where the list has laid it out
+// (landing.ts) and ringed (`flash`; not the "New" line, which either
+// opens at). Under another screen (a thread
 // pushed over the channel on the reply found) the row is placed all the
 // same, so the list is in place when it shows again, and the landing is
 // made, ring and all, once the screen is back on top.
