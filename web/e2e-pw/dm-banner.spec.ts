@@ -1,0 +1,168 @@
+import type { Browser } from "@playwright/test";
+import { BASE } from "../e2e/seed.mjs";
+import {
+  expect,
+  focus,
+  pastGate,
+  reminderTimeComes,
+  rowByText,
+  seed,
+  signIn,
+  test,
+} from "./lib";
+
+declare global {
+  interface Window {
+    __bodies: string[];
+  }
+}
+
+// A message seen as it lands in the direct message on screen raises no
+// desktop banner, whatever its kind; one landing out of view does
+// (docs/architecture/messaging.md → One item per message).
+async function rpc(token: string, proc: string, body: object) {
+  const res = await fetch(`${BASE}/stoop.chat.v1.ChatService/${proc}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${proc}: HTTP ${res.status}`);
+  return res.json();
+}
+
+// Headless Chrome can't show native notifications; stub the API and
+// record the body of each banner asked for.
+async function openPage(browser: Browser, token: string, path: string) {
+  const context = await browser.newContext({
+    viewport: { width: 1100, height: 700 },
+    permissions: ["notifications"],
+  });
+  await context.addInitScript(() => {
+    window.__bodies = [];
+    class FakeNotification {
+      static permission = "granted";
+      constructor(_title: string, options?: { body?: string }) {
+        window.__bodies.push(options?.body ?? "");
+      }
+      close() {}
+    }
+    Object.defineProperty(window, "Notification", { value: FakeNotification });
+  });
+  const page = await context.newPage();
+  await signIn(page, token, path);
+  await pastGate(page);
+  await focus(page);
+  return { page, banners: () => page.evaluate(() => window.__bodies) };
+}
+
+test("a DM on screen alerts only for what lands out of view", async ({
+  browser,
+}) => {
+  const { tokens, ids, suffix } = await seed();
+  const { directMessage } = await rpc(tokens.ada, "OpenDirectMessage", {
+    userIds: [ids.bea],
+  });
+  const channelId = directMessage.channel.id;
+  const post = (content: string, replyToMessageId = "") =>
+    rpc(tokens.ada, "SendMessage", { channelId, content, replyToMessageId });
+  const { message: own } = await rpc(tokens.bea, "SendMessage", {
+    channelId,
+    content: "what bea said",
+  });
+  for (let number = 1; number < 60; number++) await post(`message ${number}`);
+  // All read, so the conversation opens at the bottom.
+  const { message: last } = await post("message 60");
+  await rpc(tokens.bea, "MarkChannelRead", { channelId, messageId: last.id });
+  const { page, banners } = await openPage(
+    browser,
+    tokens.bea,
+    `/dm/${channelId}`,
+  );
+  await expect(rowByText(page, "message 60")).toBeInViewport();
+
+  // At the bottom: seen as they land.
+  await post("a plain one");
+  await post(`<@u:${ids.bea}:bea${suffix}> a mention`);
+  await post("a reply", own.id);
+  await expect(rowByText(page, "a reply")).toBeInViewport();
+  // Staying quiet needs time to pass.
+  await page.waitForTimeout(700);
+  expect(await banners(), "nothing at the bottom").toEqual([]);
+
+  // Scrolled up: out of view.
+  await page.locator(".message-list").evaluate((list) => {
+    list.scrollTop = list.scrollHeight / 2;
+  });
+  await expect(page.locator(".jump-latest")).toHaveText("Jump to latest ↓");
+  await post("a plain one below");
+  await expect.poll(banners).toEqual(["a plain one below"]);
+  await post(`<@u:${ids.bea}:bea${suffix}> a mention below`);
+  await expect.poll(banners).toHaveLength(2);
+});
+
+test("a reminder in your notes alerts only out of view", async ({
+  browser,
+}) => {
+  const { tokens, ids } = await seed();
+  const { directMessage } = await rpc(tokens.bea, "OpenDirectMessage", {
+    userIds: [ids.bea],
+  });
+  const channelId = directMessage.channel.id;
+  for (let number = 1; number <= 60; number++) {
+    await rpc(tokens.bea, "SendMessage", {
+      channelId,
+      content: `note ${number}`,
+    });
+  }
+  const { page, banners } = await openPage(
+    browser,
+    tokens.bea,
+    `/dm/${channelId}`,
+  );
+  await expect(rowByText(page, "note 60")).toBeInViewport();
+  const remind = async (text: string) => {
+    await rpc(tokens.bea, "CreateReminder", {
+      channelId,
+      text,
+      preset: "REMINDER_PRESET_IN_20_MINUTES",
+    });
+    await reminderTimeComes();
+  };
+
+  await remind("water the plants");
+  await expect(
+    page.locator(".message-list").getByText("water the plants"),
+  ).toBeInViewport({ timeout: 20_000 });
+  await page.waitForTimeout(700);
+  expect(await banners(), "nothing at the bottom").toEqual([]);
+
+  await page.locator(".message-list").evaluate((list) => {
+    list.scrollTop = list.scrollHeight / 2;
+  });
+  await expect(page.locator(".jump-latest")).toHaveText("Jump to latest ↓");
+  await remind("feed the cat");
+  await expect
+    .poll(banners, { timeout: 20_000 })
+    .toEqual([expect.stringContaining("feed the cat")]);
+});
+
+test("a mention in a space's channel on screen still alerts", async ({
+  browser,
+}) => {
+  const { tokens, ids, suffix, space, channels } = await seed();
+  const { page, banners } = await openPage(
+    browser,
+    tokens.bea,
+    `/s/${space.id}/c/${channels.general}`,
+  );
+  await expect(page.locator(".composer")).toBeVisible();
+  await rpc(tokens.ada, "SendMessage", {
+    channelId: channels.general,
+    content: `<@u:${ids.bea}:bea${suffix}> in the channel`,
+  });
+  await expect(rowByText(page, "in the channel")).toBeInViewport();
+  await expect.poll(banners).toHaveLength(1);
+});

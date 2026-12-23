@@ -688,11 +688,25 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         ) {
           askAtYou(item.channelId, item.threadRootId);
         }
-        // No banner while reading that DM or thread, while we're on Do not
-        // disturb, or from somewhere we muted — the server stamped that on
-        // the item, so it holds even for a space this tab has never opened.
+        // No banner for a message seen as it landed in the DM on screen, for
+        // the thread being read, while we're on Do not disturb, or from
+        // somewhere we muted — the server stamped that on the item, so it
+        // holds even for a space this tab has never opened.
         const { activeChannelId } = useConnectionStore.getState();
-        const reading = item.channelId === activeChannelId && hasAttention();
+        const looking = item.channelId === activeChannelId && hasAttention();
+        // The message's own event came first (the server publishes it first,
+        // on the same socket) and moved our marker to it if it landed in
+        // view (messageCreated, above). A thread's reply moves the thread's
+        // marker instead, so it cannot be judged by the channel's.
+        const marker =
+          heldChannel(queryClient, item.spaceId, item.channelId)
+            ?.lastReadMessageId ?? "";
+        const seenInDM =
+          looking &&
+          item.spaceId === "" &&
+          (item.threadRootId
+            ? item.kind === ActivityKind.DM
+            : item.messageId <= marker);
         const readingThread =
           item.threadRootId !== "" &&
           item.threadRootId === openThreadRootId() &&
@@ -700,10 +714,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         maybeDesktopNotify(
           item,
           activityPath(item),
-          myDnd(queryClient) ||
-            item.muted ||
-            readingThread ||
-            (reading && item.kind === ActivityKind.DM),
+          myDnd(queryClient) || item.muted || readingThread || seenInDM,
           item.kind === ActivityKind.USER_REPORT
             ? queryClient.getQueryData<GetInstanceStatusResponse>(
                 INSTANCE_STATUS_KEY,

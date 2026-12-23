@@ -6,6 +6,7 @@ import {
 } from "@bufbuild/protobuf";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import { type Space, SpaceRole } from "../gen/stoop/chat/v1/space_pb";
@@ -320,6 +321,114 @@ describe("a message in a conversation", () => {
       value: { spaceId: "", channelId: "d1", lastReadMessageId: "03" },
     });
     expect(asked(queryClient)).toBe(false);
+  });
+});
+
+describe("the desktop banner for a message in the channel on screen", () => {
+  // The message and then its activity item, as the server sends them, in
+  // General, all of it read: a conversation, or a space's channel.
+  const banners = (
+    kind: ActivityKind,
+    {
+      spaceId = "",
+      attention = true,
+      threadRootId = "",
+    }: { spaceId?: string; attention?: boolean; threadRootId?: string } = {},
+  ) => {
+    const shown = vi.fn();
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      hasFocus: () => attention,
+    });
+    const FakeNotification = class {
+      static permission = "granted";
+      constructor(title: string) {
+        shown(title);
+      }
+    };
+    vi.stubGlobal("window", {
+      isSecureContext: true,
+      Notification: FakeNotification,
+    });
+    vi.stubGlobal("Notification", FakeNotification);
+    useConnectionStore.setState({ activeChannelId: CHANNEL });
+    const queryClient = new QueryClient();
+    const channel = {
+      id: CHANNEL,
+      lastMessageId: id(399),
+      lastReadMessageId: id(399),
+      unreadCount: 0,
+    } as Channel;
+    queryClient.setQueryData(["channels", "s1"], [channel]);
+    queryClient.setQueryData(
+      ["dms"],
+      [{ channel, participants: [] } as unknown as DirectMessage],
+    );
+    receive(queryClient, {
+      case: "messageCreated",
+      value: {
+        ...postOnServer(
+          id(400),
+          { threadRootId, inChannel: !threadRootId },
+          false,
+        ),
+        spaceId,
+      },
+    });
+    receive(queryClient, {
+      case: "activityItemCreated",
+      value: {
+        item: {
+          id: "a1",
+          kind,
+          spaceId,
+          channelId: CHANNEL,
+          messageId: id(400),
+          threadRootId,
+        },
+      },
+    });
+    return shown.mock.calls.length;
+  };
+  const { DM, MENTION, REPLY, THREAD_REPLY } = ActivityKind;
+  const kinds = [DM, MENTION, REPLY];
+
+  afterEach(() =>
+    useConnectionStore.setState({ activeChannelId: null, atBottom: true }),
+  );
+
+  it.each(kinds)("is held in a DM at the bottom (kind %i)", (kind) => {
+    expect(banners(kind)).toBe(0);
+  });
+
+  it.each(kinds)("fires in a DM scrolled up (kind %i)", (kind) => {
+    useConnectionStore.setState({ atBottom: false });
+    expect(banners(kind)).toBe(1);
+  });
+
+  it.each(kinds)(
+    "fires in a DM showing an older page (kind %i)",
+    async (kind) => {
+      await jumpTo({ channelId: CHANNEL }, id(100));
+      expect(banners(kind)).toBe(1);
+    },
+  );
+
+  it.each(kinds)("fires in a DM without attention (kind %i)", (kind) => {
+    expect(banners(kind, { attention: false })).toBe(1);
+  });
+
+  it("goes by the thread's own rule for a reply in a DM's thread", () => {
+    const threadRootId = id(390);
+    expect(banners(DM, { threadRootId })).toBe(0);
+    expect(banners(MENTION, { threadRootId })).toBe(1);
+    expect(banners(THREAD_REPLY, { threadRootId })).toBe(1);
+  });
+
+  it("fires for a mention in a space's channel, at the bottom or not", () => {
+    expect(banners(MENTION, { spaceId: "s1" })).toBe(1);
+    useConnectionStore.setState({ atBottom: false });
+    expect(banners(MENTION, { spaceId: "s1" })).toBe(1);
   });
 });
 

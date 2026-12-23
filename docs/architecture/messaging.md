@@ -1354,8 +1354,10 @@ participant and a thread's reply one per person in it. Nothing is
 written for a muted recipient, read items are swept
 ([Retention](#retention)), and an item a marker has passed is read.
 
-The event goes out for every item, so a desktop banner fires per message
-unless that conversation is on screen and focused, and a push is queued
+The event goes out for every item, so a desktop banner fires per message.
+In the direct message on screen, one read as it lands fires none, whatever
+the item's kind; one landing out of view fires (a reply in a thread goes by
+whether that thread is being read). A push is queued
 per message, which the device shows as one notification per conversation
 or thread; a delivery whose item has a newer unread one for the same
 place sends nothing ([push-payload.md](push-payload.md)). That split is
