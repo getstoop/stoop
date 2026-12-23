@@ -1677,7 +1677,9 @@ cases are web's alone.
   takes them there, and counts the replies that arrive out of view
   meanwhile by the channel's rules (`unseen.ts`), but for the read
   marker: a thread on screen is read whole, in view or not, so the count
-  goes by what has been in view since the thread opened. Opened on a
+  goes by what has been in view since the thread opened. With the reader
+  at the newest reply, Android's list is held there while replies arrive
+  in quick succession, as the channel's is (`useEdgeHold.ts`). Opened on a
   reply the newest page holds, it opens on that page and lands on the
   reply. It marks the thread read
   (`MarkThreadRead`) while on screen with the app open, again for each
