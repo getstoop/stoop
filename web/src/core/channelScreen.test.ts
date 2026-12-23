@@ -1072,12 +1072,16 @@ describe("a thread over the channel", () => {
     });
   const threadPage = (replies = [reply(1, 11), reply(2, 12)]) =>
     page(replies, { hasOlder: false, channelSeq: 12 });
-  const openThread = (from = ready, init: { root?: Message } = {}) =>
+  const openThread = (
+    from = ready,
+    init: { root?: Message; newAfter?: string } = {},
+  ) =>
     run(
       [
         { type: "threadOpening", rootId: root },
         {
           type: "threadOpened",
+          newAfter: null,
           epoch: 1,
           rootId: root,
           generation: 0,
@@ -1095,7 +1099,10 @@ describe("a thread over the channel", () => {
     expect(state.threads[root]).toEqual({
       outcome: null,
       loadingOlder: false,
+      loadingNewer: false,
       olderFailedAt: null,
+      newerFailedAt: null,
+      newAfter: null,
       epoch: 1,
     });
   });
@@ -1103,6 +1110,7 @@ describe("a thread over the channel", () => {
   it("drops a page for a thread no screen has open", () => {
     const state = screenReducer(ready, {
       type: "threadOpened",
+      newAfter: null,
       epoch: 1,
       rootId: root,
       generation: 0,
@@ -1115,6 +1123,7 @@ describe("a thread over the channel", () => {
         { type: "threadClosed", rootId: root },
         {
           type: "threadOpened",
+          newAfter: null,
           epoch: 1,
           rootId: root,
           generation: 0,
@@ -1154,6 +1163,7 @@ describe("a thread over the channel", () => {
         { type: "threadOpening", rootId: root },
         {
           type: "threadOpened",
+          newAfter: null,
           epoch: 1,
           rootId: root,
           generation: 0,
@@ -1182,6 +1192,7 @@ describe("a thread over the channel", () => {
         { type: "threadOpening", rootId: root },
         {
           type: "threadOpened",
+          newAfter: null,
           epoch: 1,
           rootId: root,
           generation: 0,
@@ -1300,6 +1311,69 @@ describe("a thread over the channel", () => {
     ).toBe(ready);
   });
 
+  it("keeps the marker it opened by for its New line once read", () => {
+    const read = screenReducer(openThread(ready, { newAfter: "r1" }), {
+      type: "threadRead",
+      rootId: root,
+      lastReadMessageId: "r2",
+    });
+    expect(read.log.rows.get(root)?.thread?.lastReadMessageId).toBe("r2");
+    expect(read.threads[root].newAfter).toBe("r1");
+  });
+
+  it("pages newer replies from a page short of its newest, until it is live", () => {
+    const short = run(
+      [
+        { type: "threadOpening", rootId: root },
+        {
+          type: "threadOpened",
+          newAfter: "",
+          rootId: root,
+          epoch: 1,
+          generation: 0,
+          res: page([reply(1, 11), reply(2, 12)], {
+            hasOlder: false,
+            hasNewer: true,
+            channelSeq: 14,
+          }),
+        },
+        { type: "threadPagingNewer", rootId: root },
+      ],
+      ready,
+    );
+    expect(short.threads[root].loadingNewer).toBe(true);
+    const { generation } = short.log.threads[root];
+    const failed = screenReducer(short, {
+      type: "threadNewerFailed",
+      rootId: root,
+      epoch: 1,
+      generation,
+      at: 7,
+    });
+    expect(failed.threads[root]).toMatchObject({
+      loadingNewer: false,
+      newerFailedAt: 7,
+    });
+    const paged = (epoch: number): ScreenAction => ({
+      type: "threadPagedNewer",
+      rootId: root,
+      epoch,
+      generation,
+      res: page([reply(3, 13)], { hasNewer: false }),
+    });
+    expect(screenReducer(failed, paged(9))).toBe(failed);
+    const live = run(
+      [{ type: "threadPagingNewer", rootId: root }, paged(1)],
+      failed,
+    );
+    expect(ids(threadItems(live.log, root))).toEqual([root, "r1", "r2", "r3"]);
+    expect(live.log.threads[root].hasNewer).toBe(false);
+    expect(live.threads[root]).toMatchObject({
+      loadingNewer: false,
+      newerFailedAt: null,
+    });
+  });
+
   it("drops an older page asked for before the thread closed and opened again", () => {
     // Opened (epoch 1) with older replies; a page goes out; the screen
     // leaves and a new one opens the thread again (epoch 2) on a fresh
@@ -1309,6 +1383,7 @@ describe("a thread over the channel", () => {
         { type: "threadOpening", rootId: root },
         {
           type: "threadOpened",
+          newAfter: null,
           rootId: root,
           epoch: 1,
           generation: 0,
@@ -1324,6 +1399,7 @@ describe("a thread over the channel", () => {
         { type: "threadOpening", rootId: root },
         {
           type: "threadOpened",
+          newAfter: null,
           rootId: root,
           epoch: 2,
           generation: 0,

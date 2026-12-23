@@ -1657,9 +1657,17 @@ cases are web's alone.
   the space under it, the root at the top ruled off once nothing older
   is left to load, "N replies" (or "No replies yet"), and the replies,
   each time with its day and no day lines, as web's thread draws them.
-  It opens at the "New" line above the replies the reader hadn't read,
-  worked out once from the root's unread count as the thread opens
-  (`core/grouping` `firstUnreadReplyId`), and marks the thread read
+  It opens at the "New" line above the first reply the reader hadn't
+  read, by their read marker in the thread as it was on opening
+  (`core/channelScreen` `newAfter`), or at the newest reply when nothing
+  is unread. When more is new than the newest page holds, it opens on the
+  page around the marker, as a channel does (`api/openingPage.ts`
+  `openingReplies`), or on its oldest page when the reader has never read
+  it. The list lands on the line as the channel's does (`useLanding.ts`),
+  the page after the range loads as the reader scrolls down
+  (`newerAsk.ts`), and their own reply brings the newest page back, but
+  there is no jump button here. Opened on a reply the newest page holds,
+  it opens on that page and lands on the reply. It marks the thread read
   (`MarkThreadRead`) while on screen with the app open, again for each
   new reply not the reader's own, whose send moved the marker already;
   the count clears there and on the channel's line, and on
@@ -1715,7 +1723,7 @@ cases are web's alone.
   ("Also sent to #channel"), and in the channel it has a line over its
   byline, "↳ replied to a thread:" with the root's author and first
   words, as web's row has it, which pushes the thread landing on that
-  reply when it is among the newest replies loaded (otherwise the
+  reply when it is among the replies loaded (otherwise the
   thread opens as usual). The bell at the right of the thread's header
   mutes it (Mute thread, then Unmute thread under the slashed bell), as
   web's thread panel does: `SetThreadMuted`, awaited with the bell
@@ -2013,9 +2021,10 @@ makes the requests and dispatches each answer and event to it, one per
 channel, shared by the channel screen and a thread screen pushed over
 it (`useChannelLog`, which holds it while a screen is mounted and lets
 it go with the last), so a reply, an edit or a read lands once for both;
-a thread screen opens its view on the thread's newest replies, with the
-root fetched when the channel's page doesn't hold it, pages older ones,
-and closes the view as it goes. The screens (`src/screens/Channel`,
+a thread screen opens its view on the thread's newest replies, or those
+around the reader's marker (above), with the root fetched each time for
+that marker and its unread count as the server has them, pages older and
+newer ones, and closes the view as it goes. The screens (`src/screens/Channel`,
 `src/screens/Thread`) mark read and draw the rows `core/grouping.ts`
 groups (day lines, the "New" line, which message continues the one
 before). A system message (a channel renamed, its topic set,

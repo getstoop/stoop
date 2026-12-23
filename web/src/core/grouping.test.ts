@@ -13,7 +13,6 @@ import {
 import {
   continues,
   firstNewMessageId,
-  firstUnreadReplyId,
   groupedRows,
   startsDay,
   threadRows,
@@ -394,31 +393,6 @@ describe("groupedRows", () => {
       "[New]",
       "02",
     ]);
-  });
-});
-
-describe("firstUnreadReplyId", () => {
-  const reply = (id: string, authorId: string) =>
-    create(MessageSchema, { id, author: { id: authorId } });
-  const replies = [
-    reply("01", "dee"),
-    reply("02", "dee"),
-    reply("03", "me"),
-    reply("04", "dee"),
-  ];
-
-  it("counts back over others' replies, skipping the reader's own", () => {
-    expect(firstUnreadReplyId(replies, 1, "me")).toBe("04");
-    expect(firstUnreadReplyId(replies, 2, "me")).toBe("02");
-  });
-
-  it("is the oldest held reply by others when fewer are held", () => {
-    expect(firstUnreadReplyId(replies, 9, "me")).toBe("01");
-  });
-
-  it("is none when nothing is unread", () => {
-    expect(firstUnreadReplyId(replies, 0, "me")).toBeUndefined();
-    expect(firstUnreadReplyId([], 2, "me")).toBeUndefined();
   });
 });
 

@@ -62,6 +62,7 @@ import EventMenu from "./EventMenu";
 import EventLineRow from "./EventLineRow";
 import EventRow from "./EventRow";
 import JumpToLatest from "./JumpToLatest";
+import { showsLanding } from "./landing";
 import MessageMenu from "./MessageMenu";
 import MessageRow from "./MessageRow";
 import PageRetry from "./PageRetry";
@@ -95,7 +96,7 @@ import { useEventActions } from "./useEventActions";
 import { useEventForm } from "./useEventForm";
 import { useFlash } from "./useFlash";
 import { useFollowSend } from "./useFollowSend";
-import { type RowLanding, useLanding } from "./useLanding";
+import { useLanding } from "./useLanding";
 import { useLeaveChannel } from "./useLeaveChannel";
 import { useMentionNames } from "./useMentionNames";
 import { useMessageActions } from "./useMessageActions";
@@ -1253,9 +1254,6 @@ const FOLLOWS_WITHIN = Platform.OS === "android" ? PixelRatio.getPixelSizeForLay
 // The room between the list's first and last rows and what floats over
 // its ends.
 const EDGE = 12;
-
-const showsLanding = (row: GroupedRow, landOn: RowLanding) =>
-  "id" in landOn ? "message" in row && row.message.id === landOn.id : row.kind === "new";
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({

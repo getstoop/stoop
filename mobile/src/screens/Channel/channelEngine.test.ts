@@ -16,10 +16,13 @@ import {
   loadHeader,
   loadNewer,
   loadOlder,
+  loadOpeningReplies,
   loadReplies,
   loadRoot,
+  markThreadRead,
   sendMessage,
 } from "../../api/messages";
+import type { Paging } from "../../api/openingPage";
 import { closePoll, createPoll, createTimePoll, setPollVote } from "../../api/polls";
 import type { SavedServer } from "../../servers";
 import { channelEngine, holdEngine } from "./channelEngine";
@@ -41,9 +44,11 @@ vi.mock("../../api/messages", () => ({
   loadHeader: vi.fn(),
   loadNewer: vi.fn(),
   loadOlder: vi.fn(),
+  loadOpeningReplies: vi.fn(),
   loadPage: vi.fn(),
   loadReplies: vi.fn(),
   loadRoot: vi.fn(),
+  markThreadRead: vi.fn(),
   sendMessage: vi.fn(),
 }));
 
@@ -70,7 +75,7 @@ const releases: (() => void)[] = [];
 // An engine holding an open channel of ten rows with older pages to go, every
 // page after the first failing, and the rows it shows; let go after the test
 // if the test hasn't.
-async function openEngine(rootId?: string, opening?: Partial<Awaited<ReturnType<typeof loadChannel>>>) {
+async function openEngine(rootId?: string, opening?: Partial<Awaited<ReturnType<typeof loadChannel>>>, focusId?: string) {
   vi.mocked(loadChannel).mockResolvedValue({
     header,
     page: page(rows(10, 20), { hasOlder: true, channelSeq: 20 }),
@@ -82,6 +87,7 @@ async function openEngine(rootId?: string, opening?: Partial<Awaited<ReturnType<
   const { engine, release } = holdEngine(
     channelEngine(SERVER, "s1", CHANNEL, () => () => {}),
     rootId,
+    focusId,
   );
   releases.push(release);
   await vi.waitFor(() => expect(engine.current().header).not.toBeNull());
@@ -284,10 +290,89 @@ describe("a failed newer page", () => {
   });
 });
 
+describe("a thread with replies new to the reader", () => {
+  const replyRows = (from: number, to: number) =>
+    rows(from, to, 21).map((row) => ({ ...row, threadRootId: ROOT, inChannel: false }));
+  const newest = page(replyRows(80, 90), { hasOlder: true, channelSeq: 40 });
+  const around = page(replyRows(30, 40), { hasOlder: true, hasNewer: true });
+
+  async function open(unreadCount: number, focusId?: string) {
+    vi.mocked(loadReplies).mockResolvedValue(newest);
+    vi.mocked(loadOpeningReplies).mockResolvedValue(around);
+    vi.mocked(loadRoot).mockResolvedValue(
+      message(ROOT, { seq: 5n, thread: { replyCount: 60, participating: true, unreadCount, lastReadMessageId: id(34) } }),
+    );
+    const { engine } = await openEngine(ROOT, undefined, focusId);
+    return engine;
+  }
+  const range = (engine: ReturnType<typeof channelEngine>) => {
+    const { oldestId, newestId, hasNewer } = engine.current().log.threads[ROOT];
+    return { oldestId, newestId, hasNewer };
+  };
+
+  it("opens on the page chosen by the marker, kept for the New line", async () => {
+    const engine = await open(55);
+    expect(range(engine)).toEqual({ oldestId: id(30), newestId: id(39), hasNewer: true });
+    expect(engine.current().threads[ROOT].newAfter).toBe(id(34));
+    vi.mocked(markThreadRead).mockResolvedValue(id(89));
+    await engine.readThread(ROOT);
+    expect(engine.current().threads[ROOT].newAfter).toBe(id(34));
+    expect(engine.current().log.rows.get(ROOT)?.thread).toMatchObject({ unreadCount: 0, lastReadMessageId: id(89) });
+  });
+
+  it("goes by the server's root, not one held from an event with the reader's half empty", async () => {
+    vi.mocked(loadReplies).mockResolvedValue(newest);
+    vi.mocked(loadOpeningReplies).mockResolvedValue(around);
+    const thread = { replyCount: 60, participating: true, unreadCount: 55, lastReadMessageId: id(34) };
+    vi.mocked(loadRoot).mockResolvedValue(message(ROOT, { seq: 5n, thread }));
+    const { engine } = await openEngine(undefined, {
+      page: page([message(ROOT, { seq: 5n, thread: { replyCount: 60 } }), ...rows(10, 20)], { channelSeq: 20 }),
+    });
+    releases.push(holdEngine(engine, ROOT).release);
+    await flush();
+    expect(engine.current().threads[ROOT].newAfter).toBe(id(34));
+    expect(range(engine).newestId).toBe(id(39));
+  });
+
+  it("has no New line with nothing unread", async () => {
+    expect((await open(0)).current().threads[ROOT].newAfter).toBeNull();
+  });
+
+  it("opens on the newest page when that holds the reply it is opened on, else as usual", async () => {
+    expect(range(await open(55, id(85)))).toEqual({ oldestId: id(80), newestId: id(89), hasNewer: false });
+    expect(loadOpeningReplies).not.toHaveBeenCalled();
+    for (const release of releases.splice(0)) release();
+    expect(range(await open(55, id(3))).newestId).toBe(id(39));
+  });
+
+  it("loads the page after its newest reply, and waits after one that failed", async () => {
+    const engine = await open(55);
+    vi.mocked(loadReplies).mockRejectedValue(new Error("offline"));
+    await engine.newerReplies(ROOT);
+    expect(vi.mocked(loadReplies).mock.lastCall?.[4]).toEqual({ afterId: id(39) });
+    expect(engine.current().threads[ROOT].newerFailedAt).toBe(Date.now());
+    const before = asked(loadReplies);
+    await engine.newerReplies(ROOT);
+    expect(asked(loadReplies)).toBe(before);
+    vi.mocked(loadReplies).mockResolvedValue(page(replyRows(40, 50), { hasNewer: false }));
+    await engine.retryNewerReplies(ROOT);
+    expect(range(engine)).toEqual({ oldestId: id(30), newestId: id(49), hasNewer: false });
+  });
+
+  it("goes to the newest page for the reader's own reply, once short of it", async () => {
+    const engine = await open(55);
+    await engine.latestReplies(ROOT);
+    expect(range(engine)).toEqual({ oldestId: id(80), newestId: id(89), hasNewer: false });
+    const before = asked(loadReplies);
+    await engine.latestReplies(ROOT);
+    expect(asked(loadReplies)).toBe(before);
+  });
+});
+
 describe("a failed page of replies", () => {
   it("waits the same way, and a tap goes at once", async () => {
     vi.mocked(loadReplies).mockImplementation((async (...args: unknown[]) => {
-      if (args[4]) throw new Error("offline");
+      if ((args[4] as Paging | undefined)?.beforeId) throw new Error("offline");
       return page([message("r5", { seq: 25n, threadRootId: ROOT, inChannel: false })], {
         hasOlder: true,
         channelSeq: 25,
@@ -295,7 +380,7 @@ describe("a failed page of replies", () => {
     }) as never);
     vi.mocked(loadRoot).mockResolvedValue(message(ROOT, { seq: 5n }) as never);
     const { engine } = await openEngine(ROOT);
-    const beforeId = () => vi.mocked(loadReplies).mock.calls.filter((call) => call[4]).length;
+    const beforeId = () => vi.mocked(loadReplies).mock.calls.filter((call) => call[4]?.beforeId).length;
 
     await engine.olderReplies(ROOT);
     expect(beforeId()).toBe(1);
@@ -391,7 +476,7 @@ describe("a page refused for good", () => {
   describe("in a thread", () => {
     async function openThread(error: Error) {
       vi.mocked(loadReplies).mockImplementation((async (...args: unknown[]) => {
-        if (args[4]) throw error;
+        if ((args[4] as Paging | undefined)?.beforeId) throw error;
         return page([message("r5", { seq: 25n, threadRootId: ROOT, inChannel: false })], {
           hasOlder: true,
           channelSeq: 25,
