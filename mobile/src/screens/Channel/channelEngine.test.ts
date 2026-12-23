@@ -5,7 +5,7 @@ import { type ChannelHeader, NO_ROOMS } from "@stoop/core/channelHeader";
 import { channelItems } from "@stoop/core/channelLog";
 import { CHANNEL, event, id, ids, message, page, rows } from "@stoop/core/channelLog/testing";
 import { NO_CHANNELS } from "@stoop/core/mentions";
-import { ChannelSchema } from "@stoop/gen/stoop/chat/v1/channel_pb";
+import { ChannelKind, ChannelSchema } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { SpaceSchema } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { CredentialRevokedSchema, type ServerEvent, ServerEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
@@ -135,6 +135,45 @@ describe("opening on a page short of the newest", () => {
     expect(asked(loadNewer)).toBe(0);
     await engine.newer();
     expect(asked(loadNewer)).toBe(1);
+  });
+});
+
+describe("a channel whose header loads and whose messages don't", () => {
+  const openKind = async (kind: ChannelKind) => {
+    const channel = create(ChannelSchema, { id: CHANNEL, name: "porch", kind });
+    let failPage = () => {};
+    vi.mocked(loadChannel).mockImplementation(async (...args) => {
+      args[5]?.({ ...header, channel });
+      return new Promise((_, reject) => {
+        failPage = () => reject(new ConnectError("too slow", Code.DeadlineExceeded));
+      });
+    });
+    const { engine, release } = holdEngine(channelEngine(SERVER, "s1", CHANNEL, () => () => {}));
+    releases.push(release);
+    const heard = vi.fn();
+    engine.subscribe(heard);
+    await flush();
+    return { engine, heard, failPage };
+  };
+
+  it("is known for a voice room before the messages, and after they fail", async () => {
+    const { engine, heard, failPage } = await openKind(ChannelKind.VOICE);
+    expect(engine.isVoice()).toBe(true);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(engine.current().header).toBeNull();
+    failPage();
+    await flush();
+    expect(engine.isVoice()).toBe(true);
+    expect(engine.current().outcome).toBe("failed");
+  });
+
+  it("changes nothing for a text channel, which fails to open as before", async () => {
+    const { engine, heard, failPage } = await openKind(ChannelKind.TEXT);
+    expect(engine.isVoice()).toBe(false);
+    expect(heard).not.toHaveBeenCalled();
+    failPage();
+    await flush();
+    expect(engine.current()).toMatchObject({ outcome: "failed", header: null });
   });
 });
 

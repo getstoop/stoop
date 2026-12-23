@@ -3028,7 +3028,8 @@ change to them needs a native rebuild, not only Metro.
   kind. A notification and a shared link name no kind, so they open the
   channel's route, whose `ChannelOrRoom.tsx` puts the room in its place
   once the channel's header has loaded, before any message is drawn or
-  read. A thread in a room's chat opens as a thread, as a channel's does.
+  read, and even if its messages fail to load (the channel engine's
+  `isVoice`). A thread in a room's chat opens as a thread, as a channel's does.
 - **A room is on its server's stack once.** With its screen there
   already, in front or under others, `hooks/useOpenPlace.ts` goes back
   to it and gives it the side and the message (`focusAt` marks the ask,
