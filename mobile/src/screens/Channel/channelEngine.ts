@@ -18,6 +18,7 @@ import {
 } from "@stoop/core/channelLog";
 import { emptyScreen, type Outcome, type ScreenAction, screenReducer } from "@stoop/core/channelScreen";
 import { toggledReactions } from "@stoop/core/reactions";
+import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { ListMessagesResponse } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { EventResponse, Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
@@ -233,6 +234,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
   const watchers = new Set<() => void>();
   let holders = 0;
   let life = newLifetime();
+  // Whether the channel is a voice room, known as the header lands.
+  let voice = false;
   let unlisten: (() => void) | null = null;
   // By root: how many screens show the thread, and its latest open.
   const threadHolders = new Map<string, number>();
@@ -244,6 +247,15 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     const next = screenReducer(state, action);
     if (next === state) return;
     state = next;
+    for (const watcher of watchers) watcher();
+  };
+
+  // A voice room says so before its first page, and though that fails:
+  // the channel's route needs no more to hand it to its screen
+  // (ChannelOrRoom). The screen's state is left as it is.
+  const heardKind = (kind: ChannelKind) => {
+    if (voice || kind !== ChannelKind.VOICE) return;
+    voice = true;
     for (const watcher of watchers) watcher();
   };
 
@@ -350,7 +362,9 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     const generation = state.log.channel.generation;
     const focus = mine.focus;
     try {
-      const { header, page, found } = await loadChannel(server.origin, token, spaceId, channelId, focus?.id);
+      const { header, page, found } = await loadChannel(server.origin, token, spaceId, channelId, focus?.id, (loaded) => {
+        if (!mine.ended) heardKind(loaded.channel.kind);
+      });
       if (stale()) return;
       const threadRootId = page.threadRootId || undefined;
       const landOn = focus ? (found ? { id: threadRootId ?? focus.id } : "bottom") : undefined;
@@ -610,6 +624,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
   const self = {
     key,
     current: () => state,
+    // Whether the channel is known to be a voice room (heardKind).
+    isVoice: () => voice,
     subscribe(watcher: () => void) {
       watchers.add(watcher);
       return () => {

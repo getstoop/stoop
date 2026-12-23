@@ -60,8 +60,11 @@ import VoiceTitle from "./VoiceTitle";
 // channel. Seen from Call, Chat wears a dot while messages wait there;
 // in this room's call, Call wears a green wave on both sides, and on
 // Chat the call's Mute sits beside the switch (Output and Leave stay
-// on the Stage). Opened at a message (`focusId`, the search's row), the
-// room opens on Chat, at it; going to Call forgets the message.
+// on the Stage). Opened at a message (`focusId`: the search's row, an
+// Activity card, a tapped notification), the room opens on Chat, at it;
+// going to Call forgets the message. Asked for again while it is open,
+// from outside or a screen over it, this same screen goes to the side
+// and the message asked for (hooks/useOpenPlace).
 //
 // Search in the header searches the room's space narrowed to the room's
 // chat; the bell mutes the room, or unmutes it, as its row's menu does.
@@ -71,12 +74,18 @@ export default function VoiceRoom({
   spaceId,
   channelId,
   focusId,
+  focusAt,
+  toChat = false,
 }: {
   server: SavedServer;
   spaceId: string;
   channelId: string;
   // The message to open the chat at, from the route.
   focusId?: string;
+  // Which ask of a room already open this is, from the route.
+  focusAt?: string;
+  // Whether to open on the chat with no message.
+  toChat?: boolean;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -121,13 +130,13 @@ export default function VoiceRoom({
 
   const closeShare = useCallback(() => setWatching(null), []);
 
-  // The side shown. A message to open at, also one named while the
-  // room is already up (the search going back to it), shows Chat.
-  const [side, setSide] = useState<Side>(() => opensOn(focusId));
-  const openedAt = useRef(focusId);
-  if (openedAt.current !== focusId) {
-    openedAt.current = focusId;
-    if (focusId) setSide("chat");
+  // The side shown: what the room was opened for, and again for what is
+  // asked of it while it is up (a message, or Join on an event).
+  const [side, setSide] = useState<Side>(() => opensOn(focusId, toChat));
+  const askedAt = useRef(focusAt);
+  if (askedAt.current !== focusAt) {
+    askedAt.current = focusAt;
+    setSide(opensOn(focusId, toChat));
   }
   // The share ending, or the call, takes the full screen away with it,
   // and so does Chat taking the Stage's place under it (a message
@@ -249,7 +258,7 @@ export default function VoiceRoom({
         onCameraOff={side === "chat" && inCall && offersCameraOff(call) ? () => void toggleCamera() : undefined}
       />
       {side === "chat" ? (
-        <Channel server={server} spaceId={spaceId} channelId={channelId} focusId={focusId} under={clearance} />
+        <Channel server={server} spaceId={spaceId} channelId={channelId} focusId={focusId} focusAt={focusAt} under={clearance} />
       ) : (
         <>
           {/* As a channel's list (ComposerDock): no system fade under the

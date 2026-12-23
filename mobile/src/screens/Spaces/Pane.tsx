@@ -24,7 +24,7 @@ import SkeletonPulse from "../../components/SkeletonPulse";
 import TabNotice from "../../components/TabNotice";
 import { useSheetNotice } from "../../hooks/useSheetNotice";
 import { useServerEvents, useVoiceRoster } from "../../realtime/RealtimeProvider";
-import { eventsRoute, reportsRoute } from "../Channel/routes";
+import { channelRoute, eventsRoute, reportsRoute, roomRoute } from "../Channel/routes";
 import { inRoom } from "../../realtime/voice";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
@@ -385,7 +385,7 @@ export default function Pane({
               key={channel.id}
               channel={channel}
               spaceMuted={space.muted}
-              onPress={() => router.push(`/s/${server.id}/space/${spaceId}/channel/${channel.id}`)}
+              onPress={() => router.push(channelRoute(server.id, spaceId, channel.id))}
               onLongPress={() => openMenu(channel)}
               onAction={(action) => act(channel, action)}
             />
@@ -404,12 +404,7 @@ export default function Pane({
               here={channel.id === hereId}
               origin={server.origin}
               token={ready.token}
-              onPress={() =>
-                router.push({
-                  pathname: "/s/[id]/space/[spaceId]/voice/[channelId]",
-                  params: { id: server.id, spaceId, channelId: channel.id },
-                })
-              }
+              onPress={() => router.push(roomRoute(server.id, spaceId, channel.id))}
               onLongPress={() => openMenu(channel)}
               onAction={(action) => act(channel, action)}
             />

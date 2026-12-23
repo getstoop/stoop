@@ -4,18 +4,19 @@ import { eventPermissions } from "@stoop/core/scheduledEvents";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hostOf } from "../../api/probe";
 import { useMinuteClock } from "../../hooks/useMinuteClock";
+import { useOpenPlace } from "../../hooks/useOpenPlace";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EdgeFade from "../Channel/EdgeFade";
-import { channelRoute, roomRoute } from "../Channel/routes";
+import { chatRoute } from "../Channel/chatRoute";
+import { roomRoute } from "../Channel/routes";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import Unavailable from "../Channel/Unavailable";
 import EventEditForm from "./EventEditForm";
@@ -55,7 +56,7 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
   const styles = makeStyles(theme);
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderClearance();
-  const router = useRouter();
+  const openPlace = useOpenPlace();
   const pushOnce = usePushOnce();
   const signInAgain = useSignInAgain(server.origin);
   const now = useMinuteClock();
@@ -84,14 +85,16 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
   const asks = useRef(0);
   const open = useCallback(
     (card: Message) =>
-      pushOnce(() =>
-        router.push(channelRoute(server.id, spaceId, card.channelId, card.id, `${Date.now()}.${++asks.current}`)),
-      ),
-    [pushOnce, router, server.id, spaceId],
+      pushOnce(() => {
+        const kind = channels.get(card.channelId)?.kind;
+        const ask = `${Date.now()}.${++asks.current}`;
+        openPlace(chatRoute(server.id, spaceId, card.channelId, kind, card.id, ask));
+      }),
+    [pushOnce, openPlace, channels, server.id, spaceId],
   );
   const join = useCallback(
-    (room: Channel) => pushOnce(() => router.push(roomRoute(server.id, spaceId, room.id))),
-    [pushOnce, router, server.id, spaceId],
+    (room: Channel) => pushOnce(() => openPlace(roomRoute(server.id, spaceId, room.id))),
+    [pushOnce, openPlace, server.id, spaceId],
   );
 
   // Edit event, on the reader's own rows while the event is still open

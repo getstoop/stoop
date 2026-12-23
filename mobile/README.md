@@ -2586,7 +2586,8 @@ push (below), in a build with a relay set.
   disturb", since nothing rings either way.
 - A tap opens the message, whether the app was in front, in the
   background or closed: the thread at the reply when the item has a
-  thread, else the channel or the conversation at the message, the
+  thread, else the channel or the conversation at the message, a voice
+  room's in the room's own screen on Chat (Voice, below), the
   route an Activity row opens (`open.ts`; `content.ts` checks the data
   the system hands back), with the item read on the way. The tap is
   heard at the root (`taps.ts`): as an event while the app runs, and
@@ -2607,7 +2608,8 @@ push (below), in a build with a relay set.
   beneath. On the screen it points at nothing is pushed: a channel
   jumps to the message, and a thread, which lands only as it opens,
   stays where it is. From one of the channel's threads the app goes
-  back to the channel. Data that isn't ours, or a server forgotten
+  back to the channel. A voice room's screen that is open, in front or
+  under others, shows the message on its Chat side. Data that isn't ours, or a server forgotten
   since, does nothing more than open the app, and a tap not opened
   within ten seconds is dropped.
 - A shared link the web's open-in-app page hands over
@@ -3023,7 +3025,28 @@ change to them needs a native rebuild, not only Metro.
   none of it needs the call. The composer and the top of the history
   name the room without a `#` (`core/channelHeader` `headerPlace`).
   The side is the screen's state, not a route: the room opens on Call
-  every time, and the chat's list is mounted only while Chat shows.
+  unless it is opened for its chat, and the chat's list is mounted only
+  while Chat shows.
+- **What opens a room, opens this screen**, never the channel screen.
+  Something about a message (a search result, a report's View in
+  channel, an Activity card, a tapped notification, a shared link to a
+  message) opens it on Chat at that message; something about the room
+  (its row, the call bar, Join on an event, a shared link to it) opens
+  it on Call. `Channel/chatRoute.ts` picks the screen from the channel's
+  kind. A notification and a shared link name no kind, so they open the
+  channel's route, whose `ChannelOrRoom.tsx` puts the room in its place
+  once the channel's header has loaded, before any message is drawn or
+  read, and even if its messages fail to load (the channel engine's
+  `isVoice`). "Go to channel" on an Activity stack names no message and
+  means the chat, so it says so (`side=chat`), on that route too when
+  the channel's kind hasn't loaded. A thread in a room's chat opens as a
+  thread, as a channel's does.
+- **A room is on its server's stack once.** With its screen there
+  already, in front or under others, `hooks/useOpenPlace.ts` goes back
+  to it and gives it the side and the message (`focusAt` marks the ask,
+  so the same message asked for again is gone to again); a second copy
+  would share the chat's log and not open it afresh. The call stays as
+  it is throughout.
 - **The switch says what the other side holds** (`ViewSwitch.tsx`,
   rules in `switchRules.ts`). Call wears a green wave while this phone
   is in this room's call, on both sides. Chat wears a dot while the

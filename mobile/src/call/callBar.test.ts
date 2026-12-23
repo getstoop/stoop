@@ -126,6 +126,10 @@ describe("going back to the call's room", () => {
     expect(screensOverRoom([tabs, thread, channel], 2, porch)).toBeUndefined();
   });
 
+  it("pops nothing with the room in front", () => {
+    expect(screensOverRoom([tabs, room("porch")], 1, porch)).toBe(0);
+  });
+
   it("goes to the nearest copy, and counts nothing past the screen in front", () => {
     expect(screensOverRoom([tabs, room("porch"), thread, room("porch"), thread], 4, porch)).toBe(1);
     expect(screensOverRoom([tabs, channel, room("porch")], 1, porch)).toBeUndefined();

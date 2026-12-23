@@ -3,7 +3,8 @@
 // paths are. `focus` opens it at a message, and `focusAt` says which
 // ask to that is, for the same message to be gone to again
 // (screens/Channel/focusAsk). A voice room's chat is
-// shown by the room's own screen, on its Chat side.
+// shown by the room's own screen, on its Chat side: chatRoute picks
+// between the two for whatever goes to a message.
 
 export function channelRoute(
   serverId: string,
@@ -81,9 +82,15 @@ export function profileRoute(serverId: string, userId: string, dmId?: string, ov
   } as const;
 }
 
-// A voice room; with `focus`, on its Chat side at that message.
-export function roomRoute(serverId: string, spaceId: string, channelId: string, focus?: string) {
-  const at = focus ? { focus } : {};
+// A voice room: on Call, or on its Chat side, at the message `focus`
+// or, with `chat` alone, where its chat opens.
+export function roomRoute(
+  serverId: string,
+  spaceId: string,
+  channelId: string,
+  { focus, chat }: { focus?: string; chat?: boolean } = {},
+) {
+  const at = focus ? { focus } : chat ? { side: "chat" } : {};
   return {
     pathname: "/s/[id]/space/[spaceId]/voice/[channelId]",
     params: { id: serverId, spaceId, channelId, ...at },

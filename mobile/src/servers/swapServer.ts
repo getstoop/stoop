@@ -14,6 +14,15 @@ function serverScreen(navigation: ServerNavigation) {
   }
 }
 
+// The stack of the server on screen (its tabs and what is pushed over
+// them), from anywhere under the root stack; undefined before it has
+// mounted.
+export function serverStack(navigation: ServerNavigation) {
+  const state = serverScreen(navigation)?.route.state;
+  if (state?.key === undefined || state.index === undefined) return undefined;
+  return { key: state.key, index: state.index, routes: state.routes };
+}
+
 // Swaps the server on screen for another, from anywhere under the root
 // stack: a plain stack replace aimed at the server's screen, which opens
 // on its Spaces tab. expo-router's own replace to /s/<id> stays inside

@@ -99,13 +99,15 @@ async function loadConversationHeader(origin: string, token: string, channelId: 
 // gone), or the page around aroundId when the screen opens at a message. A
 // message the server has no row for in the channel (deleted, or a stale
 // link) is no reason to call the channel gone: the newest page is loaded
-// instead, and `found` says so.
+// instead, and `found` says so. `onHeader` hears the header as it lands,
+// whatever becomes of the page.
 export async function loadChannel(
   origin: string,
   token: string,
   spaceId: string,
   channelId: string,
   aroundId = "",
+  onHeader?: (header: ChannelHeader) => void,
 ): Promise<{ header: ChannelHeader; page: ListMessagesResponse; found: boolean }> {
   let found = true;
   const firstPage = aroundId
@@ -115,7 +117,11 @@ export async function loadChannel(
         return loadPage(origin, token, channelId);
       })
     : loadPage(origin, token, channelId);
-  const [header, page] = await Promise.all([loadHeader(origin, token, spaceId, channelId), firstPage]);
+  const headerLoad = loadHeader(origin, token, spaceId, channelId).then((header) => {
+    onHeader?.(header);
+    return header;
+  });
+  const [header, page] = await Promise.all([headerLoad, firstPage]);
   if (aroundId) return { header, page, found };
   const list = (paging: Paging) =>
     chatClient(origin, token).listMessages({ channelId, ...paging, limit: PAGE }, { timeoutMs: TIMEOUT_MS });

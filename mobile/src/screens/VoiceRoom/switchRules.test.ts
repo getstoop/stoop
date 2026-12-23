@@ -11,12 +11,16 @@ import { chatWaiting, opensOn, sideLabel, touchesChat } from "./switchRules";
 
 describe("opensOn", () => {
   it("opens the room on Call", () => {
-    expect(opensOn(undefined)).toBe("call");
-    expect(opensOn("")).toBe("call");
+    expect(opensOn(undefined, false)).toBe("call");
+    expect(opensOn("", false)).toBe("call");
   });
 
   it("opens it on Chat at a message", () => {
-    expect(opensOn("m1")).toBe("chat");
+    expect(opensOn("m1", false)).toBe("chat");
+  });
+
+  it("opens it on Chat for the chat alone", () => {
+    expect(opensOn(undefined, true)).toBe("chat");
   });
 });
 

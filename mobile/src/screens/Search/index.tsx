@@ -18,12 +18,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hostOf } from "../../api/probe";
 import { loadSearchScope, type SearchScope } from "../../api/search";
 import { sessionToken } from "../../api/servers";
+import { useOpenPlace } from "../../hooks/useOpenPlace";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EdgeFade from "../Channel/EdgeFade";
-import { roomRoute } from "../Channel/routes";
+import { chatRoute } from "../Channel/chatRoute";
 import Unavailable from "../Channel/Unavailable";
 import { noMatchParts } from "./noMatch";
 import ResultRow from "./ResultRow";
@@ -86,6 +87,7 @@ export default function Search({
   const signInAgain = useSignInAgain(server.origin);
   const insets = useSafeAreaInsets();
   const pushOnce = usePushOnce();
+  const openPlace = useOpenPlace();
   const [view, setView] = useState<ScopeState>({ state: "loading" });
   // The header's height as drawn, for the list to clear.
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -164,16 +166,13 @@ export default function Search({
       // under this screen the param must land on that screen: dismissing
       // to it carries the param (as a channel link to it does,
       // useChannelLinks), where a push would stack a second copy.
-      const voice = channels?.find((channel) => channel.id === message.channelId)?.kind === ChannelKind.VOICE;
-      const href = voice
-        ? roomRoute(server.id, spaceId, message.channelId, message.id)
-        : ({
-            pathname: "/s/[id]/space/[spaceId]/channel/[channelId]",
-            params: { id: server.id, spaceId, channelId: message.channelId, focus: message.id },
-          } as const);
-      pushOnce(() => (message.channelId === channelId ? router.dismissTo(href) : router.push(href)));
+      // A room under it is gone back to by useOpenPlace.
+      const kind = channels?.find((channel) => channel.id === message.channelId)?.kind;
+      const place = chatRoute(server.id, spaceId, message.channelId, kind, message.id);
+      const back = message.channelId === channelId && kind !== ChannelKind.VOICE;
+      pushOnce(() => (back ? router.dismissTo(place) : openPlace(place)));
     },
-    [pushOnce, router, server.id, spaceId, channelId, channels],
+    [pushOnce, router, openPlace, server.id, spaceId, channelId, channels],
   );
 
   const spaceName = view.state === "ready" ? view.scope.space.name : server.name;

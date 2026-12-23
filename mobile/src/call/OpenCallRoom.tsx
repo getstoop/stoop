@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
+import { roomRoute } from "../screens/Channel/routes";
 import { useCall } from "./CallProvider";
 import { sameRoom } from "./call";
 import { takeRoom } from "./pendingRoom";
@@ -17,10 +18,7 @@ export default function OpenCallRoom({ serverId }: { serverId: string }) {
     const room = takeRoom(serverId);
     const now = call.current;
     if (!room || !now || now.status === "failed" || !sameRoom(now.room, room)) return;
-    router.push({
-      pathname: "/s/[id]/space/[spaceId]/voice/[channelId]",
-      params: { id: room.serverId, spaceId: room.spaceId, channelId: room.channelId },
-    });
+    router.push(roomRoute(room.serverId, room.spaceId, room.channelId));
   }, [serverId, router]);
   return null;
 }

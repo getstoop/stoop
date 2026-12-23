@@ -1,5 +1,4 @@
 import { losesChannel } from "@stoop/core/channelHeader";
-import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import { describe, expect, it } from "vitest";
 import { touchesAlerts } from "../../api/alerts";
 import { touchesSpace } from "../../api/channels";
@@ -7,17 +6,16 @@ import { touchesSpaces } from "../../api/spaces";
 import { afterLeaveAnswer, channelLeftEvent, leaveConfirm, leaveKey, offersLeave } from "./leaveRules";
 
 describe("offersLeave", () => {
-  it("is for a private text channel of a space", () => {
-    expect(offersLeave({ private: true, kind: ChannelKind.TEXT }, true)).toBe(true);
+  it("is for a private channel of a space", () => {
+    expect(offersLeave({ private: true }, true)).toBe(true);
   });
 
   it("is never for a public channel", () => {
-    expect(offersLeave({ private: false, kind: ChannelKind.TEXT }, true)).toBe(false);
+    expect(offersLeave({ private: false }, true)).toBe(false);
   });
 
-  it("is never for a direct message or a voice room", () => {
-    expect(offersLeave({ private: true, kind: ChannelKind.TEXT }, false)).toBe(false);
-    expect(offersLeave({ private: true, kind: ChannelKind.VOICE }, true)).toBe(false);
+  it("is never for a direct message", () => {
+    expect(offersLeave({ private: true }, false)).toBe(false);
   });
 });
 

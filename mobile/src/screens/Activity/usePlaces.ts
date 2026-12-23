@@ -1,6 +1,6 @@
 import { type ActivityCard, ActivityCardKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { DirectMessage } from "@stoop/gen/stoop/chat/v1/chat_pb";
-import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
+import type { Channel, ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadChannelList, loadDirectMessageList, loadSpaceList } from "../../api/activity";
@@ -8,6 +8,8 @@ import { loadChannelList, loadDirectMessageList, loadSpaceList } from "../../api
 export type Places = {
   // A card's channel's name, or undefined while it isn't known.
   channelName: (card: ActivityCard) => string | undefined;
+  // A space's channel's kind, or undefined while it isn't known.
+  channelKind: (spaceId: string, channelId: string) => ChannelKind | undefined;
   // A card's space's name, or undefined while it isn't known.
   spaceName: (card: ActivityCard) => string | undefined;
   // A conversation's card's conversation, or undefined while not known.
@@ -89,6 +91,10 @@ export function usePlaces(origin: string, token: string | null, cards: ActivityC
     (card: ActivityCard) => channels[card.spaceId]?.find((channel) => channel.id === card.channelId)?.name,
     [channels],
   );
+  const channelKind = useCallback(
+    (spaceId: string, channelId: string) => channels[spaceId]?.find((channel) => channel.id === channelId)?.kind,
+    [channels],
+  );
   const spaceName = useCallback(
     (card: ActivityCard) => spaces?.find((space) => space.id === card.spaceId)?.name,
     [spaces],
@@ -97,5 +103,5 @@ export function usePlaces(origin: string, token: string | null, cards: ActivityC
     (card: ActivityCard) => dms?.find((dm) => dm.channel?.id === card.channelId),
     [dms],
   );
-  return { channelName, spaceName, conversation };
+  return { channelName, channelKind, spaceName, conversation };
 }

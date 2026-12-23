@@ -45,14 +45,14 @@ export const ROOM_ROUTE = "space/[spaceId]/voice/[channelId]";
 // How many screens of a stack lie over the call's room, the nearest
 // one to the front: what going back to the room pops, where pushing it
 // would put a second copy over the first (a thread opened from the
-// room's chat). Undefined with the room not in the stack, or already in
-// front. `index` is the screen in front.
+// room's chat). None (0) with the room in front, undefined with it not in
+// the stack. `index` is the screen in front.
 export function screensOverRoom(
   routes: readonly { name: string; params?: object }[],
   index: number,
-  room: CallRoom,
+  room: Pick<CallRoom, "channelId">,
 ): number | undefined {
-  for (let at = index - 1; at >= 0; at--) {
+  for (let at = index; at >= 0; at--) {
     const { name, params } = routes[at];
     if (name === ROOM_ROUTE && (params as { channelId?: string } | undefined)?.channelId === room.channelId) {
       return index - at;

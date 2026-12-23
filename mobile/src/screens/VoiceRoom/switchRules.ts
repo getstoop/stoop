@@ -7,8 +7,9 @@ import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 
 export type Side = "call" | "chat";
 
-// The room opens on Call; opened at a message (a search's row), on Chat.
-export const opensOn = (focusId: string | undefined): Side => (focusId ? "chat" : "call");
+// The room opens on Call; opened at a message (a search's row, a tapped
+// notification), or for its chat (`toChat`), on Chat.
+export const opensOn = (focusId: string | undefined, toChat: boolean): Side => (focusId || toChat ? "chat" : "call");
 
 // Whether Chat wears its dot: the room's chat has messages past the
 // reader's marker, as a channel's row says it on the Spaces tab (not

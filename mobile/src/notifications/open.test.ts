@@ -121,6 +121,7 @@ describe("what a tap does", () => {
     mounting: false,
     segments: ["s", "[id]", "(tabs)", "activity"],
     params: { id: "a" },
+    roomOpen: false,
     ...over,
   });
   const route = notificationRoute(mention);
@@ -245,6 +246,49 @@ describe("what a tap does", () => {
     });
     expect(tapAction(space, scene({ mounting: true }))).toEqual({ do: "space", spaceId: "space", shown: true });
     expect(tapAction({ ...space, serverId: "b" }, scene())).toEqual({ do: "swap", serverId: "b" });
+  });
+
+  describe("in a voice room whose screen is open", () => {
+    const at = { id: "a", spaceId: "space", channelId: "general" };
+    const room = { pathname: "/s/[id]/space/[spaceId]/voice/[channelId]", params: { ...at, focus: "m1" } };
+    const inFront = { segments: ["s", "[id]", "space", "[spaceId]", "voice", "[channelId]"], params: at, roomOpen: true };
+
+    it("shows the message there, the room in front or under other screens", () => {
+      expect(tapAction(mention, scene(inFront))).toEqual({ do: "room", route: room });
+      expect(tapAction(mention, scene({ segments: thread, params: { ...at, rootId: "root" }, roomOpen: true }))).toEqual({
+        do: "room",
+        route: room,
+      });
+    });
+
+    it("closes what is over the server first", () => {
+      expect(tapAction(mention, scene({ segments: ["servers"], roomOpen: true }))).toEqual({
+        do: "room",
+        route: room,
+        close: "over",
+      });
+    });
+
+    it("goes to the room itself for a link that names no message", () => {
+      expect(tapAction({ ...mention, messageId: "" }, scene(inFront))).toEqual({
+        do: "room",
+        route: { ...room, params: at },
+      });
+    });
+
+    it("still pushes a reply's thread, and a report's Reports", () => {
+      expect(tapAction(reply, scene(inFront))).toEqual({ do: "open", route: notificationRoute(reply), how: "push" });
+      expect(tapAction(report, scene(inFront))).toEqual({ do: "open", route: notificationRoute(report), how: "push" });
+    });
+
+    it("pushes as the layout mounts, when the stack is not this server's yet", () => {
+      expect(tapAction(mention, scene({ ...inFront, mounting: true }))).toEqual({
+        do: "open",
+        route,
+        close: "over",
+        how: "push",
+      });
+    });
   });
 
   it("drops a tap for a server forgotten since", () => {
