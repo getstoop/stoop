@@ -13,10 +13,13 @@ import { useChannelLog } from "./useChannelLog";
 // inside the room's own screen. A notification and a shared link name a
 // channel by its ID alone, so its kind is known only once its header
 // has loaded, which the channel screen is waiting for too: until then
-// it stands here as it opens, and then the room takes its place, on
-// Chat at the message asked for, or on Call with none. No message of a
-// room's chat is drawn here, or read.
-export default function ChannelOrRoom(props: Omit<ComponentProps<typeof Channel>, "under">) {
+// it stands here as it opens, and then the room takes its place: on
+// Chat at the message asked for, on Chat alone with `toChat`, and on
+// Call with neither. No message of a room's chat is drawn here, or read.
+export default function ChannelOrRoom({
+  toChat,
+  ...props
+}: Omit<ComponentProps<typeof Channel>, "under"> & { toChat: boolean }) {
   const { server, spaceId, channelId, focusId } = props;
   const theme = useTheme();
   const focused = useIsFocused();
@@ -24,8 +27,8 @@ export default function ChannelOrRoom(props: Omit<ComponentProps<typeof Channel>
   const { state } = useChannelLog(server, spaceId, channelId);
   const room = state.header?.channel.kind === ChannelKind.VOICE;
   useEffect(() => {
-    if (room && focused) openPlace(roomRoute(server.id, spaceId, channelId, { focus: focusId }), "replace");
-  }, [room, focused, openPlace, server.id, spaceId, channelId, focusId]);
+    if (room && focused) openPlace(roomRoute(server.id, spaceId, channelId, { focus: focusId, chat: toChat }), "replace");
+  }, [room, focused, openPlace, server.id, spaceId, channelId, focusId, toChat]);
   if (room) return <View style={{ flex: 1, backgroundColor: theme.surface }} />;
   return <Channel {...props} />;
 }

@@ -1,7 +1,7 @@
 import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import { describe, expect, it } from "vitest";
 import { chatRoute } from "./chatRoute";
-import { roomRoute } from "./routes";
+import { channelRoute, roomRoute } from "./routes";
 
 const at = { id: "a", spaceId: "space", channelId: "c1" };
 const room = "/s/[id]/space/[spaceId]/voice/[channelId]";
@@ -37,11 +37,25 @@ describe("chatRoute", () => {
     });
   });
 
+  it("asks that route for the chat of what may be a room, with no message", () => {
+    expect(chatRoute("a", "space", "c1", undefined)).toEqual({ pathname: channel, params: { ...at, side: "chat" } });
+  });
+
   it("is a conversation's, which has no space", () => {
+    expect(chatRoute("a", "", "c1", undefined)).toEqual({
+      pathname: "/s/[id]/dm/[channelId]",
+      params: { id: "a", channelId: "c1" },
+    });
     expect(chatRoute("a", "", "c1", undefined, "m1")).toEqual({
       pathname: "/s/[id]/dm/[channelId]",
       params: { id: "a", channelId: "c1", focus: "m1" },
     });
+  });
+});
+
+describe("channelRoute", () => {
+  it("names no side, so a shared link to a room opens it on Call", () => {
+    expect(channelRoute("a", "space", "c1")).toEqual({ pathname: channel, params: at });
   });
 });
 

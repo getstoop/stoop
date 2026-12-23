@@ -7,7 +7,7 @@ import { channelRoute, roomRoute } from "./routes";
 // screen. A caller that doesn't know the channel's kind (a tapped
 // notification, a shared link, a list still loading) leaves it out: the
 // channel's route finds it out as it opens, and hands a voice room to
-// its screen (ChannelOrRoom). Going to the room itself, for its call,
+// its screen (ChannelOrRoom), on Chat as asked for here (`side`). Going to the room itself, for its call,
 // is roomRoute alone.
 export function chatRoute(
   serverId: string,
@@ -17,7 +17,9 @@ export function chatRoute(
   focus?: string,
   focusAt?: string,
 ) {
-  return kind === ChannelKind.VOICE
-    ? roomRoute(serverId, spaceId, channelId, { focus, chat: true })
-    : channelRoute(serverId, spaceId, channelId, focus, focusAt);
+  if (kind === ChannelKind.VOICE) return roomRoute(serverId, spaceId, channelId, { focus, chat: true });
+  const route = channelRoute(serverId, spaceId, channelId, focus, focusAt);
+  // A message says Chat by itself, and a conversation is never a room.
+  if (kind !== undefined || !spaceId || focus) return route;
+  return { ...route, params: { ...route.params, side: "chat" } };
 }
