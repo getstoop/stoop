@@ -14,16 +14,19 @@ type ListPage = (paging: Paging) => Promise<ListMessagesResponse>;
 // page around the read marker, which has the last message read above the
 // "New" line; or the page after it, when its message is gone or shows
 // only in a thread. A page with nothing new to the reader (quiet rows,
-// their own posts) has no line to land on, and the newest page is kept,
-// as it is for a channel never opened, which has no marker.
+// their own posts) has no line to land on, and the newest page is kept.
+// Never opened, there is no marker: a channel in a space keeps the newest
+// page, and a direct message opens on its oldest, everything in it having
+// been sent to the reader.
 export async function openingPage(
   list: ListPage,
   newest: ListMessagesResponse,
-  { channel, myUserId }: Pick<ChannelHeader, "channel" | "myUserId">,
+  { channel, dm, myUserId }: Pick<ChannelHeader, "channel" | "dm" | "myUserId">,
 ): Promise<ListMessagesResponse> {
   const markerId = channel.lastReadMessageId;
-  if (!markerId || !newBeforePage(newest, channel)) return newest;
-  const page = await markerPage(list, markerId);
+  const fromFirst = !markerId && !!dm;
+  if (fromFirst ? !newest.hasOlder : !markerId || !newBeforePage(newest, channel)) return newest;
+  const page = fromFirst ? await oldestPage(list, newest.retentionFloorId) : await markerPage(list, markerId);
   return firstNewMessageId(page.messages, markerId, myUserId) ? page : newest;
 }
 
@@ -42,6 +45,21 @@ export async function openingReplies(
   const page = markerId ? await markerPage(list, markerId) : { ...(await list({ afterId: rootId })), hasOlder: false };
   return firstNewMessageId(page.messages, markerId, myUserId) ? page : newest;
 }
+
+// Before every message: a page's cursor is compared with the rows' IDs, not
+// looked up.
+const BEFORE_ALL = "00000000-0000-0000-0000-000000000000";
+
+// A direct message's oldest page. Rows below the retention floor are still
+// listed until the sweep takes them, and the log hides them
+// (core/channelLog withFloor), so with one the page starts there: a page
+// all below it would show nothing. Pinned rows outlive the floor, but a
+// direct message has none. The server says of any page after an ID that
+// there is more before it.
+const oldestPage = async (list: ListPage, floorId: string) => ({
+  ...(await list({ afterId: floorId || BEFORE_ALL })),
+  hasOlder: false,
+});
 
 const markerPage = async (list: ListPage, markerId: string) =>
   (await aroundMarker(list, markerId)) ?? (await list({ afterId: markerId }));

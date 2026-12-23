@@ -96,8 +96,9 @@ async function loadConversationHeader(origin: string, token: string, channelId: 
 // The header and the first page together, for opening: the newest page, or
 // the one with the first message new to the reader when that is further
 // back (openingPage, one more request, two when the marker's message is
-// gone), or the page around aroundId when the screen opens at a message. A
-// message the server has no row for in the channel (deleted, or a stale
+// gone; in a direct message never opened, its oldest page), or the page
+// around aroundId when the screen opens at a message. A message the server
+// has no row for in the channel (deleted, or a stale
 // link) is no reason to call the channel gone: the newest page is loaded
 // instead, and `found` says so. `onHeader` hears the header as it lands,
 // whatever becomes of the page.

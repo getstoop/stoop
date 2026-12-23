@@ -142,6 +142,17 @@ describe("opening on a page short of the newest", () => {
     await engine.newer();
     expect(asked(loadNewer)).toBe(1);
   });
+
+  it("lands on the New line over the first message of a direct message never opened", async () => {
+    const { engine, shown } = await openEngine(undefined, {
+      header: { ...header, channel: create(ChannelSchema, { id: CHANNEL, unreadCount: 120 }) },
+      page: page(rows(0, 50), { hasOlder: false, hasNewer: true, channelSeq: 120 }),
+    });
+    expect(engine.current()).toMatchObject({ landOn: { newLine: true }, newAfter: "" });
+    expect(shown[0]).toBe(id(0));
+    await engine.older();
+    expect(asked(loadOlder)).toBe(0);
+  });
 });
 
 describe("a channel whose header loads and whose messages don't", () => {

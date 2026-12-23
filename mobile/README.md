@@ -470,8 +470,12 @@ import a screen; the screens themselves live in `src/screens`, so
   marker instead (`api/openingPage.ts`; the page after it when the
   marker's message is gone), and from there goes on as when opened at a
   message (below). A channel never opened, with more than a page in it,
-  opens at its newest message. It lands on the line once, as the first
-  page comes (`core/channelScreen` `landOn`), placed as a message opened at is
+  opens at its newest message; a direct message, a group or the reader's
+  own notes never opened opens on its oldest page (`afterId`, the
+  retention floor, or the nil UUID with none), at its first message under
+  the line, however long it is, since everything in it was sent to them.
+  It lands on the line once, as the first page comes
+  (`core/channelScreen` `landOn`), placed as a message opened at is
   (below) and not ringed. Opened at a message (`?focus=`, the search's
   row, or a link), the channel opens on the page around it (`ListMessages`
   `around_id`, through `channelEngine` `jumpTo`; a channel already
@@ -521,8 +525,8 @@ import a screen; the screens themselves live in `src/screens`, so
   wholly before the marker until scrolling down loads one that passes it.
   A channel never opened has no marker, and nothing in it is read yet: a
   page that stops short of its newest message marks nothing, so opened at
-  an old message it stays unread, its mentions too, until the range
-  reaches the newest, by scrolling down to it or by the jump button.
+  an old message, or a long direct message at its first, it stays unread,
+  its mentions too, until the range reaches the newest, by scrolling down to it or by the jump button.
   Nothing is marked while the channel is still on its way to the message
   it is opened at (`focusAsk.ts` `askPending`): a thread under it may hold
   the newest page already, which the reader is not shown.

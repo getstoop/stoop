@@ -107,9 +107,10 @@ import { useScrollRetry } from "./useScrollRetry";
 // older pages loading as the reader scrolls up, and the realtime socket
 // adding, changing and removing messages as they happen. It opens at the
 // "New" line when there is one, on the page around it when that is far
-// back (api/openingPage), and marks the whole channel read while it is on
-// screen once what it has loaded passes the reader's marker, or, in a
-// channel never opened, reaches the newest message (readPass).
+// back (api/openingPage; a direct message never opened, at its first
+// message), and marks the whole channel read while it is on screen once
+// what it has loaded passes the reader's marker, or, in a channel never
+// opened, reaches the newest message (readPass).
 // Opened at a message (`focusId`, the search's row), it opens on the
 // page around it instead, the row
 // scrolled to the middle, or by its top under the header when it is too

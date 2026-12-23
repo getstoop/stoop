@@ -1,8 +1,10 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { channelItems, emptyLog, opened as openedLog } from "@stoop/core/channelLog";
 import { CHANNEL, id, message, page as pageOf } from "@stoop/core/channelLog/testing";
 import { firstNewMessageId } from "@stoop/core/grouping";
 import { ChannelSchema } from "@stoop/gen/stoop/chat/v1/channel_pb";
+import { DirectMessageSchema } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import { ThreadSummarySchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { describe, expect, it, vi } from "vitest";
 import { openingPage, openingReplies, type Paging } from "./openingPage";
@@ -16,7 +18,8 @@ const ROOT = "a-root";
 // A channel of TOTAL messages, paged as the server pages it, for a reader
 // whose marker is at `marker`. `quiet` rows mark nothing unread, `mine`
 // are the reader's own, `gone` lists those deleted, or shown in a thread
-// alone when `threaded`.
+// alone when `threaded`. `dm` makes it a direct message, `total` shorter;
+// rows below `floor` are past retention and not swept yet.
 function channel(
   marker: number | null,
   {
@@ -24,18 +27,29 @@ function channel(
     mine = none,
     gone = [],
     threaded = false,
-  }: { quiet?: (at: number) => boolean; mine?: (at: number) => boolean; gone?: number[]; threaded?: boolean } = {},
+    dm = false,
+    total = TOTAL,
+    floor = "",
+  }: {
+    quiet?: (at: number) => boolean;
+    mine?: (at: number) => boolean;
+    gone?: number[];
+    threaded?: boolean;
+    dm?: boolean;
+    total?: number;
+    floor?: string;
+  } = {},
 ) {
-  const rows = Array.from({ length: TOTAL }, (_, at) =>
+  const rows = Array.from({ length: total }, (_, at) =>
     message(id(at), { quiet: quiet(at), author: { id: mine(at) ? "me" : "them" } }),
   ).filter((_, at) => !gone.includes(at));
   const markerId = marker === null ? "" : id(marker);
   const page = (start: number, end: number, edges = {}) =>
-    pageOf(rows.slice(Math.max(0, start), end), { hasOlder: true, hasNewer: end < rows.length, ...edges });
+    pageOf(rows.slice(Math.max(0, start), end), { hasOlder: true, hasNewer: end < rows.length, floor, ...edges });
   const list = vi.fn(async ({ aroundId, afterId }: Paging) => {
     if (afterId) {
       const from = rows.findIndex((row) => row.id > afterId);
-      return page(from, from + PAGE);
+      return from < 0 ? page(rows.length, rows.length) : page(from, from + PAGE);
     }
     const at = rows.findIndex((row) => row.id === aroundId);
     if (at >= 0) return page(at - PAGE / 2, at + PAGE / 2);
@@ -44,13 +58,14 @@ function channel(
   });
   const header = {
     myUserId: "me",
+    dm: dm ? create(DirectMessageSchema) : undefined,
     channel: create(ChannelSchema, {
       id: CHANNEL,
       lastReadMessageId: markerId,
       unreadCount: rows.filter((row) => row.id > markerId && !row.quiet).length,
     }),
   };
-  const newest = page(rows.length - PAGE, rows.length);
+  const newest = page(rows.length - PAGE, rows.length, { hasOlder: rows.length > PAGE });
   // The same rows as a thread's replies, counted as the server counts
   // them: others' alone.
   const summary = create(ThreadSummarySchema, {
@@ -84,10 +99,57 @@ describe("openingPage", () => {
     }
   });
 
-  it("is the newest page for a channel never opened", async () => {
+  it("is the newest page for a space's channel never opened", async () => {
     const { list, newest, open } = channel(null);
     expect(await open()).toBe(newest);
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it("is the oldest page, with nothing before it, for a direct message never opened", async () => {
+    for (const total of [PAGE + 1, TOTAL]) {
+      const { list, open } = channel(null, { dm: true, total });
+      const { messages, hasOlder, hasNewer } = await open();
+      expect(messages[0].id).toBe(id(0));
+      expect(firstNewMessageId(messages, "", "me")).toBe(id(0));
+      expect({ hasOlder, hasNewer }).toEqual({ hasOlder: false, hasNewer: true });
+      expect(list.mock.calls).toEqual([[{ afterId: "00000000-0000-0000-0000-000000000000" }]]);
+    }
+  });
+
+  it("is the newest page for a direct message never opened that fits in it", async () => {
+    for (const total of [3, PAGE]) {
+      const { list, newest, open } = channel(null, { dm: true, total });
+      expect(await open()).toBe(newest);
+      expect(list).not.toHaveBeenCalled();
+    }
+  });
+
+  it("starts at the retention floor, the first message the reader can be shown", async () => {
+    // Above the whole oldest page, inside it, and inside the newest.
+    for (const first of [120, 20, 380]) {
+      const { list, open } = channel(null, { dm: true, floor: `${id(first - 1)}x` });
+      const res = await open();
+      const shown = channelItems(openedLog(emptyLog(CHANNEL), { generation: 0, res }));
+      expect(shown[0].id).toBe(id(first));
+      expect(shown).toHaveLength(Math.min(PAGE, TOTAL - first));
+      expect(firstNewMessageId(shown, "", "me")).toBe(id(first));
+      expect({ hasOlder: res.hasOlder, hasNewer: res.hasNewer }).toEqual({ hasOlder: false, hasNewer: first < 350 });
+      expect(list).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("is the newest page for a direct message never opened with nothing left above the floor", async () => {
+    const { newest, open } = channel(null, { dm: true, floor: `${id(TOTAL)}x` });
+    expect(await open()).toBe(newest);
+  });
+
+  it("goes by the marker in a direct message that has one, as in a channel", async () => {
+    const near = channel(349, { dm: true });
+    expect(await near.open()).toBe(near.newest);
+    expect(near.list).not.toHaveBeenCalled();
+    const far = channel(100, { dm: true });
+    expect((await far.open()).messages[0].id).toBe(id(75));
+    expect(far.list.mock.calls).toEqual([[{ aroundId: id(100) }]]);
   });
 
   it("starts after a marker whose message is gone, or shows only in a thread", async () => {
