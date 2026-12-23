@@ -43,6 +43,7 @@ export function viewerHalfAfter(
     muted: false,
     unreadCount: 0,
     atYou: false,
+    lastReadMessageId: "",
   };
   const added = next.replyCount - previous.replyCount;
   const byMe = next.recentAuthors[0]?.id === me;
@@ -57,6 +58,7 @@ export function viewerHalfAfter(
       previous.unreadCount + (counts && added > 0 && !byMe ? added : 0),
     ),
     atYou: counts && previous.atYou,
+    lastReadMessageId: previous.lastReadMessageId,
   };
 }
 
@@ -74,8 +76,10 @@ export function asksAtYou(
 }
 
 // The reader's half once they read the thread, here or on another
-// device.
-export const readOverlay: ThreadOverlay = { unreadCount: 0, atYou: false };
+// device: lastReadMessageId is where that left their marker.
+export function readOverlay(lastReadMessageId: string): ThreadOverlay {
+  return { unreadCount: 0, atYou: false, lastReadMessageId };
+}
 
 // The reader's half once they mute or unmute the thread, here or on
 // another device: a muted thread counts nothing, and unmuting counts

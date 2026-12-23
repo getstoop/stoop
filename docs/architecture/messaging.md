@@ -3456,9 +3456,12 @@ in the root's thread and not in the channel's timeline
 - **Mutes and read markers.** `thread_mutes` and `thread_reads` mirror
   `channel_mutes` and `channel_reads`. A mute stays until it is undone;
   replying doesn't undo it. `ListMessages` fills the caller's
-  `participating`, `muted`, `unread_count` and `at_you` into each root's
-  summary (`addThreadViewerStates`); `ThreadChanged` never carries them,
-  since every viewer gets the same event. `unread_count` counts others'
+  `participating`, `muted`, `unread_count`, `at_you` and
+  `last_read_message_id` into each root's summary
+  (`addThreadViewerStates`); `ThreadChanged` never carries them,
+  since every viewer gets the same event. `last_read_message_id` is the
+  marker itself, empty when the caller never read the thread, and is set
+  whether or not they are in it or muted it. `unread_count` counts others'
   replies after the marker, and is 0 unless the caller is in the thread
   and hasn't muted it. `at_you` is the thread's Activity card's: an
   unread `mention` or `reply` item of the caller's in the thread, read

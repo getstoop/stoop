@@ -65,6 +65,13 @@ func TestThreadMutesAndReads(t *testing.T) {
 		}
 	}
 
+	expectMarker := func(who string, ctx context.Context, rootID, want string) {
+		t.Helper()
+		if got := summary(ctx, rootID).LastReadMessageId; got != want {
+			t.Errorf("%s: last_read_message_id = %q, want %q", who, got, want)
+		}
+	}
+
 	root := send(ada, "@channel who has the ladder?", "")
 	beaFirst := send(bea, "mine, in the garage", root.Id)
 	beaSecond := send(bea, mentionOf(cara)+" you borrowed it last", root.Id)
@@ -73,6 +80,9 @@ func TestThreadMutesAndReads(t *testing.T) {
 	expect("bea (replied)", bea, root.Id, true, false, 0)
 	expect("cara (named)", cara, root.Id, true, false, 2)
 	expect("dot (only @channel)", dot, root.Id, false, false, 0)
+	expectMarker("ada before reading", ada, root.Id, "")
+	expectMarker("bea after replying", bea, root.Id, beaSecond.Id)
+	expectMarker("dot before reading", dot, root.Id, "")
 
 	// Reading moves forward only, to the newest reply or a named one.
 	sub := bus.Subscribe(events.UserTopic(authctx.UserID(ada)))
@@ -88,6 +98,14 @@ func TestThreadMutesAndReads(t *testing.T) {
 		t.Errorf("ThreadRead event = %v", ev)
 	}
 	expect("ada after reading", ada, root.Id, true, false, 0)
+	expectMarker("ada after reading", ada, root.Id, beaSecond.Id)
+	expectMarker("cara after ada reads", cara, root.Id, "")
+	// The marker is a plain fact, so someone outside the thread has one too.
+	if _, err := svc.MarkThreadRead(dot, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id, ReplyId: beaFirst.Id})); err != nil {
+		t.Fatal(err)
+	}
+	expect("dot after reading", dot, root.Id, false, false, 0)
+	expectMarker("dot after reading", dot, root.Id, beaFirst.Id)
 	back, err := svc.MarkThreadRead(cara, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id, ReplyId: beaSecond.Id}))
 	if err != nil {
 		t.Fatal(err)
@@ -119,9 +137,10 @@ func TestThreadMutesAndReads(t *testing.T) {
 	if ev := muted; !ev.Muted || ev.RootMessageId != root.Id {
 		t.Errorf("ThreadMuted event = %v", ev)
 	}
-	send(ada, "thanks all", root.Id)
+	adaLast := send(ada, "thanks all", root.Id)
 	send(bea, "any time", root.Id)
 	expect("ada muted", ada, root.Id, true, true, 0)
+	expectMarker("ada muted", ada, root.Id, adaLast.Id)
 
 	mutes, err := svc.ListThreadMutes(ada, connect.NewRequest(&chatv1.ListThreadMutesRequest{}))
 	if err != nil {

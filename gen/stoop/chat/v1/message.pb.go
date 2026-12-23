@@ -2046,8 +2046,11 @@ type ThreadSummary struct {
 	LastReplyAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=last_reply_at,json=lastReplyAt,proto3" json:"last_reply_at,omitempty"`
 	// The most recent distinct reply authors, newest first, at most three.
 	RecentAuthors []*MessageAuthor `protobuf:"bytes,3,rep,name=recent_authors,json=recentAuthors,proto3" json:"recent_authors,omitempty"`
-	// The rest is the caller's own and never set on ThreadChanged, whose
-	// summary is the same for everyone.
+	// The rest is the caller's own, filled only by ListMessages and
+	// ListChanges. Every other answer that carries a message (pins, search,
+	// scheduled events, thread mutes, a send or an edit) leaves it unset, so
+	// there unset says nothing. Never set on ThreadChanged, whose summary is
+	// the same for everyone.
 	//
 	// The caller started the thread, replied in it or was mentioned in it.
 	Participating bool `protobuf:"varint,4,opt,name=participating,proto3" json:"participating,omitempty"`
@@ -2059,9 +2062,13 @@ type ThreadSummary struct {
 	// Those unread replies hold an unread mention of the caller or reply to
 	// one of their messages, as an Activity thread card's at_you says.
 	// False unless unread_count is set.
-	AtYou         bool `protobuf:"varint,7,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AtYou bool `protobuf:"varint,7,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
+	// The caller's read marker in the thread, whether or not they are
+	// participating or muted it. From ListMessages and ListChanges, empty
+	// means they've never read it; anywhere else it is just not filled.
+	LastReadMessageId string `protobuf:"bytes,8,opt,name=last_read_message_id,json=lastReadMessageId,proto3" json:"last_read_message_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ThreadSummary) Reset() {
@@ -2141,6 +2148,13 @@ func (x *ThreadSummary) GetAtYou() bool {
 		return x.AtYou
 	}
 	return false
+}
+
+func (x *ThreadSummary) GetLastReadMessageId() string {
+	if x != nil {
+		return x.LastReadMessageId
+	}
+	return ""
 }
 
 // LinkPreview is the unfurled metadata of a URL in a message.
@@ -2391,7 +2405,7 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\rplace_changed\x18\x04 \x01(\bR\fplaceChanged\x127\n" +
 	"\tstarts_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bstartsAt\x123\n" +
 	"\aends_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12/\n" +
-	"\x05place\x18\a \x01(\v2\x19.stoop.chat.v1.EventPlaceR\x05place\"\xab\x02\n" +
+	"\x05place\x18\a \x01(\v2\x19.stoop.chat.v1.EventPlaceR\x05place\"\xdc\x02\n" +
 	"\rThreadSummary\x12\x1f\n" +
 	"\vreply_count\x18\x01 \x01(\x05R\n" +
 	"replyCount\x12>\n" +
@@ -2400,7 +2414,8 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\rparticipating\x18\x04 \x01(\bR\rparticipating\x12\x14\n" +
 	"\x05muted\x18\x05 \x01(\bR\x05muted\x12!\n" +
 	"\funread_count\x18\x06 \x01(\x05R\vunreadCount\x12\x15\n" +
-	"\x06at_you\x18\a \x01(\bR\x05atYou\"\xdc\x01\n" +
+	"\x06at_you\x18\a \x01(\bR\x05atYou\x12/\n" +
+	"\x14last_read_message_id\x18\b \x01(\tR\x11lastReadMessageId\"\xdc\x01\n" +
 	"\vLinkPreview\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +

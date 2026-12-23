@@ -61,6 +61,7 @@ describe("merge by seq", () => {
             participating: true,
             muted: true,
             unreadCount: 3,
+            lastReadMessageId: "r1",
           },
         }),
       ],
@@ -72,6 +73,7 @@ describe("merge by seq", () => {
       participating: true,
       muted: true,
       unreadCount: 3,
+      lastReadMessageId: "r1",
     });
     const taken = mergeRows(root, [fromEvent], FROM_PAGE).get("r")?.thread;
     expect(taken).toMatchObject({ replyCount: 2, participating: false });

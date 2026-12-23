@@ -1247,20 +1247,48 @@ describe("a thread over the channel", () => {
     ).toBe("gone");
   });
 
-  it("clears its unread count when read, here or on another device", () => {
+  it("clears its unread count and moves the marker when read, here or on another device", () => {
     const read = screenReducer(openThread(), {
       type: "threadRead",
       rootId: root,
+      lastReadMessageId: "r2",
     });
-    expect(read.log.rows.get(root)?.thread?.unreadCount).toBe(0);
+    expect(read.log.rows.get(root)?.thread).toMatchObject({
+      unreadCount: 0,
+      lastReadMessageId: "r2",
+    });
     const elsewhere = screenReducer(ready, {
       type: "event",
       event: event({
         case: "threadRead",
-        value: { channelId: CHANNEL, rootMessageId: root },
+        value: {
+          channelId: CHANNEL,
+          rootMessageId: root,
+          lastReadMessageId: "r2",
+        },
       }),
     });
-    expect(elsewhere.log.rows.get(root)?.thread?.unreadCount).toBe(0);
+    expect(elsewhere.log.rows.get(root)?.thread).toMatchObject({
+      unreadCount: 0,
+      lastReadMessageId: "r2",
+    });
+    const kept = run(
+      [
+        { type: "threadMuted", rootId: root, muted: true },
+        { type: "threadMuted", rootId: root, muted: false },
+        { type: "event", event: changed(3, "them", 11) },
+      ],
+      elsewhere,
+    );
+    expect(
+      kept.log.rows.get(root)?.thread,
+      "a mute, an unmute and a new reply leave the marker",
+    ).toMatchObject({
+      replyCount: 3,
+      muted: false,
+      unreadCount: 1,
+      lastReadMessageId: "r2",
+    });
     expect(
       screenReducer(ready, {
         type: "event",
@@ -1415,7 +1443,11 @@ describe("a thread over the channel", () => {
       unreadCount: 2,
       atYou: true,
     });
-    const read = screenReducer(more, { type: "threadRead", rootId: root });
+    const read = screenReducer(more, {
+      type: "threadRead",
+      rootId: root,
+      lastReadMessageId: "r3",
+    });
     expect(read.log.rows.get(root)?.thread).toMatchObject({
       unreadCount: 0,
       atYou: false,
@@ -1471,7 +1503,11 @@ describe("a thread over the channel", () => {
   });
 
   it("takes the reader's half from a page asked for again", () => {
-    const read = screenReducer(ready, { type: "threadRead", rootId: root });
+    const read = screenReducer(ready, {
+      type: "threadRead",
+      rootId: root,
+      lastReadMessageId: "r2",
+    });
     const again = screenReducer(read, {
       type: "refreshed",
       res: page(withSummary, { channelSeq: 10 }),

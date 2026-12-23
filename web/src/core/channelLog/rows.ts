@@ -31,7 +31,8 @@ export type Source = {
   fromServer: boolean;
   // The copy carries only the shared half of a thread summary (an
   // event's, a send's or an edit's answer), so the reader's own half
-  // (participating, muted, unreadCount, atYou) stays from the held copy.
+  // (participating, muted, unreadCount, atYou, lastReadMessageId) stays
+  // from the held copy.
   keepViewerHalf: boolean;
 };
 
@@ -65,7 +66,7 @@ const wins = (row: Message, held: Message, source: Source) =>
   source.fromServer ? seqOf(row) >= seqOf(held) : seqOf(row) > seqOf(held);
 
 // A summary from an event, with the reader's own half (participating,
-// muted, unreadCount, atYou) from the held one.
+// muted, unreadCount, atYou, lastReadMessageId) from the held one.
 export function withViewerHalf(
   next: ThreadSummary | undefined,
   held: ThreadSummary | undefined,
@@ -77,6 +78,7 @@ export function withViewerHalf(
     muted: held.muted,
     unreadCount: held.unreadCount,
     atYou: held.atYou,
+    lastReadMessageId: held.lastReadMessageId,
   };
 }
 

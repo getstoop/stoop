@@ -21,17 +21,21 @@ import {
   applyThreadMuted,
   applyThreadRead,
   askAtYou,
+  markThreadRead,
   noteMentionInThread,
   recheckAfterChannelRead,
   recheckAfterReconnect,
   recheckAtYou,
 } from "./threads";
 
-const { listMessages, listChanges } = vi.hoisted(() => ({
+const { listMessages, listChanges, markRead } = vi.hoisted(() => ({
   listMessages: vi.fn(),
   listChanges: vi.fn(),
+  markRead: vi.fn(),
 }));
-vi.mock("./clients", () => ({ chatClient: { listMessages, listChanges } }));
+vi.mock("./clients", () => ({
+  chatClient: { listMessages, listChanges, markThreadRead: markRead },
+}));
 vi.mock("./origin", () => ({ serverOrigin: () => "http://test" }));
 
 const ME = "me";
@@ -191,10 +195,26 @@ describe("mute and read", () => {
     const { queryClient, read } = await setup({
       thread: summary({ participating: true, unreadCount: 2 }),
     });
-    applyThreadRead(CHANNEL, ROOT);
+    applyThreadRead(CHANNEL, ROOT, "r2");
     expect(read()?.unreadCount).toBe(0);
     applyThreadMuted(queryClient, CHANNEL, ROOT, true);
     expect(read()?.muted).toBe(true);
+  });
+});
+
+describe("the read marker", () => {
+  it("moves with a read, never back, and stays through a mute and a reply", async () => {
+    const { queryClient, read, change } = await setup({
+      thread: summary({ participating: true, unreadCount: 2 }),
+    });
+    markRead.mockResolvedValueOnce({ lastReadMessageId: "r2" });
+    await markThreadRead(CHANNEL, ROOT);
+    expect(read()).toMatchObject({ unreadCount: 0, lastReadMessageId: "r2" });
+    applyThreadRead(CHANNEL, ROOT, "r1");
+    expect(read()?.lastReadMessageId).toBe("r2");
+    applyThreadMuted(queryClient, CHANNEL, ROOT, true);
+    change({ replyCount: 2 });
+    expect(read()).toMatchObject({ muted: true, lastReadMessageId: "r2" });
   });
 });
 
@@ -316,7 +336,7 @@ describe("at you, from the server", () => {
     server.holding = true;
     askAtYou(CHANNEL, ROOT);
     await settle();
-    applyThreadRead(CHANNEL, ROOT);
+    applyThreadRead(CHANNEL, ROOT, "r2");
     await release();
     expect(read()).toMatchObject({ unreadCount: 0, atYou: false });
   });
@@ -389,7 +409,9 @@ describe("the count after a reconnect", () => {
   // whose event has not landed yet).
   const onServer = (
     rootId: string,
-    over: Partial<Pick<ThreadSummary, "replyCount" | "unreadCount">>,
+    over: Partial<
+      Pick<ThreadSummary, "replyCount" | "unreadCount" | "lastReadMessageId">
+    >,
     stamped = false,
   ) => {
     server.rows = server.rows.map((row) =>
@@ -436,6 +458,28 @@ describe("the count after a reconnect", () => {
     expect(read()?.unreadCount).toBe(0);
   });
 
+  it("takes the marker with the count, and never one behind the held", async () => {
+    const { read, change } = await setup({
+      thread: summary({
+        participating: true,
+        unreadCount: 2,
+        lastReadMessageId: "r1",
+      }),
+    });
+    vi.useFakeTimers();
+    // Read further on another device while the socket was down.
+    onServer(ROOT, { unreadCount: 1, lastReadMessageId: "r2" });
+    recheckAfterReconnect();
+    await settle();
+    expect(read()).toMatchObject({ unreadCount: 1, lastReadMessageId: "r2" });
+    // An answer that counts other replies than the held root does.
+    change({ replyCount: 2 });
+    onServer(ROOT, { replyCount: 1, lastReadMessageId: "" });
+    askAtYou(CHANNEL, ROOT);
+    await settle();
+    expect(read()).toMatchObject({ replyCount: 2, lastReadMessageId: "r2" });
+  });
+
   it("never lets an answer asked before a thread read count again", async () => {
     const { read } = await setup({
       thread: summary({ participating: true, unreadCount: 1 }),
@@ -445,7 +489,7 @@ describe("the count after a reconnect", () => {
     recheckAfterReconnect();
     await settle();
     expect(server.held.length).toBe(1);
-    applyThreadRead(CHANNEL, ROOT);
+    applyThreadRead(CHANNEL, ROOT, "r2");
     await release();
     expect(read()?.unreadCount).toBe(0);
   });

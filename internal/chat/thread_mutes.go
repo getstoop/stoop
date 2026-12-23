@@ -203,6 +203,9 @@ func (s *Service) addThreadViewerStates(ctx context.Context, messages []*chatv1.
 		summary := byID[state.RootID]
 		summary.Participating = state.Participating
 		summary.Muted = state.Muted
+		if state.LastReadMessageID != nil {
+			summary.LastReadMessageId = *state.LastReadMessageID
+		}
 		if state.Participating && !state.Muted {
 			summary.UnreadCount = state.UnreadCount
 			summary.AtYou = state.UnreadCount > 0 && state.AtYou

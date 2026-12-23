@@ -28,11 +28,12 @@ import { epochOf, updateLog } from "./channelLogStore";
 import { chatClient } from "./clients";
 
 // A thread's summary as this person sees it: the shared half comes from
-// ThreadChanged, and participating, muted, unreadCount and atYou are
-// theirs, filled by ListMessages and kept here, patched on the held root
-// with no seq (channelLog patchThread). atYou is only ever the server's:
-// this file decides when to ask for it again (recheckAtYou), and asks for
-// the count again too after a reconnect (recheckAfterReconnect).
+// ThreadChanged, and participating, muted, unreadCount, atYou and
+// lastReadMessageId are theirs, filled by ListMessages and kept here,
+// patched on the held root with no seq (channelLog patchThread). atYou is
+// only ever the server's: this file decides when to ask for it again
+// (recheckAtYou), and asks for the count again too after a reconnect
+// (recheckAfterReconnect).
 // docs/architecture/messaging.md → Threads.
 
 // Threads a new reply named this person in, by root: MessageCreated lands
@@ -97,8 +98,12 @@ export function applyThreadMuted(
   refetchActivity(queryClient);
 }
 
-export function applyThreadRead(channelId: string, rootId: string) {
-  patchThread(channelId, rootId, readOverlay);
+export function applyThreadRead(
+  channelId: string,
+  rootId: string,
+  lastReadMessageId: string,
+) {
+  patchThread(channelId, rootId, readOverlay(lastReadMessageId));
   noteChanged(channelId, rootId);
 }
 
@@ -205,12 +210,14 @@ function settleAnswer(
     patchThread(channelId, answer.id, { atYou: !!thread?.atYou });
     return;
   }
-  const { participating, muted, unreadCount, atYou } = thread;
+  const { participating, muted, unreadCount, atYou, lastReadMessageId } =
+    thread;
   patchThread(channelId, answer.id, {
     participating,
     muted,
     unreadCount,
     atYou,
+    lastReadMessageId,
   });
 }
 
@@ -281,8 +288,8 @@ export async function setThreadMuted(
 }
 
 export async function markThreadRead(channelId: string, rootId: string) {
-  await chatClient.markThreadRead({ messageId: rootId });
-  applyThreadRead(channelId, rootId);
+  const res = await chatClient.markThreadRead({ messageId: rootId });
+  applyThreadRead(channelId, rootId, res.lastReadMessageId);
 }
 
 // The thread the side panel shows, if any.
