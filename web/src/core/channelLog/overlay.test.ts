@@ -37,4 +37,16 @@ describe("the thread overlay", () => {
     expect(withThreadOverlay(log, id(1), { muted: true })).toBe(log);
     expect(withThreadOverlay(log, root, { unreadCount: 2 })).toBe(log);
   });
+
+  it("moves the read marker forward only", () => {
+    const marked = (log: ReturnType<typeof held>, lastReadMessageId: string) =>
+      withThreadOverlay(log, root, { lastReadMessageId });
+    const log = marked(held(), id(8));
+    expect(log.rows.get(root)?.thread?.lastReadMessageId).toBe(id(8));
+    expect(marked(log, id(7)), "an earlier marker").toBe(log);
+    expect(marked(log, ""), "none").toBe(log);
+    expect(marked(log, id(9)).rows.get(root)?.thread?.lastReadMessageId).toBe(
+      id(9),
+    );
+  });
 });

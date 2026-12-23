@@ -809,8 +809,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     // the same). A failure is the caller's, which asks again later.
     async readThread(rootId: string) {
       const mine = life;
-      await markThreadRead(server.origin, await token(), rootId);
-      if (!mine.ended) dispatch({ type: "threadRead", rootId });
+      const lastReadMessageId = await markThreadRead(server.origin, await token(), rootId);
+      if (!mine.ended) dispatch({ type: "threadRead", rootId, lastReadMessageId });
     },
 
     // The reader's own mute of the channel (a conversation's too), or its

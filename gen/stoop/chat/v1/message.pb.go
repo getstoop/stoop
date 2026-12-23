@@ -2046,8 +2046,11 @@ type ThreadSummary struct {
 	LastReplyAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=last_reply_at,json=lastReplyAt,proto3" json:"last_reply_at,omitempty"`
 	// The most recent distinct reply authors, newest first, at most three.
 	RecentAuthors []*MessageAuthor `protobuf:"bytes,3,rep,name=recent_authors,json=recentAuthors,proto3" json:"recent_authors,omitempty"`
-	// The rest is the caller's own and never set on ThreadChanged, whose
-	// summary is the same for everyone.
+	// The rest is the caller's own, filled only by ListMessages and
+	// ListChanges. Every other answer that carries a message (pins, search,
+	// scheduled events, thread mutes, a send or an edit) leaves it unset, so
+	// there unset says nothing. Never set on ThreadChanged, whose summary is
+	// the same for everyone.
 	//
 	// The caller started the thread, replied in it or was mentioned in it.
 	Participating bool `protobuf:"varint,4,opt,name=participating,proto3" json:"participating,omitempty"`
@@ -2060,8 +2063,9 @@ type ThreadSummary struct {
 	// one of their messages, as an Activity thread card's at_you says.
 	// False unless unread_count is set.
 	AtYou bool `protobuf:"varint,7,opt,name=at_you,json=atYou,proto3" json:"at_you,omitempty"`
-	// The caller's read marker in the thread (empty if they've never read
-	// it). Set whether or not they are participating or muted it.
+	// The caller's read marker in the thread, whether or not they are
+	// participating or muted it. From ListMessages and ListChanges, empty
+	// means they've never read it; anywhere else it is just not filled.
 	LastReadMessageId string `protobuf:"bytes,8,opt,name=last_read_message_id,json=lastReadMessageId,proto3" json:"last_read_message_id,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache

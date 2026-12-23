@@ -364,8 +364,11 @@ message ThreadSummary {
   google.protobuf.Timestamp last_reply_at = 2;
   // The most recent distinct reply authors, newest first, at most three.
   repeated MessageAuthor recent_authors = 3;
-  // The rest is the caller's own and never set on ThreadChanged, whose
-  // summary is the same for everyone.
+  // The rest is the caller's own, filled only by ListMessages and
+  // ListChanges. Every other answer that carries a message (pins, search,
+  // scheduled events, thread mutes, a send or an edit) leaves it unset, so
+  // there unset says nothing. Never set on ThreadChanged, whose summary is
+  // the same for everyone.
   //
   // The caller started the thread, replied in it or was mentioned in it.
   bool participating = 4;
@@ -378,8 +381,9 @@ message ThreadSummary {
   // one of their messages, as an Activity thread card's at_you says.
   // False unless unread_count is set.
   bool at_you = 7;
-  // The caller's read marker in the thread (empty if they've never read
-  // it). Set whether or not they are participating or muted it.
+  // The caller's read marker in the thread, whether or not they are
+  // participating or muted it. From ListMessages and ListChanges, empty
+  // means they've never read it; anywhere else it is just not filled.
   string last_read_message_id = 8;
 }
 

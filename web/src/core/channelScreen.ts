@@ -225,8 +225,9 @@ export type ScreenAction =
     }
   // The thread screen has gone: the view goes with the rows only it kept.
   | { type: "threadClosed"; rootId: string }
-  // The reader's own MarkThreadRead, answered: nothing in it is new.
-  | { type: "threadRead"; rootId: string }
+  // The reader's own MarkThreadRead, answered with where it left their
+  // marker: nothing in it is new.
+  | { type: "threadRead"; rootId: string; lastReadMessageId: string }
   // The reader's own SetThreadMuted, answered (the ThreadMuted event
   // that follows says the same).
   | { type: "threadMuted"; rootId: string; muted: boolean };
@@ -370,7 +371,7 @@ export function screenReducer(
         const log = withThreadOverlay(
           state.log,
           payload.value.rootMessageId,
-          readOverlay,
+          readOverlay(payload.value.lastReadMessageId),
         );
         return log === state.log ? state : { ...state, log };
       }
@@ -529,7 +530,11 @@ export function screenReducer(
       };
     }
     case "threadRead": {
-      const log = withThreadOverlay(state.log, action.rootId, readOverlay);
+      const log = withThreadOverlay(
+        state.log,
+        action.rootId,
+        readOverlay(action.lastReadMessageId),
+      );
       return log === state.log ? state : { ...state, log };
     }
     case "threadMuted":

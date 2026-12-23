@@ -27,6 +27,7 @@ const summary = (
     muted?: boolean;
     unreadCount?: number;
     atYou?: boolean;
+    lastReadMessageId?: string;
   } = {},
 ) =>
   create(ThreadSummarySchema, {
@@ -49,6 +50,7 @@ describe("viewerHalfAfter", () => {
       muted: false,
       unreadCount: 1,
       atYou: false,
+      lastReadMessageId: "",
     });
   });
 
@@ -92,6 +94,7 @@ describe("viewerHalfAfter", () => {
       muted: false,
       unreadCount: 1,
       atYou: false,
+      lastReadMessageId: "",
     });
   });
 
@@ -104,6 +107,7 @@ describe("viewerHalfAfter", () => {
       muted: true,
       unreadCount: 0,
       atYou: false,
+      lastReadMessageId: "",
     });
     const after = root({
       thread: summary(3, "dee", { participating: true, unreadCount: 3 }),
@@ -111,6 +115,27 @@ describe("viewerHalfAfter", () => {
     expect(
       viewerHalfAfter(after, summary(2, "dee"), "me", false).unreadCount,
     ).toBe(2);
+  });
+});
+
+describe("the read marker", () => {
+  it("stays through replies, mine and others', and moves with a read", () => {
+    const held = root({
+      thread: summary(2, "dee", {
+        participating: true,
+        lastReadMessageId: "r2",
+      }),
+    });
+    for (const by of ["dee", "me"]) {
+      expect(
+        viewerHalfAfter(held, summary(3, by), "me", false).lastReadMessageId,
+      ).toBe("r2");
+    }
+    expect(readOverlay("r3")).toEqual({
+      unreadCount: 0,
+      atYou: false,
+      lastReadMessageId: "r3",
+    });
   });
 });
 
@@ -162,7 +187,6 @@ describe("at you", () => {
     expect(viewerHalfAfter(muted, summary(3, "dee"), "me", false).atYou).toBe(
       false,
     );
-    expect(readOverlay).toEqual({ unreadCount: 0, atYou: false });
   });
 
   it("asks only when a reply goes while the line is at me", () => {
