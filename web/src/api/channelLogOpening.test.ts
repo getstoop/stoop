@@ -123,6 +123,15 @@ describe("openingPage", () => {
     expect(list).toHaveBeenCalledTimes(1);
   });
 
+  it("is the first page when that is all retention keeps, own posts only", async () => {
+    const { list, newest } = channel({ mine: () => true });
+    const kept = { ...newest, retentionFloorId: id(370) };
+    const page = await openingPage(list, kept, neverOpenedDM);
+    expect(list.mock.calls).toEqual([[{ afterId: id(370) }]]);
+    expect(page.messages[0].id).toBe(id(371));
+    expect(page.hasOlder).toBe(false);
+  });
+
   it("is the page around a marker further back", async () => {
     const { list, newest } = channel();
     const page = await openingPage(list, newest, reader(100));

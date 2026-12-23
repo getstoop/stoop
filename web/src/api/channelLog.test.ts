@@ -2,6 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { channelItems, threadItems } from "../core/channelLog";
+import { firstNewMessageId } from "../core/grouping";
 import { ThreadSummarySchema } from "../gen/stoop/chat/v1/message_pb";
 import { useConnectionStore } from "../stores/connection";
 import {
@@ -703,6 +704,42 @@ describe("the floor", () => {
     expect(ids()).not.toContain(id(100));
     expect(ids()).toContain(id(90));
     expect(logOf().rows.has(next(0))).toBe(true);
+  });
+
+  // Below the floor and not swept yet: the server still lists them, and
+  // the log drops them.
+  describe("over the first messages of a conversation never opened", () => {
+    const reader = { markerId: "", myUserId: "me", dm: true };
+
+    it("opens it at the first message kept, past a whole page", async () => {
+      server.floor = id(120);
+      await openChannel(CHANNEL, reader);
+      // The floor is an id no message has; here one does, and is passed.
+      expect(ids()[0]).toBe(id(121));
+      expect(ids()).toHaveLength(HISTORY_PAGE);
+      expect(logOf().channel).toMatchObject({
+        hasOlder: false,
+        hasNewer: true,
+      });
+    });
+
+    it("opens it at the first message kept, partway through a page", async () => {
+      server.floor = `${id(19)}x`;
+      await openChannel(CHANNEL, reader);
+      expect(ids()[0]).toBe(id(20));
+      expect(firstNewMessageId(channelItems(logOf()), "", "me")).toBe(id(20));
+      expect(ids()).toHaveLength(HISTORY_PAGE);
+    });
+
+    it("opens it empty, with nothing left to load, when none is kept", async () => {
+      server.floor = next(0);
+      await openChannel(CHANNEL, reader);
+      expect(ids()).toEqual([]);
+      expect(logOf().channel).toMatchObject({
+        hasOlder: false,
+        hasNewer: false,
+      });
+    });
   });
 });
 

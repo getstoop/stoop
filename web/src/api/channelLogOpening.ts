@@ -37,8 +37,11 @@ export async function openingPage(
   rootId?: string,
 ): Promise<ListMessagesResponse> {
   if (dm && !markerId && newest.hasOlder) {
-    const first = await firstMessages(list);
-    return firstNewMessageId(first.messages, "", myUserId) ? first : newest;
+    const first = await firstMessages(list, newest.retentionFloorId);
+    // With nothing newer it is the whole conversation, line or no line.
+    return !first.hasNewer || firstNewMessageId(first.messages, "", myUserId)
+      ? first
+      : newest;
   }
   if (!startsPastMarker(newest, markerId)) return newest;
   const page =
@@ -52,8 +55,16 @@ export async function openingPage(
 // A conversation's oldest page: nothing is before it, though the server
 // says there is of any page after an id. With that, no older page is asked
 // for, and the "New messages" line stays above the message it opened on.
-async function firstMessages(list: ListPage): Promise<ListMessagesResponse> {
-  return { ...(await list({ afterId: BEFORE_ALL })), hasOlder: false };
+// It starts at the retention floor: the server lists messages below that
+// until its next sweep and the log drops them (core/channelLog/floor.ts),
+// so a page of them would show nothing. A conversation has no pins, which
+// alone are kept below it.
+async function firstMessages(
+  list: ListPage,
+  floorId: string,
+): Promise<ListMessagesResponse> {
+  const page = await list({ afterId: floorId || BEFORE_ALL });
+  return { ...page, hasOlder: false };
 }
 
 // A thread's oldest page. The server says of any page after an id that
