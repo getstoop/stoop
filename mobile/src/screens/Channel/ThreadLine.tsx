@@ -1,6 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { type BlockedIds, unblockedFaces } from "@stoop/core/blocks";
 import { shortDateTime } from "@stoop/core/dates";
+import { replyCountLabel } from "@stoop/core/threadReplies";
 import type { ThreadSummary } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { authorName } from "../../api/authors";
@@ -29,7 +30,7 @@ export default function ThreadLine({
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
-  const count = `${thread.replyCount} ${thread.replyCount === 1 ? "reply" : "replies"}`;
+  const count = replyCountLabel(thread.replyCount);
   const unread = thread.unreadCount;
   const last = thread.lastReplyAt ? timestampDate(thread.lastReplyAt) : undefined;
   const faces = (blocked ? unblockedFaces(thread.recentAuthors, blocked) : thread.recentAuthors).slice(0, 2);

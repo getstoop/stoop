@@ -1655,7 +1655,9 @@ cases are web's alone.
   thread (`s/[id]/space/[spaceId]/channel/[channelId]/thread/[rootId]`,
   `src/screens/Thread`) over the channel: "Thread" with the channel and
   the space under it, the root at the top ruled off once nothing older
-  is left to load, "N replies" (or "No replies yet"), and the replies,
+  is left to load, "N replies" (or "No replies yet"; one divider with
+  the "New" line, "N replies · New", when that comes right under it,
+  `src/screens/Thread/countLine.ts`), and the replies,
   each time with its day and no day lines, as web's thread draws them.
   It opens at the "New" line above the first reply the reader hadn't
   read, by their read marker in the thread as it was on opening

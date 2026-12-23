@@ -50,6 +50,7 @@ import { useLanding } from "../Channel/useLanding";
 import { useMentionNames } from "../Channel/useMentionNames";
 import { useMessageActions } from "../Channel/useMessageActions";
 import { useScrollRetry } from "../Channel/useScrollRetry";
+import { countAndNewLabel, newUnderHead } from "./countLine";
 import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
 import ThreadHead from "./ThreadHead";
 import ThreadTitle from "./ThreadTitle";
@@ -418,6 +419,8 @@ export default function Thread({
   // The root heads the list once nothing older is left to load, or none
   // fits.
   const atTop = !view?.hasOlder || !olderFits(log, rootId);
+  // The "New" line right under the head's count is one divider with it.
+  const countedNew = newUnderHead(rows, atTop && !thread?.loadingOlder);
   const { menuMessage } = actions;
 
   return (
@@ -465,7 +468,10 @@ export default function Thread({
                     withDay
                   />
                 ) : item.kind === "day" || item.kind === "new" ? (
-                  <Divider label={item.label} fresh={item.kind === "new"} />
+                  <Divider
+                    label={item === countedNew ? countAndNewLabel(replyCount) : item.label}
+                    fresh={item.kind === "new"}
+                  />
                 ) : null
               }
               onEndReached={() => engine.olderReplies(rootId)}
@@ -513,6 +519,7 @@ export default function Thread({
                     view={blockView(root, blocks.blocked, blocks.opened)}
                     blocked={blocks.blocked}
                     onShow={blocks.show}
+                    counted={!countedNew}
                   />
                 ) : thread && thread.olderFailedAt !== null ? (
                   <PageRetry onPress={() => engine.retryOlderReplies(rootId)} />

@@ -4,7 +4,7 @@ import {
   ChannelPostPolicy,
 } from "../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
-import { threadRepliesClosed } from "./threadReplies";
+import { replyCountLabel, threadRepliesClosed } from "./threadReplies";
 
 const channel = (postPolicy: ChannelPostPolicy) =>
   ({ postPolicy }) as unknown as Channel;
@@ -36,5 +36,15 @@ describe("threadRepliesClosed", () => {
     expect(
       threadRepliesClosed(channel(ChannelPostPolicy.ADMINS), root(true)),
     ).toBe(deleted);
+  });
+});
+
+describe("replyCountLabel", () => {
+  it("says none, one or how many", () => {
+    expect([0, 1, 120].map(replyCountLabel)).toEqual([
+      "No replies yet",
+      "1 reply",
+      "120 replies",
+    ]);
   });
 });

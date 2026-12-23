@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
+import { replyCountLabel } from "../../../core/threadReplies";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 import { FirstRunCard } from "../FirstRunCard";
-import { replyCountLabel } from "./items";
 import { MessageSkeleton } from "./MessageSkeleton";
 
 // The view's older edge, the first virtual row: skeleton rows while

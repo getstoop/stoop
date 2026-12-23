@@ -7,6 +7,7 @@ import { pollOf } from "../../../core/polls";
 import { isReminderRow } from "../../../core/reminders";
 import { isEventCard } from "../../../core/scheduledEvents";
 import { isSystemRow } from "../../../core/systemMessages";
+import { replyCountLabel } from "../../../core/threadReplies";
 import type { Message } from "../../../gen/stoop/chat/v1/message_pb";
 
 // The rows of a timeline, oldest first, each one an item the virtualiser
@@ -159,12 +160,6 @@ export function listItems({
   });
   items.push({ kind: "foot", key: "foot" });
   return items;
-}
-
-// The divider between a thread's root and its replies.
-export function replyCountLabel(count: number): string {
-  if (count === 0) return "No replies yet";
-  return `${count} ${count === 1 ? "reply" : "replies"}`;
 }
 
 // The index of the item a jump to messageId lands on: its row, or the head

@@ -1,4 +1,5 @@
 import type { BlockedIds, BlockView } from "@stoop/core/blocks";
+import { replyCountLabel } from "@stoop/core/threadReplies";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { StyleSheet, Text, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
@@ -6,7 +7,8 @@ import BlockedMessage from "../Channel/BlockedMessage";
 import MessageRow from "../Channel/MessageRow";
 
 // The top of a thread, once nothing older is left to load: its root,
-// ruled off, and how many replies it has. A root by someone the reader
+// ruled off, and how many replies it has, unless the "New" line right
+// under it says so (`counted` false, countLine.ts). A root by someone the reader
 // blocked (`view`, core/blocks blockView) is its placeholder here as in
 // the channel (BlockedMessage), until the reader opens it (`onShow`);
 // the count under it is the same either way.
@@ -21,6 +23,7 @@ export default function ThreadHead({
   view,
   blocked,
   onShow,
+  counted,
 }: {
   root: Message;
   myUserId: string;
@@ -33,9 +36,9 @@ export default function ThreadHead({
   view: BlockView | undefined;
   blocked: BlockedIds;
   onShow: (messageId: string) => void;
+  counted: boolean;
 }) {
   const styles = makeStyles(useTheme());
-  const replyCount = root.thread?.replyCount ?? 0;
   return (
     <View>
       <View style={styles.root}>
@@ -57,9 +60,7 @@ export default function ThreadHead({
         )}
       </View>
       <View style={styles.rule} />
-      <Text style={styles.count}>
-        {replyCount === 0 ? "No replies yet" : `${replyCount} ${replyCount === 1 ? "reply" : "replies"}`}
-      </Text>
+      {counted && <Text style={styles.count}>{replyCountLabel(root.thread?.replyCount ?? 0)}</Text>}
     </View>
   );
 }
