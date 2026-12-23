@@ -925,8 +925,10 @@ window" is what the view's range holds.
 
 - **One item per row** (`MessageList/items.ts`): the head (the window's
   older edge — skeleton rows while more lies older, the beginning marker
-  with the first-run card, or a thread's root above its reply count), a day line,
-  the "New messages" line, each message, a poll, a delivered reminder
+  with the first-run card, or a thread's root above its reply count), a
+  day line, the "New messages" line (one divider with a day line it falls
+  on, or with the reply count when it is above a thread's first reply:
+  "120 replies · New messages"), each message, a poll, a delivered reminder
   and any other system message as items of their own kinds
   (`MessageList/PollRow/`, `MessageList/ReminderRow.tsx` and
   `MessageList/SystemRow.tsx`, below), and the foot (the newer edge).

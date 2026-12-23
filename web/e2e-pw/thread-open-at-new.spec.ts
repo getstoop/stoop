@@ -232,13 +232,21 @@ test("more new replies than a page open at the first of them", async ({
 
 test("a thread never read opens above its first reply", async ({ browser }) => {
   test.setTimeout(120_000);
-  const { page, ids } = await setup(browser, { count: 70, read: 0 });
+  const { page, ids, more } = await setup(browser, { count: 70, read: 0 });
   await summary(page).click();
   await expectLineAbove(page, ids[0]);
   await expect(
     panel(page).locator(".message-list-head"),
     "under the root, with nothing older to load",
   ).toContainText("who has a ladder?");
+
+  // Right under the root, the line and the reply count are one divider,
+  // which counts on.
+  await expect(line(page)).toHaveText("70 replies · New messages");
+  await expect(panel(page).locator(".day-divider")).toHaveCount(0);
+  await more(1);
+  await expect(line(page)).toHaveText("71 replies · New messages");
+  await expect(panel(page).locator(".day-divider")).toHaveCount(0);
 });
 
 test("a thread with nothing unread opens at the newest reply", async ({

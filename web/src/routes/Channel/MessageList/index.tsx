@@ -222,6 +222,7 @@ export function MessageList({
   const rootShown = !!threadRoot && atStart;
   // The first unread message that isn't ours (our own sends are never "new").
   const firstNewId = firstNewMessageId(messages, newAfterId, me?.id);
+  const replyCount = threadRoot?.thread?.replyCount ?? messages.length;
   const items = useMemo(
     () =>
       listItems({
@@ -229,6 +230,7 @@ export function MessageList({
         firstNewId,
         inThread: !!threadRootId,
         rootShownId: rootShown ? threadRootId : undefined,
+        replyCount,
         blocked: blocks.blocked,
         opened: blocks.opened,
       }),
@@ -237,6 +239,7 @@ export function MessageList({
       firstNewId,
       threadRootId,
       rootShown,
+      replyCount,
       blocks.blocked,
       blocks.opened,
     ],
@@ -876,9 +879,7 @@ export function MessageList({
                           row(threadRoot, false, rootView === "opened")
                         ))
                       }
-                      replyCount={
-                        threadRoot?.thread?.replyCount ?? messages.length
-                      }
+                      replyCount={item.countOnLine ? undefined : replyCount}
                       channelId={channelId}
                       channelName={channelName}
                       channelLabel={channelLabel}
