@@ -92,14 +92,14 @@ export function ChannelView() {
   const jumpTarget = list.jumpTarget;
   // The channel's log, held while this page shows it: its newest page, the
   // page around the read marker when the first unread message is older
-  // than that, or for a link the page around the message (the list's jump
-  // brings it).
+  // than that, the oldest page of a conversation never opened, or for a
+  // link the page around the message (the list's jump brings it).
   useOpenView(
     { channelId },
     jumpTarget,
     landing.newAfterId === null
       ? null
-      : { markerId: landing.newAfterId, myUserId: me?.id },
+      : { markerId: landing.newAfterId, myUserId: me?.id, dm: isDM },
     away,
   );
   const messages = useChannelItems(channelId);
