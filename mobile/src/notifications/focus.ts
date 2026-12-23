@@ -1,11 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 // The conversation on screen, if one is: a channel or a direct message,
 // or one thread in it. A notification for what is being read as it
 // arrives says nothing (quiet.ts). Kept outside React so that whatever
 // decides a notification's fate can ask without a component around it.
 
-export type FocusedPlace = { serverId: string; channelId: string; threadRootId?: string };
+export type FocusedPlace = {
+  serverId: string;
+  channelId: string;
+  threadRootId?: string;
+  // Whether the screen shows this message, or will as it arrives, rather
+  // than leaving it out of the reader's view. The channel screen's alone.
+  reveals?: (messageId: string) => boolean;
+};
 
 let place: FocusedPlace | null = null;
 
@@ -36,11 +43,19 @@ export function clearFocusedPlace(mine: FocusedPlace) {
 
 // Says a channel screen, or a thread screen with its root, is the place
 // on screen for as long as onScreen holds (focused, with the app in
-// front).
-export function useFocusedPlace({ serverId, channelId, threadRootId }: FocusedPlace, onScreen: boolean) {
+// front). `reveals` answers from the screen's last render, so a scroll
+// doesn't set the place again.
+export function useFocusedPlace({ serverId, channelId, threadRootId, reveals }: FocusedPlace, onScreen: boolean) {
+  const latest = useRef(reveals);
+  latest.current = reveals;
   useEffect(() => {
     if (!onScreen) return;
-    const mine = { serverId, channelId, threadRootId };
+    const mine = {
+      serverId,
+      channelId,
+      threadRootId,
+      reveals: (messageId: string) => !!latest.current?.(messageId),
+    };
     setFocusedPlace(mine);
     return () => clearFocusedPlace(mine);
   }, [serverId, channelId, threadRootId, onScreen]);

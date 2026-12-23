@@ -248,8 +248,6 @@ export default function Channel({
   // space only (a direct message has an empty spaceId).
   const blocks = useBlockedRows(server.id, channelId, spaceId !== "");
   const active = useAppActive();
-  // What arrives here while it is being read rings nothing.
-  useFocusedPlace({ serverId: server.id, channelId }, focused && active);
   // The thread Reply in thread opens once the menu has gone, by its root.
   const threadAfterMenu = useRef<string | null>(null);
   // The event whose Add to calendar was picked in its menu, opened once
@@ -371,11 +369,12 @@ export default function Channel({
     () => newestToRead(messages, lastMessageId, seenRange.to),
     [messages, lastMessageId, seenRange.to],
   );
+  const loaded = !!token && !!header && blocks.ready && !onItsWay;
   useEffect(() => {
     void readShown(
       { marked },
       {
-        loaded: !!newestId && !!token && !!header && blocks.ready && !onItsWay,
+        loaded: !!newestId && loaded,
         newestId,
         readTo,
         live: !hasNewer,
@@ -421,6 +420,21 @@ export default function Channel({
   const edgeHold = useMemo(
     () => createEdgeHold(() => list.current?.scrollToOffset({ offset: 0, animated: false })),
     [mount],
+  );
+  // What arrives here while it is being read rings nothing. In a direct
+  // message that is what the reader has seen, or will as it lands: they
+  // are at the newest message, or the list is held there (edgeHold). An
+  // item may come before its message or after it: before, the edge
+  // answers; after, what is seen does, though the row has since pushed
+  // the list off the edge.
+  useFocusedPlace(
+    {
+      serverId: server.id,
+      channelId,
+      reveals: (messageId) =>
+        loaded && (messageId <= seenRange.to || (!hasNewer && (atEdge || edgeHold.holding()))),
+    },
+    focused && active,
   );
   const actions = useMessageActions({
     scope: channelId,

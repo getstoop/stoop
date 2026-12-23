@@ -2,8 +2,8 @@ import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { describe, expect, it } from "vitest";
 import { staysQuiet } from "./quiet";
 
-const mention = { serverId: "a", channelId: "general", threadRootId: "" };
-const reply = { serverId: "a", channelId: "general", threadRootId: "root" };
+const mention = { serverId: "a", spaceId: "s", channelId: "general", messageId: "5", threadRootId: "" };
+const reply = { ...mention, threadRootId: "root" };
 
 describe("staysQuiet", () => {
   it("rings with nothing on screen", () => {
@@ -48,6 +48,41 @@ describe("staysQuiet", () => {
 
   it("rings for a thread's reply while only its channel is the screen", () => {
     expect(staysQuiet(reply, { serverId: "a", channelId: "general" })).toBe(false);
+  });
+});
+
+describe("staysQuiet in a direct message on screen", () => {
+  const dm = { ...mention, spaceId: "", channelId: "dm" };
+  const kinds = [ActivityKind.DM, ActivityKind.MENTION, ActivityKind.REPLY];
+  const screen = (reveals: (messageId: string) => boolean) => ({ serverId: "a", channelId: "dm", reveals });
+
+  it("is quiet for a message the screen reveals, whatever its kind", () => {
+    for (const kind of kinds) expect(staysQuiet({ ...dm, kind }, screen(() => true))).toBe(true);
+  });
+
+  it("rings for one that lands out of view, whatever its kind", () => {
+    for (const kind of kinds) expect(staysQuiet({ ...dm, kind }, screen(() => false))).toBe(false);
+  });
+
+  it("asks the screen about the message that arrived", () => {
+    const seenToFive = screen((messageId) => messageId <= "5");
+    expect(staysQuiet(dm, seenToFive)).toBe(true);
+    expect(staysQuiet({ ...dm, messageId: "6" }, seenToFive)).toBe(false);
+  });
+
+  it("is quiet out of view for what is muted or held", () => {
+    expect(staysQuiet({ ...dm, muted: true }, screen(() => false))).toBe(true);
+    expect(staysQuiet({ ...dm, held: true }, screen(() => false))).toBe(true);
+  });
+
+  it("changes nothing for a space's channel, which is quiet wherever the reader is in it", () => {
+    expect(staysQuiet(mention, { serverId: "a", channelId: "general", reveals: () => false })).toBe(true);
+  });
+
+  it("changes nothing for a thread's reply there", () => {
+    const inThread = { ...dm, threadRootId: "root" };
+    expect(staysQuiet(inThread, screen(() => true))).toBe(false);
+    expect(staysQuiet(inThread, { serverId: "a", channelId: "dm", threadRootId: "root" })).toBe(true);
   });
 });
 
