@@ -410,8 +410,13 @@ type GetInstanceStatusResponse struct {
 	RequireEmail bool `protobuf:"varint,27,opt,name=require_email,json=requireEmail,proto3" json:"require_email,omitempty"`
 	// Who may add custom emoji.
 	EmojiCreation EmojiCreationPolicy `protobuf:"varint,28,opt,name=emoji_creation,json=emojiCreation,proto3,enum=stoop.instance.v1.EmojiCreationPolicy" json:"emoji_creation,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Configured model label, empty if creation is disabled.
+	CreationModel string `protobuf:"bytes,29,opt,name=creation_model,json=creationModel,proto3" json:"creation_model,omitempty"`
+	// Empty unless the operator opts in to offering hosted previews.
+	CreationOpenaiModel string `protobuf:"bytes,30,opt,name=creation_openai_model,json=creationOpenaiModel,proto3" json:"creation_openai_model,omitempty"`
+	CreationOpenaiReady bool   `protobuf:"varint,31,opt,name=creation_openai_ready,json=creationOpenaiReady,proto3" json:"creation_openai_ready,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetInstanceStatusResponse) Reset() {
@@ -624,6 +629,27 @@ func (x *GetInstanceStatusResponse) GetEmojiCreation() EmojiCreationPolicy {
 		return x.EmojiCreation
 	}
 	return EmojiCreationPolicy_EMOJI_CREATION_POLICY_UNSPECIFIED
+}
+
+func (x *GetInstanceStatusResponse) GetCreationModel() string {
+	if x != nil {
+		return x.CreationModel
+	}
+	return ""
+}
+
+func (x *GetInstanceStatusResponse) GetCreationOpenaiModel() string {
+	if x != nil {
+		return x.CreationOpenaiModel
+	}
+	return ""
+}
+
+func (x *GetInstanceStatusResponse) GetCreationOpenaiReady() bool {
+	if x != nil {
+		return x.CreationOpenaiReady
+	}
+	return false
 }
 
 type UpdateSettingsRequest struct {
@@ -2503,7 +2529,7 @@ var File_stoop_instance_v1_instance_proto protoreflect.FileDescriptor
 const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\n" +
 	" stoop/instance/v1/instance.proto\x12\x11stoop.instance.v1\x1a\x18stoop/auth/v1/auth.proto\x1a#stoop/instance/v1/diagnostics.proto\x1a\x1dstoop/instance/v1/email.proto\x1a!stoop/instance/v1/providers.proto\x1a$stoop/instance/v1/reachability.proto\x1a\x1cstoop/instance/v1/user.proto\"\x1a\n" +
-	"\x18GetInstanceStatusRequest\"\xc5\v\n" +
+	"\x18GetInstanceStatusRequest\"\xd4\f\n" +
 	"\x19GetInstanceStatusResponse\x12\x1f\n" +
 	"\vneeds_setup\x18\x01 \x01(\bR\n" +
 	"needsSetup\x12V\n" +
@@ -2533,7 +2559,10 @@ const file_stoop_instance_v1_instance_proto_rawDesc = "" +
 	"\x14instance_description\x18\x19 \x01(\tR\x13instanceDescription\x121\n" +
 	"\x15instance_icon_file_id\x18\x1a \x01(\tR\x12instanceIconFileId\x12#\n" +
 	"\rrequire_email\x18\x1b \x01(\bR\frequireEmail\x12M\n" +
-	"\x0eemoji_creation\x18\x1c \x01(\x0e2&.stoop.instance.v1.EmojiCreationPolicyR\remojiCreationJ\x04\b\f\x10\rJ\x04\b\x0f\x10\x10R\x11webhooks_incomingR\rself_deletion\"\xd8\f\n" +
+	"\x0eemoji_creation\x18\x1c \x01(\x0e2&.stoop.instance.v1.EmojiCreationPolicyR\remojiCreation\x12%\n" +
+	"\x0ecreation_model\x18\x1d \x01(\tR\rcreationModel\x122\n" +
+	"\x15creation_openai_model\x18\x1e \x01(\tR\x13creationOpenaiModel\x122\n" +
+	"\x15creation_openai_ready\x18\x1f \x01(\bR\x13creationOpenaiReadyJ\x04\b\f\x10\rJ\x04\b\x0f\x10\x10R\x11webhooks_incomingR\rself_deletion\"\xd8\f\n" +
 	"\x15UpdateSettingsRequest\x12[\n" +
 	"\x13registration_policy\x18\x01 \x01(\x0e2%.stoop.instance.v1.RegistrationPolicyH\x00R\x12registrationPolicy\x88\x01\x01\x12R\n" +
 	"\x0espace_creation\x18\x02 \x01(\x0e2&.stoop.instance.v1.SpaceCreationPolicyH\x01R\rspaceCreation\x88\x01\x01\x123\n" +

@@ -17,6 +17,7 @@ import type { Command, CommandName } from "../../core/commands";
 // A command's mark in the menu. Every command has one: a new name in
 // core/commands.ts does not compile until it is given one here.
 const ICONS: Record<CommandName, ReactNode> = {
+  make: <span aria-hidden="true">✦</span>,
   poll: <PollIcon />,
   when: <CalendarIcon />,
   event: <EventIcon />,
@@ -164,6 +165,16 @@ export function ComposerActions({
         blocked={recordBlocked}
         onRecord={() => onRecord("screen")}
       />
+      {commands.some(({ name }) => name === "make") && (
+        <button
+          type="button"
+          className="chip composer-make"
+          onClick={() => onCommand("make")}
+          aria-label="Make a game or tool"
+        >
+          <span aria-hidden="true">✦</span> Make
+        </button>
+      )}
       <Tooltip text="Send" describes={false}>
         <button
           type="submit"

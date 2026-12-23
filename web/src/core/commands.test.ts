@@ -49,6 +49,19 @@ const names = (draft: string, place = channel) => {
 };
 
 describe("commandsOffered", () => {
+  it("opens a creation only in a supported space channel", () => {
+    const draft = "/make a garden for us";
+    const opens = [...ALL, "make"] as const;
+    expect(parseCommand(draft, { ...channel, opens })).toMatchObject({
+      command: { name: "make" },
+      text: "a garden for us",
+    });
+    expect(parseCommand(draft, channel)).toBeNull();
+    for (const place of [thread, closed, conversation]) {
+      expect(parseCommand(draft, { ...place, opens })).toBeNull();
+    }
+  });
+
   it("offers /poll, /when, /event and /remind in a channel", () => {
     expect(commandsOffered(channel).map((c) => c.name)).toEqual([
       "poll",

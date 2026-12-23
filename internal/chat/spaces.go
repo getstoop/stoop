@@ -336,6 +336,9 @@ func (s *Service) SetSpaceIcon(ctx context.Context, spaceID, fileID string) (pre
 		if err := qtx.SetSpaceIcon(ctx, dbgen.SetSpaceIconParams{ID: spaceID, IconFileID: next}); err != nil {
 			return fmt.Errorf("set space icon: %w", err)
 		}
+		if !sameID(prev, next) {
+			return writeChange(ctx, qtx, spaceID, authctx.UserID(ctx), spaceChange{Summary: "updated the space icon"})
+		}
 		return nil
 	})
 	if err != nil {
@@ -414,7 +417,21 @@ func (s *Service) UpdateSpace(ctx context.Context, req *connect.Request[chatv1.U
 			patch.DefaultChannelID = &id
 		}
 	}
-	space, err := s.q.UpdateSpaceSettings(ctx, patch)
+	var space dbgen.Space
+	err := s.inTx(ctx, func(qtx *dbgen.Queries) error {
+		before, err := qtx.LockSpaceSettings(ctx, patch.ID)
+		if err != nil {
+			return err
+		}
+		space, err = qtx.UpdateSpaceSettings(ctx, patch)
+		if err != nil {
+			return err
+		}
+		if summary := settingChanges(before, space); summary != "" {
+			return writeChange(ctx, qtx, space.ID, authctx.UserID(ctx), spaceChange{Summary: summary})
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, apierr.NotFoundOr(err, "space")
 	}
@@ -471,7 +488,7 @@ func (s *Service) TransferOwnership(ctx context.Context, req *connect.Request[ch
 		if err := qtx.UpdateSpaceOwner(ctx, dbgen.UpdateSpaceOwnerParams{ID: req.Msg.SpaceId, OwnerID: req.Msg.UserId}); err != nil {
 			return fmt.Errorf("update owner: %w", err)
 		}
-		return nil
+		return writeChange(ctx, qtx, req.Msg.SpaceId, userID, spaceChange{Summary: "transferred space ownership"})
 	})
 	if err != nil {
 		return nil, err

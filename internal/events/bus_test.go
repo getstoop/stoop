@@ -104,3 +104,23 @@ func TestHasIsFalseOnceClosed(t *testing.T) {
 		t.Error("a closed subscription should have no topics")
 	}
 }
+
+func TestAppMotionLeavesRoomForChannelEvents(t *testing.T) {
+	bus := NewInProcBus()
+	sub := bus.Subscribe("app-pointer:wall", "space:club")
+	defer sub.Close()
+	point := &realtimev1.ServerEvent{Payload: &realtimev1.ServerEvent_AppPointer{AppPointer: &realtimev1.AppPointer{ChannelId: "wall"}}}
+	for range subscriptionBuffer * 2 {
+		bus.Publish("app-pointer:wall", point)
+	}
+	bus.Publish("space:club", ping())
+	if !sub.Has("space:club") {
+		t.Fatal("pointer backlog dropped the socket")
+	}
+	for len(sub.Events()) > 0 {
+		if (<-sub.Events()).GetPing() != nil {
+			return
+		}
+	}
+	t.Fatal("lost the next space event")
+}

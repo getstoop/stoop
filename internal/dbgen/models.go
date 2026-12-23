@@ -70,6 +70,15 @@ type ChannelReader struct {
 	UserID    string
 }
 
+type CreationVersion struct {
+	MessageID string
+	Version   int32
+	Title     string
+	Program   string
+	EditorID  string
+	CreatedAt time.Time
+}
+
 type Credential struct {
 	ID           string
 	HolderID     string
@@ -256,6 +265,14 @@ type MessageAttachment struct {
 	Position  int32
 }
 
+type MessageCreation struct {
+	MessageID string
+	DraftID   string
+	Revision  int32
+	Version   int32
+	State     []byte
+}
+
 type MessageLink struct {
 	MessageID string
 	Position  int32
@@ -431,12 +448,39 @@ type Space struct {
 	WelcomeNewMembers bool
 }
 
+type SpaceAppVersion struct {
+	SpaceID  string
+	AppID    string
+	Revision int32
+	Title    string
+	Source   string
+	State    []byte
+	SavedBy  string
+	SavedAt  time.Time
+}
+
 type SpaceBan struct {
 	SpaceID   string
 	UserID    string
 	BannedBy  *string
 	Reason    string
 	CreatedAt time.Time
+}
+
+type SpaceChange struct {
+	ID        int64
+	SpaceID   string
+	AppID     string
+	ActorID   *string
+	Summary   string
+	Note      string
+	CreatedAt time.Time
+}
+
+type SpaceDesktop struct {
+	SpaceID  string
+	Revision int32
+	Document []byte
 }
 
 type SpaceMember struct {

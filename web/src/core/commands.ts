@@ -23,7 +23,7 @@ export type CommandPlace = {
 
 // Every command's name, typed after "/" in lower case. A new command is a
 // name here and an entry in COMMANDS.
-export type CommandName = "poll" | "when" | "event" | "remind";
+export type CommandName = "poll" | "when" | "event" | "remind" | "make";
 
 export type Command = {
   name: CommandName;
@@ -70,6 +70,12 @@ export const COMMANDS: readonly Command[] = [
     description: "Set a reminder here",
     offered: pollPlace,
     keepsMentions: true,
+  },
+  {
+    name: "make",
+    hint: "[idea]",
+    description: "Make a game or tool",
+    offered: (place) => pollPlace(place) && place.spaceTextChannel,
   },
 ];
 

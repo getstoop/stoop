@@ -81,7 +81,9 @@ type UserAdmin interface {
 }
 
 type Service struct {
-	q *dbgen.Queries
+	CreationModel  string
+	CreationOpenAI func() (model string, ready bool)
+	q              *dbgen.Queries
 	// pool is for the Database panel's pool stats and ping; every query
 	// goes through q.
 	pool      *pgxpool.Pool

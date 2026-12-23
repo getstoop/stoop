@@ -1,0 +1,16 @@
+Stoop sample media
+
+v0 · NASA, Historic Apollo 11 Moon Landing Footage, 25:00–25:45.
+https://commons.wikimedia.org/wiki/File:Historic_Apollo_11_Moon_Landing_Footage.webm
+
+The tracks below are 20-second excerpts, transcoded, normalized and faded.
+a0 · Beethoven, Für Elise. V. Gao.
+https://commons.wikimedia.org/wiki/File:FurElise.ogg
+a1 · Mozart, Eine kleine Nachtmusik, first movement. Musopen.
+https://commons.wikimedia.org/wiki/File:Mozart_K525_Serenade_in_G_Major_1_-_Allegro.ogg
+a2 · Vivaldi, Spring from The Four Seasons. Free Tim.
+https://commons.wikimedia.org/wiki/File:Free_Tim_-_Vivaldos_Spring_from_the_Four_Seasons-Allegro.ogg
+a3 · Sousa, The Stars and Stripes Forever. U.S. Army Band.
+https://commons.wikimedia.org/wiki/File:The_Stars_and_Stripes_Forever_-_U.S._Army_Band.ogg
+a4 · Chopin, Nocturne Op. 55 No. 2. Musopen.
+https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne-op-55-no-2.ogg

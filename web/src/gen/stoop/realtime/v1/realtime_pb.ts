@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stoop/realtime/v1/realtime.proto.
  */
 export const file_stoop_realtime_v1_realtime: GenFile = /*@__PURE__*/
-  fileDesc("CiBzdG9vcC9yZWFsdGltZS92MS9yZWFsdGltZS5wcm90bxIRc3Rvb3AucmVhbHRpbWUudjEiixIKC1NlcnZlckV2ZW50EhAKCGV2ZW50X2lkGAEgASgJEiYKAnRzGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIpCgVyZWFkeRgDIAEoCzIYLnN0b29wLnJlYWx0aW1lLnYxLlJlYWR5SAASJwoEcGluZxgEIAEoCzIXLnN0b29wLnJlYWx0aW1lLnYxLlBpbmdIABJCChJjcmVkZW50aWFsX3Jldm9rZWQYBSABKAsyJC5zdG9vcC5yZWFsdGltZS52MS5DcmVkZW50aWFsUmV2b2tlZEgAEjEKD21lc3NhZ2VfY3JlYXRlZBgKIAEoCzIWLnN0b29wLmNoYXQudjEuTWVzc2FnZUgAEjwKD21lc3NhZ2VfZGVsZXRlZBgLIAEoCzIhLnN0b29wLnJlYWx0aW1lLnYxLk1lc3NhZ2VEZWxldGVkSAASMQoPY2hhbm5lbF9jcmVhdGVkGAwgASgLMhYuc3Rvb3AuY2hhdC52MS5DaGFubmVsSAASNgoMc3BhY2Vfam9pbmVkGA0gASgLMh4uc3Rvb3AucmVhbHRpbWUudjEuU3BhY2VKb2luZWRIABJDChNtZW1iZXJfcm9sZV9jaGFuZ2VkGA4gASgLMiQuc3Rvb3AucmVhbHRpbWUudjEuTWVtYmVyUm9sZUNoYW5nZWRIABI6Cg5tZW1iZXJfcmVtb3ZlZBgPIAEoCzIgLnN0b29wLnJlYWx0aW1lLnYxLk1lbWJlclJlbW92ZWRIABI4Cg1zcGFjZV91cGRhdGVkGBAgASgLMh8uc3Rvb3AucmVhbHRpbWUudjEuU3BhY2VVcGRhdGVkSAASOAoNc3BhY2VfZGVsZXRlZBgRIAEoCzIfLnN0b29wLnJlYWx0aW1lLnYxLlNwYWNlRGVsZXRlZEgAEjgKDW1lbWJlcl9qb2luZWQYEiABKAsyHy5zdG9vcC5yZWFsdGltZS52MS5NZW1iZXJKb2luZWRIABJHChVhY3Rpdml0eV9pdGVtX2NyZWF0ZWQYEyABKAsyJi5zdG9vcC5yZWFsdGltZS52MS5BY3Rpdml0eUl0ZW1DcmVhdGVkSAASNgoMY2hhbm5lbF9yZWFkGBQgASgLMh4uc3Rvb3AucmVhbHRpbWUudjEuQ2hhbm5lbFJlYWRIABI+ChBwcmVzZW5jZV9jaGFuZ2VkGBUgASgLMiIuc3Rvb3AucmVhbHRpbWUudjEuUHJlc2VuY2VDaGFuZ2VkSAASNAoLdXNlcl90eXBpbmcYFiABKAsyHS5zdG9vcC5yZWFsdGltZS52MS5Vc2VyVHlwaW5nSAASMQoPbWVzc2FnZV91cGRhdGVkGBcgASgLMhYuc3Rvb3AuY2hhdC52MS5NZXNzYWdlSAASMQoPY2hhbm5lbF91cGRhdGVkGBggASgLMhYuc3Rvb3AuY2hhdC52MS5DaGFubmVsSAASPAoPY2hhbm5lbF9kZWxldGVkGBkgASgLMiEuc3Rvb3AucmVhbHRpbWUudjEuQ2hhbm5lbERlbGV0ZWRIABJCChJjaGFubmVsc19yZW9yZGVyZWQYGiABKAsyJC5zdG9vcC5yZWFsdGltZS52MS5DaGFubmVsc1Jlb3JkZXJlZEgAEkAKEXJlYWN0aW9uc19jaGFuZ2VkGBsgASgLMiMuc3Rvb3AucmVhbHRpbWUudjEuUmVhY3Rpb25zQ2hhbmdlZEgAEjoKDm1lbWJlcl91cGRhdGVkGBwgASgLMiAuc3Rvb3AucmVhbHRpbWUudjEuTWVtYmVyVXBkYXRlZEgAEkMKE3ZvaWNlX3N0YXRlX2NoYW5nZWQYHSABKAsyJC5zdG9vcC5yZWFsdGltZS52MS5Wb2ljZVN0YXRlQ2hhbmdlZEgAEjgKDWNoYW5uZWxfbXV0ZWQYHiABKAsyHy5zdG9vcC5yZWFsdGltZS52MS5DaGFubmVsTXV0ZWRIABI0CgtzcGFjZV9tdXRlZBgfIAEoCzIdLnN0b29wLnJlYWx0aW1lLnYxLlNwYWNlTXV0ZWRIABI6Cg5tZXNzYWdlX3Bpbm5lZBggIAEoCzIgLnN0b29wLnJlYWx0aW1lLnYxLk1lc3NhZ2VQaW5uZWRIABJIChZkb19ub3RfZGlzdHVyYl9jaGFuZ2VkGCEgASgLMiYuc3Rvb3AucmVhbHRpbWUudjEuRG9Ob3REaXN0dXJiQ2hhbmdlZEgAEjoKDnRocmVhZF9jaGFuZ2VkGCIgASgLMiAuc3Rvb3AucmVhbHRpbWUudjEuVGhyZWFkQ2hhbmdlZEgAEjYKDHRocmVhZF9tdXRlZBgjIAEoCzIeLnN0b29wLnJlYWx0aW1lLnYxLlRocmVhZE11dGVkSAASNAoLdGhyZWFkX3JlYWQYJCABKAsyHS5zdG9vcC5yZWFsdGltZS52MS5UaHJlYWRSZWFkSAASSAoVY2hhbm5lbF9tZW1iZXJfam9pbmVkGCUgASgLMicuc3Rvb3AucmVhbHRpbWUudjEuQ2hhbm5lbE1lbWJlckNoYW5nZWRIABJGChNjaGFubmVsX21lbWJlcl9sZWZ0GCYgASgLMicuc3Rvb3AucmVhbHRpbWUudjEuQ2hhbm5lbE1lbWJlckNoYW5nZWRIABI6Cg5ncm91cHNfY2hhbmdlZBgnIAEoCzIgLnN0b29wLnJlYWx0aW1lLnYxLkdyb3Vwc0NoYW5nZWRIABI8Cg9yZXBvcnRzX2NoYW5nZWQYKCABKAsyIS5zdG9vcC5yZWFsdGltZS52MS5SZXBvcnRzQ2hhbmdlZEgAEkUKFHVzZXJfcmVwb3J0c19jaGFuZ2VkGCkgASgLMiUuc3Rvb3AucmVhbHRpbWUudjEuVXNlclJlcG9ydHNDaGFuZ2VkSAASRQoUY3VzdG9tX2Vtb2ppX2NoYW5nZWQYKiABKAsyJS5zdG9vcC5yZWFsdGltZS52MS5DdXN0b21FbW9qaUNoYW5nZWRIABI4Cg1hY3Rpdml0eV9yZWFkGCsgASgLMh8uc3Rvb3AucmVhbHRpbWUudjEuQWN0aXZpdHlSZWFkSABCCQoHcGF5bG9hZCLjAQoLQ2xpZW50RXZlbnQSJwoEcG9uZxgDIAEoCzIXLnN0b29wLnJlYWx0aW1lLnYxLlBvbmdIABIrCgZ0eXBpbmcYCiABKAsyGS5zdG9vcC5yZWFsdGltZS52MS5UeXBpbmdIABI0Cgt2b2ljZV9zdGF0ZRgLIAEoCzIdLnN0b29wLnJlYWx0aW1lLnYxLlZvaWNlU3RhdGVIABIrCgZhY3RpdmUYDSABKAsyGS5zdG9vcC5yZWFsdGltZS52MS5BY3RpdmVIAEIJCgdwYXlsb2FkSgQIDBANUgpzZXRfc3RhdHVzIggKBkFjdGl2ZSJKCgxVc2VyUHJlc2VuY2USDwoHdXNlcl9pZBgBIAEoCRILCgNkbmQYAyABKAgSDgoGbW9iaWxlGAQgASgISgQIAhADUgZzdGF0dXMiaQoKVm9pY2VTdGF0ZRISCgpjaGFubmVsX2lkGAEgASgJEg0KBW11dGVkGAIgASgIEhAKCGRlYWZlbmVkGAMgASgIEg4KBmNhbWVyYRgEIAEoCBIWCg5zY3JlZW5fc2hhcmluZxgFIAEoCCKSAQoQVm9pY2VQYXJ0aWNpcGFudBIQCghzcGFjZV9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEg8KB3VzZXJfaWQYAyABKAkSDQoFbXV0ZWQYBCABKAgSEAoIZGVhZmVuZWQYBSABKAgSDgoGY2FtZXJhGAYgASgIEhYKDnNjcmVlbl9zaGFyaW5nGAcgASgIIl0KEVZvaWNlU3RhdGVDaGFuZ2VkEjgKC3BhcnRpY2lwYW50GAEgASgLMiMuc3Rvb3AucmVhbHRpbWUudjEuVm9pY2VQYXJ0aWNpcGFudBIOCgZqb2luZWQYAiABKAgiRgoGVHlwaW5nEhAKCHNwYWNlX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkSFgoOdGhyZWFkX3Jvb3RfaWQYAyABKAkiKgoRQ3JlZGVudGlhbFJldm9rZWQSFQoNY3JlZGVudGlhbF9pZBgBIAEoCSLKAQoFUmVhZHkSDwoHdXNlcl9pZBgBIAEoCRIRCglzcGFjZV9pZHMYAiADKAkSPwoSdm9pY2VfcGFydGljaXBhbnRzGAQgAygLMiMuc3Rvb3AucmVhbHRpbWUudjEuVm9pY2VQYXJ0aWNpcGFudBIyCglwcmVzZW5jZXMYBSADKAsyHy5zdG9vcC5yZWFsdGltZS52MS5Vc2VyUHJlc2VuY2USEQoJd2ViX2J1aWxkGAYgASgJSgQIAxAEUg9vbmxpbmVfdXNlcl9pZHMiXQoPUHJlc2VuY2VDaGFuZ2VkEg8KB3VzZXJfaWQYASABKAkSDgoGb25saW5lGAIgASgIEgsKA2RuZBgEIAEoCBIOCgZtb2JpbGUYBSABKAhKBAgDEARSBnN0YXR1cyJbCgpVc2VyVHlwaW5nEhAKCHNwYWNlX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkSDwoHdXNlcl9pZBgDIAEoCRIWCg50aHJlYWRfcm9vdF9pZBgEIAEoCSIGCgRQaW5nIgYKBFBvbmciTQoUQ2hhbm5lbE1lbWJlckNoYW5nZWQSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIPCgd1c2VyX2lkGAMgASgJIjYKDkNoYW5uZWxEZWxldGVkEhAKCHNwYWNlX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkiTwoRQ2hhbm5lbHNSZW9yZGVyZWQSEAoIc3BhY2VfaWQYASABKAkSKAoIY2hhbm5lbHMYAiADKAsyFi5zdG9vcC5jaGF0LnYxLkNoYW5uZWwihQEKEFJlYWN0aW9uc0NoYW5nZWQSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRISCgptZXNzYWdlX2lkGAMgASgJEioKCXJlYWN0aW9ucxgEIAMoCzIXLnN0b29wLmNoYXQudjEuUmVhY3Rpb24SCwoDc2VxGAUgASgDIm8KDk1lc3NhZ2VEZWxldGVkEhIKCm1lc3NhZ2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIQCghzcGFjZV9pZBgDIAEoCRIWCg50aHJlYWRfcm9vdF9pZBgEIAEoCRILCgNzZXEYBSABKAMiiQEKDVRocmVhZENoYW5nZWQSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIXCg9yb290X21lc3NhZ2VfaWQYAyABKAkSLAoGdGhyZWFkGAQgASgLMhwuc3Rvb3AuY2hhdC52MS5UaHJlYWRTdW1tYXJ5EgsKA3NlcRgFIAEoAyLGAQoNTWVzc2FnZVBpbm5lZBIQCghzcGFjZV9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEhIKCm1lc3NhZ2VfaWQYAyABKAkSDgoGcGlubmVkGAQgASgIEi8KCXBpbm5lZF9ieRgFIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchItCglwaW5uZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA3NlcRgHIAEoAyIyCgtTcGFjZUpvaW5lZBIjCgVzcGFjZRgBIAEoCzIULnN0b29wLmNoYXQudjEuU3BhY2UiQwoMQ2hhbm5lbE11dGVkEhAKCHNwYWNlX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkSDQoFbXV0ZWQYAyABKAgiWwoLVGhyZWFkTXV0ZWQSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIXCg9yb290X21lc3NhZ2VfaWQYAyABKAkSDQoFbXV0ZWQYBCABKAgiLQoKU3BhY2VNdXRlZBIQCghzcGFjZV9pZBgBIAEoCRINCgVtdXRlZBgCIAEoCCJeChNEb05vdERpc3R1cmJDaGFuZ2VkEg8KB3VzZXJfaWQYASABKAkSCwoDZG5kGAIgASgIEikKBXVudGlsGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJRCgtDaGFubmVsUmVhZBIQCghzcGFjZV9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEhwKFGxhc3RfcmVhZF9tZXNzYWdlX2lkGAMgASgJIlQKDEFjdGl2aXR5UmVhZBIVCg1mb3JfeW91X2FsZXJ0GAEgASgIEhUKDXRocmVhZHNfYWxlcnQYAiABKAgSFgoOdGhyZWFkc191bnJlYWQYAyABKAgiaQoKVGhyZWFkUmVhZBIQCghzcGFjZV9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEhcKD3Jvb3RfbWVzc2FnZV9pZBgDIAEoCRIcChRsYXN0X3JlYWRfbWVzc2FnZV9pZBgEIAEoCSJRChNBY3Rpdml0eUl0ZW1DcmVhdGVkEikKBGl0ZW0YASABKAsyGy5zdG9vcC5jaGF0LnYxLkFjdGl2aXR5SXRlbRIPCgd1c2VyX2lkGAIgASgJIjEKDE1lbWJlckpvaW5lZBIQCghzcGFjZV9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIl4KEU1lbWJlclJvbGVDaGFuZ2VkEhAKCHNwYWNlX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSJgoEcm9sZRgDIAEoDjIYLnN0b29wLmNoYXQudjEuU3BhY2VSb2xlIjIKDU1lbWJlclVwZGF0ZWQSEAoIc3BhY2VfaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCSJCCg1NZW1iZXJSZW1vdmVkEhAKCHNwYWNlX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSDgoGa2lja2VkGAMgASgIIjMKDFNwYWNlVXBkYXRlZBIjCgVzcGFjZRgBIAEoCzIULnN0b29wLmNoYXQudjEuU3BhY2UiIQoNR3JvdXBzQ2hhbmdlZBIQCghzcGFjZV9pZBgBIAEoCSIiCg5SZXBvcnRzQ2hhbmdlZBIQCghzcGFjZV9pZBgBIAEoCSIUChJVc2VyUmVwb3J0c0NoYW5nZWQiFAoSQ3VzdG9tRW1vamlDaGFuZ2VkIiAKDFNwYWNlRGVsZXRlZBIQCghzcGFjZV9pZBgBIAEoCULIAQoVY29tLnN0b29wLnJlYWx0aW1lLnYxQg1SZWFsdGltZVByb3RvUAFaOmdpdGh1Yi5jb20vZ2V0c3Rvb3Avc3Rvb3AvZ2VuL3N0b29wL3JlYWx0aW1lL3YxO3JlYWx0aW1ldjGiAgNTUliqAhFTdG9vcC5SZWFsdGltZS5WMcoCEVN0b29wXFJlYWx0aW1lXFYx4gIdU3Rvb3BcUmVhbHRpbWVcVjFcR1BCTWV0YWRhdGHqAhNTdG9vcDo6UmVhbHRpbWU6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_stoop_chat_v1_channel, file_stoop_chat_v1_message, file_stoop_chat_v1_reaction, file_stoop_chat_v1_activity, file_stoop_chat_v1_space]);
+  fileDesc("CiBzdG9vcC9yZWFsdGltZS92MS9yZWFsdGltZS5wcm90bxIRc3Rvb3AucmVhbHRpbWUudjEiwxMKC1NlcnZlckV2ZW50EhAKCGV2ZW50X2lkGAEgASgJEiYKAnRzGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1jcmVhdGlvbl9vbmx5GCwgASgIEikKBXJlYWR5GAMgASgLMhguc3Rvb3AucmVhbHRpbWUudjEuUmVhZHlIABInCgRwaW5nGAQgASgLMhcuc3Rvb3AucmVhbHRpbWUudjEuUGluZ0gAEkIKEmNyZWRlbnRpYWxfcmV2b2tlZBgFIAEoCzIkLnN0b29wLnJlYWx0aW1lLnYxLkNyZWRlbnRpYWxSZXZva2VkSAASMQoPbWVzc2FnZV9jcmVhdGVkGAogASgLMhYuc3Rvb3AuY2hhdC52MS5NZXNzYWdlSAASPAoPbWVzc2FnZV9kZWxldGVkGAsgASgLMiEuc3Rvb3AucmVhbHRpbWUudjEuTWVzc2FnZURlbGV0ZWRIABIxCg9jaGFubmVsX2NyZWF0ZWQYDCABKAsyFi5zdG9vcC5jaGF0LnYxLkNoYW5uZWxIABI2CgxzcGFjZV9qb2luZWQYDSABKAsyHi5zdG9vcC5yZWFsdGltZS52MS5TcGFjZUpvaW5lZEgAEkMKE21lbWJlcl9yb2xlX2NoYW5nZWQYDiABKAsyJC5zdG9vcC5yZWFsdGltZS52MS5NZW1iZXJSb2xlQ2hhbmdlZEgAEjoKDm1lbWJlcl9yZW1vdmVkGA8gASgLMiAuc3Rvb3AucmVhbHRpbWUudjEuTWVtYmVyUmVtb3ZlZEgAEjgKDXNwYWNlX3VwZGF0ZWQYECABKAsyHy5zdG9vcC5yZWFsdGltZS52MS5TcGFjZVVwZGF0ZWRIABI4Cg1zcGFjZV9kZWxldGVkGBEgASgLMh8uc3Rvb3AucmVhbHRpbWUudjEuU3BhY2VEZWxldGVkSAASOAoNbWVtYmVyX2pvaW5lZBgSIAEoCzIfLnN0b29wLnJlYWx0aW1lLnYxLk1lbWJlckpvaW5lZEgAEkcKFWFjdGl2aXR5X2l0ZW1fY3JlYXRlZBgTIAEoCzImLnN0b29wLnJlYWx0aW1lLnYxLkFjdGl2aXR5SXRlbUNyZWF0ZWRIABI2CgxjaGFubmVsX3JlYWQYFCABKAsyHi5zdG9vcC5yZWFsdGltZS52MS5DaGFubmVsUmVhZEgAEj4KEHByZXNlbmNlX2NoYW5nZWQYFSABKAsyIi5zdG9vcC5yZWFsdGltZS52MS5QcmVzZW5jZUNoYW5nZWRIABI0Cgt1c2VyX3R5cGluZxgWIAEoCzIdLnN0b29wLnJlYWx0aW1lLnYxLlVzZXJUeXBpbmdIABIxCg9tZXNzYWdlX3VwZGF0ZWQYFyABKAsyFi5zdG9vcC5jaGF0LnYxLk1lc3NhZ2VIABIxCg9jaGFubmVsX3VwZGF0ZWQYGCABKAsyFi5zdG9vcC5jaGF0LnYxLkNoYW5uZWxIABI8Cg9jaGFubmVsX2RlbGV0ZWQYGSABKAsyIS5zdG9vcC5yZWFsdGltZS52MS5DaGFubmVsRGVsZXRlZEgAEkIKEmNoYW5uZWxzX3Jlb3JkZXJlZBgaIAEoCzIkLnN0b29wLnJlYWx0aW1lLnYxLkNoYW5uZWxzUmVvcmRlcmVkSAASQAoRcmVhY3Rpb25zX2NoYW5nZWQYGyABKAsyIy5zdG9vcC5yZWFsdGltZS52MS5SZWFjdGlvbnNDaGFuZ2VkSAASOgoObWVtYmVyX3VwZGF0ZWQYHCABKAsyIC5zdG9vcC5yZWFsdGltZS52MS5NZW1iZXJVcGRhdGVkSAASQwoTdm9pY2Vfc3RhdGVfY2hhbmdlZBgdIAEoCzIkLnN0b29wLnJlYWx0aW1lLnYxLlZvaWNlU3RhdGVDaGFuZ2VkSAASOAoNY2hhbm5lbF9tdXRlZBgeIAEoCzIfLnN0b29wLnJlYWx0aW1lLnYxLkNoYW5uZWxNdXRlZEgAEjQKC3NwYWNlX211dGVkGB8gASgLMh0uc3Rvb3AucmVhbHRpbWUudjEuU3BhY2VNdXRlZEgAEjoKDm1lc3NhZ2VfcGlubmVkGCAgASgLMiAuc3Rvb3AucmVhbHRpbWUudjEuTWVzc2FnZVBpbm5lZEgAEkgKFmRvX25vdF9kaXN0dXJiX2NoYW5nZWQYISABKAsyJi5zdG9vcC5yZWFsdGltZS52MS5Eb05vdERpc3R1cmJDaGFuZ2VkSAASOgoOdGhyZWFkX2NoYW5nZWQYIiABKAsyIC5zdG9vcC5yZWFsdGltZS52MS5UaHJlYWRDaGFuZ2VkSAASNgoMdGhyZWFkX211dGVkGCMgASgLMh4uc3Rvb3AucmVhbHRpbWUudjEuVGhyZWFkTXV0ZWRIABI0Cgt0aHJlYWRfcmVhZBgkIAEoCzIdLnN0b29wLnJlYWx0aW1lLnYxLlRocmVhZFJlYWRIABJIChVjaGFubmVsX21lbWJlcl9qb2luZWQYJSABKAsyJy5zdG9vcC5yZWFsdGltZS52MS5DaGFubmVsTWVtYmVyQ2hhbmdlZEgAEkYKE2NoYW5uZWxfbWVtYmVyX2xlZnQYJiABKAsyJy5zdG9vcC5yZWFsdGltZS52MS5DaGFubmVsTWVtYmVyQ2hhbmdlZEgAEjoKDmdyb3Vwc19jaGFuZ2VkGCcgASgLMiAuc3Rvb3AucmVhbHRpbWUudjEuR3JvdXBzQ2hhbmdlZEgAEjwKD3JlcG9ydHNfY2hhbmdlZBgoIAEoCzIhLnN0b29wLnJlYWx0aW1lLnYxLlJlcG9ydHNDaGFuZ2VkSAASRQoUdXNlcl9yZXBvcnRzX2NoYW5nZWQYKSABKAsyJS5zdG9vcC5yZWFsdGltZS52MS5Vc2VyUmVwb3J0c0NoYW5nZWRIABJFChRjdXN0b21fZW1vamlfY2hhbmdlZBgqIAEoCzIlLnN0b29wLnJlYWx0aW1lLnYxLkN1c3RvbUVtb2ppQ2hhbmdlZEgAEjgKDWFjdGl2aXR5X3JlYWQYKyABKAsyHy5zdG9vcC5yZWFsdGltZS52MS5BY3Rpdml0eVJlYWRIABI6Cg5zdHVkaW9fY2hhbmdlZBgtIAEoCzIgLnN0b29wLnJlYWx0aW1lLnYxLlN0dWRpb0NoYW5nZWRIABItCgd2aWV3aW5nGC4gASgLMhouc3Rvb3AucmVhbHRpbWUudjEuVmlld2luZ0gAEjQKC2FwcF9wb2ludGVyGC8gASgLMh0uc3Rvb3AucmVhbHRpbWUudjEuQXBwUG9pbnRlckgAQgkKB3BheWxvYWQiyAIKC0NsaWVudEV2ZW50EicKBHBvbmcYAyABKAsyFy5zdG9vcC5yZWFsdGltZS52MS5Qb25nSAASKwoGdHlwaW5nGAogASgLMhkuc3Rvb3AucmVhbHRpbWUudjEuVHlwaW5nSAASNAoLdm9pY2Vfc3RhdGUYCyABKAsyHS5zdG9vcC5yZWFsdGltZS52MS5Wb2ljZVN0YXRlSAASKwoGYWN0aXZlGA0gASgLMhkuc3Rvb3AucmVhbHRpbWUudjEuQWN0aXZlSAASLQoHdmlld2luZxgOIAEoCzIaLnN0b29wLnJlYWx0aW1lLnYxLlZpZXdpbmdIABI0CgthcHBfcG9pbnRlchgPIAEoCzIdLnN0b29wLnJlYWx0aW1lLnYxLkFwcFBvaW50ZXJIAEIJCgdwYXlsb2FkSgQIDBANUgpzZXRfc3RhdHVzIggKBkFjdGl2ZSJKCgxVc2VyUHJlc2VuY2USDwoHdXNlcl9pZBgBIAEoCRILCgNkbmQYAyABKAgSDgoGbW9iaWxlGAQgASgISgQIAhADUgZzdGF0dXMiaQoKVm9pY2VTdGF0ZRISCgpjaGFubmVsX2lkGAEgASgJEg0KBW11dGVkGAIgASgIEhAKCGRlYWZlbmVkGAMgASgIEg4KBmNhbWVyYRgEIAEoCBIWCg5zY3JlZW5fc2hhcmluZxgFIAEoCCKSAQoQVm9pY2VQYXJ0aWNpcGFudBIQCghzcGFjZV9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEg8KB3VzZXJfaWQYAyABKAkSDQoFbXV0ZWQYBCABKAgSEAoIZGVhZmVuZWQYBSABKAgSDgoGY2FtZXJhGAYgASgIEhYKDnNjcmVlbl9zaGFyaW5nGAcgASgIIl0KEVZvaWNlU3RhdGVDaGFuZ2VkEjgKC3BhcnRpY2lwYW50GAEgASgLMiMuc3Rvb3AucmVhbHRpbWUudjEuVm9pY2VQYXJ0aWNpcGFudBIOCgZqb2luZWQYAiABKAgiRgoGVHlwaW5nEhAKCHNwYWNlX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkSFgoOdGhyZWFkX3Jvb3RfaWQYAyABKAkiKgoRQ3JlZGVudGlhbFJldm9rZWQSFQoNY3JlZGVudGlhbF9pZBgBIAEoCSL3AQoFUmVhZHkSDwoHdXNlcl9pZBgBIAEoCRIRCglzcGFjZV9pZHMYAiADKAkSPwoSdm9pY2VfcGFydGljaXBhbnRzGAQgAygLMiMuc3Rvb3AucmVhbHRpbWUudjEuVm9pY2VQYXJ0aWNpcGFudBIyCglwcmVzZW5jZXMYBSADKAsyHy5zdG9vcC5yZWFsdGltZS52MS5Vc2VyUHJlc2VuY2USEQoJd2ViX2J1aWxkGAYgASgJEisKB3ZpZXdlcnMYByADKAsyGi5zdG9vcC5yZWFsdGltZS52MS5WaWV3aW5nSgQIAxAEUg9vbmxpbmVfdXNlcl9pZHMiQAoHVmlld2luZxIQCghzcGFjZV9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEg8KB3VzZXJfaWQYAyABKAkiZwoKQXBwUG9pbnRlchISCgpjaGFubmVsX2lkGAEgASgJEgkKAXgYAiABKAUSCQoBeRgDIAEoBRIOCgZhbmNob3IYBCABKAUSDgoGaGlkZGVuGAUgASgIEg8KB3VzZXJfaWQYBiABKAkiXQoPUHJlc2VuY2VDaGFuZ2VkEg8KB3VzZXJfaWQYASABKAkSDgoGb25saW5lGAIgASgIEgsKA2RuZBgEIAEoCBIOCgZtb2JpbGUYBSABKAhKBAgDEARSBnN0YXR1cyJbCgpVc2VyVHlwaW5nEhAKCHNwYWNlX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkSDwoHdXNlcl9pZBgDIAEoCRIWCg50aHJlYWRfcm9vdF9pZBgEIAEoCSIGCgRQaW5nIgYKBFBvbmciTQoUQ2hhbm5lbE1lbWJlckNoYW5nZWQSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIPCgd1c2VyX2lkGAMgASgJIjYKDkNoYW5uZWxEZWxldGVkEhAKCHNwYWNlX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkiTwoRQ2hhbm5lbHNSZW9yZGVyZWQSEAoIc3BhY2VfaWQYASABKAkSKAoIY2hhbm5lbHMYAiADKAsyFi5zdG9vcC5jaGF0LnYxLkNoYW5uZWwihQEKEFJlYWN0aW9uc0NoYW5nZWQSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRISCgptZXNzYWdlX2lkGAMgASgJEioKCXJlYWN0aW9ucxgEIAMoCzIXLnN0b29wLmNoYXQudjEuUmVhY3Rpb24SCwoDc2VxGAUgASgDIm8KDk1lc3NhZ2VEZWxldGVkEhIKCm1lc3NhZ2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIQCghzcGFjZV9pZBgDIAEoCRIWCg50aHJlYWRfcm9vdF9pZBgEIAEoCRILCgNzZXEYBSABKAMiiQEKDVRocmVhZENoYW5nZWQSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIXCg9yb290X21lc3NhZ2VfaWQYAyABKAkSLAoGdGhyZWFkGAQgASgLMhwuc3Rvb3AuY2hhdC52MS5UaHJlYWRTdW1tYXJ5EgsKA3NlcRgFIAEoAyLGAQoNTWVzc2FnZVBpbm5lZBIQCghzcGFjZV9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEhIKCm1lc3NhZ2VfaWQYAyABKAkSDgoGcGlubmVkGAQgASgIEi8KCXBpbm5lZF9ieRgFIAEoCzIcLnN0b29wLmNoYXQudjEuTWVzc2FnZUF1dGhvchItCglwaW5uZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA3NlcRgHIAEoAyIyCgtTcGFjZUpvaW5lZBIjCgVzcGFjZRgBIAEoCzIULnN0b29wLmNoYXQudjEuU3BhY2UiQwoMQ2hhbm5lbE11dGVkEhAKCHNwYWNlX2lkGAEgASgJEhIKCmNoYW5uZWxfaWQYAiABKAkSDQoFbXV0ZWQYAyABKAgiWwoLVGhyZWFkTXV0ZWQSEAoIc3BhY2VfaWQYASABKAkSEgoKY2hhbm5lbF9pZBgCIAEoCRIXCg9yb290X21lc3NhZ2VfaWQYAyABKAkSDQoFbXV0ZWQYBCABKAgiLQoKU3BhY2VNdXRlZBIQCghzcGFjZV9pZBgBIAEoCRINCgVtdXRlZBgCIAEoCCJeChNEb05vdERpc3R1cmJDaGFuZ2VkEg8KB3VzZXJfaWQYASABKAkSCwoDZG5kGAIgASgIEikKBXVudGlsGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJRCgtDaGFubmVsUmVhZBIQCghzcGFjZV9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEhwKFGxhc3RfcmVhZF9tZXNzYWdlX2lkGAMgASgJIlQKDEFjdGl2aXR5UmVhZBIVCg1mb3JfeW91X2FsZXJ0GAEgASgIEhUKDXRocmVhZHNfYWxlcnQYAiABKAgSFgoOdGhyZWFkc191bnJlYWQYAyABKAgiaQoKVGhyZWFkUmVhZBIQCghzcGFjZV9pZBgBIAEoCRISCgpjaGFubmVsX2lkGAIgASgJEhcKD3Jvb3RfbWVzc2FnZV9pZBgDIAEoCRIcChRsYXN0X3JlYWRfbWVzc2FnZV9pZBgEIAEoCSJRChNBY3Rpdml0eUl0ZW1DcmVhdGVkEikKBGl0ZW0YASABKAsyGy5zdG9vcC5jaGF0LnYxLkFjdGl2aXR5SXRlbRIPCgd1c2VyX2lkGAIgASgJIjEKDE1lbWJlckpvaW5lZBIQCghzcGFjZV9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIl4KEU1lbWJlclJvbGVDaGFuZ2VkEhAKCHNwYWNlX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSJgoEcm9sZRgDIAEoDjIYLnN0b29wLmNoYXQudjEuU3BhY2VSb2xlIjIKDU1lbWJlclVwZGF0ZWQSEAoIc3BhY2VfaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCSJCCg1NZW1iZXJSZW1vdmVkEhAKCHNwYWNlX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSDgoGa2lja2VkGAMgASgIIjMKDFNwYWNlVXBkYXRlZBIjCgVzcGFjZRgBIAEoCzIULnN0b29wLmNoYXQudjEuU3BhY2UiIQoNR3JvdXBzQ2hhbmdlZBIQCghzcGFjZV9pZBgBIAEoCSIiCg5SZXBvcnRzQ2hhbmdlZBIQCghzcGFjZV9pZBgBIAEoCSIUChJVc2VyUmVwb3J0c0NoYW5nZWQiFAoSQ3VzdG9tRW1vamlDaGFuZ2VkIiAKDFNwYWNlRGVsZXRlZBIQCghzcGFjZV9pZBgBIAEoCSJeCg1TdHVkaW9DaGFuZ2VkEhAKCHNwYWNlX2lkGAEgASgJEhAKCHJldmlzaW9uGAIgASgFEhMKC2N1cnNvcl91c2VyGAMgASgJEgkKAXgYBCABKAUSCQoBeRgFIAEoBULIAQoVY29tLnN0b29wLnJlYWx0aW1lLnYxQg1SZWFsdGltZVByb3RvUAFaOmdpdGh1Yi5jb20vZ2V0c3Rvb3Avc3Rvb3AvZ2VuL3N0b29wL3JlYWx0aW1lL3YxO3JlYWx0aW1ldjGiAgNTUliqAhFTdG9vcC5SZWFsdGltZS5WMcoCEVN0b29wXFJlYWx0aW1lXFYx4gIdU3Rvb3BcUmVhbHRpbWVcVjFcR1BCTWV0YWRhdGHqAhNTdG9vcDo6UmVhbHRpbWU6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_stoop_chat_v1_channel, file_stoop_chat_v1_message, file_stoop_chat_v1_reaction, file_stoop_chat_v1_activity, file_stoop_chat_v1_space]);
 
 /**
  * ServerEvent is pushed from the server to connected clients.
@@ -39,6 +39,13 @@ export type ServerEvent = Message<"stoop.realtime.v1.ServerEvent"> & {
    * @generated from field: google.protobuf.Timestamp ts = 2;
    */
   ts?: Timestamp | undefined;
+
+  /**
+   * A message_updated carrying a new creation revision only.
+   *
+   * @generated from field: bool creation_only = 44;
+   */
+  creationOnly: boolean;
 
   /**
    * @generated from oneof stoop.realtime.v1.ServerEvent.payload
@@ -271,6 +278,24 @@ export type ServerEvent = Message<"stoop.realtime.v1.ServerEvent"> & {
      */
     value: ActivityRead;
     case: "activityRead";
+  } | {
+    /**
+     * @generated from field: stoop.realtime.v1.StudioChanged studio_changed = 45;
+     */
+    value: StudioChanged;
+    case: "studioChanged";
+  } | {
+    /**
+     * @generated from field: stoop.realtime.v1.Viewing viewing = 46;
+     */
+    value: Viewing;
+    case: "viewing";
+  } | {
+    /**
+     * @generated from field: stoop.realtime.v1.AppPointer app_pointer = 47;
+     */
+    value: AppPointer;
+    case: "appPointer";
   } | { case: undefined; value?: undefined };
 };
 
@@ -328,6 +353,18 @@ export type ClientEvent = Message<"stoop.realtime.v1.ClientEvent"> & {
      */
     value: Active;
     case: "active";
+  } | {
+    /**
+     * @generated from field: stoop.realtime.v1.Viewing viewing = 14;
+     */
+    value: Viewing;
+    case: "viewing";
+  } | {
+    /**
+     * @generated from field: stoop.realtime.v1.AppPointer app_pointer = 15;
+     */
+    value: AppPointer;
+    case: "appPointer";
   } | { case: undefined; value?: undefined };
 };
 
@@ -602,6 +639,11 @@ export type Ready = Message<"stoop.realtime.v1.Ready"> & {
    * @generated from field: string web_build = 6;
    */
   webBuild: string;
+
+  /**
+   * @generated from field: repeated stoop.realtime.v1.Viewing viewers = 7;
+   */
+  viewers: Viewing[];
 };
 
 /**
@@ -610,6 +652,81 @@ export type Ready = Message<"stoop.realtime.v1.Ready"> & {
  */
 export const ReadySchema: GenMessage<Ready> = /*@__PURE__*/
   messageDesc(file_stoop_realtime_v1_realtime, 9);
+
+/**
+ * One foreground public channel per person. Empty channel means left.
+ * The gateway supplies user_id on both events.
+ *
+ * @generated from message stoop.realtime.v1.Viewing
+ */
+export type Viewing = Message<"stoop.realtime.v1.Viewing"> & {
+  /**
+   * @generated from field: string space_id = 1;
+   */
+  spaceId: string;
+
+  /**
+   * @generated from field: string channel_id = 2;
+   */
+  channelId: string;
+
+  /**
+   * @generated from field: string user_id = 3;
+   */
+  userId: string;
+};
+
+/**
+ * Describes the message stoop.realtime.v1.Viewing.
+ * Use `create(ViewingSchema)` to create a new message.
+ */
+export const ViewingSchema: GenMessage<Viewing> = /*@__PURE__*/
+  messageDesc(file_stoop_realtime_v1_realtime, 10);
+
+/**
+ * Ephemeral, confined to viewers of this app. Coordinates are in
+ * ten-thousandths of the local surface (anchor 0 means viewport).
+ *
+ * @generated from message stoop.realtime.v1.AppPointer
+ */
+export type AppPointer = Message<"stoop.realtime.v1.AppPointer"> & {
+  /**
+   * @generated from field: string channel_id = 1;
+   */
+  channelId: string;
+
+  /**
+   * @generated from field: int32 x = 2;
+   */
+  x: number;
+
+  /**
+   * @generated from field: int32 y = 3;
+   */
+  y: number;
+
+  /**
+   * @generated from field: int32 anchor = 4;
+   */
+  anchor: number;
+
+  /**
+   * @generated from field: bool hidden = 5;
+   */
+  hidden: boolean;
+
+  /**
+   * @generated from field: string user_id = 6;
+   */
+  userId: string;
+};
+
+/**
+ * Describes the message stoop.realtime.v1.AppPointer.
+ * Use `create(AppPointerSchema)` to create a new message.
+ */
+export const AppPointerSchema: GenMessage<AppPointer> = /*@__PURE__*/
+  messageDesc(file_stoop_realtime_v1_realtime, 11);
 
 /**
  * PresenceChanged is broadcast to a user's spaces when they come online
@@ -650,7 +767,7 @@ export type PresenceChanged = Message<"stoop.realtime.v1.PresenceChanged"> & {
  * Use `create(PresenceChangedSchema)` to create a new message.
  */
 export const PresenceChangedSchema: GenMessage<PresenceChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 10);
+  messageDesc(file_stoop_realtime_v1_realtime, 12);
 
 /**
  * UserTyping is broadcast to the space (or, with an empty space_id, to a
@@ -688,7 +805,7 @@ export type UserTyping = Message<"stoop.realtime.v1.UserTyping"> & {
  * Use `create(UserTypingSchema)` to create a new message.
  */
 export const UserTypingSchema: GenMessage<UserTyping> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 11);
+  messageDesc(file_stoop_realtime_v1_realtime, 13);
 
 /**
  * @generated from message stoop.realtime.v1.Ping
@@ -701,7 +818,7 @@ export type Ping = Message<"stoop.realtime.v1.Ping"> & {
  * Use `create(PingSchema)` to create a new message.
  */
 export const PingSchema: GenMessage<Ping> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 12);
+  messageDesc(file_stoop_realtime_v1_realtime, 14);
 
 /**
  * @generated from message stoop.realtime.v1.Pong
@@ -714,7 +831,7 @@ export type Pong = Message<"stoop.realtime.v1.Pong"> & {
  * Use `create(PongSchema)` to create a new message.
  */
 export const PongSchema: GenMessage<Pong> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 13);
+  messageDesc(file_stoop_realtime_v1_realtime, 15);
 
 /**
  * ChannelMemberChanged says who joined or left a private channel, to the
@@ -745,7 +862,7 @@ export type ChannelMemberChanged = Message<"stoop.realtime.v1.ChannelMemberChang
  * Use `create(ChannelMemberChangedSchema)` to create a new message.
  */
 export const ChannelMemberChangedSchema: GenMessage<ChannelMemberChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 14);
+  messageDesc(file_stoop_realtime_v1_realtime, 16);
 
 /**
  * @generated from message stoop.realtime.v1.ChannelDeleted
@@ -767,7 +884,7 @@ export type ChannelDeleted = Message<"stoop.realtime.v1.ChannelDeleted"> & {
  * Use `create(ChannelDeletedSchema)` to create a new message.
  */
 export const ChannelDeletedSchema: GenMessage<ChannelDeleted> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 15);
+  messageDesc(file_stoop_realtime_v1_realtime, 17);
 
 /**
  * ChannelsReordered carries the space's public channels in their new
@@ -793,7 +910,7 @@ export type ChannelsReordered = Message<"stoop.realtime.v1.ChannelsReordered"> &
  * Use `create(ChannelsReorderedSchema)` to create a new message.
  */
 export const ChannelsReorderedSchema: GenMessage<ChannelsReordered> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 16);
+  messageDesc(file_stoop_realtime_v1_realtime, 18);
 
 /**
  * ReactionsChanged carries a message's full reaction list after a toggle;
@@ -835,7 +952,7 @@ export type ReactionsChanged = Message<"stoop.realtime.v1.ReactionsChanged"> & {
  * Use `create(ReactionsChangedSchema)` to create a new message.
  */
 export const ReactionsChangedSchema: GenMessage<ReactionsChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 17);
+  messageDesc(file_stoop_realtime_v1_realtime, 19);
 
 /**
  * @generated from message stoop.realtime.v1.MessageDeleted
@@ -876,7 +993,7 @@ export type MessageDeleted = Message<"stoop.realtime.v1.MessageDeleted"> & {
  * Use `create(MessageDeletedSchema)` to create a new message.
  */
 export const MessageDeletedSchema: GenMessage<MessageDeleted> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 18);
+  messageDesc(file_stoop_realtime_v1_realtime, 20);
 
 /**
  * ThreadChanged carries a root's full thread summary after a reply is sent
@@ -918,7 +1035,7 @@ export type ThreadChanged = Message<"stoop.realtime.v1.ThreadChanged"> & {
  * Use `create(ThreadChangedSchema)` to create a new message.
  */
 export const ThreadChangedSchema: GenMessage<ThreadChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 19);
+  messageDesc(file_stoop_realtime_v1_realtime, 21);
 
 /**
  * MessagePinned is broadcast to the space when a message is pinned or
@@ -975,7 +1092,7 @@ export type MessagePinned = Message<"stoop.realtime.v1.MessagePinned"> & {
  * Use `create(MessagePinnedSchema)` to create a new message.
  */
 export const MessagePinnedSchema: GenMessage<MessagePinned> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 20);
+  messageDesc(file_stoop_realtime_v1_realtime, 22);
 
 /**
  * SpaceJoined is delivered on the joining user's personal topic; the gateway
@@ -995,7 +1112,7 @@ export type SpaceJoined = Message<"stoop.realtime.v1.SpaceJoined"> & {
  * Use `create(SpaceJoinedSchema)` to create a new message.
  */
 export const SpaceJoinedSchema: GenMessage<SpaceJoined> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 21);
+  messageDesc(file_stoop_realtime_v1_realtime, 23);
 
 /**
  * ChannelMuted is delivered on the user's personal topic when they mute
@@ -1025,7 +1142,7 @@ export type ChannelMuted = Message<"stoop.realtime.v1.ChannelMuted"> & {
  * Use `create(ChannelMutedSchema)` to create a new message.
  */
 export const ChannelMutedSchema: GenMessage<ChannelMuted> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 22);
+  messageDesc(file_stoop_realtime_v1_realtime, 24);
 
 /**
  * ThreadMuted is delivered on the user's personal topic when they mute or
@@ -1060,7 +1177,7 @@ export type ThreadMuted = Message<"stoop.realtime.v1.ThreadMuted"> & {
  * Use `create(ThreadMutedSchema)` to create a new message.
  */
 export const ThreadMutedSchema: GenMessage<ThreadMuted> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 23);
+  messageDesc(file_stoop_realtime_v1_realtime, 25);
 
 /**
  * SpaceMuted is delivered on the user's personal topic when they mute or
@@ -1085,7 +1202,7 @@ export type SpaceMuted = Message<"stoop.realtime.v1.SpaceMuted"> & {
  * Use `create(SpaceMutedSchema)` to create a new message.
  */
 export const SpaceMutedSchema: GenMessage<SpaceMuted> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 24);
+  messageDesc(file_stoop_realtime_v1_realtime, 26);
 
 /**
  * DoNotDisturbChanged is delivered on the person's own topic when they turn
@@ -1117,7 +1234,7 @@ export type DoNotDisturbChanged = Message<"stoop.realtime.v1.DoNotDisturbChanged
  * Use `create(DoNotDisturbChangedSchema)` to create a new message.
  */
 export const DoNotDisturbChangedSchema: GenMessage<DoNotDisturbChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 25);
+  messageDesc(file_stoop_realtime_v1_realtime, 27);
 
 /**
  * ChannelRead is delivered on the reader's personal topic when their read
@@ -1147,7 +1264,7 @@ export type ChannelRead = Message<"stoop.realtime.v1.ChannelRead"> & {
  * Use `create(ChannelReadSchema)` to create a new message.
  */
 export const ChannelReadSchema: GenMessage<ChannelRead> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 26);
+  messageDesc(file_stoop_realtime_v1_realtime, 28);
 
 /**
  * ActivityRead is delivered on a person's personal topic when their
@@ -1182,7 +1299,7 @@ export type ActivityRead = Message<"stoop.realtime.v1.ActivityRead"> & {
  * Use `create(ActivityReadSchema)` to create a new message.
  */
 export const ActivityReadSchema: GenMessage<ActivityRead> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 27);
+  messageDesc(file_stoop_realtime_v1_realtime, 29);
 
 /**
  * ThreadRead is delivered on the reader's personal topic when their read
@@ -1217,7 +1334,7 @@ export type ThreadRead = Message<"stoop.realtime.v1.ThreadRead"> & {
  * Use `create(ThreadReadSchema)` to create a new message.
  */
 export const ThreadReadSchema: GenMessage<ThreadRead> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 28);
+  messageDesc(file_stoop_realtime_v1_realtime, 30);
 
 /**
  * ActivityItemCreated is delivered on the recipient's personal topic.
@@ -1244,7 +1361,7 @@ export type ActivityItemCreated = Message<"stoop.realtime.v1.ActivityItemCreated
  * Use `create(ActivityItemCreatedSchema)` to create a new message.
  */
 export const ActivityItemCreatedSchema: GenMessage<ActivityItemCreated> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 29);
+  messageDesc(file_stoop_realtime_v1_realtime, 31);
 
 /**
  * MemberJoined is broadcast to the space when someone new joins (the joiner
@@ -1269,7 +1386,7 @@ export type MemberJoined = Message<"stoop.realtime.v1.MemberJoined"> & {
  * Use `create(MemberJoinedSchema)` to create a new message.
  */
 export const MemberJoinedSchema: GenMessage<MemberJoined> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 30);
+  messageDesc(file_stoop_realtime_v1_realtime, 32);
 
 /**
  * MemberRoleChanged is broadcast to the space when a member's role changes
@@ -1299,7 +1416,7 @@ export type MemberRoleChanged = Message<"stoop.realtime.v1.MemberRoleChanged"> &
  * Use `create(MemberRoleChangedSchema)` to create a new message.
  */
 export const MemberRoleChangedSchema: GenMessage<MemberRoleChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 31);
+  messageDesc(file_stoop_realtime_v1_realtime, 33);
 
 /**
  * MemberUpdated says something about a user changed, and clients refetch
@@ -1330,7 +1447,7 @@ export type MemberUpdated = Message<"stoop.realtime.v1.MemberUpdated"> & {
  * Use `create(MemberUpdatedSchema)` to create a new message.
  */
 export const MemberUpdatedSchema: GenMessage<MemberUpdated> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 32);
+  messageDesc(file_stoop_realtime_v1_realtime, 34);
 
 /**
  * MemberRemoved is broadcast to the space when a member is kicked or
@@ -1363,7 +1480,7 @@ export type MemberRemoved = Message<"stoop.realtime.v1.MemberRemoved"> & {
  * Use `create(MemberRemovedSchema)` to create a new message.
  */
 export const MemberRemovedSchema: GenMessage<MemberRemoved> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 33);
+  messageDesc(file_stoop_realtime_v1_realtime, 35);
 
 /**
  * SpaceUpdated is broadcast when the space's name or settings change.
@@ -1383,7 +1500,7 @@ export type SpaceUpdated = Message<"stoop.realtime.v1.SpaceUpdated"> & {
  * Use `create(SpaceUpdatedSchema)` to create a new message.
  */
 export const SpaceUpdatedSchema: GenMessage<SpaceUpdated> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 34);
+  messageDesc(file_stoop_realtime_v1_realtime, 36);
 
 /**
  * GroupsChanged is broadcast to the space when a group is created,
@@ -1403,7 +1520,7 @@ export type GroupsChanged = Message<"stoop.realtime.v1.GroupsChanged"> & {
  * Use `create(GroupsChangedSchema)` to create a new message.
  */
 export const GroupsChangedSchema: GenMessage<GroupsChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 35);
+  messageDesc(file_stoop_realtime_v1_realtime, 37);
 
 /**
  * ReportsChanged is delivered on the personal topic of each member of the
@@ -1429,7 +1546,7 @@ export type ReportsChanged = Message<"stoop.realtime.v1.ReportsChanged"> & {
  * Use `create(ReportsChangedSchema)` to create a new message.
  */
 export const ReportsChangedSchema: GenMessage<ReportsChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 36);
+  messageDesc(file_stoop_realtime_v1_realtime, 38);
 
 /**
  * UserReportsChanged is delivered on the personal topic of each active
@@ -1449,7 +1566,7 @@ export type UserReportsChanged = Message<"stoop.realtime.v1.UserReportsChanged">
  * Use `create(UserReportsChangedSchema)` to create a new message.
  */
 export const UserReportsChangedSchema: GenMessage<UserReportsChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 37);
+  messageDesc(file_stoop_realtime_v1_realtime, 39);
 
 /**
  * CustomEmojiChanged is delivered on the personal topic of every active
@@ -1466,7 +1583,7 @@ export type CustomEmojiChanged = Message<"stoop.realtime.v1.CustomEmojiChanged">
  * Use `create(CustomEmojiChangedSchema)` to create a new message.
  */
 export const CustomEmojiChangedSchema: GenMessage<CustomEmojiChanged> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 38);
+  messageDesc(file_stoop_realtime_v1_realtime, 40);
 
 /**
  * SpaceDeleted is broadcast to the space; the gateway drops every
@@ -1486,5 +1603,44 @@ export type SpaceDeleted = Message<"stoop.realtime.v1.SpaceDeleted"> & {
  * Use `create(SpaceDeletedSchema)` to create a new message.
  */
 export const SpaceDeletedSchema: GenMessage<SpaceDeleted> = /*@__PURE__*/
-  messageDesc(file_stoop_realtime_v1_realtime, 39);
+  messageDesc(file_stoop_realtime_v1_realtime, 41);
+
+/**
+ * Coordinates are transient and normalized to the shared desktop.
+ *
+ * @generated from message stoop.realtime.v1.StudioChanged
+ */
+export type StudioChanged = Message<"stoop.realtime.v1.StudioChanged"> & {
+  /**
+   * @generated from field: string space_id = 1;
+   */
+  spaceId: string;
+
+  /**
+   * @generated from field: int32 revision = 2;
+   */
+  revision: number;
+
+  /**
+   * @generated from field: string cursor_user = 3;
+   */
+  cursorUser: string;
+
+  /**
+   * @generated from field: int32 x = 4;
+   */
+  x: number;
+
+  /**
+   * @generated from field: int32 y = 5;
+   */
+  y: number;
+};
+
+/**
+ * Describes the message stoop.realtime.v1.StudioChanged.
+ * Use `create(StudioChangedSchema)` to create a new message.
+ */
+export const StudioChangedSchema: GenMessage<StudioChanged> = /*@__PURE__*/
+  messageDesc(file_stoop_realtime_v1_realtime, 42);
 

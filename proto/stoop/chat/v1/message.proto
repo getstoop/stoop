@@ -165,6 +165,8 @@ message Message {
   // (DismissLinkPreview), whether or not the server fetched a preview for
   // them. A client draws no card of its own for these either.
   repeated string dismissed_link_urls = 25;
+  // Only a pointer. The program and its state never travel with a message.
+  int32 creation_revision = 26;
 }
 
 // SystemEvent is what a system message records.

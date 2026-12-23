@@ -13,6 +13,7 @@ import {
   ClientEventSchema,
   ServerEventSchema,
 } from "../gen/stoop/realtime/v1/realtime_pb";
+import { useChannelViews } from "../stores/channelViews";
 import { useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
 import { jumpTo, openChannel } from "./channelLog";
@@ -929,4 +930,38 @@ describe("a silent socket", () => {
     vi.advanceTimersByTime(60_000);
     expect(FakeSocket.all).toHaveLength(1);
   });
+});
+
+it("keeps live channel locations scoped to each space and socket", () => {
+  vi.stubGlobal("WebSocket", FakeSocket);
+  const stop = startRealtime(new QueryClient());
+  const socket = FakeSocket.last;
+  const emit = (
+    payload: MessageInitShape<typeof ServerEventSchema>["payload"],
+  ) => {
+    const data = toBinary(
+      ServerEventSchema,
+      create(ServerEventSchema, { payload }),
+    ).slice().buffer;
+    socket?.onmessage?.({ data });
+  };
+  const first = { userId: "bea", channelId: "drawing", spaceId: "studio" };
+  const second = { userId: "bea", channelId: "general", spaceId: "club" };
+  const read = () => useChannelViews.getState().byUser.bea?.channelId;
+  try {
+    emit({ case: "ready", value: { userId: "ada", viewers: [first] } });
+    expect(read()).toBe("drawing");
+    emit({ case: "viewing", value: second });
+    emit({ case: "viewing", value: { ...first, channelId: "" } });
+    expect(read()).toBe("general");
+    emit({ case: "viewing", value: { ...second, channelId: "" } });
+    expect(read()).toBeUndefined();
+    emit({ case: "viewing", value: first });
+    emit({ case: "spaceDeleted", value: { spaceId: first.spaceId } });
+    expect(read()).toBeUndefined();
+    emit({ case: "viewing", value: first });
+  } finally {
+    stop();
+  }
+  expect(read()).toBeUndefined();
 });

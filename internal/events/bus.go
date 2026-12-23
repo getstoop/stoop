@@ -100,6 +100,11 @@ func (b *InProcBus) Publish(topic string, ev *realtimev1.ServerEvent) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for sub := range b.topics[topic] {
+		// Ephemeral motion can be lost. Reserve capacity for durable events
+		// instead of disconnecting a slow reader in a crowded app.
+		if ev.GetAppPointer() != nil && len(sub.ch) >= subscriptionBuffer/2 {
+			continue
+		}
 		select {
 		case sub.ch <- ev:
 		default:

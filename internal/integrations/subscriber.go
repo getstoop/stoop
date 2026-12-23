@@ -101,7 +101,7 @@ func (s *Service) translatePayload(ctx context.Context, ev *realtimev1.ServerEve
 		out.DirectMentions = directMentions(p.MessageCreated)
 		return out, ok
 	case *realtimev1.ServerEvent_MessageUpdated:
-		if p.MessageUpdated.Event != nil {
+		if p.MessageUpdated.Event != nil || ev.CreationOnly {
 			return OutgoingEvent{}, false
 		}
 		return s.messageEvent(ctx, EventMessageUpdated, p.MessageUpdated.ChannelId, p.MessageUpdated.SpaceId, p.MessageUpdated)

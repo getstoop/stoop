@@ -164,7 +164,7 @@ The voice check beside it has two more: `VoiceRooms` (voice) and
    recorded yet (one joined moments ago), which is what makes several
    tabs behave like one person.
 5. **Send `Ready`** — the user's id, their space ids, who is online, who
-   is on do not disturb, and everyone currently in a voice channel. One frame that
+   is on do not disturb, shared channel locations, and everyone in voice. One frame that
    seeds all the ephemeral state the client needs, so there is no
    "connected but don't know anything yet" gap. It also names the web
    build the server embeds (`web_build`), so a page loaded from an older
@@ -276,6 +276,8 @@ the server side.
 | 32 | `message_pinned` | space | Ids, the flag, who and when, and the message's new `seq`; not the list. A pin is followed by its "pinned a message" row's `message_created`, at the next seq; an unpin by nothing. |
 | 34 | `thread_changed` | space / user | A root's full thread summary after a reply lands or goes, and the root's new `seq`. |
 | 29 | `voice_state_changed` | space / user | Join, leave, mute, camera, screen share. |
+| 46 | `viewing` | space | A member is viewing a public channel or has stopped sharing their location. |
+| 47 | `app_pointer` | app | A live pointer moved or left the shared surface. Only other viewers of the app receive it. |
 
 ### ClientEvent
 
@@ -286,6 +288,8 @@ the server side.
 | 11 | `voice_state` | Sent after the LiveKit connection is up, and again on every reconnect — the gateway forgot it when the socket closed. |
 | 12 | *(reserved)* | Do not disturb is set with `AuthService.SetDoNotDisturb`, not over the socket. |
 | 13 | `active` | The person used this device just now. Empty. Sent on the first sign of use after the socket opens, then at most once a minute while use continues ([below](#the-active-report)). |
+| 14 | `viewing` | Space and public channel IDs. An empty channel ID clears this connection's location. |
+| 15 | `app_pointer` | App chat ID, surface number, relative coordinates and a flag to hide the cursor. |
 
 The client's surface is deliberately tiny. Everything that changes durable
 state is a Connect RPC; the socket carries only things that are true of a
@@ -293,8 +297,7 @@ state is a Connect RPC; the socket carries only things that are true of a
 
 ## Ephemeral state
 
-Five kinds, all in gateway memory. None is persisted except do not
-disturb, which lives on the account.
+The gateway keeps this state in memory. Do not disturb lives on the account.
 
 ### Presence and do not disturb
 
@@ -337,6 +340,30 @@ mobile, spaces, do not disturb}`.
 
 Chat reaches presence through `PresenceLister` for exactly one feature:
 resolving `@here` to the members who are online right now.
+
+### Shared channel locations and cursors
+
+The web client shares its visible public text or app channel by default.
+**Hide my channel and cursor** in the space menu turns sharing off for
+that space and account in this browser. Direct messages, private channels,
+app editors and previews never report a location. The latest foreground
+socket owns the location. A hidden tab, navigation away, disconnect or
+loss of access clears it without waiting for the online grace period.
+`Ready.viewers` supplies the initial roster for the socket's spaces.
+
+The gateway checks space subscription, channel kind and visibility at
+entry and supplies the sender ID. Only viewers of that app subscribe to
+`app-pointer:<channel-id>`. Motion requires no database reads. The socket
+accepts up to 16 moves per second with a burst of six. The bus drops
+motion when a reader's queue reaches half capacity. Pointers disappear
+on departure or after five seconds without a move.
+
+Stoop draws the names and cursors outside generated apps. A sandbox sends
+positions relative to a canvas, button, SVG, marked HTML board or the app
+viewport. The receiving browser measures the matching element locally,
+so a chat panel can change its size. Coordinates use units of 1/10000.
+Keep corresponding elements in the same order across layouts. Independent
+camera transforms inside a canvas are opaque to the host.
 
 ### Sessions
 
@@ -394,9 +421,10 @@ channel's.
 
 Rate-limited per connection per channel, and per thread in it, to one
 relay every two seconds,
-counted from the last relay the sender was allowed. Every client frame,
-voice reports included, also passes a per-connection limit of five a
-second in bursts of twenty; frames over it are dropped.
+counted from the last relay the sender was allowed. Ordinary client frames, including voice reports,
+share a limit of five a second in bursts of twenty. Pointer updates have
+their own allowance. Leaving a view only clears the socket's location.
+All frames pass a decode limit of 25 a second with a burst of 30.
 Clients also drop a typing indicator after a few seconds unless it is
 refreshed, so a client that vanishes mid-keystroke doesn't leave a ghost.
 

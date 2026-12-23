@@ -524,8 +524,10 @@ type Message struct {
 	// (DismissLinkPreview), whether or not the server fetched a preview for
 	// them. A client draws no card of its own for these either.
 	DismissedLinkUrls []string `protobuf:"bytes,25,rep,name=dismissed_link_urls,json=dismissedLinkUrls,proto3" json:"dismissed_link_urls,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Only a pointer. The program and its state never travel with a message.
+	CreationRevision int32 `protobuf:"varint,26,opt,name=creation_revision,json=creationRevision,proto3" json:"creation_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
@@ -731,6 +733,13 @@ func (x *Message) GetDismissedLinkUrls() []string {
 		return x.DismissedLinkUrls
 	}
 	return nil
+}
+
+func (x *Message) GetCreationRevision() int32 {
+	if x != nil {
+		return x.CreationRevision
+	}
+	return 0
 }
 
 // SystemEvent is what a system message records.
@@ -2283,7 +2292,7 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\vduration_ms\x18\n" +
 	" \x01(\x05R\n" +
 	"durationMs\x12\x1a\n" +
-	"\bwaveform\x18\v \x01(\fR\bwaveform\"\xaf\b\n" +
+	"\bwaveform\x18\v \x01(\fR\bwaveform\"\xdc\b\n" +
 	"\aMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -2314,7 +2323,8 @@ const file_stoop_chat_v1_message_proto_rawDesc = "" +
 	"\x05event\x18\x16 \x01(\v2\x1a.stoop.chat.v1.SystemEventR\x05event\x12\x14\n" +
 	"\x05quiet\x18\x17 \x01(\bR\x05quiet\x125\n" +
 	"\treference\x18\x18 \x01(\v2\x17.stoop.chat.v1.ReplyRefR\treference\x12.\n" +
-	"\x13dismissed_link_urls\x18\x19 \x03(\tR\x11dismissedLinkUrls\"\xe2\x06\n" +
+	"\x13dismissed_link_urls\x18\x19 \x03(\tR\x11dismissedLinkUrls\x12+\n" +
+	"\x11creation_revision\x18\x1a \x01(\x05R\x10creationRevision\"\xe2\x06\n" +
 	"\vSystemEvent\x12B\n" +
 	"\rmembers_added\x18\x01 \x01(\v2\x1b.stoop.chat.v1.MembersAddedH\x00R\fmembersAdded\x12<\n" +
 	"\vmember_left\x18\x02 \x01(\v2\x19.stoop.chat.v1.MemberLeftH\x00R\n" +

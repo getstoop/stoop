@@ -229,31 +229,41 @@ type Config struct {
 	// DevWebURL is STOOP_DEV_WEB_URL: a Vite dev server to serve the web
 	// app from instead of the embedded build. `make dev` sets it, and only
 	// it should — the script policy is relaxed for hot reload.
-	DevWebURL string
+	DevWebURL             string
+	CreationURL           string
+	CreationModel         string
+	CreationKey           string
+	CreationOpenAIKey     string
+	CreationOpenAIKeyFile string
 }
 
 // Load reads the configuration, refusing every bad variable at once.
 func Load() (Config, error) {
 	env := &envReader{}
 	cfg := Config{
-		ListenAddr:         getenv("STOOP_LISTEN_ADDR", ":8080"),
-		DatabaseURL:        os.Getenv("STOOP_DATABASE_URL"),
-		DatabasePoolMax:    env.nonNegativeInt("STOOP_DATABASE_POOL_MAX", 0),
-		SecureCookies:      env.bool("STOOP_SECURE_COOKIES", false),
-		RegistrationPolicy: env.oneOf("STOOP_REGISTRATION", "invite", "open", "invite", "closed"),
-		StorageDir:         getenv("STOOP_STORAGE_DIR", "./data"),
-		LinkPreviews:       env.bool("STOOP_LINK_PREVIEWS", false),
-		UpdateCheck:        env.bool("STOOP_UPDATE_CHECK", true),
-		UnfurlAllowPrivate: env.bool("STOOP_UNFURL_ALLOW_PRIVATE", false),
-		FileSweepInterval:  env.duration("STOOP_FILE_SWEEP_INTERVAL", 6*time.Hour),
-		FileSweepGrace:     env.duration("STOOP_FILE_SWEEP_GRACE", 24*time.Hour),
-		ActivityRetention:  env.duration("STOOP_ACTIVITY_RETENTION", 720*time.Hour),
-		PresenceGrace:      env.duration("STOOP_PRESENCE_GRACE", 30*time.Second),
-		AuthRateLimit:      env.nonNegativeInt("STOOP_AUTH_RATE_LIMIT", 20),
-		SignalingRateLimit: env.nonNegativeInt("STOOP_SIGNALING_RATE_LIMIT", 30),
-		SearchRateLimit:    env.nonNegativeInt("STOOP_SEARCH_RATE_LIMIT", 30),
-		PasswordSignIn:     env.oneOf("STOOP_PASSWORD_SIGN_IN", "everyone", "everyone", "admins", "off"),
-		DevWebURL:          os.Getenv("STOOP_DEV_WEB_URL"),
+		ListenAddr:            getenv("STOOP_LISTEN_ADDR", ":8080"),
+		DatabaseURL:           os.Getenv("STOOP_DATABASE_URL"),
+		DatabasePoolMax:       env.nonNegativeInt("STOOP_DATABASE_POOL_MAX", 0),
+		SecureCookies:         env.bool("STOOP_SECURE_COOKIES", false),
+		RegistrationPolicy:    env.oneOf("STOOP_REGISTRATION", "invite", "open", "invite", "closed"),
+		StorageDir:            getenv("STOOP_STORAGE_DIR", "./data"),
+		LinkPreviews:          env.bool("STOOP_LINK_PREVIEWS", false),
+		UpdateCheck:           env.bool("STOOP_UPDATE_CHECK", true),
+		UnfurlAllowPrivate:    env.bool("STOOP_UNFURL_ALLOW_PRIVATE", false),
+		FileSweepInterval:     env.duration("STOOP_FILE_SWEEP_INTERVAL", 6*time.Hour),
+		FileSweepGrace:        env.duration("STOOP_FILE_SWEEP_GRACE", 24*time.Hour),
+		ActivityRetention:     env.duration("STOOP_ACTIVITY_RETENTION", 720*time.Hour),
+		PresenceGrace:         env.duration("STOOP_PRESENCE_GRACE", 30*time.Second),
+		AuthRateLimit:         env.nonNegativeInt("STOOP_AUTH_RATE_LIMIT", 20),
+		SignalingRateLimit:    env.nonNegativeInt("STOOP_SIGNALING_RATE_LIMIT", 30),
+		SearchRateLimit:       env.nonNegativeInt("STOOP_SEARCH_RATE_LIMIT", 30),
+		PasswordSignIn:        env.oneOf("STOOP_PASSWORD_SIGN_IN", "everyone", "everyone", "admins", "off"),
+		DevWebURL:             os.Getenv("STOOP_DEV_WEB_URL"),
+		CreationURL:           os.Getenv("STOOP_CREATIONS_URL"),
+		CreationModel:         getenv("STOOP_CREATIONS_MODEL", "default_model"),
+		CreationKey:           os.Getenv("STOOP_CREATIONS_KEY"),
+		CreationOpenAIKey:     os.Getenv("STOOP_CREATIONS_OPENAI_KEY"),
+		CreationOpenAIKeyFile: os.Getenv("STOOP_CREATIONS_OPENAI_KEY_FILE"),
 
 		Webhooks:                 env.bool("STOOP_WEBHOOKS", true),
 		WebhookDeliveryRetention: env.duration("STOOP_WEBHOOK_DELIVERY_RETENTION", 168*time.Hour),

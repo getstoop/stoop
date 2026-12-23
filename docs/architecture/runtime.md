@@ -246,6 +246,7 @@ would be presumptuous.
 ```
 default-src 'self'; base-uri 'self'; object-src 'none';
 frame-ancestors 'none'; form-action 'self';
+frame-src 'self' https://www.youtube-nocookie.com/embed/;
 script-src 'self' <hash of index.html's one inline script> 'wasm-unsafe-eval';
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;
 media-src 'self' blob:; font-src 'self';
@@ -253,8 +254,12 @@ connect-src 'self' ws://<host> wss://<host>;
 worker-src 'self' blob:; manifest-src 'self'
 ```
 
-Everything the app loads, it serves itself. Each remaining looseness has a
-reason:
+The main document uses the following exceptions.
+
+- **`frame-src`** permits the same-origin Studio runtime and YouTube's
+  privacy-enhanced embed path. A viewer must connect before Stoop creates
+  a provider frame. Generated clients have a separate policy that
+  prohibits child frames and network connections.
 
 - **`script-src` names a hash, not `'unsafe-inline'`.** `index.html` has
   exactly one inline script — the theme stamp that must run before anything

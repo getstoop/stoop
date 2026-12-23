@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useMembers } from "../../api/queries";
 import { isBot } from "../../core/identity";
 import { MEMBER_GROUP_LABELS, splitMembers } from "../../core/members";
+import { useChannelViews } from "../../stores/channelViews";
 import { useConnectionStore } from "../../stores/connection";
 import { SearchIcon } from "../Icons";
 import { Input } from "../Input";
@@ -13,7 +14,15 @@ import { COLLAPSE_OFFLINE_ABOVE, headingText } from "./statusGroups";
 // Members of the current space in online and offline groups, narrowed by
 // the search field. Clicking a member opens the same profile card as
 // clicking their name in chat.
-export function MembersPanel({ spaceId }: { spaceId: string }) {
+export function MembersPanel({
+  spaceId,
+  locations,
+}: {
+  spaceId: string;
+  locations?: Map<string, string>;
+}) {
+  const views = useChannelViews((s) => s.byUser);
+  const me = useConnectionStore((s) => s.userId);
   const { data: members } = useMembers(spaceId);
   const online = useConnectionStore((s) => s.online);
   const dnd = useConnectionStore((s) => s.dnd);
@@ -50,6 +59,11 @@ export function MembersPanel({ spaceId }: { spaceId: string }) {
     <MemberRow
       key={m.userId}
       member={m}
+      location={
+        m.userId !== me && views[m.userId]?.spaceId === spaceId
+          ? locations?.get(views[m.userId].channelId)
+          : undefined
+      }
       online={online.has(m.userId)}
       dnd={dnd[m.userId]}
       mobile={mobile[m.userId]}

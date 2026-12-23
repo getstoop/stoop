@@ -76,6 +76,7 @@ func TestSecurityHeaders(t *testing.T) {
 	csp := got.Get("Content-Security-Policy")
 	for _, want := range []string{
 		"default-src 'self'", "frame-ancestors 'none'", "object-src 'none'",
+		"frame-src 'self' https://www.youtube-nocookie.com/embed/;",
 		// The whole directive: this server's scripts, the one hashed
 		// inline script, and leave to compile WebAssembly.
 		"; script-src 'self' 'sha256-abc' 'wasm-unsafe-eval';",

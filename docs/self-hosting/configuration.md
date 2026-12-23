@@ -17,6 +17,11 @@ page or with `stoop admin setting`.
 
 | Variable                   | Default                     | Purpose                          |
 | -------------------------- | --------------------------- | -------------------------------- |
+| `STOOP_CREATIONS_URL` | (off) | Enable the [experimental web creation editor](creations.md) on a trusted server. Set a full chat completions URL over HTTPS or loopback HTTP. The endpoint receives creation requests and the previous program on edits. |
+| `STOOP_CREATIONS_MODEL` | `default_model` | Model to request from that endpoint. Use a model that can write JavaScript. |
+| `STOOP_CREATIONS_KEY` | (empty) | Optional server-side bearer key for the creation endpoint. |
+| `STOOP_CREATIONS_OPENAI_KEY` | (empty) | Offer billed OpenAI previews alongside the configured creation model. All members with access to the editor can use this shared server key. Takes precedence over the key file. |
+| `STOOP_CREATIONS_OPENAI_KEY_FILE` | (empty) | Path to a private file containing an OpenAI API key. Stoop rereads it for each generation. See [comparing previews](creations.md#compare-local-and-openai-previews). |
 | `STOOP_DATABASE_URL`       | (required)                  | Postgres connection string       |
 | `STOOP_DATABASE_POOL_MAX`  | `0`                         | Most connections each Stoop process opens to Postgres, plus one the job dispatcher holds to be woken and, in the server, one that hears events from a `stoop jobs` process. `0` is the larger of 4 and the CPU count; otherwise at least 2. Keep it under Postgres `max_connections`, less what backups and `psql` need. Wins over `pool_max_conns` in the URL |
 | `STOOP_LISTEN_ADDR`        | `:8080`                     | HTTP bind address                |

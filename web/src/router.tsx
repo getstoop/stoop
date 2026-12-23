@@ -30,8 +30,9 @@ import { ResetPasswordPage } from "./routes/ResetPassword";
 import { Root } from "./routes/Root";
 import { SearchPage } from "./routes/Search";
 import { SetupPage } from "./routes/Setup";
-import { SpaceIndex, SpaceLayout } from "./routes/Space";
+import { SpaceDesktopPage, SpaceIndex, SpaceLayout } from "./routes/Space";
 import { SpaceSettingsPage } from "./routes/SpaceSettings";
+import { AppChannelPage } from "./routes/Studio/AppChannels";
 import { UserProfilePage } from "./routes/UserProfilePage";
 
 const rootRoute = createRootRoute({ component: Root });
@@ -369,6 +370,18 @@ const spaceRoute = createRoute({
   component: SpaceLayout,
 });
 
+const appChannelRoute = createRoute({
+  getParentRoute: () => spaceRoute,
+  path: "/apps/$appId",
+  component: AppChannelPage,
+});
+
+const spaceDesktopRoute = createRoute({
+  getParentRoute: () => spaceRoute,
+  path: "/desktop",
+  component: SpaceDesktopPage,
+});
+
 const spaceIndexRoute = createRoute({
   getParentRoute: () => spaceRoute,
   path: "/",
@@ -463,6 +476,8 @@ const routeTree = rootRoute.addChildren([
     spaceSettingsRoute,
     spaceRoute.addChildren([
       spaceIndexRoute,
+      spaceDesktopRoute,
+      appChannelRoute,
       spaceSearchRoute,
       spaceEventsRoute,
       spaceProfileRoute,

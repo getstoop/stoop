@@ -122,6 +122,7 @@ type FileDirectory interface {
 }
 
 type Service struct {
+	maker    *creationMaker
 	pool     *pgxpool.Pool
 	q        *dbgen.Queries
 	bus      events.Bus

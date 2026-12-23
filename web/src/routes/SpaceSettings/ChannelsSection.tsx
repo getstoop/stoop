@@ -46,7 +46,7 @@ export function ChannelsSection({ space }: { space: Space }) {
   // Each table gets its own rows, held across renders: a new array every
   // render would rebuild the table's row model for nothing.
   const text = useMemo(
-    () => channels?.filter((c) => c.kind !== ChannelKind.VOICE),
+    () => channels?.filter((c) => c.kind === ChannelKind.TEXT),
     [channels],
   );
   const voice = useMemo(

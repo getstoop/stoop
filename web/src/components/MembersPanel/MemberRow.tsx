@@ -9,12 +9,14 @@ import { BotMark } from "../BotMark";
 
 export function MemberRow({
   member,
+  location,
   online,
   dnd,
   mobile,
   onOpen,
 }: {
   member: Member;
+  location?: string;
   online: boolean;
   dnd?: boolean;
   mobile?: boolean;
@@ -43,7 +45,10 @@ export function MemberRow({
             />
           )}
         </Avatar>
-        <span className="member-name">{memberName(member)}</span>
+        <span className="member-name">
+          {memberName(member)}
+          {location && <span className="member-location">{location}</span>}
+        </span>
         <BotMark kind={member.kind} />
         {member.role !== SpaceRole.MEMBER && !bot && (
           <span className="badge">{roleLabel(member.role)}</span>

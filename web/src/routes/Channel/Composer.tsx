@@ -87,6 +87,7 @@ import { useTouchKeyboard } from "../../hooks/useTouchKeyboard";
 import { notice } from "../../stores/dialogs";
 import type { FinishedClip } from "../../stores/recorder";
 import { ComposerActions } from "./ComposerActions";
+import { CreationEditor } from "./CreationEditor";
 import { PollForm } from "./PollForm";
 import { TimePollForm } from "./PollForm/TimePollForm";
 import { ReminderForm } from "./ReminderForm";
@@ -106,6 +107,7 @@ export function Composer({
   notes = false,
   announcement = false,
   textChannel = false,
+  appChat = false,
   spaceId,
   replyTo,
   onCancelReply,
@@ -128,6 +130,8 @@ export function Composer({
   // A space's text channel, not a conversation or a voice room's chat:
   // the only place an event can be made.
   textChannel?: boolean;
+  // Focus the app conversation on opening without offering text-only commands.
+  appChat?: boolean;
   spaceId: string;
   replyTo: Message | null;
   onCancelReply: () => void;
@@ -537,7 +541,10 @@ export function Composer({
     thread: !!threadRootId,
     canPost: true,
     spaceTextChannel: textChannel,
-    opens: WEB_FORMS,
+    opens:
+      instanceStatus?.creationModel && !announcement
+        ? [...WEB_FORMS, "make"]
+        : WEB_FORMS,
   };
   const commands =
     commandQuery && !mention && !shortcode
@@ -638,7 +645,7 @@ export function Composer({
   // frame later, so the stored draft is in the field first. Once per
   // opening, and never over another field already being typed in: the
   // channel list can arrive after a thread's box took the caret.
-  const focusOnOpen = textChannel || dm || !!threadRootId;
+  const focusOnOpen = textChannel || appChat || dm || !!threadRootId;
   const openedKey = `${channelId}/${threadRootId ?? ""}`;
   const focusedFor = useRef<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new channel or thread is what triggers the focus
@@ -1012,6 +1019,14 @@ export function Composer({
       {recorder.kind === "camera" && <CameraClipDialog />}
       {/* Beside the composer's form, not in it: a form in a form would
         send the message on the poll's submit. */}
+      {formIn?.command === "make" && formIn.channelId === channelId && (
+        <CreationEditor
+          key={channelId}
+          channelId={channelId}
+          initial={formIn.text}
+          onClose={() => setFormIn(null)}
+        />
+      )}
       {pollIn && (
         <PollForm
           key={pollIn.channelId}
@@ -1107,5 +1122,5 @@ function reminderSetElsewhere(set: SetReminder, where: string) {
   });
 }
 
-// The commands this composer has a form for: all of them.
+// Commands available even without a creation model.
 const WEB_FORMS: readonly CommandName[] = ["poll", "when", "event", "remind"];
