@@ -39,6 +39,16 @@ export function nextSeen(held: Seen, { mount, live, newestId, atEdge }: Showing)
   return held.mount === mount && held.live === live && held.to === to ? held : { mount, live, to };
 }
 
+// The same for a thread, where what has been seen stays seen in a range
+// whose newest end is pruned as older pages load (core/channelLog prune).
+// The log may still hold the rows pruned, for the channel, or be given them
+// again by a reconnect, and with no marker to say they were read (newCount)
+// they would count as new.
+export function nextSeenInThread(held: Seen, showing: Showing): Seen {
+  const pruned = held.mount === showing.mount && held.to > showing.newestId;
+  return nextSeen(held, pruned ? { ...showing, newestId: held.to } : showing);
+}
+
 // How many messages new to the reader the log holds after what is seen:
 // past the range too, where the log keeps what arrives beyond one that
 // stops short of the newest. (Its own count of those, pendingNewer, has

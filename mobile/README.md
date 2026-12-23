@@ -2019,11 +2019,9 @@ event whose seq is not the next one marks a gap, and after a gap or a
 reconnect the screen asks `ListChanges` from the position it holds,
 page after page while the server has more, instead of fetching what it
 holds again; rows below the server's retention floor go unless pinned.
-The log holds at most 2,000 rows: the channel paging older past that
-drops the newest, so the range stops short of the newest message and
-the pill brings the reader back (above); a thread paging older past it
-would drop the newest replies, the edge its screen keeps live, so a
-thread's history ends a page short of the cap.
+The channel, and each open thread, holds at most 2,000 rows: paging older
+past that drops the newest, so the range stops short of the newest
+message or reply, and the jump button brings the reader back (above).
 The header's rules (a rename, the member count, the events that mean the
 channel is gone) are `core/channelHeader.ts`, and the screen's state
 over both (the header, why the channel can't be shown, the "New" line's
