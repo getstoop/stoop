@@ -25,16 +25,16 @@ func TestChannelViewsAndPointers(t *testing.T) {
 	move := func(c *client, id string, x int32) {
 		c.send(&realtimev1.ClientEvent{Payload: &realtimev1.ClientEvent_AppPointer{AppPointer: &realtimev1.AppPointer{ChannelId: id, UserId: "spoof", X: x, Y: 2900, Anchor: 1}}})
 	}
-	checkView := func(c *client, person, id string) {
+	checkView := func(viewer *client, person, id string) {
 		t.Helper()
-		v := c.waitFor(func(e *realtimev1.ServerEvent) bool { return e.GetViewing() != nil }).GetViewing()
-		if v == nil || v.UserId != person || v.ChannelId != id {
-			t.Fatalf("want %s in %q, got %v", person, id, v)
+		view := viewer.waitFor(func(e *realtimev1.ServerEvent) bool { return e.GetViewing() != nil }).GetViewing()
+		if view == nil || view.UserId != person || view.ChannelId != id {
+			t.Fatalf("want %s in %q, got %v", person, id, view)
 		}
 	}
-	ready := func(c *client) []*realtimev1.Viewing {
+	ready := func(viewer *client) []*realtimev1.Viewing {
 		t.Helper()
-		hello := c.next(time.Second).GetReady()
+		hello := viewer.next(time.Second).GetReady()
 		if hello == nil {
 			t.Fatal("missing ready")
 		}

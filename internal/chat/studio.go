@@ -101,60 +101,60 @@ func (d *studioDesk) find(id string) *studioWindow {
 	return nil
 }
 func (d *studioDesk) design() studioDesign {
-	x := d.studioDesign
-	x.Frames = map[string]studioFrame{}
+	design := d.studioDesign
+	design.Frames = map[string]studioFrame{}
 	for _, w := range d.Windows {
-		x.Frames[w.ID] = w.studioFrame
+		design.Frames[w.ID] = w.studioFrame
 	}
-	return x
+	return design
 }
-func (d *studioDesk) arrange(x studioDesign) error {
-	if !slices.Contains([]string{"meadow", "dusk", "ink", "paper"}, x.Theme) || len(x.Label) > 64 || (x.Home != "" && x.Home != "chat" && d.find(x.Home) == nil) {
+func (d *studioDesk) arrange(design studioDesign) error {
+	if !slices.Contains([]string{"meadow", "dusk", "ink", "paper"}, design.Theme) || len(design.Label) > 64 || (design.Home != "" && design.Home != "chat" && d.find(design.Home) == nil) {
 		return creationInvalid("choose a valid desktop")
 	}
 	for i := range d.Windows {
-		w := &d.Windows[i]
-		if f, ok := x.Frames[w.ID]; ok {
-			if f.W < 240 || f.H < 140 || f.W > 1200 || f.H > 720 || f.X < 0 || f.X+f.W > 1200 || f.Y < 0 || f.Y+f.H > 720 {
+		window := &d.Windows[i]
+		if frame, ok := design.Frames[window.ID]; ok {
+			if frame.W < 240 || frame.H < 140 || frame.W > 1200 || frame.H > 720 || frame.X < 0 || frame.X+frame.W > 1200 || frame.Y < 0 || frame.Y+frame.H > 720 {
 				return creationInvalid("keep windows inside the desktop")
 			}
-			w.studioFrame = f
+			window.studioFrame = frame
 		}
-		if w.ID == x.Home {
-			w.Hidden = false
+		if window.ID == design.Home {
+			window.Hidden = false
 		}
 	}
-	x.Frames = nil
-	d.studioDesign = x
+	design.Frames = nil
+	d.studioDesign = design
 	return nil
 }
 
 // Classic activities expose rendered controls. Custom apps expose their
 // client bundle and public app data, never rules, previous versions or tokens.
-func (m *creationMaker) renderStudio(ctx context.Context, d studioDesk, who string, rev int32, people []string) (*connect.Response[chatv1.StudioResponse], error) {
-	d.Windows = slices.Clone(d.Windows)
-	for i := range d.Windows {
-		w := &d.Windows[i]
-		if isApp(w.Source) {
-			p, err := parseApp(w.Source)
+func (m *creationMaker) renderStudio(ctx context.Context, desk studioDesk, who string, rev int32, people []string) (*connect.Response[chatv1.StudioResponse], error) {
+	desk.Windows = slices.Clone(desk.Windows)
+	for i := range desk.Windows {
+		window := &desk.Windows[i]
+		if isApp(window.Source) {
+			program, err := parseApp(window.Source)
 			if err == nil {
-				p.client.Me, p.client.State, p.client.People = who, publicAppState(w.State), people
-				w.App = &p.client
+				program.client.Me, program.client.State, program.client.People = who, publicAppState(window.State), people
+				window.App = &program.client
 			} else {
-				w.View = []creationControl{{Type: "text", Label: "Unable to open. Edit or restore this app."}}
+				window.View = []creationControl{{Type: "text", Label: "Unable to open. Edit or restore this app."}}
 			}
 		} else {
-			result, err := m.run(ctx, w.Source, creationInput{Who: who, State: w.State, People: people})
+			result, err := m.run(ctx, window.Source, creationInput{Who: who, State: window.State, People: people})
 			if err != nil {
-				w.View = []creationControl{{Type: "text", Label: "Unable to open. Edit or restore this activity."}}
+				window.View = []creationControl{{Type: "text", Label: "Unable to open. Edit or restore this activity."}}
 			} else {
-				w.View = result.View
+				window.View = result.View
 			}
 		}
-		w.CanRestore = w.Previous != ""
-		w.State, w.Source, w.Previous = nil, "", ""
+		window.CanRestore = window.Previous != ""
+		window.State, window.Source, window.Previous = nil, "", ""
 	}
-	data, err := json.Marshal(d)
+	data, err := json.Marshal(desk)
 	if err != nil {
 		return nil, err
 	}
@@ -172,41 +172,41 @@ func (s *Service) Studio(ctx context.Context, req *connect.Request[chatv1.Studio
 	if err := refuseToken(ctx, "the desktop needs a signed-in member"); err != nil {
 		return nil, err
 	}
-	m, r := s.maker, req.Msg
-	if m == nil && r.Operation != "changes" {
+	maker, request := s.maker, req.Msg
+	if maker == nil && request.Operation != "changes" {
 		return nil, creationInvalid("no studio configured")
 	}
 	limit := 5000
-	if r.Operation == "import" {
+	if request.Operation == "import" {
 		limit = maxAppSource
 	}
-	if uuid.Validate(r.SpaceId) != nil || len(r.Input) > limit || len(r.AppId) > 64 || len(r.Control) > 128 || len(r.DraftId) > 64 {
+	if uuid.Validate(request.SpaceId) != nil || len(request.Input) > limit || len(request.AppId) > 64 || len(request.Control) > 128 || len(request.DraftId) > 64 {
 		return nil, creationInvalid("check the request size")
 	}
-	if err := s.requireSpaceMember(ctx, r.SpaceId); err != nil {
+	if err := s.requireSpaceMember(ctx, request.SpaceId); err != nil {
 		return nil, err
 	}
-	if r.Operation == "capabilities" {
+	if request.Operation == "capabilities" {
 		return studioPayload(map[string]any{"capabilities": studioCapabilities, "assets": studioAssets})
 	}
-	if r.Operation == "time" {
+	if request.Operation == "time" {
 		return studioPayload(map[string]any{"now": time.Now().UnixMilli()})
 	}
-	if r.Operation == "changes" {
-		return s.listChanges(ctx, r.SpaceId, r.AppId)
+	if request.Operation == "changes" {
+		return s.listChanges(ctx, request.SpaceId, request.AppId)
 	}
 	user := authctx.UserID(ctx)
-	if r.Operation == "cursor" {
-		if ok, err := m.cursors.Allow(ctx, user); err != nil || !ok {
+	if request.Operation == "cursor" {
+		if ok, err := maker.cursors.Allow(ctx, user); err != nil || !ok {
 			return connect.NewResponse(&chatv1.StudioResponse{}), nil
 		}
-		xs, ys, _ := strings.Cut(r.Input, ",")
-		x, e1 := strconv.Atoi(xs)
-		y, e2 := strconv.Atoi(ys)
-		if e1 != nil || e2 != nil || x < 0 || y < 0 || x > 1200 || y > 720 {
+		xs, ys, _ := strings.Cut(request.Input, ",")
+		cursorX, e1 := strconv.Atoi(xs)
+		cursorY, e2 := strconv.Atoi(ys)
+		if e1 != nil || e2 != nil || cursorX < 0 || cursorY < 0 || cursorX > 1200 || cursorY > 720 {
 			return nil, creationInvalid("bad coordinates")
 		}
-		s.studioEvent(r.SpaceId, &realtimev1.StudioChanged{CursorUser: user, X: int32(x), Y: int32(y)})
+		s.studioEvent(request.SpaceId, &realtimev1.StudioChanged{CursorUser: user, X: int32(cursorX), Y: int32(cursorY)})
 		return connect.NewResponse(&chatv1.StudioResponse{}), nil
 	}
 	player, found, err := s.lookupUser(ctx, user)
@@ -218,16 +218,16 @@ func (s *Service) Studio(ctx context.Context, req *connect.Request[chatv1.Studio
 	}
 	who := player.Username
 	for attempt := 0; attempt < 3; attempt++ {
-		var d studioDesk
+		var desk studioDesk
 		var rev int32
-		err = s.pool.QueryRow(ctx, "SELECT document,revision FROM space_desktops WHERE space_id=$1", r.SpaceId).Scan(&d, &rev)
+		err = s.pool.QueryRow(ctx, "SELECT document,revision FROM space_desktops WHERE space_id=$1", request.SpaceId).Scan(&desk, &rev)
 		if errors.Is(err, pgx.ErrNoRows) {
-			if r.Operation == "get" {
+			if request.Operation == "get" {
 				return connect.NewResponse(&chatv1.StudioResponse{}), nil
 			}
-			switch r.Operation {
+			switch request.Operation {
 			case "start", "build", "add", "inspect", "trial", "publish", "verify", "repair", "revise", "import":
-				d = studioDesk{studioDesign: studioDesign{Theme: "meadow", Home: "chat"}}
+				desk = studioDesk{studioDesign: studioDesign{Theme: "meadow", Home: "chat"}}
 			default:
 				return nil, creationInvalid("create a desktop first")
 			}
@@ -236,33 +236,33 @@ func (s *Service) Studio(ctx context.Context, req *connect.Request[chatv1.Studio
 		}
 		var people []string
 		private := []string{who, "Guest"}
-		switch r.Operation {
+		switch request.Operation {
 		case "trial", "inspect", "add", "build", "edit", "describe", "restoreDraft", "verify", "repair", "revise", "import":
 			people = private
 		default:
-			if r.Operation == "publish" || r.Operation == "here" || slices.ContainsFunc(d.Windows, func(w studioWindow) bool { return isApp(w.Source) }) {
-				people, err = s.studioRoster(ctx, r.SpaceId, who)
+			if request.Operation == "publish" || request.Operation == "here" || slices.ContainsFunc(desk.Windows, func(w studioWindow) bool { return isApp(w.Source) }) {
+				people, err = s.studioRoster(ctx, request.SpaceId, who)
 				if err != nil {
 					return nil, err
 				}
 			}
 		}
-		w := d.find(r.AppId)
+		window := desk.find(request.AppId)
 		var checkpoint *studioWindow
 		var before studioDesign
 		var note string
-		restoring, rewind := r.Operation == "restore", false
-		if r.Operation != "play" {
-			before = d.design()
+		restoring, rewind := request.Operation == "restore", false
+		if request.Operation != "play" {
+			before = desk.design()
 		}
-		switch r.Operation {
+		switch request.Operation {
 		case "here":
-			if w == nil {
+			if window == nil {
 				return nil, creationInvalid("choose an app channel")
 			}
 			now := time.Now().Unix()
 			present := []string{}
-			err = m.rooms.Update(ctx, r.SpaceId+"/"+w.ID, func(old map[string]int64, _ bool) (map[string]int64, time.Duration, bool) {
+			err = maker.rooms.Update(ctx, request.SpaceId+"/"+window.ID, func(old map[string]int64, _ bool) (map[string]int64, time.Duration, bool) {
 				next := map[string]int64{who: now}
 				for _, name := range people {
 					if name != who && old[name] > now-18 {
@@ -279,242 +279,242 @@ func (s *Service) Studio(ctx context.Context, req *connect.Request[chatv1.Studio
 			}
 			return studioPayload(present)
 		case "history":
-			if w == nil {
+			if window == nil {
 				return nil, creationInvalid("choose an app channel")
 			}
-			versions, e := s.appHistory(ctx, r.SpaceId, w.ID)
-			if e != nil {
-				return nil, e
+			versions, historyErr := s.appHistory(ctx, request.SpaceId, window.ID)
+			if historyErr != nil {
+				return nil, historyErr
 			}
 			return studioPayload(versions)
 		case "get":
-			return m.renderStudio(ctx, d, who, rev, people)
+			return maker.renderStudio(ctx, desk, who, rev, people)
 		case "start":
 			if rev != 0 {
-				return m.renderStudio(ctx, d, who, rev, people)
+				return maker.renderStudio(ctx, desk, who, rev, people)
 			}
-			d = starterDesk()
-			before = d.studioDesign
-			d.Designer = who
-			for i, v := range d.Windows {
-				initial, e := m.run(ctx, v.Source, creationInput{Who: who})
-				if e != nil {
-					return nil, fmt.Errorf("initialize desktop: %w", e)
+			desk = starterDesk()
+			before = desk.studioDesign
+			desk.Designer = who
+			for i, v := range desk.Windows {
+				initial, initErr := maker.run(ctx, v.Source, creationInput{Who: who})
+				if initErr != nil {
+					return nil, fmt.Errorf("initialize desktop: %w", initErr)
 				}
-				d.Windows[i].State = initial.State
+				desk.Windows[i].State = initial.State
 			}
 		case "githubIssues", "githubRepo":
-			if !hasGitHub(w) || m.github == nil {
+			if !hasGitHub(window) || maker.github == nil {
 				return nil, creationInvalid("This app does not have GitHub access")
 			}
-			if r.Operation == "githubIssues" {
-				if r.Input != w.GitHubRepo || w.GitHubRepo == "" {
+			if request.Operation == "githubIssues" {
+				if request.Input != window.GitHubRepo || window.GitHubRepo == "" {
 					return nil, creationInvalid("Select a public repository for the channel")
 				}
-				feed, e := m.github.issues(ctx, w.GitHubRepo)
-				if e != nil {
-					return nil, e
+				feed, feedErr := maker.github.issues(ctx, window.GitHubRepo)
+				if feedErr != nil {
+					return nil, feedErr
 				}
 				return studioPayload(feed)
 			}
-			if r.Revision != w.Revision {
+			if request.Revision != window.Revision {
 				return nil, studioConflict()
 			}
-			repo := strings.ToLower(strings.TrimSpace(r.Input))
+			repo := strings.ToLower(strings.TrimSpace(request.Input))
 			// Validate the new feed before replacing a working connection.
 			if repo != "" {
-				if _, e := m.github.issues(ctx, repo); e != nil {
+				if _, e := maker.github.issues(ctx, repo); e != nil {
 					return nil, e
 				}
 			}
-			w.GitHubRepo, w.By = repo, who
-			w.Revision++
+			window.GitHubRepo, window.By = repo, who
+			window.Revision++
 		case "play":
-			if w == nil || r.Control == "" || len(r.Input) > studioInputLimit(w.Source) {
+			if window == nil || request.Control == "" || len(request.Input) > studioInputLimit(window.Source) {
 				return nil, creationInvalid("choose an activity")
 			}
-			if r.Revision != w.Revision {
+			if request.Revision != window.Revision {
 				return nil, studioConflict()
 			}
-			result, e := m.run(ctx, w.Source, creationInput{Who: who, State: w.State, ID: r.Control, Value: r.Input, People: people})
+			result, e := maker.run(ctx, window.Source, creationInput{Who: who, State: window.State, ID: request.Control, Value: request.Input, People: people})
 			if e != nil {
 				return nil, creationInvalid("this move isn't available. Try a different move or edit the rules")
 			}
-			w.State = result.State
-			w.By = who
-			w.Revision++
+			window.State = result.State
+			window.By = who
+			window.Revision++
 		case "arrange":
-			if d.Layout != r.Revision {
+			if desk.Layout != request.Revision {
 				return nil, studioConflict()
 			}
 			var design studioDesign
-			if json.Unmarshal([]byte(r.Input), &design) != nil {
+			if json.Unmarshal([]byte(request.Input), &design) != nil {
 				return nil, creationInvalid("invalid layout")
 			}
-			if err = d.arrange(design); err != nil {
+			if err = desk.arrange(design); err != nil {
 				return nil, err
 			}
-			d.Designer = who
-			d.Layout++
+			desk.Designer = who
+			desk.Layout++
 		case "describe", "add", "build", "edit", "restoreDraft", "repair", "revise", "import":
-			if (r.Operation == "edit" || r.Operation == "restoreDraft") && w == nil {
+			if (request.Operation == "edit" || request.Operation == "restoreDraft") && window == nil {
 				return nil, creationInvalid("choose an activity to change")
 			}
 			var draft studioDraft
-			var e error
-			switch r.Operation {
+			var draftErr error
+			switch request.Operation {
 			case "restoreDraft":
-				draft, e = s.restoreDraft(ctx, r.SpaceId, user, &d, w, r.Revision, r.Control == "rewind")
+				draft, draftErr = s.restoreDraft(ctx, request.SpaceId, user, &desk, window, request.Revision, request.Control == "rewind")
 				draft.restoring = true
 			case "repair", "revise":
-				draft, e = m.reviseStudio(ctx, r, user, &d)
+				draft, draftErr = maker.reviseStudio(ctx, request, user, &desk)
 			case "import":
-				draft, e = m.importStudio(ctx, r, user)
+				draft, draftErr = maker.importStudio(ctx, request, user)
 			default:
-				generator, err := m.provider(r.Provider)
+				generator, err := maker.provider(request.Provider)
 				if err != nil {
 					return nil, err
 				}
-				draft, e = generator.planStudio(ctx, r, &d, user)
-				draft.provider = r.Provider
+				draft, draftErr = generator.planStudio(ctx, request, &desk, user)
+				draft.provider = request.Provider
 				draft.checkPrevious = isApp(draft.base)
 			}
-			if e != nil {
-				return nil, e
+			if draftErr != nil {
+				return nil, draftErr
 			}
-			draft.channel = r.Operation != "describe"
-			if e = d.install(ctx, m, draft, who, people); e != nil {
-				return nil, e
+			draft.channel = request.Operation != "describe"
+			if draftErr = desk.install(ctx, maker, draft, who, people); draftErr != nil {
+				return nil, draftErr
 			}
 			// Preserve test moves and the selected player only in the preview.
 			// Publishing installs the source on a fresh or current live state.
-			if r.Operation == "revise" || r.Operation == "repair" {
+			if request.Operation == "revise" || request.Operation == "repair" {
 				if draft.tried {
-					d.find(draft.id).State = draft.trial.find(draft.id).State
+					desk.find(draft.id).State = draft.trial.find(draft.id).State
 				}
-				if r.Guest {
+				if request.Guest {
 					who = "Guest"
 				}
 			}
-			response, e := m.renderStudio(ctx, d, who, rev, people)
-			if e != nil {
-				return nil, e
+			response, draftErr := maker.renderStudio(ctx, desk, who, rev, people)
+			if draftErr != nil {
+				return nil, draftErr
 			}
-			draft.trial = d
+			draft.trial = desk
 			key := rowid.New()
-			if e = m.proposals.Set(ctx, key, draft, 30*time.Minute); e != nil {
-				return nil, e
+			if draftErr = maker.proposals.Set(ctx, key, draft, 30*time.Minute); draftErr != nil {
+				return nil, draftErr
 			}
 			response.Msg.DraftId = key
 			return response, nil
 		case "trial", "inspect", "verify":
-			draft, found, e := m.proposals.Get(ctx, r.DraftId)
-			if e != nil {
-				return nil, e
+			draft, found, lookupErr := maker.proposals.Get(ctx, request.DraftId)
+			if lookupErr != nil {
+				return nil, lookupErr
 			}
-			if !found || draft.owner != user || draft.space != r.SpaceId {
+			if !found || draft.owner != user || draft.space != request.SpaceId {
 				return nil, creationInvalid("make a fresh preview")
 			}
-			if r.Operation == "verify" {
-				return m.appFixtures(ctx, draft)
+			if request.Operation == "verify" {
+				return maker.appFixtures(ctx, draft)
 			}
-			if r.Operation == "inspect" {
+			if request.Operation == "inspect" {
 				if !isApp(draft.source) {
 					return nil, creationInvalid("choose a custom app preview")
 				}
 				b, _ := json.Marshal(map[string]string{"source": draft.source})
 				return connect.NewResponse(&chatv1.StudioResponse{DesktopJson: string(b)}), nil
 			}
-			if r.Guest {
+			if request.Guest {
 				who = "Guest"
 			}
-			if r.Control != "" {
+			if request.Control != "" {
 				draft.trial.Windows = slices.Clone(draft.trial.Windows)
-				test := draft.trial.find(r.AppId)
-				if test == nil || len(r.Input) > studioInputLimit(test.Source) {
+				test := draft.trial.find(request.AppId)
+				if test == nil || len(request.Input) > studioInputLimit(test.Source) {
 					return nil, creationInvalid("choose an activity")
 				}
-				result, e := m.run(ctx, test.Source, creationInput{Who: who, State: test.State, ID: r.Control, Value: r.Input, People: people})
-				if e != nil {
+				result, trialErr := maker.run(ctx, test.Source, creationInput{Who: who, State: test.State, ID: request.Control, Value: request.Input, People: people})
+				if trialErr != nil {
 					return nil, creationInvalid("this preview couldn't handle that. Try a different description")
 				}
 				test.State = result.State
 				draft.tried = true
-				if e = m.proposals.Set(ctx, r.DraftId, draft, 30*time.Minute); e != nil {
-					return nil, e
+				if trialErr = maker.proposals.Set(ctx, request.DraftId, draft, 30*time.Minute); trialErr != nil {
+					return nil, trialErr
 				}
 			}
-			response, e := m.renderStudio(ctx, draft.trial, who, rev, people)
-			if e != nil {
-				return nil, e
+			response, lookupErr := maker.renderStudio(ctx, draft.trial, who, rev, people)
+			if lookupErr != nil {
+				return nil, lookupErr
 			}
-			response.Msg.DraftId = r.DraftId
+			response.Msg.DraftId = request.DraftId
 			return response, nil
 		case "publish":
-			note = text.OneLine(r.Input)
+			note = text.OneLine(request.Input)
 			if utf8.RuneCountInString(note) > 240 {
 				return nil, creationInvalid("keep the public change note under 241 characters")
 			}
-			draft, found, e := m.proposals.Get(ctx, r.DraftId)
-			if e != nil {
-				return nil, e
+			draft, found, lookupErr := maker.proposals.Get(ctx, request.DraftId)
+			if lookupErr != nil {
+				return nil, lookupErr
 			}
-			if !found || draft.owner != user || draft.space != r.SpaceId {
+			if !found || draft.owner != user || draft.space != request.SpaceId {
 				return nil, creationInvalid("make a fresh preview")
 			}
 			restoring, rewind = draft.restoring, draft.rewind != nil
-			if before := d.find(draft.id); before != nil && draft.source != "" {
+			if before := desk.find(draft.id); before != nil && draft.source != "" {
 				copy := *before
 				checkpoint = &copy
 			}
-			if e = d.install(ctx, m, draft, who, people); e != nil {
-				return nil, e
+			if lookupErr = desk.install(ctx, maker, draft, who, people); lookupErr != nil {
+				return nil, lookupErr
 			}
 		case "restore":
-			if w == nil || w.Previous == "" || r.Revision != w.Revision {
+			if window == nil || window.Previous == "" || request.Revision != window.Revision {
 				return nil, studioConflict()
 			}
-			if _, err = m.run(ctx, w.Previous, creationInput{Who: who, State: w.State, People: people}); err != nil {
+			if _, err = maker.run(ctx, window.Previous, creationInput{Who: who, State: window.State, People: people}); err != nil {
 				return nil, creationInvalid("those rules no longer fit the data")
 			}
-			before := *w
+			before := *window
 			checkpoint = &before
-			w.Previous, w.Source = w.Source, w.Previous
-			if p, e := parseApp(w.Source); e == nil {
-				w.Title = p.title
+			window.Previous, window.Source = window.Source, window.Previous
+			if p, e := parseApp(window.Source); e == nil {
+				window.Title = p.title
 			}
-			w.Revision++
-			w.By = who
-			d.Layout++
-			d.Designer = who
+			window.Revision++
+			window.By = who
+			desk.Layout++
+			desk.Designer = who
 		default:
 			return nil, creationInvalid("unknown studio operation")
 		}
 		// Compare the full revision at commit. Retry if an unrelated window
 		// changed, but never replace a newer move or a newer layout.
 		var changes []spaceChange
-		if r.Operation != "play" {
-			changes = studioChanges(before, d, checkpoint, restoring, rewind, note)
-			if r.Operation == "githubRepo" {
-				summary := "disconnected GitHub from " + w.Title
-				if w.GitHubRepo != "" {
-					summary = "connected " + w.GitHubRepo + " to " + w.Title
+		if request.Operation != "play" {
+			changes = studioChanges(before, desk, checkpoint, restoring, rewind, note)
+			if request.Operation == "githubRepo" {
+				summary := "disconnected GitHub from " + window.Title
+				if window.GitHubRepo != "" {
+					summary = "connected " + window.GitHubRepo + " to " + window.Title
 				}
-				changes = append(changes, spaceChange{AppID: w.ID, Summary: summary})
+				changes = append(changes, spaceChange{AppID: window.ID, Summary: summary})
 			}
 		}
-		saved, e := s.saveStudio(ctx, r.SpaceId, user, who, rev, d, checkpoint, changes)
-		if e != nil {
-			return nil, e
+		saved, saveErr := s.saveStudio(ctx, request.SpaceId, user, who, rev, desk, checkpoint, changes)
+		if saveErr != nil {
+			return nil, saveErr
 		}
 		if !saved {
 			continue
 		}
-		if r.Operation == "publish" {
-			_ = m.proposals.Delete(ctx, r.DraftId)
+		if request.Operation == "publish" {
+			_ = maker.proposals.Delete(ctx, request.DraftId)
 		}
-		s.studioEvent(r.SpaceId, &realtimev1.StudioChanged{Revision: rev + 1})
-		return m.renderStudio(ctx, d, who, rev+1, people)
+		s.studioEvent(request.SpaceId, &realtimev1.StudioChanged{Revision: rev + 1})
+		return maker.renderStudio(ctx, desk, who, rev+1, people)
 	}
 	return nil, studioConflict()
 }

@@ -51,16 +51,16 @@ func (s *Service) creationRevisions(ctx context.Context, ids []string) (map[stri
 }
 
 func (s *Service) readCreation(ctx context.Context, channelID, messageID string, previous bool) (creationRecord, error) {
-	var c creationRecord
+	var record creationRecord
 	err := s.pool.QueryRow(ctx, `SELECT v.title,v.program,v.editor_id::text,c.revision,c.version,c.state
  FROM message_creations c JOIN messages m ON m.id=c.message_id
  JOIN creation_versions v ON v.message_id=c.message_id AND v.version=c.version - $3::int
  WHERE m.id=$1 AND m.channel_id=$2 AND m.deleted_at IS NULL`, messageID, channelID, boolOffset(previous)).
-		Scan(&c.title, &c.source, &c.editor, &c.revision, &c.version, &c.state)
+		Scan(&record.title, &record.source, &record.editor, &record.revision, &record.version, &record.state)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return c, errMessageNotFound()
+		return record, errMessageNotFound()
 	}
-	return c, err
+	return record, err
 }
 
 func boolOffset(previous bool) int {
@@ -110,7 +110,7 @@ func creationConflict() error {
 
 // The program has already run on the snapshot. A conditional write makes
 // a duplicate tap, stale revision or intervening delete harmless.
-func (s *Service) commitCreation(ctx context.Context, ch dbgen.Channel, id string, c creationRecord, edit bool) (*chatv1.Message, error) {
+func (s *Service) commitCreation(ctx context.Context, ch dbgen.Channel, id string, record creationRecord, edit bool) (*chatv1.Message, error) {
 	var seq int64
 	err := s.inTxWith(ctx, func(tx pgx.Tx, qtx *dbgen.Queries) error {
 		var err error
@@ -124,7 +124,7 @@ func (s *Service) commitCreation(ctx context.Context, ch dbgen.Channel, id strin
 			return err
 		}
 		tag, err := tx.Exec(ctx, `UPDATE message_creations SET state=$1, revision=revision+1, version=version+$2::int
-      WHERE message_id=$3 AND revision=$4 AND version=$5`, c.state, boolOffset(edit), id, c.revision, c.version)
+      WHERE message_id=$3 AND revision=$4 AND version=$5`, record.state, boolOffset(edit), id, record.revision, record.version)
 		if err != nil {
 			return err
 		}
@@ -132,7 +132,7 @@ func (s *Service) commitCreation(ctx context.Context, ch dbgen.Channel, id strin
 			return creationConflict()
 		}
 		if edit {
-			return c.writeVersion(ctx, tx, id, c.version+1)
+			return record.writeVersion(ctx, tx, id, record.version+1)
 		}
 		return nil
 	})

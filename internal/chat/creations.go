@@ -25,15 +25,15 @@ func (s *Service) RunCreation(ctx context.Context, req *connect.Request[chatv1.R
 	if err := refuseToken(ctx, "creations require an app session"); err != nil {
 		return nil, err
 	}
-	m := s.maker
-	if m == nil {
+	maker := s.maker
+	if maker == nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this server has no creation model configured"))
 	}
-	r := req.Msg
-	if uuid.Validate(r.ChannelId) != nil || (r.MessageId != "" && uuid.Validate(r.MessageId) != nil) || len(r.Prompt) > 4000 || len(r.Input) > 600 || len(r.Control) > 128 || len(r.DraftId) > 64 {
+	request := req.Msg
+	if uuid.Validate(request.ChannelId) != nil || (request.MessageId != "" && uuid.Validate(request.MessageId) != nil) || len(request.Prompt) > 4000 || len(request.Input) > 600 || len(request.Control) > 128 || len(request.DraftId) > 64 {
 		return nil, creationInvalid("check the channel, prompt or input length")
 	}
-	ch, _, err := s.writableChannel(ctx, r.ChannelId)
+	ch, _, err := s.writableChannel(ctx, request.ChannelId)
 	if err != nil {
 		return nil, err
 	}
@@ -50,138 +50,138 @@ func (s *Service) RunCreation(ctx context.Context, req *connect.Request[chatv1.R
 	}
 	who := player.Username
 	var live creationRecord
-	if r.MessageId != "" {
-		live, err = s.readCreation(ctx, ch.ID, r.MessageId, r.Operation == "previous")
+	if request.MessageId != "" {
+		live, err = s.readCreation(ctx, ch.ID, request.MessageId, request.Operation == "previous")
 		if err != nil {
 			return nil, err
 		}
 	}
-	d := creationDraft{creationRecord: live, owner: id, channel: ch.ID, message: r.MessageId}
-	if r.DraftId != "" {
-		d, found, err = m.drafts.Get(ctx, r.DraftId)
+	draft := creationDraft{creationRecord: live, owner: id, channel: ch.ID, message: request.MessageId}
+	if request.DraftId != "" {
+		draft, found, err = maker.drafts.Get(ctx, request.DraftId)
 		if err != nil {
 			return nil, err
 		}
-		if !found || d.owner != id || d.channel != ch.ID || d.message != r.MessageId {
+		if !found || draft.owner != id || draft.channel != ch.ID || draft.message != request.MessageId {
 			return nil, connect.NewError(connect.CodeNotFound, errors.New("draft expired. Make a fresh preview"))
 		}
 	}
 	out := &chatv1.RunCreationResponse{}
-	switch r.Operation {
+	switch request.Operation {
 	case "generate", "previous", "preview":
-		if r.Operation == "previous" {
-			if r.MessageId == "" || r.DraftId != "" {
+		if request.Operation == "previous" {
+			if request.MessageId == "" || request.DraftId != "" {
 				return nil, creationInvalid("choose a published version")
 			}
-			d.id = rowid.New()
+			draft.id = rowid.New()
 		}
-		if r.Operation == "generate" {
-			prompt := strings.TrimSpace(r.Prompt)
+		if request.Operation == "generate" {
+			prompt := strings.TrimSpace(request.Prompt)
 			if prompt == "" {
 				return nil, creationInvalid("describe what you want to make")
 			}
 			// Rebuild unpublished drafts from the new init() even when the
 			// prompt changes their state shape. Shared versions always
 			// start from the live record, never a preview move.
-			d.state = live.state
-			base := d.source
-			generator, e := m.provider(r.Provider)
-			if e != nil {
-				return nil, e
+			draft.state = live.state
+			base := draft.source
+			generator, providerErr := maker.provider(request.Provider)
+			if providerErr != nil {
+				return nil, providerErr
 			}
-			d.source, d.title, err = generator.generate(ctx, id, prompt, base, d.state)
+			draft.source, draft.title, err = generator.generate(ctx, id, prompt, base, draft.state)
 			if err != nil {
 				return nil, err
 			}
 			if _, err = s.accessChannel(ctx, ch.ID); err != nil {
 				return nil, err
 			}
-			d.id = rowid.New()
-			d.preview = nil
+			draft.id = rowid.New()
+			draft.preview = nil
 		}
-		if d.id == "" {
+		if draft.id == "" {
 			return nil, creationInvalid("make a preview first")
 		}
-		if r.Guest {
+		if request.Guest {
 			who = "Guest"
 		}
-		if d.state == nil {
-			initial, err := m.run(ctx, d.source, creationInput{Who: who})
+		if draft.state == nil {
+			initial, err := maker.run(ctx, draft.source, creationInput{Who: who})
 			if err != nil {
 				return nil, creationInvalid("could not start this preview")
 			}
-			d.state = initial.State
+			draft.state = initial.State
 		}
-		if d.preview == nil || r.Reset_ {
-			d.preview = d.state
+		if draft.preview == nil || request.Reset_ {
+			draft.preview = draft.state
 		}
-		input := creationInput{Who: who, State: d.preview}
-		if r.Operation == "preview" && !r.Reset_ {
-			input.ID = r.Control
-			input.Value = r.Input
+		input := creationInput{Who: who, State: draft.preview}
+		if request.Operation == "preview" && !request.Reset_ {
+			input.ID = request.Control
+			input.Value = request.Input
 		}
-		result, err := m.run(ctx, d.source, input)
+		result, err := maker.run(ctx, draft.source, input)
 		if err != nil {
 			return nil, creationInvalid("this preview couldn't handle that action. Describe a fix or reset it")
 		}
 		if input.ID != "" {
-			d.preview = result.State
+			draft.preview = result.State
 		}
-		if err = m.drafts.Set(ctx, d.id, d, 30*time.Minute); err != nil {
+		if err = maker.drafts.Set(ctx, draft.id, draft, 30*time.Minute); err != nil {
 			return nil, err
 		}
-		out.Title = d.title
-		out.DraftId = d.id
-		out.Version = d.version + 1
-		out.Revision = d.revision
+		out.Title = draft.title
+		out.DraftId = draft.id
+		out.Version = draft.version + 1
+		out.Revision = draft.revision
 		out.ViewJson = encodedView(result)
 	case "publish":
-		if r.DraftId == "" {
+		if request.DraftId == "" {
 			return nil, creationInvalid("preview before publishing")
 		}
-		if r.MessageId == "" {
-			sent, err := s.sendMessage(ctx, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: ch.ID, Content: "✦ " + d.title}), &d)
+		if request.MessageId == "" {
+			sent, err := s.sendMessage(ctx, connect.NewRequest(&chatv1.SendMessageRequest{ChannelId: ch.ID, Content: "✦ " + draft.title}), &draft)
 			if err != nil {
 				return nil, err
 			}
 			out.Message = sent.Msg.Message
 		} else {
-			if d.version != live.version {
+			if draft.version != live.version {
 				return nil, creationConflict()
 			}
 			// Keep all moves made while editing. Preview clicks are never saved.
-			if _, err = m.run(ctx, d.source, creationInput{Who: who, State: live.state}); err != nil {
+			if _, err = maker.run(ctx, draft.source, creationInput{Who: who, State: live.state}); err != nil {
 				return nil, creationInvalid("this change doesn't fit the latest data. Revise your draft")
 			}
-			live.source, live.title = d.source, d.title
-			out.Message, err = s.commitCreation(ctx, ch, r.MessageId, live, true)
+			live.source, live.title = draft.source, draft.title
+			out.Message, err = s.commitCreation(ctx, ch, request.MessageId, live, true)
 			if err != nil {
 				return nil, err
 			}
 		}
-		_ = m.drafts.Delete(ctx, d.id)
+		_ = maker.drafts.Delete(ctx, draft.id)
 	case "view", "play":
-		if r.MessageId == "" || r.DraftId != "" {
+		if request.MessageId == "" || request.DraftId != "" {
 			return nil, creationInvalid("choose a shared creation")
 		}
 		input := creationInput{Who: who, State: live.state}
-		if r.Operation == "play" {
-			if r.Revision != live.revision {
+		if request.Operation == "play" {
+			if request.Revision != live.revision {
 				return nil, creationConflict()
 			}
-			if r.Control == "" {
+			if request.Control == "" {
 				return nil, creationInvalid("choose an action")
 			}
-			input.ID = r.Control
-			input.Value = r.Input
+			input.ID = request.Control
+			input.Value = request.Input
 		}
-		result, err := m.run(ctx, live.source, input)
+		result, err := maker.run(ctx, live.source, input)
 		if err != nil {
 			return nil, creationInvalid("that didn't work. Change the rules or restore the previous version")
 		}
-		if r.Operation == "play" {
+		if request.Operation == "play" {
 			live.state = result.State
-			out.Message, err = s.commitCreation(ctx, ch, r.MessageId, live, false)
+			out.Message, err = s.commitCreation(ctx, ch, request.MessageId, live, false)
 			if err != nil {
 				return nil, err
 			}

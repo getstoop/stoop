@@ -127,47 +127,47 @@ func runProgram(ctx context.Context, source string, in creationInput) (out creat
 		return out, creationIssue("expected 1 to 36 elements")
 	}
 	seen := map[string]bool{}
-	for _, c := range out.View {
-		if len(c.Label) > 1800 || len(c.Value) > 400 || len(c.ID) > 128 || len(c.Icon) > 48 || len(c.Theme) > 32 {
+	for _, control := range out.View {
+		if len(control.Label) > 1800 || len(control.Value) > 400 || len(control.ID) > 128 || len(control.Icon) > 48 || len(control.Theme) > 32 {
 			return out, creationIssue("label or ID too long")
 		}
-		switch c.Type {
+		switch control.Type {
 		case "text", "stat", "meter", "goal", "banner":
-			if (c.Type == "meter" || c.Type == "goal") && (c.Max < 1 || c.Max > 1000000) {
+			if (control.Type == "meter" || control.Type == "goal") && (control.Max < 1 || control.Max > 1000000) {
 				return out, creationIssue("progress bars and goals need a positive maximum up to 1000000")
 			}
-			if c.ID != "" {
+			if control.ID != "" {
 				return out, creationIssue("noninteractive control")
 			}
 			continue
 		case "grid":
-			if len(c.Tones) > len(c.Cells) {
+			if len(control.Tones) > len(control.Cells) {
 				return out, creationIssue("too many tile colors")
 			}
-			for _, tone := range c.Tones {
+			for _, tone := range control.Tones {
 				if len(tone) > 24 {
 					return out, creationIssue("tile color too long")
 				}
 			}
-			if c.Columns < 2 || c.Columns > 12 || len(c.Cells) == 0 || len(c.Cells) > 144 || len(c.Cells) > 12*c.Columns {
+			if control.Columns < 2 || control.Columns > 12 || len(control.Cells) == 0 || len(control.Cells) > 144 || len(control.Cells) > 12*control.Columns {
 				return out, creationIssue("grids need 2 to 12 columns and at most 12 rows of short labels")
 			}
-			for _, cell := range c.Cells {
+			for _, cell := range control.Cells {
 				if len(cell) > 80 {
 					return out, creationIssue("cell label too long")
 				}
 			}
 		case "input", "button", "sleeve", "card", "restart", "checkbox":
-			if strings.TrimSpace(c.Label) == "" {
+			if strings.TrimSpace(control.Label) == "" {
 				return out, creationIssue("each interactive control needs a visible label")
 			}
 		default:
 			return out, creationIssue("unknown view element")
 		}
-		if c.ID == "" || seen[c.ID] {
+		if control.ID == "" || seen[control.ID] {
 			return out, creationIssue("each interactive control needs a unique nonempty ID")
 		}
-		seen[c.ID] = true
+		seen[control.ID] = true
 	}
 	return out, nil
 }
@@ -193,13 +193,13 @@ func evalGuest(ctx context.Context, script string) (out string, err error) {
 	// on a cold server. Start the program budget only when its code runs.
 	timer := time.AfterFunc(500*time.Millisecond, cancel)
 	defer timer.Stop()
-	v, err := rt.Eval("creation.js", qjs.Code(script))
+	value, err := rt.Eval("creation.js", qjs.Code(script))
 	if err != nil {
 		return "", err
 	}
-	defer v.Free()
-	if !v.IsString() {
+	defer value.Free()
+	if !value.IsString() {
 		return "", creationIssue("no view returned")
 	}
-	return v.String(), nil
+	return value.String(), nil
 }

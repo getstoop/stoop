@@ -16,18 +16,18 @@ import (
 )
 
 func TestCreationProviders(t *testing.T) {
-	s := new(Service)
+	service := new(Service)
 	keyFile := filepath.Join(t.TempDir(), "api-key")
-	s.EnableCreations(kv.NewMemory(nil), "http://127.0.0.1:18129", "default_model", "local", nil)
-	m := s.maker
-	if _, err := m.provider("openai"); err == nil {
+	service.EnableCreations(kv.NewMemory(nil), "http://127.0.0.1:18129", "default_model", "local", nil)
+	maker := service.maker
+	if _, err := maker.provider("openai"); err == nil {
 		t.Fatal("enabled without operator opt-in")
 	}
-	status := s.EnableCreationOpenAI("", keyFile)
+	status := service.EnableCreationOpenAI("", keyFile)
 	if name, ready := status(); ready || name != openAIModel {
 		t.Fatal("expected setup")
 	}
-	if _, err := m.provider("openai"); err == nil {
+	if _, err := maker.provider("openai"); err == nil {
 		t.Fatal("missing key")
 	}
 	if err := os.WriteFile(keyFile, []byte("test-token\n"), 0600); err != nil {
@@ -36,14 +36,14 @@ func TestCreationProviders(t *testing.T) {
 	if _, ready := status(); !ready {
 		t.Fatal("key wasn't picked up")
 	}
-	if _, err := m.provider("https://other.invalid"); err == nil {
+	if _, err := maker.provider("https://other.invalid"); err == nil {
 		t.Fatal("accepted an arbitrary provider")
 	}
-	cloud, err := m.provider("openai")
-	if err != nil || cloud.endpoint != "https://api.openai.com/v1/chat/completions" || cloud.building == m.building {
+	cloud, err := maker.provider("openai")
+	if err != nil || cloud.endpoint != "https://api.openai.com/v1/chat/completions" || cloud.building == maker.building {
 		t.Fatal("hosted request setup", err)
 	}
-	if local, err := m.provider(""); err != nil || local.key != "local" || local.hosted || local != m {
+	if local, err := maker.provider(""); err != nil || local.key != "local" || local.hosted || local != maker {
 		t.Fatal("changed the default provider")
 	}
 	var calls atomic.Int32
@@ -80,7 +80,7 @@ func TestCreationProviders(t *testing.T) {
 	if err := os.Remove(keyFile); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.provider("openai"); err == nil {
+	if _, err := maker.provider("openai"); err == nil {
 		t.Fatal("key remained enabled")
 	}
 }
@@ -96,21 +96,21 @@ func TestCreationVisualControls(t *testing.T) {
 }
 
 func TestCreationPreviewRepair(t *testing.T) {
-	m := &creationMaker{running: make(chan struct{}, 1)}
+	maker := &creationMaker{running: make(chan struct{}, 1)}
 	ctx := context.Background()
-	if problem := m.probe(ctx, checkboxProgram, nil); problem != "" {
+	if problem := maker.probe(ctx, checkboxProgram, nil); problem != "" {
 		t.Fatal(problem)
 	}
 	for _, replace := range []string{"else {}", "else s.todo[+id].done=true;"} {
 		broken := strings.Replace(checkboxProgram, `else s.todo[+id].done=value==="true";`, replace, 1)
-		if problem := m.probe(ctx, broken, nil); !strings.Contains(problem, "checkbox") {
+		if problem := maker.probe(ctx, broken, nil); !strings.Contains(problem, "checkbox") {
 			t.Fatal("missed broken toggle", problem)
 		}
 	}
-	if problem := m.probe(ctx, `function init(){throw Error("private note")}`, nil); problem != "The initial view failed" {
+	if problem := maker.probe(ctx, `function init(){throw Error("private note")}`, nil); problem != "The initial view failed" {
 		t.Fatal("exposed guest error", problem)
 	}
-	if problem := m.probe(ctx, `function init(){return {}} function view(){return [checkbox("x","one",true),checkbox("x","two",true)]}`, nil); !strings.Contains(problem, "unique") {
+	if problem := maker.probe(ctx, `function init(){return {}} function view(){return [checkbox("x","one",true),checkbox("x","two",true)]}`, nil); !strings.Contains(problem, "unique") {
 		t.Fatal("missing specific repair advice", problem)
 	}
 }

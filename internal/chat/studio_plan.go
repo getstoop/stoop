@@ -34,18 +34,18 @@ Use the exact ids of existing activities, never titles. Strings and arrays only.
 "Add a shared recipe book" -> {"add":"A shared recipe book where members add recipes and browse them"}
 "Show everything and use a light grid" -> {"home":"desktop","show":["field","records","note"],"theme":"paper"}`
 
-func (m *creationMaker) planStudio(ctx context.Context, r *chatv1.StudioRequest, d *studioDesk, user string) (studioDraft, error) {
-	out := studioDraft{owner: user, space: r.SpaceId, layout: d.Layout, design: d.design()}
-	prompt := strings.TrimSpace(r.Input)
+func (m *creationMaker) planStudio(ctx context.Context, request *chatv1.StudioRequest, desk *studioDesk, user string) (studioDraft, error) {
+	out := studioDraft{owner: user, space: request.SpaceId, layout: desk.Layout, design: desk.design()}
+	prompt := strings.TrimSpace(request.Input)
 	if prompt == "" || len(prompt) > 3000 {
 		return out, creationInvalid("describe a short change")
 	}
 	plan := studioPlan{}
-	switch r.Operation {
+	switch request.Operation {
 	case "add", "build":
 		plan.Add = prompt
 	case "edit":
-		plan.Edit = r.AppId
+		plan.Edit = request.AppId
 	default:
 		if m.throttle != nil {
 			if ok, err := m.throttle.Allow(ctx, user); err != nil || !ok {
@@ -53,7 +53,7 @@ func (m *creationMaker) planStudio(ctx context.Context, r *chatv1.StudioRequest,
 			}
 		}
 		ids := map[string]string{}
-		for _, w := range d.Windows {
+		for _, w := range desk.Windows {
 			ids[w.ID] = w.Title
 		}
 		list, _ := json.Marshal(ids)
@@ -62,78 +62,78 @@ func (m *creationMaker) planStudio(ctx context.Context, r *chatv1.StudioRequest,
 		default:
 			return out, creationInvalid("another preview is in progress")
 		}
-		code, e := m.complete(ctx, []creationChatLine{{"system", studioInstructions + "\nCurrent activities by ID: " + string(list)}, {"user", prompt}})
+		code, planErr := m.complete(ctx, []creationChatLine{{"system", studioInstructions + "\nCurrent activities by ID: " + string(list)}, {"user", prompt}})
 		<-m.building
-		if e != nil {
-			return out, connect.NewError(connect.CodeUnavailable, e)
+		if planErr != nil {
+			return out, connect.NewError(connect.CodeUnavailable, planErr)
 		}
 		if json.Unmarshal([]byte(code), &plan) != nil {
 			return out, creationInvalid("try one change at a time")
 		}
 	}
-	x := &out.design
+	design := &out.design
 	if plan.Theme != "" {
-		x.Theme = plan.Theme
+		design.Theme = plan.Theme
 	}
 	if plan.Name != "" {
-		x.Label = plan.Name
+		design.Label = plan.Name
 	}
 	if plan.Home != "" {
-		x.Home = plan.Home
-		if x.Home == "desktop" {
-			x.Home = ""
+		design.Home = plan.Home
+		if design.Home == "desktop" {
+			design.Home = ""
 		}
 	}
 	for _, id := range append(plan.Hide, plan.Show...) {
-		f, ok := x.Frames[id]
+		frame, ok := design.Frames[id]
 		if !ok {
 			continue
 		}
-		f.Hidden = false
+		frame.Hidden = false
 		for _, other := range plan.Hide {
 			if id == other {
-				f.Hidden = true
+				frame.Hidden = true
 			}
 		}
-		if f.Hidden && x.Home == id {
-			x.Home = ""
+		if frame.Hidden && design.Home == id {
+			design.Home = ""
 		}
-		x.Frames[id] = f
+		design.Frames[id] = frame
 	}
 	if len(plan.Swap) == 2 {
-		a, b := plan.Swap[0], plan.Swap[1]
-		if d.find(a) != nil && d.find(b) != nil {
-			x.Frames[a], x.Frames[b] = x.Frames[b], x.Frames[a]
+		first, second := plan.Swap[0], plan.Swap[1]
+		if desk.find(first) != nil && desk.find(second) != nil {
+			design.Frames[first], design.Frames[second] = design.Frames[second], design.Frames[first]
 		}
 	}
 	if plan.Add != "" || plan.Edit != "" {
 		var base string
 		var state json.RawMessage
 		if plan.Edit != "" {
-			w := d.find(plan.Edit)
-			if w == nil {
+			window := desk.find(plan.Edit)
+			if window == nil {
 				return out, creationInvalid("choose Edit rules on the activity you want to change")
 			}
-			out.id, base, state = w.ID, w.Source, w.State
+			out.id, base, state = window.ID, window.Source, window.State
 			out.base = base
-			f := x.Frames[w.ID]
-			f.Hidden = false
-			x.Frames[w.ID] = f
+			frame := design.Frames[window.ID]
+			frame.Hidden = false
+			design.Frames[window.ID] = frame
 			if !isApp(base) {
 				prompt += "\nExisting boards may use up to 12 columns and 144 tiles. For records, sleeve(id,title,artist,voteCount,votedByMe) is a clickable element."
 			}
 		} else {
-			if len(d.Windows) >= 12 {
+			if len(desk.Windows) >= 12 {
 				return out, creationInvalid("this desktop has 12 activities. Try changing one")
 			}
 			prompt = plan.Add
 			out.id = rowid.New()
-			if x.Home == "new" {
-				x.Home = out.id
+			if design.Home == "new" {
+				design.Home = out.id
 			}
 		}
 		var err error
-		out.source, out.title, err = m.generateProgram(ctx, user, prompt, base, state, r.Operation == "build" || isApp(base))
+		out.source, out.title, err = m.generateProgram(ctx, user, prompt, base, state, request.Operation == "build" || isApp(base))
 		if err != nil {
 			return out, err
 		}
@@ -143,56 +143,56 @@ func (m *creationMaker) planStudio(ctx context.Context, r *chatv1.StudioRequest,
 	return out, nil
 }
 
-func (d *studioDesk) install(ctx context.Context, m *creationMaker, p studioDraft, who string, people []string) error {
+func (d *studioDesk) install(ctx context.Context, maker *creationMaker, draft studioDraft, who string, people []string) error {
 	// An independent app change can survive moves, layout edits and changes
 	// to other apps while a preview is being tested.
-	if p.channel {
-		p.design = d.design()
-	} else if p.layout != d.Layout {
+	if draft.channel {
+		draft.design = d.design()
+	} else if draft.layout != d.Layout {
 		return studioConflict()
 	}
-	if p.source != "" {
-		w := d.find(p.id)
-		if (w == nil && p.base != "") || (w != nil && w.Source != p.base) {
+	if draft.source != "" {
+		window := d.find(draft.id)
+		if (window == nil && draft.base != "") || (window != nil && window.Source != draft.base) {
 			return studioConflict()
 		}
-		if w == nil {
+		if window == nil {
 			if len(d.Windows) >= 12 {
 				return creationInvalid("this space has 12 app channels")
 			}
 			offset := (len(d.Windows) % 4) * 34
-			d.Windows = append(d.Windows, studioWindow{ID: p.id, Title: p.title, studioFrame: studioFrame{280 + offset, 50 + offset, 440, 490, false}})
-			w = &d.Windows[len(d.Windows)-1]
-			if isApp(p.source) {
-				w.studioFrame = studioFrame{140, 45, 920, 608, false}
+			d.Windows = append(d.Windows, studioWindow{ID: draft.id, Title: draft.title, studioFrame: studioFrame{280 + offset, 50 + offset, 440, 490, false}})
+			window = &d.Windows[len(d.Windows)-1]
+			if isApp(draft.source) {
+				window.studioFrame = studioFrame{140, 45, 920, 608, false}
 			}
 		}
-		if p.rewind != nil {
-			if w.Revision != p.rewindRevision {
+		if draft.rewind != nil {
+			if window.Revision != draft.rewindRevision {
 				return studioConflict()
 			}
-			w.State = p.rewind
+			window.State = draft.rewind
 		}
-		if isApp(p.source) && w.State != nil {
-			if _, why := m.probeApp(ctx, p.source, w.State); why != "" {
+		if isApp(draft.source) && window.State != nil {
+			if _, why := maker.probeApp(ctx, draft.source, window.State); why != "" {
 				return creationInvalid(why)
 			}
 		}
-		check, e := m.run(ctx, p.source, creationInput{Who: who, State: w.State, People: people})
+		check, e := maker.run(ctx, draft.source, creationInput{Who: who, State: window.State, People: people})
 		if e != nil {
 			return creationInvalid("these rules don't work with the latest moves")
 		}
-		if w.State == nil {
-			w.State = check.State
+		if window.State == nil {
+			window.State = check.State
 		}
-		w.Previous, w.Source = w.Source, p.source
-		if p.channel {
-			w.Title = p.title
+		window.Previous, window.Source = window.Source, draft.source
+		if draft.channel {
+			window.Title = draft.title
 		}
-		w.By = who
-		w.Revision++
+		window.By = who
+		window.Revision++
 	}
-	if err := d.arrange(p.design); err != nil {
+	if err := d.arrange(draft.design); err != nil {
 		return err
 	}
 	d.Layout++

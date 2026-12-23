@@ -76,19 +76,19 @@ func TestCreationRounds(t *testing.T) {
  function act(s){s.n+=2;return s}
  function view(s){return [goal("Total",s.n,3,"Finished"),button("inc","+2"),restart()]}
  `
-	v, err := runProgram(ctx, src, creationInput{Who: "A", ID: "inc"})
+	result, err := runProgram(ctx, src, creationInput{Who: "A", ID: "inc"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err = runProgram(ctx, src, creationInput{Who: "B", State: v.State, ID: "inc"})
-	if err != nil || v.View[0].Count != 4 {
+	result, err = runProgram(ctx, src, creationInput{Who: "B", State: result.State, ID: "inc"})
+	if err != nil || result.View[0].Count != 4 {
 		t.Fatal(err)
 	}
-	if _, err = runProgram(ctx, src, creationInput{Who: "A", State: v.State, ID: "inc"}); err == nil {
+	if _, err = runProgram(ctx, src, creationInput{Who: "A", State: result.State, ID: "inc"}); err == nil {
 		t.Fatal("accepted a move after reaching a goal")
 	}
-	v, err = runProgram(ctx, src, creationInput{Who: "B", State: v.State, ID: v.View[2].ID})
-	if err != nil || v.View[0].Count != 0 {
+	result, err = runProgram(ctx, src, creationInput{Who: "B", State: result.State, ID: result.View[2].ID})
+	if err != nil || result.View[0].Count != 0 {
 		t.Fatal("restart should bypass act", err)
 	}
 	if _, err = runProgram(ctx, countProgram+"\nfunction restart(){return 1}", creationInput{}); err != nil {
@@ -100,12 +100,12 @@ func TestCreationAutomaticRestart(t *testing.T) {
 	const src = `function init(){return {n:0}}
  function act(s){s.n++;return s}
  function view(s){return [goal("Wins",s.n,1),button("inc","Score"),button("restart","New round")]}`
-	v, err := runProgram(context.Background(), src, creationInput{ID: "inc"})
-	if err != nil || len(v.View) != 3 || v.View[2].Type != "restart" {
+	result, err := runProgram(context.Background(), src, creationInput{ID: "inc"})
+	if err != nil || len(result.View) != 3 || result.View[2].Type != "restart" {
 		t.Fatal("missing restart", err)
 	}
-	v, err = runProgram(context.Background(), src, creationInput{State: v.State, ID: "restart"})
-	if err != nil || v.View[0].Count != 0 {
+	result, err = runProgram(context.Background(), src, creationInput{State: result.State, ID: "restart"})
+	if err != nil || result.View[0].Count != 0 {
 		t.Fatal("restart not handled", err)
 	}
 }
@@ -126,8 +126,8 @@ const checkboxProgram = `
 
 func TestCreationCheckboxes(t *testing.T) {
 	ctx := context.Background()
-	v, err := runProgram(ctx, checkboxProgram, creationInput{Who: "A"})
-	if err != nil || len(v.View) != 2 || v.View[1].Value != "0 / 0" {
+	result, err := runProgram(ctx, checkboxProgram, creationInput{Who: "A"})
+	if err != nil || len(result.View) != 2 || result.View[1].Value != "0 / 0" {
 		t.Fatal("empty list", err)
 	}
 	for _, step := range []struct {
@@ -140,13 +140,13 @@ func TestCreationCheckboxes(t *testing.T) {
 		{"A", "0", "true", false},
 		{"B", "", "", false},
 	} {
-		v, err = runProgram(ctx, checkboxProgram, creationInput{Who: step.who, State: v.State, ID: step.id, Value: step.value})
-		if err != nil || v.View[1].Type != "checkbox" || v.View[1].Label != "Buy tea" || v.View[1].Active != step.done {
-			t.Fatal("wrong checkbox state", v.View, err)
+		result, err = runProgram(ctx, checkboxProgram, creationInput{Who: step.who, State: result.State, ID: step.id, Value: step.value})
+		if err != nil || result.View[1].Type != "checkbox" || result.View[1].Label != "Buy tea" || result.View[1].Active != step.done {
+			t.Fatal("wrong checkbox state", result.View, err)
 		}
 	}
 	const empty = `function init(){return {}} function view(){return [grid(2,[]),input("new","Entry","Add")]}`
-	if v, err = runProgram(ctx, empty, creationInput{}); err != nil || len(v.View) != 1 || v.View[0].Type != "input" {
-		t.Fatal("empty collection blocked input", v, err)
+	if result, err = runProgram(ctx, empty, creationInput{}); err != nil || len(result.View) != 1 || result.View[0].Type != "input" {
+		t.Fatal("empty collection blocked input", result, err)
 	}
 }

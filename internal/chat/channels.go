@@ -494,11 +494,11 @@ func (s *Service) ReorderChannels(ctx context.Context, req *connect.Request[chat
 	// A private-only reorder must not generate a public activity entry.
 	publicOrderChanged := false
 	last := int32(-1)
-	for _, r := range rows {
-		if r.Channel.Private || r.Channel.Kind == int16(chatv1.ChannelKind_CHANNEL_KIND_APP) {
+	for _, row := range rows {
+		if row.Channel.Private || row.Channel.Kind == int16(chatv1.ChannelKind_CHANNEL_KIND_APP) {
 			continue
 		}
-		pos := positions[r.Channel.ID]
+		pos := positions[row.Channel.ID]
 		if pos < last {
 			publicOrderChanged = true
 			break

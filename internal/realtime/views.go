@@ -40,9 +40,9 @@ func (g *Gateway) viewSnapshot(spaces []string) []*realtimev1.Viewing {
 	g.views.mu.Lock()
 	defer g.views.mu.Unlock()
 	var list []*realtimev1.Viewing
-	for user, v := range g.views.active {
-		if slices.Contains(spaces, v.space) {
-			list = append(list, &realtimev1.Viewing{SpaceId: v.space, ChannelId: v.channel, UserId: user})
+	for user, view := range g.views.active {
+		if slices.Contains(spaces, view.space) {
+			list = append(list, &realtimev1.Viewing{SpaceId: view.space, ChannelId: view.channel, UserId: user})
 		}
 	}
 	return list
@@ -99,16 +99,16 @@ func (g *Gateway) leaveView(user string, sub *events.Subscription, space, channe
 	g.bus.Publish(events.SpaceTopic(prev.space), viewEvent(&realtimev1.Viewing{SpaceId: prev.space, UserId: user}))
 }
 
-func (g *Gateway) relayPointer(user string, sub *events.Subscription, p *realtimev1.AppPointer) {
-	if p.X < 0 || p.X > 10000 || p.Y < 0 || p.Y > 10000 || p.Anchor < 0 || p.Anchor > 4095 {
+func (g *Gateway) relayPointer(user string, sub *events.Subscription, pointer *realtimev1.AppPointer) {
+	if pointer.X < 0 || pointer.X > 10000 || pointer.Y < 0 || pointer.Y > 10000 || pointer.Anchor < 0 || pointer.Anchor > 4095 {
 		return
 	}
 	g.views.mu.Lock()
 	defer g.views.mu.Unlock()
-	v := g.views.active[user]
-	if !v.app || v.owner != sub || v.channel != p.ChannelId {
+	view := g.views.active[user]
+	if !view.app || view.owner != sub || view.channel != pointer.ChannelId {
 		return
 	}
-	point := &realtimev1.AppPointer{UserId: user, ChannelId: v.channel, X: p.X, Y: p.Y, Anchor: p.Anchor, Hidden: p.Hidden}
-	g.bus.Publish(cursorTopic(v.channel), events.Stamp(&realtimev1.ServerEvent{Payload: &realtimev1.ServerEvent_AppPointer{AppPointer: point}}))
+	point := &realtimev1.AppPointer{UserId: user, ChannelId: view.channel, X: pointer.X, Y: pointer.Y, Anchor: pointer.Anchor, Hidden: pointer.Hidden}
+	g.bus.Publish(cursorTopic(view.channel), events.Stamp(&realtimev1.ServerEvent{Payload: &realtimev1.ServerEvent_AppPointer{AppPointer: point}}))
 }

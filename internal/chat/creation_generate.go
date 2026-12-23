@@ -46,20 +46,20 @@ func (s *Service) EnableCreationOpenAI(key, file string) func() (string, bool) {
 	if s.maker == nil || (key == "" && file == "") {
 		return nil
 	}
-	m := s.maker
-	m.openAIBuilding = make(chan struct{}, 1)
-	m.openAIKey = func() string {
+	maker := s.maker
+	maker.openAIBuilding = make(chan struct{}, 1)
+	maker.openAIKey = func() string {
 		if key != "" {
 			return key
 		}
-		b, err := os.ReadFile(file)
+		contents, err := os.ReadFile(file)
 		if err != nil {
 			return ""
 		}
-		return strings.TrimSpace(string(b))
+		return strings.TrimSpace(string(contents))
 	}
 	return func() (string, bool) {
-		return openAIModel, m.openAIKey() != ""
+		return openAIModel, maker.openAIKey() != ""
 	}
 }
 
@@ -85,8 +85,13 @@ func (m *creationMaker) provider(name string) (*creationMaker, error) {
 // EnableCreations opts a server into the prototype. The endpoint is
 // operator-configured, never supplied by the guest or the requesting user.
 func (s *Service) EnableCreations(stores kv.Backend, endpoint, model, key string, throttle Throttle) string {
-	u, err := url.Parse(endpoint)
-	if err != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1"))) {
+	endpointURL, err := url.Parse(endpoint)
+	if err != nil || endpointURL.Host == "" || endpointURL.User != nil {
+		return ""
+	}
+	host := endpointURL.Hostname()
+	loopback := host == "127.0.0.1" || host == "localhost" || host == "::1"
+	if endpointURL.Scheme != "https" && (endpointURL.Scheme != "http" || !loopback) {
 		return ""
 	}
 	s.maker = &creationMaker{github: &githubReader{}, endpoint: endpoint, model: model, key: key, throttle: throttle,
@@ -94,12 +99,12 @@ func (s *Service) EnableCreations(stores kv.Backend, endpoint, model, key string
 		proposals: kv.Open[studioDraft](stores, "studio_previews", 128), cursors: ratelimit.New(stores, "studio_cursors", 480, 12),
 		drafts: kv.Open[creationDraft](stores, "creation_drafts", 128), building: make(chan struct{}, 1), running: make(chan struct{}, 4)}
 	if model == "default_model" {
-		if u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost" || u.Hostname() == "::1" {
+		if loopback {
 			return "local model"
 		}
-		return u.Hostname()
+		return host
 	}
-	return model + " · " + u.Hostname()
+	return model + " · " + host
 }
 
 func (m *creationMaker) run(ctx context.Context, source string, in creationInput) (creationResult, error) {
@@ -164,7 +169,7 @@ func (m *creationMaker) requestProgram(ctx context.Context, lines []creationChat
 	if err != nil {
 		return "", errors.New("the creation model is offline or took too long")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		if m.hosted {
 			switch resp.StatusCode {
@@ -292,24 +297,24 @@ func (m *creationMaker) probe(ctx context.Context, code string, state json.RawMe
 			}
 		}
 		over := slices.ContainsFunc(result.View, func(c creationControl) bool { return c.Type == "goal" && c.Count >= c.Max })
-		for _, c := range result.View {
-			if c.ID == "" || (over && c.Type != "restart") {
+		for _, control := range result.View {
+			if control.ID == "" || (over && control.Type != "restart") {
 				continue
 			}
 			value := []string{"1", "2"}[turn]
-			if c.Type == "grid" {
-				if turn == 0 || len(c.Cells) == 1 {
+			if control.Type == "grid" {
+				if turn == 0 || len(control.Cells) == 1 {
 					value = "0"
 				} else {
 					value = "1"
 				}
 			}
 			before := result.View
-			result, err = m.run(ctx, code, creationInput{Who: who, State: result.State, ID: c.ID, Value: value})
+			result, err = m.run(ctx, code, creationInput{Who: who, State: result.State, ID: control.ID, Value: value})
 			if err != nil {
 				return previewFailure("A test move failed", err)
 			}
-			if c.Type == "input" && turn == 0 {
+			if control.Type == "input" && turn == 0 {
 				for _, box := range result.View {
 					if box.Type != "checkbox" || slices.ContainsFunc(before, func(p creationControl) bool { return p.ID == box.ID }) {
 						continue

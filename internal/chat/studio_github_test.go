@@ -21,7 +21,7 @@ func (f githubTestTransport) RoundTrip(req *http.Request) (*http.Response, error
 
 func TestStudioGitHubReader(t *testing.T) {
 	var hits atomic.Int32
-	g := &githubReader{transport: githubTestTransport(func(req *http.Request) (*http.Response, error) {
+	reader := &githubReader{transport: githubTestTransport(func(req *http.Request) (*http.Response, error) {
 		hits.Add(1)
 		if req.Method != "GET" || req.URL.Scheme != "https" || req.URL.Host != "api.github.com" || req.URL.Path != "/search/issues" ||
 			req.URL.Query().Get("q") != "repo:demo/project is:issue is:open" || req.Header.Get("Authorization") != "" || req.Header.Get("Cookie") != "" {
@@ -35,14 +35,14 @@ func TestStudioGitHubReader(t *testing.T) {
   ]}`))}, nil
 	})}
 	for _, repo := range []string{"", "owner", "https://github.com/a/b", "a/..", "a/b/c", "@x/y", "a/b?x", "a/b is:pr", "a/b%20", "a/b\n"} {
-		if _, err := g.issues(t.Context(), repo); err == nil {
+		if _, err := reader.issues(t.Context(), repo); err == nil {
 			t.Errorf("invalid name accepted %q", repo)
 		}
 	}
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			feed, err := g.issues(t.Context(), "demo/project")
+			feed, err := reader.issues(t.Context(), "demo/project")
 			if err != nil || len(feed.Issues) != 1 || feed.FetchedAt == 0 {
 				t.Error("bad feed", err)
 				return
@@ -61,12 +61,12 @@ func TestStudioGitHubReader(t *testing.T) {
 
 func TestStudioGitHubRedirect(t *testing.T) {
 	hits := 0
-	g := &githubReader{transport: githubTestTransport(func(*http.Request) (*http.Response, error) {
+	reader := &githubReader{transport: githubTestTransport(func(*http.Request) (*http.Response, error) {
 		hits++
 		return &http.Response{StatusCode: 301, Header: http.Header{"Location": []string{"https://example.org"}}, Body: http.NoBody}, nil
 	})}
 	for range 2 {
-		if _, err := g.issues(t.Context(), "a/b"); err == nil {
+		if _, err := reader.issues(t.Context(), "a/b"); err == nil {
 			t.Fatal("redirect accepted")
 		}
 	}
@@ -76,61 +76,61 @@ func TestStudioGitHubRedirect(t *testing.T) {
 }
 
 func TestStudioGitHubChannel(t *testing.T) {
-	f := newSystemRows(t)
-	f.svc.EnableCreations(kv.NewMemory(nil), "http://localhost:8888", "test", "", nil)
-	f.svc.maker.github.transport = githubTestTransport(func(req *http.Request) (*http.Response, error) {
+	fixture := newSystemRows(t)
+	fixture.svc.EnableCreations(kv.NewMemory(nil), "http://localhost:8888", "test", "", nil)
+	fixture.svc.maker.github.transport = githubTestTransport(func(req *http.Request) (*http.Response, error) {
 		if strings.Contains(req.URL.Query().Get("q"), "repo:missing/repo") {
 			return &http.Response{StatusCode: 422, Body: http.NoBody}, nil
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"items":[]}`))}, nil
 	})
 	type req = chatv1.StudioRequest
-	send := func(actor context.Context, r *req) (*connect.Response[chatv1.StudioResponse], error) {
-		r.SpaceId = f.spaceID
-		return f.svc.Studio(actor, connect.NewRequest(r))
+	send := func(actor context.Context, input *req) (*connect.Response[chatv1.StudioResponse], error) {
+		input.SpaceId = fixture.spaceID
+		return fixture.svc.Studio(actor, connect.NewRequest(input))
 	}
-	run := func(r *req) *chatv1.StudioResponse {
+	run := func(input *req) *chatv1.StudioResponse {
 		t.Helper()
-		res, err := send(f.ada, r)
+		res, err := send(fixture.ada, input)
 		if err != nil {
-			t.Fatalf("%s: %v", r.Operation, err)
+			t.Fatalf("%s: %v", input.Operation, err)
 		}
 		return res.Msg
 	}
 	publish := func(app string) studioWindow {
 		draft := run(&req{Operation: "import", Input: app})
 		live := run(&req{Operation: "publish", DraftId: draft.DraftId})
-		var d studioDesk
-		if err := json.Unmarshal([]byte(live.DesktopJson), &d); err != nil {
+		var desk studioDesk
+		if err := json.Unmarshal([]byte(live.DesktopJson), &desk); err != nil {
 			t.Fatal(err)
 		}
-		return d.Windows[len(d.Windows)-1]
+		return desk.Windows[len(desk.Windows)-1]
 	}
 	other := publish(markApp)
-	w := publish(strings.Replace(markApp, "=== RULES ===", "=== CAPABILITIES ===\n[\"three\",\"github\"]\n=== RULES ===", 1) + "\nconsole.log(THREE.REVISION,stoop.github)")
-	read := &req{Operation: "githubIssues", AppId: w.ID, Input: "owner/name"}
-	set := &req{Operation: "githubRepo", AppId: w.ID, Revision: w.Revision, Input: "Owner/Name"}
-	for _, r := range []*req{read, {Operation: "githubRepo", AppId: other.ID, Revision: other.Revision, Input: "owner/name"}, {Operation: "githubRepo", AppId: w.ID, Revision: w.Revision, Input: "foo/bar?x"}} {
-		if _, err := send(f.ada, r); err == nil {
+	window := publish(strings.Replace(markApp, "=== RULES ===", "=== CAPABILITIES ===\n[\"three\",\"github\"]\n=== RULES ===", 1) + "\nconsole.log(THREE.REVISION,stoop.github)")
+	read := &req{Operation: "githubIssues", AppId: window.ID, Input: "owner/name"}
+	set := &req{Operation: "githubRepo", AppId: window.ID, Revision: window.Revision, Input: "Owner/Name"}
+	for _, r := range []*req{read, {Operation: "githubRepo", AppId: other.ID, Revision: other.Revision, Input: "owner/name"}, {Operation: "githubRepo", AppId: window.ID, Revision: window.Revision, Input: "foo/bar?x"}} {
+		if _, err := send(fixture.ada, r); err == nil {
 			t.Fatal("missing capability, disconnected or invalid name was accepted")
 		}
 	}
 	run(set)
-	if _, err := send(f.ada, set); connect.CodeOf(err) != connect.CodeAborted {
+	if _, err := send(fixture.ada, set); connect.CodeOf(err) != connect.CodeAborted {
 		t.Fatal("stale update accepted")
 	}
-	if _, err := send(f.bea, &req{Operation: "githubIssues", AppId: w.ID, Input: "other/name"}); err == nil {
+	if _, err := send(fixture.bea, &req{Operation: "githubIssues", AppId: window.ID, Input: "other/name"}); err == nil {
 		t.Fatal("unconfigured repository accepted")
 	}
-	if _, err := send(f.ada, &req{Operation: "githubRepo", AppId: w.ID, Revision: w.Revision + 1, Input: "missing/repo"}); err == nil {
+	if _, err := send(fixture.ada, &req{Operation: "githubRepo", AppId: window.ID, Revision: window.Revision + 1, Input: "missing/repo"}); err == nil {
 		t.Fatal("unavailable repository replaced a working feed")
 	}
-	res, err := send(f.bea, read)
+	res, err := send(fixture.bea, read)
 	if err != nil || !strings.Contains(res.Msg.DesktopJson, `"repo":"owner/name"`) {
 		t.Fatal("member could not read the channel feed", err)
 	}
-	run(&req{Operation: "githubRepo", AppId: w.ID, Revision: w.Revision + 1})
-	if _, err := send(f.bea, read); err == nil {
+	run(&req{Operation: "githubRepo", AppId: window.ID, Revision: window.Revision + 1})
+	if _, err := send(fixture.bea, read); err == nil {
 		t.Fatal("disconnected feed exposed")
 	}
 }

@@ -41,13 +41,13 @@ func TestStudioCapabilityContract(t *testing.T) {
 	if checkIntent("play YouTube", app) == "" {
 		t.Error("missing provider")
 	}
-	m := &creationMaker{running: make(chan struct{}, 1)}
-	if _, problem := m.probeApp(t.Context(), app, nil); !strings.Contains(problem, "playback") {
+	maker := &creationMaker{running: make(chan struct{}, 1)}
+	if _, problem := maker.probeApp(t.Context(), app, nil); !strings.Contains(problem, "playback") {
 		t.Fatal("missing playback", problem)
 	}
 	app = strings.Replace(app, "return s\n", `s.media={source:"a0",position:0,startedAt:arguments[5]};return s
 `, 1)
-	if _, problem := m.probeApp(t.Context(), app, nil); problem != "" {
+	if _, problem := maker.probeApp(t.Context(), app, nil); problem != "" {
 		t.Fatal(problem)
 	}
 }

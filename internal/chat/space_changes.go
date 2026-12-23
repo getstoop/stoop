@@ -22,15 +22,15 @@ type spaceChange struct {
 	At      time.Time `json:"at"`
 }
 
-func writeChange(ctx context.Context, q *dbgen.Queries, space, user string, c spaceChange) error {
+func writeChange(ctx context.Context, queries *dbgen.Queries, space, user string, change spaceChange) error {
 	var actor *string
 	if user != "" {
 		actor = &user
 	}
-	if err := q.WriteSpaceChange(ctx, dbgen.WriteSpaceChangeParams{SpaceID: space, AppID: c.AppID, ActorID: actor, Summary: c.Summary, Note: c.Note}); err != nil {
+	if err := queries.WriteSpaceChange(ctx, dbgen.WriteSpaceChangeParams{SpaceID: space, AppID: change.AppID, ActorID: actor, Summary: change.Summary, Note: change.Note}); err != nil {
 		return err
 	}
-	return q.TrimSpaceChanges(ctx, space)
+	return queries.TrimSpaceChanges(ctx, space)
 }
 
 func (s *Service) listChanges(ctx context.Context, space, app string) (*connect.Response[chatv1.StudioResponse], error) {
@@ -75,53 +75,53 @@ func settingChanges(before, after dbgen.Space) string {
 }
 func sameID(a, b *string) bool { return a == b || (a != nil && b != nil && *a == *b) }
 
-func studioChanges(before studioDesign, d studioDesk, previous *studioWindow, restoring, rewind bool, note string) []spaceChange {
+func studioChanges(before studioDesign, desk studioDesk, previous *studioWindow, restoring, rewind bool, note string) []spaceChange {
 	var changes []spaceChange
 	add := func(id, summary, note string) {
 		changes = append(changes, spaceChange{AppID: id, Summary: summary, Note: note})
 	}
 	moved := false
-	for _, w := range d.Windows {
-		old, existed := before.Frames[w.ID]
+	for _, window := range desk.Windows {
+		old, existed := before.Frames[window.ID]
 		if !existed {
-			add(w.ID, "created "+w.Title, note)
+			add(window.ID, "created "+window.Title, note)
 			continue
 		}
-		if previous != nil && previous.ID == w.ID {
-			action := "updated " + w.Title
+		if previous != nil && previous.ID == window.ID {
+			action := "updated " + window.Title
 			if restoring {
-				action = "restored an earlier version of " + w.Title
+				action = "restored an earlier version of " + window.Title
 				if rewind {
-					action = "restored " + w.Title + " and its saved data"
+					action = "restored " + window.Title + " and its saved data"
 				}
 			}
-			if previous.Title != w.Title {
+			if previous.Title != window.Title {
 				action += fmt.Sprintf(" (formerly %s)", previous.Title)
 			}
-			add(w.ID, action, note)
+			add(window.ID, action, note)
 		}
-		if old.Hidden != w.Hidden {
-			if w.Hidden {
-				add(w.ID, "hid "+w.Title+" from the sidebar", "")
+		if old.Hidden != window.Hidden {
+			if window.Hidden {
+				add(window.ID, "hid "+window.Title+" from the sidebar", "")
 			} else {
-				add(w.ID, "returned "+w.Title+" to the sidebar", "")
+				add(window.ID, "returned "+window.Title+" to the sidebar", "")
 			}
 		}
-		old.Hidden = w.Hidden
-		moved = moved || old != w.studioFrame
+		old.Hidden = window.Hidden
+		moved = moved || old != window.studioFrame
 	}
-	if before.Home != d.Home {
-		if home := d.find(d.Home); home != nil {
+	if before.Home != desk.Home {
+		if home := desk.find(desk.Home); home != nil {
 			add(home.ID, "made "+home.Title+" the home channel", "")
 		} else {
 			add("", "set the space to open in chat", "")
 		}
 	}
-	if before.Label != d.Label {
+	if before.Label != desk.Label {
 		add("", "changed the desktop name", "")
 	}
-	if before.Theme != d.Theme {
-		add("", "changed the desktop theme to "+d.Theme, "")
+	if before.Theme != desk.Theme {
+		add("", "changed the desktop theme to "+desk.Theme, "")
 	}
 	if moved {
 		add("", "rearranged the classic desktop", "")

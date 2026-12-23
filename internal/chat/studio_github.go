@@ -17,11 +17,11 @@ import (
 // fetch or URL primitive. The feed is public data, never part of a prompt.
 var githubSlug = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,99}$`)
 
-func hasGitHub(w *studioWindow) bool {
-	if w == nil || !isApp(w.Source) {
+func hasGitHub(window *studioWindow) bool {
+	if window == nil || !isApp(window.Source) {
 		return false
 	}
-	p, err := parseApp(w.Source)
+	p, err := parseApp(window.Source)
 	return err == nil && slices.Contains(p.client.Capabilities, "github")
 }
 
@@ -68,11 +68,11 @@ func (g *githubReader) issues(ctx context.Context, repo string) (githubFeed, err
 			delete(g.cache, k)
 		}
 	}
-	if r := g.cache[repo]; r != nil {
+	if cached := g.cache[repo]; cached != nil {
 		g.mu.Unlock()
 		select {
-		case <-r.ready:
-			return r.feed, r.err
+		case <-cached.ready:
+			return cached.feed, cached.err
 		case <-ctx.Done():
 			return githubFeed{}, ctx.Err()
 		}
@@ -85,20 +85,20 @@ func (g *githubReader) issues(ctx context.Context, repo string) (githubFeed, err
 		return githubFeed{}, creationInvalid("GitHub refresh limit reached. Try again later")
 	}
 	g.requests = append(g.requests, now)
-	r := &githubResult{ready: make(chan struct{})}
-	g.cache[repo] = r
+	result := &githubResult{ready: make(chan struct{})}
+	g.cache[repo] = result
 	g.mu.Unlock()
 
 	// A tab closing should not cancel a pending refresh for other viewers.
-	r.feed, r.err = g.fetch(context.WithoutCancel(ctx), repo)
+	result.feed, result.err = g.fetch(context.WithoutCancel(ctx), repo)
 	g.mu.Lock()
-	r.expires = time.Now().Add(2 * time.Minute)
-	if r.err != nil {
-		r.expires = time.Now().Add(30 * time.Second)
+	result.expires = time.Now().Add(2 * time.Minute)
+	if result.err != nil {
+		result.expires = time.Now().Add(30 * time.Second)
 	}
-	close(r.ready)
+	close(result.ready)
 	g.mu.Unlock()
-	return r.feed, r.err
+	return result.feed, result.err
 }
 
 func (g *githubReader) fetch(ctx context.Context, repo string) (githubFeed, error) {
@@ -118,7 +118,7 @@ func (g *githubReader) fetch(ctx context.Context, repo string) (githubFeed, erro
 	if err != nil {
 		return githubFeed{}, unavailable
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	switch res.StatusCode {
 	case http.StatusOK:
 	case http.StatusForbidden, http.StatusTooManyRequests:
@@ -145,12 +145,12 @@ func (g *githubReader) fetch(ctx context.Context, repo string) (githubFeed, erro
 		return githubFeed{}, unavailable
 	}
 	feed := githubFeed{Repo: repo, FetchedAt: time.Now().UnixMilli(), Issues: []githubIssue{}}
-	clip := func(s string, n int) string {
-		r := []rune(strings.TrimSpace(s))
-		if len(r) > n {
-			return string(r[:n]) + "…"
+	clip := func(text string, limit int) string {
+		runes := []rune(strings.TrimSpace(text))
+		if len(runes) > limit {
+			return string(runes[:limit]) + "…"
 		}
-		return string(r)
+		return string(runes)
 	}
 	for _, row := range search.Items {
 		if row.PR != nil || row.Number <= 0 || row.State != "open" || !strings.EqualFold(row.Repository, "https://api.github.com/repos/"+repo) {
