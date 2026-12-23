@@ -516,6 +516,20 @@ While a followed link's jump is out the channel is not being read at all
 may be a window an open thread kept, and the rule is for the one the jump
 loads. A jump that finds nothing ends the wait too.
 
+**When a thread is read.** The thread open in the side panel goes by the
+same rule through the same functions (`reachedAfter` and `readTarget`,
+`api/unreads.ts`; `useMarkThreadRead`), from the reader's marker in it and
+its own list's bottom (`threadAtBottom` beside the channel's `atBottom`,
+`stores/connection.ts`). Three things differ. The client doesn't know the
+id of a thread's newest reply beyond its window, so a window short of it
+reads to the server's newest (`MarkThreadRead` with no `reply_id`): a
+reply that lands beyond the window between the page and the send, which
+waits for attention, is read with it. A reply read as it lands
+(`isReadingThread`, `api/threads.ts`) is left out of the line's count, and
+needs no note of its own, as the marker stays behind it until the server
+answers. And a thread opened again on another reply reads nothing in its
+first render, which still has the view of the opening it replaces.
+
 **What goes where.** `MessageList` draws `useChannelItems` or
 `useThreadItems` and reads `useView` for the edges and the pill's count
 and `useViewStatus` for `loading` and `landOn`. The composer `holdRow`s
@@ -1637,7 +1651,10 @@ page's own timeline would, from what the page worked out
 thread (`routes/Channel/ThreadView.tsx`): its root from the channel's
 log when the page beside it holds it, otherwise fetched as a one-message
 copy (`useThreadRoot`, always a fresh one, for its read marker) and handed
-to the log with `holdRow`, so edits and its summary reach it from then
+to the log with `holdThreadRoot`, which takes the reader's half with it
+(an event may have brought the held root without one) unless the held
+root's marker is further on or its reply count differs, when a read or a
+reply landed since the fetch and the server is asked instead, so edits and its summary reach it from then
 on; then its replies as a view on the same log, through the same
 `MessageList` as the channel, and a `Composer` that replies into it. It
 holds the channel's log while open (`useOpenView`), and closing it drops the
@@ -1659,13 +1676,18 @@ the server's: the client keeps it while the thread counts and clears it
 when the reader reads or mutes the thread, and asks the server again
 (`ListMessages` around the root) whenever it may have changed. That is:
 an `ActivityItemCreated` of kind mention or reply in a thread (the
-server wrote the reader an item there), a reply gone while the line is
-red (`asksAtYou`, `core/threadUnread.ts`), an `ActivityRead` or a
+server wrote the reader an item there), a reply gone while the line shows
+unread, which may have been the unread one, so the count too (`asksAtYou`,
+`core/threadUnread.ts`), an `ActivityRead` or a
 conversation's `ChannelRead` for each red line, a space channel's
 `ChannelRead` for red lines with a reply also sent there, an unmute,
-and a block, for each red line. A read also asks about any root with a
+and a block, for each red line. A `ThreadRead` of a thread whose line
+counts replies asks too, for the count as well, when the marker is short
+of the open thread's newest reply or nothing here says whether it is
+(`applyThreadRead`). A read also asks about any root with a
 request already out, whose answer may turn it red. The answer sets
-`atYou` either way and never the count. Per root one request is out at
+`atYou` either way, and the count and marker when it counts the replies
+held here. Per root one request is out at
 a time, a trigger meanwhile asks once more when it lands, triggers
 within 250 ms go together, and a thread read or mute while a request is
 out, or the log being forgotten, wins over its answer (`recheckAtYou`,
@@ -1674,9 +1696,8 @@ kit's `.new-chip`, as Activity's cards do. Mobile carries `atYou` from
 each fetch and clears it on a read or mute, but never asks. `MessageUpdated` and
 the `EditMessage` answer carry only the shared half too, so the log keeps
 the held half when it merges an edited root (`withViewerHalf`,
-`core/channelLog/rows.ts`). The open thread marks itself read once the
-page has attention (`useMarkThreadRead`), as the channel does once what
-the reader reached is also past the marker (`useMarkChannelRead`); the server
+`core/channelLog/rows.ts`). The open thread marks itself read as the
+channel does ([When a thread is read](#the-channel-log-store)); the server
 reads the activity each marker passes, which takes the alerts with it, so neither reads feed items
 itself.
 

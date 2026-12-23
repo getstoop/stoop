@@ -63,16 +63,20 @@ export function viewerHalfAfter(
 }
 
 // Whether a new shared summary (next) for the held root means asking the
-// server whether the line is at the reader (half is the reader's half
-// after it): a reply gone while it is, which may have been the one at
-// them. A reply that is at them says so itself, as the server's
+// server for the reader's half (half is that half after it): a reply gone
+// while the line shows unread or is at them, which may have been the
+// unread one, or the one at them. No later read need clear it: with that
+// reply gone, nothing may be past their marker. A reply that is at them says so itself, as the server's
 // ActivityItemCreated.
 export function asksAtYou(
   root: Message,
   next: ThreadSummary,
   half: Required<ThreadOverlay>,
 ): boolean {
-  return half.atYou && next.replyCount < (root.thread?.replyCount ?? 0);
+  return (
+    (half.unreadCount > 0 || half.atYou) &&
+    next.replyCount < (root.thread?.replyCount ?? 0)
+  );
 }
 
 // The reader's half once they read the thread, here or on another

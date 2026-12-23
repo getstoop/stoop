@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { refreshed } from "../core/channelLog";
+import { refreshed, type View } from "../core/channelLog";
 import {
   asksAtYou,
   mutedOverlay,
@@ -14,18 +14,27 @@ import type {
   ServerEvent,
   ThreadChanged,
 } from "../gen/stoop/realtime/v1/realtime_pb";
+import { useConnectionStore } from "../stores/connection";
 import { useSidePanelStore } from "../stores/sidePanel";
 import { refetchActivity } from "./activity";
 import {
   applyEvent,
   catchUp,
+  holdRow,
   patchThread,
   readRow,
   useChannelLogStore,
 } from "./channelLog";
 import { REQUEST_TIMEOUT_MS } from "./channelLogCatchUp";
-import { epochOf, updateLog } from "./channelLogStore";
+import {
+  epochOf,
+  hasOpened,
+  readThreadItems,
+  readView,
+  updateLog,
+} from "./channelLogStore";
 import { chatClient } from "./clients";
+import { hasAttention } from "./notifications";
 
 // A thread's summary as this person sees it: the shared half comes from
 // ThreadChanged, and participating, muted, unreadCount, atYou and
@@ -54,8 +63,9 @@ export function noteMentionInThread(
 // A new summary from ThreadChanged: the log takes the shared half at the
 // event's seq, keeping this person's half; then that half moves on. A
 // reply by someone else adds to the count of a thread they are in and
-// haven't muted; reading it (MarkThreadRead → ThreadRead) clears it. A
-// reply gone while the line is at them asks the server (asksAtYou). An
+// haven't muted, unless it is read as it lands (isReadingThread); reading
+// it (MarkThreadRead → ThreadRead) clears it. A
+// reply gone while the line shows unread asks the server (asksAtYou). An
 // event the log did not apply (stale, or the root not held) changes
 // nothing, so a catch-up's copy of the root is never counted twice.
 export function applyThreadChanged(
@@ -75,6 +85,12 @@ export function applyThreadChanged(
   const me = queryClient.getQueryData<GetMeResponse>(["me"])?.user?.id;
   const half = viewerHalfAfter(root, next, me, namedIn.has(rootId));
   namedIn.delete(rootId);
+  // Seen as it landed: shown read at once, and the open thread's hook tells
+  // the server (useMarkThreadRead).
+  if (isReadingThread(channelId, rootId)) {
+    half.unreadCount = 0;
+    half.atYou = false;
+  }
   patchThread(channelId, rootId, half);
   // A lookup out may have been answered before the replies changed.
   const recount = next.replyCount !== root.thread?.replyCount;
@@ -98,22 +114,42 @@ export function applyThreadMuted(
   refetchActivity(queryClient);
 }
 
+// The reader's marker in a thread moved, here or on another device, maybe
+// not to its newest reply: one that arrived out of view is still unread.
+// Known here only while the open thread's window reaches the newest: then
+// the count is kept until the server says what is left of it. Otherwise it
+// is cleared, as most reads are of all of it, and the server asked too.
 export function applyThreadRead(
   channelId: string,
   rootId: string,
   lastReadMessageId: string,
 ) {
-  patchThread(channelId, rootId, readOverlay(lastReadMessageId));
+  const held = readRow(channelId, rootId)?.thread;
+  // Told already, by the event or by the answer to our own read: a reply
+  // since then is not in it.
+  if (!held || held.lastReadMessageId >= lastReadMessageId) return;
+  const view = readView({ channelId, rootId });
+  const live = hasOpened(view) && !view?.hasNewer;
+  const newestId = readThreadItems(channelId, rootId).at(-1)?.id ?? "";
+  const behind = live && newestId > lastReadMessageId;
+  patchThread(
+    channelId,
+    rootId,
+    behind ? { lastReadMessageId } : readOverlay(lastReadMessageId),
+  );
   noteChanged(channelId, rootId);
+  if (held.unreadCount > 0 && (behind || !live)) askAtYou(channelId, rootId);
 }
 
 // Whether the server says a held root's line is at the reader: an unread
 // mention of them or reply to them in the thread, the same test as its
 // Activity card. Asked (ListMessages around the root) when it may have
 // changed: a mention or reply item written for them in the thread
-// (ActivityItemCreated), a reply gone, a read that takes items without
-// moving the thread's marker (Activity's, a channel marker's), an
-// unmute, a block; and, for the count as well, a reconnect
+// (ActivityItemCreated), a reply gone while the line shows unread (it may
+// have been the unread one, so for the count as well), a read that takes
+// items without moving the thread's marker (Activity's, a channel marker's), an
+// unmute, a block; and, for the count as well, a read that may have
+// stopped short of the newest reply (applyThreadRead) and a reconnect
 // (recheckAfterReconnect). The answer sets atYou either way, and the rest
 // of the reader's half when it counts the replies held (settleAnswer).
 //
@@ -205,20 +241,41 @@ function settleAnswer(
     updateLog(channelId, (log) => refreshed(log, res));
     return;
   }
-  const thread = answer.thread;
-  if (!thread || thread.replyCount !== held.thread?.replyCount) {
-    patchThread(channelId, answer.id, { atYou: !!thread?.atYou });
-    return;
+  if (!takeViewerHalf(channelId, answer)) {
+    patchThread(channelId, answer.id, { atYou: !!answer.thread?.atYou });
   }
-  const { participating, muted, unreadCount, atYou, lastReadMessageId } =
-    thread;
-  patchThread(channelId, answer.id, {
-    participating,
-    muted,
-    unreadCount,
-    atYou,
-    lastReadMessageId,
-  });
+}
+
+// The reader's half of a root the server answered with, into the held one;
+// false, and nothing taken, when the two count different replies.
+function takeViewerHalf(channelId: string, { id, thread }: Message): boolean {
+  const held = readRow(channelId, id)?.thread;
+  if (thread?.replyCount !== held?.replyCount) return false;
+  if (thread) {
+    const { participating, muted, unreadCount, atYou, lastReadMessageId } =
+      thread;
+    patchThread(channelId, id, {
+      participating,
+      muted,
+      unreadCount,
+      atYou,
+      lastReadMessageId,
+    });
+  }
+  return true;
+}
+
+// A thread's root fetched for the panel, into the log with the reader's
+// half, which holdRow leaves as held: an event (an old message edited)
+// brings a root with that half empty. A read or a reply landed since the
+// fetch is not in it, so the server is asked again.
+export function holdThreadRoot(channelId: string, root: Message) {
+  holdRow(channelId, root);
+  const marker = readRow(channelId, root.id)?.thread?.lastReadMessageId ?? "";
+  const readSince = marker > (root.thread?.lastReadMessageId ?? "");
+  if (readSince || !takeViewerHalf(channelId, root)) {
+    askAtYou(channelId, root.id);
+  }
 }
 
 // The held roots whose line is at the reader, or may be once an answer
@@ -287,13 +344,47 @@ export async function setThreadMuted(
   applyThreadMuted(queryClient, channelId, rootId, muted);
 }
 
-export async function markThreadRead(channelId: string, rootId: string) {
-  const res = await chatClient.markThreadRead({ messageId: rootId });
+// What reads a thread up to a newest reply the client doesn't know the id
+// of: the server's own newest. After every reply's id.
+const NEWEST_REPLY = "newest";
+
+// The open thread's newest reply: `held`, in its window, "" for none, and
+// `ofThread`, the thread's own, known only to a window that reaches it.
+export function newestReply(
+  items: Message[],
+  rootId: string,
+  view: View | undefined,
+): { held: string; ofThread: string } {
+  const last = items.at(-1)?.id;
+  const held = last && last !== rootId ? last : "";
+  return { held, ofThread: view?.hasNewer ? NEWEST_REPLY : held };
+}
+
+// Moves the server's read marker in a thread to the open thread's
+// readTarget (api/unreads.ts).
+export async function markThreadRead(
+  channelId: string,
+  rootId: string,
+  target: string,
+) {
+  const res = await chatClient.markThreadRead({
+    messageId: rootId,
+    replyId: target === NEWEST_REPLY ? "" : target,
+  });
   applyThreadRead(channelId, rootId, res.lastReadMessageId);
 }
 
-// The thread the side panel shows, if any.
-export function openThreadRootId(): string | undefined {
-  const open = useSidePanelStore.getState().open;
-  return open?.kind === "thread" ? open.params.rootId : undefined;
+// Whether a reply landing in the thread is read as it lands: the side panel
+// shows the thread, at the bottom of a window that reaches its newest
+// reply, and the page has attention.
+export function isReadingThread(channelId: string, rootId: string): boolean {
+  const { open } = useSidePanelStore.getState();
+  if (open?.kind !== "thread" || open.params.rootId !== rootId) return false;
+  const view = readView({ channelId, rootId });
+  return (
+    hasOpened(view) &&
+    !view?.hasNewer &&
+    useConnectionStore.getState().threadAtBottom &&
+    hasAttention()
+  );
 }

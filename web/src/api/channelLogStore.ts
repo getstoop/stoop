@@ -189,11 +189,14 @@ export const useChannelItems = (channelId: string): Message[] =>
     return log ? channelItems(log) : NO_ITEMS;
   });
 
+// The thread's root and its replies in range, outside React.
+export function readThreadItems(channelId: string, rootId: string): Message[] {
+  const log = logOf(channelId);
+  return log ? threadItems(log, rootId) : NO_ITEMS;
+}
+
 export const useThreadItems = (channelId: string, rootId: string): Message[] =>
-  useChannelLogStore((state) => {
-    const log = state.logs[channelId];
-    return log ? threadItems(log, rootId) : NO_ITEMS;
-  });
+  useChannelLogStore(() => readThreadItems(channelId, rootId));
 
 // The view's range and flags; undefined until the channel, or the
 // thread, has been opened.

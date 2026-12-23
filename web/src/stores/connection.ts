@@ -27,6 +27,9 @@ interface ConnectionState {
   // Whether that channel's list is at the bottom of what it holds, as its
   // pill has it (routes/Channel/MessageList); true with no list drawn.
   atBottom: boolean;
+  // The same of the thread open in the side panel, whose list sits beside
+  // the channel's.
+  threadAtBottom: boolean;
   // Users with a live connection who share a space with us (from Ready,
   // kept current by PresenceChanged).
   online: Set<string>;
@@ -46,6 +49,7 @@ interface ConnectionState {
   setUserId: (userId: string) => void;
   setActiveChannel: (channelId: string | null) => void;
   setAtBottom: (atBottom: boolean) => void;
+  setThreadAtBottom: (threadAtBottom: boolean) => void;
   setOnline: (ids: string[]) => void;
   setPresences: (list: UserPresence[]) => void;
   setPresence: (
@@ -64,6 +68,7 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
   userId: null,
   activeChannelId: null,
   atBottom: true,
+  threadAtBottom: true,
   online: new Set(),
   dnd: {},
   mobile: {},
@@ -76,6 +81,8 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
   // Told on every scroll: the same answer changes nothing.
   setAtBottom: (atBottom) =>
     set((s) => (s.atBottom === atBottom ? s : { atBottom })),
+  setThreadAtBottom: (threadAtBottom) =>
+    set((s) => (s.threadAtBottom === threadAtBottom ? s : { threadAtBottom })),
   setOnline: (ids) => set({ online: new Set(ids) }),
   setPresences: (list) =>
     set({
