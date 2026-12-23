@@ -125,11 +125,13 @@ const pageOutcome = (err: unknown): "ended" | "gone" | null =>
   ended(err) ? "ended" : notFound(err) || denied(err) ? "gone" : null;
 
 // Whether another older page of replies fits in a thread's view. A view
-// holds at most LOG_CAP rows and a page past that prunes the newest, the
-// edge the thread screen keeps live with no way back yet, so a thread's
-// history ends a page short of the cap and the screen says so. The
-// channel pages on: past its cap the newest end goes, and the pill back
-// to the latest message reloads it (jumpToLatest).
+// holds at most LOG_CAP rows and an older page past that prunes the
+// newest, which the thread screen has no jump back to, so a thread's
+// history ends a page short of the cap. Newer pages, for a thread opened
+// short of its newest reply, aren't held to this: past the cap they prune
+// the oldest rows, and no older page fits after that. The channel pages
+// on: past its cap the newest end goes, and the pill back to the latest
+// message reloads it (jumpToLatest).
 export const olderFits = (log: ChannelLog, rootId: string) => threadItems(log, rootId).length + PAGE <= LOG_CAP;
 
 // Where a jump landed: on the message (or on its root, naming the thread

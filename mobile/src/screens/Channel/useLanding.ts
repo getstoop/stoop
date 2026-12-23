@@ -10,29 +10,31 @@ import { useRowPlacement } from "./useRowPlacement";
 const SETTLE_MS = 250;
 const GIVE_UP_MS = 2000;
 
-// The channel's list landing where its log says (`landOn`), once this
+// A channel's or a thread's list landing where it is told (`landOn`: the
+// channel's log says, the thread's screen decides as it opens), once this
 // screen is the one on top: at the bottom, or on a row, placed by where
 // the list has laid it out (landing.ts) and ringed (`flash`; not the
-// "New" line, which a channel opens at). Under another screen (a thread
-// pushed on the reply found) the row is placed all the same, so the list
-// is in place when it shows again, and the landing is made, ring and all,
-// once the screen is back on top.
+// "New" line, which either opens at). Under another screen (a thread
+// pushed over the channel on the reply found) the row is placed all the
+// same, so the list is in place when it shows again, and the landing is
+// made, ring and all, once the screen is back on top.
 //
 // A range replaced is a list mounted afresh (the screen keys its list by
-// `mount`, the log's generation), since the list keeps what it knew of
-// the rows before, their places and which was first, and scrolls and
+// `mount`, by its range's generation), since the list keeps what it knew
+// of the rows before, their places and which was first, and scrolls and
 // holds its place by that otherwise. Such a list, mounted for a landing
-// on a row, draws its whole page at once, unseen (`unseen`), and is
-// shown once the row is placed. In a list that was there already, a row
-// it has not drawn is scrolled near first and placed once drawn.
+// on a row, draws its whole page at once, unseen (`unseen`), and is shown
+// once the row is placed. In a list that was there already, a row it has
+// not drawn is scrolled near first and placed once drawn.
 //
-// The landing is owed to the log until the list has told of the scroll
-// that made it (`onScrolled`, from the list's onScroll): the log asks for
-// no newer page while one is owed (channelEngine retryNewer), and a list
-// just mounted reports its newest edge reached until it knows it has
-// moved. Said made any sooner, the page after the one landed on was asked
-// for at once, and its rows arriving at the list's newest edge moved the
-// row landed on out of view.
+// The landing is owed until the list has told of the scroll that made it
+// (`onScrolled`, from the list's onScroll), and `onLanded` says so. No
+// newer page is asked for while one is owed (the channel's log refuses
+// it, channelEngine retryNewer; the thread's screen gives its list no
+// onStartReached), since a list just mounted reports its newest edge
+// reached until it knows it has moved. Said made any sooner, the page
+// after the one landed on was asked for at once, and its rows arriving at
+// the list's newest edge moved the row landed on out of view.
 export function useLanding<Row extends { key: string }>({
   list,
   rows,
