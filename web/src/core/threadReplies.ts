@@ -17,3 +17,10 @@ export function threadRepliesClosed(
     return "Replies are closed in announcement channels.";
   return null;
 }
+
+// How many replies a thread has: the line between its root and them, and
+// a root's line in the channel.
+export function replyCountLabel(count: number): string {
+  if (count === 0) return "No replies yet";
+  return `${count} ${count === 1 ? "reply" : "replies"}`;
+}

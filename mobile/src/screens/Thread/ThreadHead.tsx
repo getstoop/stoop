@@ -1,10 +1,10 @@
 import type { BlockedIds, BlockView } from "@stoop/core/blocks";
+import { replyCountLabel } from "@stoop/core/threadReplies";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { StyleSheet, Text, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 import BlockedMessage from "../Channel/BlockedMessage";
 import MessageRow from "../Channel/MessageRow";
-import { countLabel } from "./countLine";
 
 // The top of a thread, once nothing older is left to load: its root,
 // ruled off, and how many replies it has, unless the "New" line right
@@ -60,7 +60,7 @@ export default function ThreadHead({
         )}
       </View>
       <View style={styles.rule} />
-      {counted && <Text style={styles.count}>{countLabel(root.thread?.replyCount ?? 0)}</Text>}
+      {counted && <Text style={styles.count}>{replyCountLabel(root.thread?.replyCount ?? 0)}</Text>}
     </View>
   );
 }

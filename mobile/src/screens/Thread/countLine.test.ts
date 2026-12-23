@@ -1,15 +1,14 @@
 import { id, rows } from "@stoop/core/channelLog/testing";
 import { threadRows } from "@stoop/core/grouping";
 import { describe, expect, it } from "vitest";
-import { countAndNewLabel, countLabel, newUnderHead } from "./countLine";
+import { countAndNewLabel, newUnderHead } from "./countLine";
 
 // A thread's rows as its list holds them, newest first.
 const listed = (firstNew?: string, blocked?: ReadonlySet<string>) =>
   threadRows(rows(1, 5), firstNew, blocked).reverse();
 
-describe("the count line", () => {
-  it("says how many replies, alone or with the New line", () => {
-    expect([0, 1, 120].map(countLabel)).toEqual(["No replies yet", "1 reply", "120 replies"]);
+describe("countAndNewLabel", () => {
+  it("says how many replies, with the New line", () => {
     expect([1, 120].map(countAndNewLabel)).toEqual(["1 reply · New", "120 replies · New"]);
   });
 });

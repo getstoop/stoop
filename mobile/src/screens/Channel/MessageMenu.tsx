@@ -1,5 +1,6 @@
 import { COMMON_EMOJI } from "@stoop/core/emoji";
 import { plainLines } from "@stoop/core/markdown";
+import { replyCountLabel } from "@stoop/core/threadReplies";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
@@ -250,7 +251,7 @@ export default function MessageMenu({
     items.push({
       label: "Reply in thread",
       icon: <ThreadIcon color={theme.accent} />,
-      note: replies > 0 ? `${replies} ${replies === 1 ? "reply" : "replies"}` : undefined,
+      note: replies > 0 ? replyCountLabel(replies) : undefined,
       lead: true,
       testID: "menu-reply-in-thread",
       onPress: thread,
