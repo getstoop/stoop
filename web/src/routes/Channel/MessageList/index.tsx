@@ -138,8 +138,8 @@ export function MessageList({
   // The reader's own notes: a conversation with nobody else in it.
   notes?: boolean;
   // Messages with an ID above this were unread when the list came on screen;
-  // "" means every message was (never opened before), null means the
-  // snapshot isn't taken yet.
+  // "" means every message was (never opened before), null means no line:
+  // the snapshot isn't taken yet, or a thread had nothing new.
   newAfterId: string | null;
   // A message to scroll to and flash once it's in the view (deep link).
   jumpTarget?: string;

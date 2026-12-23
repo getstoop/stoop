@@ -401,9 +401,9 @@ still set.
 
 **Who holds a log.** `useOpenView(view, landing?, reader?, away?)` in `api/channelLog.ts`
 is how a page or a panel takes a channel: it holds the log while mounted
-and opens the view on its newest page, or a channel on the page with the
-reader's first unread message (next paragraph), asked for again a few
-times when the request fails, as the query it replaced was, unless the
+and opens the view on its newest page, or on the page with the
+reader's first unread message (the next two paragraphs), asked for again a
+few times when the request fails, as the query it replaced was, unless the
 caller is landing on a message (a `?m=` link, a thread's focused reply), in which
 case the list's jump brings the page around it instead, so no second
 page races the first. The channel page holds the channel it shows and
@@ -431,6 +431,24 @@ on scroll, and the "Jump to latest" pill is offered. A channel never opened
 has no marker and opens on its newest page. A channel whose log a thread
 in the side panel kept has rows drawn before the answer, so its list is
 told to land on the line again (`landOn: "new"`).
+
+**Which page a thread opens on.** The same, from the reader's half of the
+root's summary as the thread opens (`threadNewAfterId`,
+`core/threadUnread.ts`), so no page is asked for until the root is known.
+Only `ListMessages` and `ListChanges` fill that half: a root in the
+channel's range has it, and any other is fetched for it, held or not,
+since an event may have brought the held one. With `unreadCount` 0 (not in
+the thread, muted it, or read it all) there is no reader to pass and no
+line: the newest page. Otherwise the line goes after the thread's read
+marker (`lastReadMessageId`), and `openingPage` picks the page. A thread
+never read has no marker: the line goes after its root, so above its first
+reply, and one longer than a page opens on its oldest page. `ThreadView`
+takes this once and holds it, since reading the thread moves the marker. A
+thread opened on one reply (`focusId`) lands there, on the page around it,
+and draws the same line, as a channel opened by a link does: above the
+first new message the window holds, so at the top of a window that starts
+past the marker until older pages load, and nowhere in one that ends
+before it.
 
 **A voice room's chat that comes back is the channel opened again.** The
 chat can leave the screen while the room's page stays: hidden, replaced by
@@ -498,25 +516,24 @@ newest row. `api/reactions.ts` and `api/pins.ts` `patchRow` before the
 server answers. `api/threads.ts` keeps the reader's half of a root's
 thread summary (`participating`, `muted`, `unreadCount`, `atYou`,
 `lastReadMessageId`, which are not row facts and carry no seq) through
-`patchThread`, computing it from the held root before the `thread_changed` event is applied and only when the
-log applied it, so a copy the catch-up already brought is never counted
-twice. A row's author is drawn through `core/author.ts`, which overlays
-the member from the members list the sidebar already holds on the row's
-embedded author, so `member_updated` and `groups_changed` refetch the
-members and groups and never the messages; someone no longer a member
-(left, deactivated, deleted) is shown from their profile
-(`GetUserProfile`, `api/authors.ts`, one request per departed author
+`patchThread`, computing it from the held root before the `thread_changed`
+event is applied and only when the log applied it, so a copy the catch-up
+already brought is never counted twice. A row's author is drawn through
+`core/author.ts`, which overlays the member from the members list the
+sidebar already holds on the row's embedded author, so `member_updated` and
+`groups_changed` refetch the members and groups and never the messages;
+someone no longer a member (left, deactivated, deleted) is shown from their
+profile (`GetUserProfile`, `api/authors.ts`, one request per departed author
 held for the session and asked again on `member_updated` and
 `member_removed`), which is what carries the mark that the account was
 deleted. A mention of such a person (`MessageBody`) and their name in a
 reaction's tooltip (`ReactionBar`) come from the same profile, so an old
-mention of someone an admin deactivated still opens their card under
-their current handle; a deleted account's mention stays its saved
-handle as text. A one-to-one conversation whose other person deleted
-their account or is deactivated (`dmClosedOther` in `core/dms.ts`) shows
-a notice where the composer would be and takes no threads, and turns
-writable again when a reactivation's `member_updated` refetches the
-conversations.
+mention of someone an admin deactivated still opens their card under their
+current handle; a deleted account's mention stays its saved handle as text.
+A one-to-one conversation whose other person deleted their account or is
+deactivated (`dmClosedOther` in `core/dms.ts`) shows a notice where the
+composer would be and takes no threads, and turns writable again when a
+reactivation's `member_updated` refetches the conversations.
 
 ## The api/ layer
 
@@ -974,12 +991,13 @@ window" is what the view's range holds.
   A deep link is the same jump: the view is not opened on its newest page
   for it (`useOpenView`), so the page around the message is the first
   the reader sees; a message that isn't there opens the newest page.
-  Without a link, the first page a list draws lands on its "New messages"
-  line, or at the bottom when it has none. A voice room's chat shown again
-  is a new opening. A list mounted later in the same one (that chat moving
-  between the side panel and the page as the window is resized) lands at the
-  bottom, or on the line again when the window stops short of the newest
-  message (`landsOnNewLine` in `MessageList/edges.ts`).
+  Without a link, the first page a list draws, a channel's or a thread's,
+  lands on its "New messages" line, or at the bottom when it has none.
+  A voice room's chat shown again is a new opening. A list mounted later in
+  the same one (that chat moving between the side panel and the page as the
+  window is resized) lands at the bottom, or on the line again when the
+  window stops short of the newest message (`landsOnNewLine` in
+  `MessageList/edges.ts`).
 - **Edge loading is by the rows on screen** (`MessageList/edges.ts`): on
   each of the virtualiser's changes, the rows at the list's own
   `scrollTop` and its bottom edge are looked up, and when they come within
@@ -1608,24 +1626,25 @@ page's own timeline would, from what the page worked out
 (`useLanding`). The first was a
 thread (`routes/Channel/ThreadView.tsx`): its root from the channel's
 log when the page beside it holds it, otherwise fetched as a one-message
-copy (`useThreadRoot`) and handed to the log with `holdRow`, so edits and
-its summary reach it from then on; then its replies as a view on the same
-log, through the same `MessageList` as the channel, and a `Composer` that
-replies into it. It holds the channel's log while open (`useOpenView`),
-and closing it drops the thread's view and the rows only that view kept
-(`closeThread` in `api/channelLog.ts`); the log itself goes only when
-the last holder leaves.
+copy (`useThreadRoot`, always a fresh one, for its read marker) and handed
+to the log with `holdRow`, so edits and its summary reach it from then
+on; then its replies as a view on the same log, through the same
+`MessageList` as the channel, and a `Composer` that replies into it. It
+holds the channel's log while open (`useOpenView`), and closing it drops the
+thread's view and the rows only that view kept (`closeThread` in
+`api/channelLog.ts`); the log itself goes only when the last holder leaves.
 
 The summary under a root carries the reader's own half (`participating`,
 `muted`, `unreadCount`, `atYou`, `lastReadMessageId`), which
-`ThreadChanged` never does, since every viewer gets the same event. `api/threads.ts` keeps it through
-`patchThread`: a new summary keeps the held half and adds others'
-replies to the count of a thread the reader is in and hasn't muted, and
-a first reply works that out from the held root. `lastReadMessageId` is
-the reader's read marker in the thread: a new summary and a mute leave it
-alone, a read moves it to where `ThreadRead` or the `MarkThreadRead`
-answer says, and a patch never moves it back (`withThreadOverlay`, which
-mobile uses too). `atYou` is only ever
+`ThreadChanged` never does, since every viewer gets the same event.
+`api/threads.ts` keeps it through `patchThread`: a new summary keeps the
+held half and adds others' replies to the count of a thread the reader is
+in and hasn't muted, and a first reply works that out from the held root.
+`lastReadMessageId` is the reader's read marker in the thread: a new
+summary and a mute leave it alone, a read moves it to where `ThreadRead` or
+the `MarkThreadRead` answer says, and a patch never moves it back
+(`withThreadOverlay`, which mobile uses too).
+`atYou` is only ever
 the server's: the client keeps it while the thread counts and clears it
 when the reader reads or mutes the thread, and asks the server again
 (`ListMessages` around the root) whenever it may have changed. That is:

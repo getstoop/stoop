@@ -3470,6 +3470,12 @@ in the root's thread and not in the channel's timeline
   (`MarkThreadActivityRead`), and reading the card in Activity clears
   `at_you` but leaves the count. `SetThreadMuted` and `MarkThreadRead` tell the
   person's other devices with `ThreadMuted` and `ThreadRead`.
+- **Where a thread opens.** On the web, with unread replies and no reply
+  asked for, at the "New messages" line above the first reply new to the
+  reader: after their read marker, or above the first reply when they have
+  never read the thread. Else at the newest reply. One opened on a reply
+  lands on it, with the line drawn where it falls
+  ([web.md](web.md#state-one-source-of-truth)).
 - **Deleting a reply** tombstones it and recounts its root's summary
   over the live replies, under a lock on the `threads` row so a
   concurrent send's increment and the recount can't miss each other. The

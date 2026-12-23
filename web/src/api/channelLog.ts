@@ -87,13 +87,13 @@ export {
 const holders = new Map<string, number>();
 
 // Holds the channel's log while the component is mounted and opens the
-// view on its newest page, or for a channel's reader on the page with
-// their first unread message (openingPage). `reader` is null until the
-// channel's record says where they stood, and no page is asked for until
-// then. A caller landing on a message (a deep link, a thread's focused
-// reply) names it instead and the list's jump brings the page around it,
-// so no second page races the first. A first page that fails is asked for
-// again a few times, as the query it replaces was.
+// view on its newest page, or for its reader on the page with their first
+// unread message (openingPage). `reader` is null until the channel's
+// record, or the thread's root, says where they stood, and no page is
+// asked for until then. A caller landing on a message (a deep link, a
+// thread's focused reply) names it instead and the list's jump brings the
+// page around it, so no second page races the first. A first page that
+// fails is asked for again a few times, as the query it replaces was.
 //
 // `away` while the page holds the log without a list on screen (a voice
 // room without its chat): no page is asked for, and coming back is opening
@@ -182,8 +182,11 @@ export const openChannel = (
   reader?: Reader,
   again?: boolean,
 ) => open({ channelId }, reader, again);
-export const openThread = (channelId: string, rootId: string) =>
-  open({ channelId, rootId });
+export const openThread = (
+  channelId: string,
+  rootId: string,
+  reader?: Reader,
+) => open({ channelId, rootId }, reader);
 
 // The newest page, or the one openingPage picks for the reader, as the
 // view's range: only that one goes into the log, so the list never draws a
@@ -202,7 +205,7 @@ async function open(
     chatClient.listMessages({ ...scope(view), ...paging, limit: HISTORY_PAGE });
   const res = await request(view, async () => {
     const newest = await list({});
-    return reader ? openingPage(list, newest, reader) : newest;
+    return reader ? openingPage(list, newest, reader, view.rootId) : newest;
   });
   if (!res || generationOf(view) !== generation) return;
   settle(view, (log) => opened(log, { rootId: view.rootId, generation, res }));

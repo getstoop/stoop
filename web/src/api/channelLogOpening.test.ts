@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it, vi } from "vitest";
+import { firstNewMessageId } from "../core/grouping";
 import { ListMessagesResponseSchema } from "../gen/stoop/chat/v1/chat_pb";
 import {
   MessageAuthorSchema,
@@ -78,6 +79,35 @@ describe("openingPage", () => {
     const page = await openingPage(list, newest, reader(100));
     expect(page.messages[0].id).toBe(id(75));
     expect(list.mock.calls).toEqual([[{ aroundId: id(100) }]]);
+  });
+
+  it("is the first page of a thread never read", async () => {
+    const { list, newest } = channel();
+    // A root's id sorts before its replies'.
+    const never = { markerId: "a-root", myUserId: "me" };
+    const page = await openingPage(list, newest, never, "a-root");
+    expect(list.mock.calls).toEqual([[{ afterId: "a-root" }]]);
+    expect(page.messages[0].id).toBe(id(0));
+  });
+
+  // The reader's own first reply moves their marker before the root has a
+  // summary to hold it, so the thread looks never read.
+  it("is that page too when the first reply is the reader's own", async () => {
+    const { list, newest } = channel({ mine: (index) => index === 0 });
+    const never = { markerId: "a-root", myUserId: "me" };
+    const page = await openingPage(list, newest, never, "a-root");
+    expect(firstNewMessageId(page.messages, "a-root", "me")).toBe(id(1));
+  });
+
+  it("has nothing older on that page, whatever the server says", async () => {
+    const { list, newest } = channel();
+    const paged = async (paging: Paging) => ({
+      ...(await list(paging)),
+      hasOlder: true,
+    });
+    const never = { markerId: "a-root", myUserId: "me" };
+    const page = await openingPage(paged, newest, never, "a-root");
+    expect(page.hasOlder).toBe(false);
   });
 
   it("starts after a marker whose message is gone", async () => {
