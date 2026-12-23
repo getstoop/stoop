@@ -87,6 +87,7 @@ import { channelMute } from "./headerActions";
 import { offersLeave } from "./leaveRules";
 import { createNewerAsk, NEAR } from "./newerAsk";
 import { newestToRead, readShown } from "./readPass";
+import { reveals } from "./reveals";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
 import { newCount, nextSeen, type Seen } from "./unseen";
 import { useChannelLinks } from "./useChannelLinks";
@@ -422,17 +423,13 @@ export default function Channel({
     [mount],
   );
   // What arrives here while it is being read rings nothing. In a direct
-  // message that is what the reader has seen, or will as it lands: they
-  // are at the newest message, or the list is held there (edgeHold). An
-  // item may come before its message or after it: before, the edge
-  // answers; after, what is seen does, though the row has since pushed
-  // the list off the edge.
+  // message that is only what this screen reveals (reveals.ts).
   useFocusedPlace(
     {
       serverId: server.id,
       channelId,
       reveals: (messageId) =>
-        loaded && (messageId <= seenRange.to || (!hasNewer && (atEdge || edgeHold.holding()))),
+        reveals(messageId, { loaded, seenTo: seenRange.to, hasNewer, atEdge, holding: edgeHold.holding() }),
     },
     focused && active,
   );

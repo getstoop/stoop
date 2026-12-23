@@ -2516,7 +2516,8 @@ push (below), in a build with a relay set.
   the message already seen. One that lands out of view, counted on the
   jump button, rings as it would from another screen, and its
   notification goes once the marker passes it.
-  A thread's reply still rings over its channel. The channel and thread screens say when they are the place
+  A thread's reply still rings over the channel or conversation it is
+  in. The channel and thread screens say when they are the place
   on screen (`focus.ts`).
 - Do not disturb holds a server's banners (`src/dnd`; `quiet.ts` takes
   it as the arrival's `held`, a plain answer a push handler can give
