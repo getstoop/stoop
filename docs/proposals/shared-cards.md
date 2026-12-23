@@ -1,10 +1,10 @@
 # Let people invent tools and games in Stoop
 
-The [working web prototype](../self-hosting/creations.md) now has a shared
-desktop with its own layout, home screen and activities. It also supports
-the original channel posts. Both use QuickJS in WebAssembly. The design
-below explores further possibilities, including additional controls,
-players and review options.
+This was the first proposal. The [app channel handoff](app-channels.md)
+explains why the prototype moved from posts to a shared desktop and then
+to dedicated channels. The [operator guide](../self-hosting/creations.md)
+describes what works today. Some controls, player counts and review options
+below are still ideas.
 
 Draft for discussion. The card is where a creation appears in chat.
 A small program defines what it can do. The test for this design is

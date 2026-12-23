@@ -1,5 +1,8 @@
 # Multiplayer app channels
 
+See the [prototype handoff](../proposals/app-channels.md) for the design,
+code map and a small two-player example you can import without a model call.
+
 Enable the creation model as described below, then use **+** next to
 **App channels** in the web sidebar. Each published app gets a stable URL
 under `/s/{spaceId}/apps/{appId}`. Existing activities use their original
@@ -106,8 +109,9 @@ bounds that rectangle to the app and mounts its own player outside the
 sandbox. App code receives no provider credentials or network access.
 The two preview screens check placement and playback examples without
 contacting the provider. Try real playback in the interactive preview.
-All shared state is visible to participants. Use this for casual play
-where answers and scores do not need anti-cheating protections.
+The client can read all public state. Rules can hold pending choices in
+`__stoopServer` until everyone has played. This is for casual games,
+since a member can publish new rules that reveal those choices.
 
 ## Restore an earlier version
 
@@ -271,7 +275,7 @@ export STOOP_CREATIONS_MODEL=default_model
 
 Build this checkout with `make build` and start Stoop with the usual
 database and storage settings. On startup the server applies migrations
-107 through 109. Reload the web app. If the editor is missing, check the channel
+107 through 110. Reload the web app. If the editor is missing, check the channel
 type and the configuration. The endpoint must use HTTPS or loopback HTTP.
 Use `STOOP_CREATIONS_KEY` for an optional server-side bearer key.
 The configured hostname and model label can appear in the instance status.
