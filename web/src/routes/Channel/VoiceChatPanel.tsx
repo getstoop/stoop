@@ -1,5 +1,5 @@
 import { useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useChannelItems } from "../../api/channelLog";
 import { channelNameText, isAnnouncement } from "../../api/channels";
 import { useChannelRecord } from "../../api/dms";
@@ -33,14 +33,24 @@ export function VoiceChatPanel({ params }: { params: Record<string, string> }) {
     if (isChatOf(store.open, channelId)) store.close();
   }, [here, channelId]);
   if (!here) return null;
-  return <Chat spaceId={spaceId} channelId={channelId} />;
+  return <ChannelChat spaceId={spaceId} channelId={channelId} />;
 }
 
 // The page holds the room's log (useOpenView) and works out where it
 // lands; this timeline takes the same landing as the page's own would.
 // Behind a full-screen stage there is no timeline, as when the chat is
 // hidden, so leaving full screen opens it as showing it does.
-function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
+export function ChannelChat({
+  spaceId,
+  channelId,
+  appTitle,
+  actions,
+}: {
+  spaceId: string;
+  channelId: string;
+  appTitle?: string;
+  actions?: ReactNode;
+}) {
   const { leaving } = usePanelMotion();
   const landing = useChatLanding(channelId, leaving);
   const covered = useStageFullscreen();
@@ -49,8 +59,9 @@ function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
   const { data: spaces } = useSpaces();
   const space = spaces?.find((s) => s.id === spaceId);
   const { data: me } = useMe();
-  const title = channel ? channelNameText(channel) : "";
-  const label = channel ? <ChannelName channel={channel} /> : title;
+  const title = appTitle ?? (channel ? channelNameText(channel) : "");
+  const label =
+    appTitle ?? (channel ? <ChannelName channel={channel} /> : title);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   // The list takes the open editor with it.
@@ -68,6 +79,7 @@ function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
     <SidePanelFrame
       title="Chat"
       subtitle={label}
+      actions={actions}
       footer={
         <>
           {canPost(space, channel) ? (
@@ -76,6 +88,7 @@ function Chat({ spaceId, channelId }: { spaceId: string; channelId: string }) {
               channelName={title}
               channelLabel={label}
               announcement={isAnnouncement(channel)}
+              appChat={!!appTitle}
               spaceId={spaceId}
               replyTo={replyTo}
               onCancelReply={() => setReplyTo(null)}

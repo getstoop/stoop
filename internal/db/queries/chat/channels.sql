@@ -111,7 +111,7 @@ DELETE FROM channels WHERE id = $1;
 -- hidden.
 -- name: CountPublicChannelsInSpace :one
 SELECT count(*) FROM channels
-WHERE space_id = sqlc.arg(space_id)::uuid AND NOT private
+WHERE space_id = sqlc.arg(space_id)::uuid AND NOT private AND kind <> 4
   AND (sqlc.arg(with_voice)::bool OR kind <> 2);
 
 -- name: SetChannelPosition :exec

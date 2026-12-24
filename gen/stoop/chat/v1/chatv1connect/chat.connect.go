@@ -33,6 +33,10 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ChatServiceStudioProcedure is the fully-qualified name of the ChatService's Studio RPC.
+	ChatServiceStudioProcedure = "/stoop.chat.v1.ChatService/Studio"
+	// ChatServiceRunCreationProcedure is the fully-qualified name of the ChatService's RunCreation RPC.
+	ChatServiceRunCreationProcedure = "/stoop.chat.v1.ChatService/RunCreation"
 	// ChatServiceCreateSpaceProcedure is the fully-qualified name of the ChatService's CreateSpace RPC.
 	ChatServiceCreateSpaceProcedure = "/stoop.chat.v1.ChatService/CreateSpace"
 	// ChatServiceListSpacesProcedure is the fully-qualified name of the ChatService's ListSpaces RPC.
@@ -251,6 +255,10 @@ const (
 
 // ChatServiceClient is a client for the stoop.chat.v1.ChatService service.
 type ChatServiceClient interface {
+	// The shared desktop belongs to the space, independent of its channels.
+	Studio(context.Context, *connect.Request[v1.StudioRequest]) (*connect.Response[v1.StudioResponse], error)
+	// RunCreation builds a private preview or uses a shared interactive post.
+	RunCreation(context.Context, *connect.Request[v1.RunCreationRequest]) (*connect.Response[v1.RunCreationResponse], error)
 	CreateSpace(context.Context, *connect.Request[v1.CreateSpaceRequest]) (*connect.Response[v1.CreateSpaceResponse], error)
 	ListSpaces(context.Context, *connect.Request[v1.ListSpacesRequest]) (*connect.Response[v1.ListSpacesResponse], error)
 	// ListAllSpaces is every space on the server for a server admin, with
@@ -596,6 +604,18 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 	baseURL = strings.TrimRight(baseURL, "/")
 	chatServiceMethods := v1.File_stoop_chat_v1_chat_proto.Services().ByName("ChatService").Methods()
 	return &chatServiceClient{
+		studio: connect.NewClient[v1.StudioRequest, v1.StudioResponse](
+			httpClient,
+			baseURL+ChatServiceStudioProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("Studio")),
+			connect.WithClientOptions(opts...),
+		),
+		runCreation: connect.NewClient[v1.RunCreationRequest, v1.RunCreationResponse](
+			httpClient,
+			baseURL+ChatServiceRunCreationProcedure,
+			connect.WithSchema(chatServiceMethods.ByName("RunCreation")),
+			connect.WithClientOptions(opts...),
+		),
 		createSpace: connect.NewClient[v1.CreateSpaceRequest, v1.CreateSpaceResponse](
 			httpClient,
 			baseURL+ChatServiceCreateSpaceProcedure,
@@ -1093,6 +1113,8 @@ func NewChatServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // chatServiceClient implements ChatServiceClient.
 type chatServiceClient struct {
+	studio                      *connect.Client[v1.StudioRequest, v1.StudioResponse]
+	runCreation                 *connect.Client[v1.RunCreationRequest, v1.RunCreationResponse]
 	createSpace                 *connect.Client[v1.CreateSpaceRequest, v1.CreateSpaceResponse]
 	listSpaces                  *connect.Client[v1.ListSpacesRequest, v1.ListSpacesResponse]
 	listAllSpaces               *connect.Client[v1.ListAllSpacesRequest, v1.ListAllSpacesResponse]
@@ -1175,6 +1197,16 @@ type chatServiceClient struct {
 	reportUser                  *connect.Client[v1.ReportUserRequest, v1.ReportUserResponse]
 	listUserReports             *connect.Client[v1.ListUserReportsRequest, v1.ListUserReportsResponse]
 	resolveUserReport           *connect.Client[v1.ResolveUserReportRequest, v1.ResolveUserReportResponse]
+}
+
+// Studio calls stoop.chat.v1.ChatService.Studio.
+func (c *chatServiceClient) Studio(ctx context.Context, req *connect.Request[v1.StudioRequest]) (*connect.Response[v1.StudioResponse], error) {
+	return c.studio.CallUnary(ctx, req)
+}
+
+// RunCreation calls stoop.chat.v1.ChatService.RunCreation.
+func (c *chatServiceClient) RunCreation(ctx context.Context, req *connect.Request[v1.RunCreationRequest]) (*connect.Response[v1.RunCreationResponse], error) {
+	return c.runCreation.CallUnary(ctx, req)
 }
 
 // CreateSpace calls stoop.chat.v1.ChatService.CreateSpace.
@@ -1589,6 +1621,10 @@ func (c *chatServiceClient) ResolveUserReport(ctx context.Context, req *connect.
 
 // ChatServiceHandler is an implementation of the stoop.chat.v1.ChatService service.
 type ChatServiceHandler interface {
+	// The shared desktop belongs to the space, independent of its channels.
+	Studio(context.Context, *connect.Request[v1.StudioRequest]) (*connect.Response[v1.StudioResponse], error)
+	// RunCreation builds a private preview or uses a shared interactive post.
+	RunCreation(context.Context, *connect.Request[v1.RunCreationRequest]) (*connect.Response[v1.RunCreationResponse], error)
 	CreateSpace(context.Context, *connect.Request[v1.CreateSpaceRequest]) (*connect.Response[v1.CreateSpaceResponse], error)
 	ListSpaces(context.Context, *connect.Request[v1.ListSpacesRequest]) (*connect.Response[v1.ListSpacesResponse], error)
 	// ListAllSpaces is every space on the server for a server admin, with
@@ -1930,6 +1966,18 @@ type ChatServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	chatServiceMethods := v1.File_stoop_chat_v1_chat_proto.Services().ByName("ChatService").Methods()
+	chatServiceStudioHandler := connect.NewUnaryHandler(
+		ChatServiceStudioProcedure,
+		svc.Studio,
+		connect.WithSchema(chatServiceMethods.ByName("Studio")),
+		connect.WithHandlerOptions(opts...),
+	)
+	chatServiceRunCreationHandler := connect.NewUnaryHandler(
+		ChatServiceRunCreationProcedure,
+		svc.RunCreation,
+		connect.WithSchema(chatServiceMethods.ByName("RunCreation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	chatServiceCreateSpaceHandler := connect.NewUnaryHandler(
 		ChatServiceCreateSpaceProcedure,
 		svc.CreateSpace,
@@ -2424,6 +2472,10 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 	)
 	return "/stoop.chat.v1.ChatService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ChatServiceStudioProcedure:
+			chatServiceStudioHandler.ServeHTTP(w, r)
+		case ChatServiceRunCreationProcedure:
+			chatServiceRunCreationHandler.ServeHTTP(w, r)
 		case ChatServiceCreateSpaceProcedure:
 			chatServiceCreateSpaceHandler.ServeHTTP(w, r)
 		case ChatServiceListSpacesProcedure:
@@ -2596,6 +2648,14 @@ func NewChatServiceHandler(svc ChatServiceHandler, opts ...connect.HandlerOption
 
 // UnimplementedChatServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedChatServiceHandler struct{}
+
+func (UnimplementedChatServiceHandler) Studio(context.Context, *connect.Request[v1.StudioRequest]) (*connect.Response[v1.StudioResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.Studio is not implemented"))
+}
+
+func (UnimplementedChatServiceHandler) RunCreation(context.Context, *connect.Request[v1.RunCreationRequest]) (*connect.Response[v1.RunCreationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.RunCreation is not implemented"))
+}
 
 func (UnimplementedChatServiceHandler) CreateSpace(context.Context, *connect.Request[v1.CreateSpaceRequest]) (*connect.Response[v1.CreateSpaceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("stoop.chat.v1.ChatService.CreateSpace is not implemented"))

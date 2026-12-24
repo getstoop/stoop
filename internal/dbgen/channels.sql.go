@@ -11,7 +11,7 @@ import (
 
 const countPublicChannelsInSpace = `-- name: CountPublicChannelsInSpace :one
 SELECT count(*) FROM channels
-WHERE space_id = $1::uuid AND NOT private
+WHERE space_id = $1::uuid AND NOT private AND kind <> 4
   AND ($2::bool OR kind <> 2)
 `
 

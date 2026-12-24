@@ -70,6 +70,9 @@ func (s *Service) CreateChannel(ctx context.Context, req *connect.Request[chatv1
 		return nil, connect.NewError(connect.CodeInvalidArgument,
 			errors.New("direct messages are opened with OpenDirectMessage"))
 	}
+	if kind != chatv1.ChannelKind_CHANNEL_KIND_TEXT && kind != chatv1.ChannelKind_CHANNEL_KIND_VOICE {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("app chats are created when an app is published"))
+	}
 	// Everyone is the default, so naming it asks for nothing, of any kind.
 	policy := postPolicyEveryone
 	if req.Msg.PostPolicy != chatv1.ChannelPostPolicy_CHANNEL_POST_POLICY_UNSPECIFIED &&
@@ -96,8 +99,11 @@ func (s *Service) CreateChannel(ctx context.Context, req *connect.Request[chatv1
 			ID: rowid.New(), SpaceID: req.Msg.SpaceId, Name: name, Kind: int16(kind), Private: req.Msg.Private,
 			PostPolicy: policy,
 		})
-		if err != nil || !channel.Private {
+		if err != nil {
 			return err
+		}
+		if !channel.Private {
+			return writeChange(ctx, qtx, req.Msg.SpaceId, authctx.UserID(ctx), spaceChange{Summary: "created #" + channel.Name})
 		}
 		// Whoever creates a private channel is its first member.
 		creator := authctx.UserID(ctx)
@@ -146,6 +152,18 @@ func (s *Service) ListChannels(ctx context.Context, req *connect.Request[chatv1.
 		channels[i].Muted = r.Muted
 	}
 	return connect.NewResponse(&chatv1.ListChannelsResponse{Channels: channels}), nil
+}
+
+// PublicView restricts live locations to a space's public text and app
+// channels. Only an app has a shared pointer surface.
+func (s *Service) PublicView(ctx context.Context, spaceID, channelID string) (bool, bool, error) {
+	channel, err := s.q.GetChannel(ctx, channelID)
+	if err != nil || channel.Private || spaceOf(channel) != spaceID {
+		return false, false, err
+	}
+	kind := chatv1.ChannelKind(channel.Kind)
+	app := kind == chatv1.ChannelKind_CHANNEL_KIND_APP
+	return app || kind == chatv1.ChannelKind_CHANNEL_KIND_TEXT, app, nil
 }
 
 // VoiceChannelSpace implements realtime.ChannelLookup: the space of a
@@ -287,6 +305,18 @@ func (s *Service) updateChannel(ctx context.Context, channelID, actorID string, 
 			}
 			recorded = append(recorded, message.ID)
 		}
+		if len(changes) > 0 && !before.Private {
+			summary := "updated #" + row.Name
+			switch {
+			case before.Name != row.Name:
+				summary = "renamed #" + before.Name + " to #" + row.Name
+			case before.PostPolicy != row.PostPolicy:
+				summary = "changed who can post in #" + row.Name
+			case before.Topic != row.Topic:
+				summary = "changed the topic of #" + row.Name
+			}
+			return writeChange(ctx, qtx, spaceOf(row), actorID, spaceChange{Summary: summary})
+		}
 		return nil
 	})
 	var refusal *connect.Error
@@ -354,6 +384,9 @@ func (s *Service) DeleteChannel(ctx context.Context, req *connect.Request[chatv1
 		reports = changeToCases(authors)
 		if err := qtx.DeleteChannel(ctx, channel.ID); err != nil {
 			return fmt.Errorf("delete channel: %w", err)
+		}
+		if !channel.Private {
+			return writeChange(ctx, qtx, spaceOf(channel), authctx.UserID(ctx), spaceChange{Summary: "deleted #" + channel.Name})
 		}
 		return nil
 	}
@@ -425,8 +458,8 @@ func reorderedIDs(rows []dbgen.ListAllChannelsBySpaceRow, requested []string) ([
 	next := 0
 	for index, row := range rows {
 		if !named[row.Channel.ID] {
-			// Only a private channel the caller is not in may be left out.
-			if row.Joined {
+			// Preserve the slots of hidden private channels and app chats.
+			if row.Joined && row.Channel.Kind != int16(chatv1.ChannelKind_CHANNEL_KIND_APP) {
 				return nil, errList
 			}
 			order[index] = row.Channel.ID
@@ -458,6 +491,20 @@ func (s *Service) ReorderChannels(ctx context.Context, req *connect.Request[chat
 	for index, id := range order {
 		positions[id] = int32(index)
 	}
+	// A private-only reorder must not generate a public activity entry.
+	publicOrderChanged := false
+	last := int32(-1)
+	for _, row := range rows {
+		if row.Channel.Private || row.Channel.Kind == int16(chatv1.ChannelKind_CHANNEL_KIND_APP) {
+			continue
+		}
+		pos := positions[row.Channel.ID]
+		if pos < last {
+			publicOrderChanged = true
+			break
+		}
+		last = pos
+	}
 	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
 		for _, id := range slices.Sorted(maps.Keys(positions)) {
 			if err := qtx.SetChannelPosition(ctx, dbgen.SetChannelPositionParams{
@@ -465,6 +512,9 @@ func (s *Service) ReorderChannels(ctx context.Context, req *connect.Request[chat
 			}); err != nil {
 				return fmt.Errorf("set position: %w", err)
 			}
+		}
+		if publicOrderChanged {
+			return writeChange(ctx, qtx, req.Msg.SpaceId, authctx.UserID(ctx), spaceChange{Summary: "reordered public channels"})
 		}
 		return nil
 	})
@@ -594,6 +644,9 @@ func (s *Service) spaceChannelToManage(ctx context.Context, channelID string) (d
 	}
 	if err := s.requireManageChannel(ctx, channel); err != nil {
 		return dbgen.Channel{}, err
+	}
+	if channel.Kind == int16(chatv1.ChannelKind_CHANNEL_KIND_APP) {
+		return dbgen.Channel{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("manage the conversation through its app channel"))
 	}
 	return channel, nil
 }

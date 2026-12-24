@@ -60,6 +60,10 @@ func refuseNul(content string) error {
 const lastID = "ffffffff-ffff-ffff-ffff-ffffffffffff"
 
 func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.SendMessageRequest]) (*connect.Response[chatv1.SendMessageResponse], error) {
+	return s.sendMessage(ctx, req, nil)
+}
+
+func (s *Service) sendMessage(ctx context.Context, req *connect.Request[chatv1.SendMessageRequest], draft *creationDraft) (*connect.Response[chatv1.SendMessageResponse], error) {
 	userID := authctx.UserID(ctx)
 	content := normaliseLineEndings(req.Msg.Content)
 	if err := refuseNul(content); err != nil {
@@ -177,7 +181,7 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 	if threadRoot != nil {
 		threadRootID = &threadRoot.ID
 	}
-	err = s.inTx(ctx, func(qtx *dbgen.Queries) error {
+	err = s.inTxWith(ctx, func(tx pgx.Tx, qtx *dbgen.Queries) error {
 		// The channel's next log position, and with it the channel row,
 		// before anything else (seq.go).
 		seq, err := qtx.NextChannelSeq(ctx, channel.ID)
@@ -200,6 +204,11 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 			return fmt.Errorf("create message: %w", err)
 		}
 		row = messageRow(created)
+		if draft != nil {
+			if err := draft.insert(ctx, tx, row.ID); err != nil {
+				return err
+			}
+		}
 		if err := insertAttachments(ctx, qtx, row.ID, attachments); err != nil {
 			return err
 		}
@@ -267,6 +276,9 @@ func (s *Service) SendMessage(ctx context.Context, req *connect.Request[chatv1.S
 		slog.Default().Warn("send: could not read mention names", "message_id", row.ID, "err", err)
 	}
 	msg := toProtoMessage(row, authors, mentioned, spaceOf(channel))
+	if draft != nil {
+		msg.CreationRevision = 1
+	}
 	msg.Attachments = toProtoAttachments(attachments)
 	if parent != nil {
 		msg.ReplyTo = replyRef(parent.ID, authors[parent.AuthorID], names.currentOf(&parent.Content), s.firstAttachmentName(ctx, parent.ID))
@@ -582,10 +594,15 @@ func (s *Service) hydrateMessages(ctx context.Context, spaceID string, rows []db
 		roots[id] = root
 	}
 
+	revisions, err := s.creationRevisions(ctx, messageIDs)
+	if err != nil {
+		return nil, err
+	}
 	messages := make([]*chatv1.Message, len(rows))
 	rootRefs := map[string]*chatv1.ReplyRef{}
 	for index, row := range rows {
 		message := toProtoMessage(listedMessage(row), authors, mentions[row.ID], spaceID)
+		message.CreationRevision = revisions[row.ID]
 		message.Event = eventProto(row.Kind, rowEvents[index], authors)
 		message.Reactions = reactions[row.ID]
 		message.Attachments = attachments[row.ID]

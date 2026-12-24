@@ -31,6 +31,9 @@ const (
 	// A direct message: no space, participants instead of members. Opened
 	// with OpenDirectMessage; never renamed, reordered or deleted.
 	ChannelKind_CHANNEL_KIND_DM ChannelKind = 3
+	// A published app's space-wide conversation. Its life cycle follows
+	// the app, including version restores. It cannot be created separately.
+	ChannelKind_CHANNEL_KIND_APP ChannelKind = 4
 )
 
 // Enum value maps for ChannelKind.
@@ -40,12 +43,14 @@ var (
 		1: "CHANNEL_KIND_TEXT",
 		2: "CHANNEL_KIND_VOICE",
 		3: "CHANNEL_KIND_DM",
+		4: "CHANNEL_KIND_APP",
 	}
 	ChannelKind_value = map[string]int32{
 		"CHANNEL_KIND_UNSPECIFIED": 0,
 		"CHANNEL_KIND_TEXT":        1,
 		"CHANNEL_KIND_VOICE":       2,
 		"CHANNEL_KIND_DM":          3,
+		"CHANNEL_KIND_APP":         4,
 	}
 )
 
@@ -324,12 +329,13 @@ const file_stoop_chat_v1_channel_proto_rawDesc = "" +
 	"postPolicy\x12\x18\n" +
 	"\aprivate\x18\r \x01(\bR\aprivate\x12\x1f\n" +
 	"\valert_count\x18\x0e \x01(\x05R\n" +
-	"alertCount*o\n" +
+	"alertCount*\x85\x01\n" +
 	"\vChannelKind\x12\x1c\n" +
 	"\x18CHANNEL_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11CHANNEL_KIND_TEXT\x10\x01\x12\x16\n" +
 	"\x12CHANNEL_KIND_VOICE\x10\x02\x12\x13\n" +
-	"\x0fCHANNEL_KIND_DM\x10\x03*z\n" +
+	"\x0fCHANNEL_KIND_DM\x10\x03\x12\x14\n" +
+	"\x10CHANNEL_KIND_APP\x10\x04*z\n" +
 	"\x11ChannelPostPolicy\x12#\n" +
 	"\x1fCHANNEL_POST_POLICY_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCHANNEL_POST_POLICY_EVERYONE\x10\x01\x12\x1e\n" +

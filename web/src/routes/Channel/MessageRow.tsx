@@ -21,6 +21,7 @@ import type {
 import type { Group } from "../../gen/stoop/chat/v1/group_pb";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { BlockedTag } from "./BlockedTag";
+import { CreationCard } from "./CreationCard";
 import { MessageActions } from "./MessageActions";
 import { MessageEditor } from "./MessageEditor";
 import { ThreadSummary } from "./ThreadSummary";
@@ -312,6 +313,9 @@ export const MessageRow = memo(function MessageRow({
           onGroup={onGroup}
           channels={channels}
         />
+        {message.creationRevision > 0 && (
+          <CreationCard message={message} myUserId={myUserId} />
+        )}
         <Attachments attachments={message.attachments} />
         <LinkedMessages
           content={message.content}

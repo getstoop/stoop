@@ -20,6 +20,10 @@ import "stoop/chat/v1/space.proto";
 // is deliberately not called a "server", so that word can unambiguously
 // mean a Stoop instance. All RPCs require an authenticated session.
 service ChatService {
+  // The shared desktop belongs to the space, independent of its channels.
+  rpc Studio(StudioRequest) returns (StudioResponse) {}
+  // RunCreation builds a private preview or uses a shared interactive post.
+  rpc RunCreation(RunCreationRequest) returns (RunCreationResponse) {}
   rpc CreateSpace(CreateSpaceRequest) returns (CreateSpaceResponse) {}
   rpc ListSpaces(ListSpacesRequest) returns (ListSpacesResponse) {}
   // ListAllSpaces is every space on the server for a server admin, with
@@ -1385,3 +1389,51 @@ message ResolveUserReportRequest {
 }
 
 message ResolveUserReportResponse {}
+
+// A draft belongs to one member and one channel. Only a published
+// creation has a message. The server assigns every actor from the session.
+message RunCreationRequest {
+  string channel_id = 1;
+  string message_id = 2;
+  string draft_id = 3;
+  // generate, preview, publish, view, play or previous.
+  string operation = 4;
+  string prompt = 5;
+  string control = 6;
+  string input = 7;
+  int32 revision = 8;
+  // Try the preview as a second participant, or reset the preview.
+  bool guest = 9;
+  bool reset = 10;
+  // Empty for the configured default. "openai" requires explicit selection.
+  string provider = 11;
+}
+
+message RunCreationResponse {
+  string title = 1;
+  // Bounded data-only view for this player.
+  string view_json = 2;
+  string draft_id = 3;
+  int32 revision = 4;
+  int32 version = 5;
+  string editor = 6;
+  Message message = 7;
+}
+
+message StudioRequest {
+  string space_id = 1;
+  string operation = 2;
+  string app_id = 3;
+  int32 revision = 4;
+  string input = 5;
+  string control = 6;
+  string draft_id = 7;
+  string provider = 8;
+  // Only for a private trial. Never overrides a live player's identity.
+  bool guest = 9;
+}
+message StudioResponse {
+  string desktop_json = 1;
+  string draft_id = 2;
+  int32 revision = 3;
+}

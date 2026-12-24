@@ -147,8 +147,15 @@ func (s *Service) status(ctx context.Context) (*instancev1.GetInstanceStatusResp
 			Id: lp.ID, DisplayName: lp.DisplayName, Icon: lp.Icon,
 		}
 	}
+	var model string
+	var ready bool
+	if s.CreationOpenAI != nil {
+		model, ready = s.CreationOpenAI()
+	}
 	return &instancev1.GetInstanceStatusResponse{
-		NeedsSetup: n == 0, RegistrationPolicy: registrationPolicies.toProto(Policy(p)),
+		CreationOpenaiModel: model, CreationOpenaiReady: ready,
+		CreationModel: s.CreationModel,
+		NeedsSetup:    n == 0, RegistrationPolicy: registrationPolicies.toProto(Policy(p)),
 		SpaceCreation: spaceCreations.toProto(sc), StorageQuotaBytes: quota,
 		LoginProviders: summaries, PasswordSignIn: passwordSignIns.toProto(PasswordSignIn(pw)),
 		MaxUploadBytes: maxUpload, InstanceName: name, InstanceDescription: description,

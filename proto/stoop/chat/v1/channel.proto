@@ -11,6 +11,9 @@ enum ChannelKind {
   // A direct message: no space, participants instead of members. Opened
   // with OpenDirectMessage; never renamed, reordered or deleted.
   CHANNEL_KIND_DM = 3;
+  // A published app's space-wide conversation. Its life cycle follows
+  // the app, including version restores. It cannot be created separately.
+  CHANNEL_KIND_APP = 4;
 }
 
 // Who may post in a text channel.

@@ -250,6 +250,11 @@ message GetInstanceStatusResponse {
   bool require_email = 27;
   // Who may add custom emoji.
   EmojiCreationPolicy emoji_creation = 28;
+  // Configured model label, empty if creation is disabled.
+  string creation_model = 29;
+  // Empty unless the operator opts in to offering hosted previews.
+  string creation_openai_model = 30;
+  bool creation_openai_ready = 31;
 }
 
 message UpdateSettingsRequest {

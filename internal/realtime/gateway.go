@@ -33,7 +33,7 @@ const (
 	// The web app sends a typing frame per channel every few seconds, a
 	// voice report per join, leave or toggle and an active report a
 	// minute, so a person stays far below
-	// these; frames over them are dropped before they are decoded.
+	// these. App pointers have a separate allowance.
 	clientFrameRate  = 5 // per second, sustained
 	clientFrameBurst = 20
 	// eventPingInterval is how often a socket is sent a Ping event, which
@@ -107,6 +107,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// at once; any other close waits out the grace period.
 	revoked := false
 	defer func() { g.disconnectPresence(userID, mobile, revoked) }()
+	defer g.leaveView(userID, sub, "", "")
 	// Registered last so it runs first: presence cleanup waits on the
 	// person's announcing lock, which another of their connections can hold
 	// through a slow lookup, and a closed session must not read as
@@ -260,18 +261,33 @@ func (g *Gateway) disconnectPresence(userID string, mobile, sessionEnded bool) {
 // wait on it in turn. A frame that finds the hand-over full is dropped,
 // like one over the rate.
 func readClientEvents(ctx context.Context, conn *websocket.Conn, out chan<- *realtimev1.ClientEvent) {
+	// Pointer traffic has its own allowance. Bound decoding too, including
+	// malformed frames which cannot be assigned to either class.
+	decode := rate.NewLimiter(clientFrameRate+20, clientFrameBurst+10)
+	pointers := rate.NewLimiter(16, 6)
 	frames := rate.NewLimiter(clientFrameRate, clientFrameBurst)
 	for {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
 			return
 		}
-		if !frames.Allow() {
+		if !decode.Allow() {
 			continue
 		}
 		event := &realtimev1.ClientEvent{}
 		if err := proto.Unmarshal(data, event); err != nil {
 			continue
+		}
+		if event.GetAppPointer() != nil {
+			if !pointers.Allow() {
+				continue
+			}
+		} else if view := event.GetViewing(); view == nil || view.ChannelId != "" {
+			// Allow a departure even after rapid channel switching. It
+			// can only clear this subscription's own location.
+			if !frames.Allow() {
+				continue
+			}
 		}
 		select {
 		case out <- event:
@@ -280,11 +296,17 @@ func readClientEvents(ctx context.Context, conn *websocket.Conn, out chan<- *rea
 	}
 }
 
-// handleClientEvent applies one client event: a typing hint, a voice
-// state report or a report of use.
+// handleClientEvent applies one client event on the connection's main loop.
 func (g *Gateway) handleClientEvent(ctx context.Context, userID, sessionID string, connID uint64, sub *events.Subscription, event *realtimev1.ClientEvent, memory *typingMemory) {
+	if point := event.GetAppPointer(); point != nil {
+		g.relayPointer(userID, sub, point)
+		return
+	}
 	ctx, cancel := context.WithTimeout(ctx, g.lookupTimeout)
 	defer cancel()
+	if view := event.GetViewing(); view != nil {
+		g.viewChannel(ctx, userID, sub, view)
+	}
 	if typing := event.GetTyping(); typing != nil {
 		g.relayTyping(ctx, userID, sub, typing, memory)
 	}
@@ -303,6 +325,7 @@ func (g *Gateway) ready(ctx context.Context, userID string, spaceIDs []string) *
 			Ready: &realtimev1.Ready{
 				UserId: userID, SpaceIds: spaceIDs,
 				Presences:         g.presence.presencesIn(spaceIDs),
+				Viewers:           g.viewSnapshot(spaceIDs),
 				VoiceParticipants: g.voiceRoster(ctx, userID, spaceIDs),
 				WebBuild:          g.webBuild,
 			},
@@ -316,6 +339,12 @@ func (g *Gateway) ready(ctx context.Context, userID string, spaceIDs []string) *
 // done, and sessionEnded says it closed because the session it was opened
 // with is gone.
 func (g *Gateway) deliver(ctx context.Context, conn *websocket.Conn, userID, sessionID string, sub *events.Subscription, ownCall *string, ev *realtimev1.ServerEvent) (open, sessionEnded bool) {
+	if p := ev.GetAppPointer(); p != nil && (p.UserId == userID || !sub.Has(cursorTopic(p.ChannelId))) {
+		return true, false
+	}
+	if v := ev.GetViewing(); v != nil && !sub.Has(events.SpaceTopic(v.SpaceId)) {
+		return true, false
+	}
 	joinedSpace := g.applyControlEvent(userID, sub, ev)
 	// A revocation is told only to the socket opened with that session.
 	if revoked := ev.GetCredentialRevoked(); revoked != nil && revoked.CredentialId != sessionID {
@@ -383,6 +412,7 @@ func (g *Gateway) applyControlEvent(userID string, sub *events.Subscription, ev 
 	case *realtimev1.ServerEvent_SpaceDeleted:
 		g.dropSpace(userID, sub, payload.SpaceDeleted.SpaceId)
 	case *realtimev1.ServerEvent_ChannelDeleted:
+		g.leaveView(userID, sub, "", payload.ChannelDeleted.ChannelId)
 		g.channelDeleted(userID, payload.ChannelDeleted.ChannelId)
 	case *realtimev1.ServerEvent_DoNotDisturbChanged:
 		// Set from any of the person's devices. Every connection hears it;
@@ -402,6 +432,7 @@ func (g *Gateway) applyControlEvent(userID string, sub *events.Subscription, ev 
 // is gone, and takes the person out of its voice channel.
 func (g *Gateway) dropSpace(userID string, sub *events.Subscription, spaceID string) {
 	g.publishLeft(userID, g.voice.clearInSpace(userID, spaceID))
+	g.leaveView(userID, sub, spaceID, "")
 	sub.Remove(events.SpaceTopic(spaceID))
 	g.presence.removeSpace(userID, spaceID)
 }
@@ -411,6 +442,11 @@ func (g *Gateway) dropSpace(userID string, sub *events.Subscription, spaceID str
 // been subscribed all along.
 func (g *Gateway) sendSpaceSnapshot(ctx context.Context, conn *websocket.Conn, userID, spaceID string) error {
 	spaceIDs := []string{spaceID}
+	for _, v := range g.viewSnapshot(spaceIDs) {
+		if err := g.send(ctx, conn, viewEvent(v)); err != nil {
+			return err
+		}
+	}
 	for _, online := range g.presence.presencesIn(spaceIDs) {
 		if err := g.send(ctx, conn, presenceChanged(online.UserId, true, online.Dnd, online.Mobile)); err != nil {
 			return err

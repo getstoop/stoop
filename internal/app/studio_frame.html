@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;font-family:system-ui,sans-serif}
+body{position:relative}
+button,input,textarea{font:inherit}
+</style>
+</head>
+<body>
+<script nonce="__SCRIPT_NONCE__">
+(() => {
+  "use strict";
+  const nonce = document.currentScript.nonce;
+  document.currentScript.remove();
+  // This document has an opaque origin. Only an embedding Stoop window
+  // on the bootstrap's own URL origin can offer the initial MessagePort.
+  function attach(e) {
+    if (parent === window || e.source !== parent || e.origin !== new URL(document.URL).origin ||
+        e.data !== "connect-stoop-1" || e.ports.length !== 1) return;
+    window.removeEventListener("message", attach);
+    const port = e.ports[0];
+    const listeners = new Set(), pending = new Map();
+    let current, sequence = 0, rehearsal = false, observed = [], stateReads = 0;
+    // Constrain absolute layouts to the host's CSS pixels even when an
+    // embedded browser reports a larger viewport to the sandbox.
+    function fit({width,height}){
+      if(width>0 && height>0){
+        document.body.style.maxWidth=width+"px";
+        document.body.style.maxHeight=height+"px";
+      }
+    }
+    function fail(){ port.postMessage({op:"failed"}); }
+    window.addEventListener("error",fail);
+    window.addEventListener("unhandledrejection",fail);
+    document.addEventListener("submit",event=>event.preventDefault(),true);
+    document.addEventListener("click",event=>{
+      if(event.target.closest?.("a,area")) event.preventDefault();
+    },true);
+    window.navigation?.addEventListener("navigate",event=>{if(event.cancelable)event.preventDefault()});
+    let offset = 0, durations = {}, media = false;
+    const now = () => Date.now()+offset;
+    function position(){
+      const c = current.state.media;
+      if(!media || !c)return 0;
+      const elapsed=c.startedAt==null?0:Math.max(0,(now()-c.startedAt)/1000);
+      return Math.min(c.end??durations[c.source]??86400,c.position+elapsed);
+    }
+    function slot(){
+      const nodes=document.querySelectorAll("[data-stoop-media]");
+      if(nodes.length!==1 || getComputedStyle(nodes[0]).visibility!=="visible")return null;
+      const r=nodes[0].getBoundingClientRect();
+      return [r.left,r.top,r.width,r.height];
+    }
+    function trackPlayer(){
+      let last;
+      function measurePlayer(){
+        const box=slot(), id=String(box);
+        if(last!==id){
+          port.postMessage({op:"surface",box});
+          last=id;
+        }
+      }
+      measurePlayer();
+      setInterval(measurePlayer,100);
+      window.addEventListener("scroll",measurePlayer,true);
+      window.addEventListener("resize",measurePlayer);
+    }
+    function checkPlayer(){
+      if(!media || !current.state.media)return;
+      const box=slot(), audio=current.state.media.source.startsWith("a");
+      if(!box || box[2]<(audio?190:200) || box[3]<(audio?44:200)){
+        port.postMessage({op:"failed",reason:"surface"});
+        throw Error();
+      }
+    }
+    const api = Object.freeze({
+      now,position,
+      get github(){return current.github??null},
+      focusIssue(number){
+        if(current.github?.issues.some(i=>i.number===number))
+          port.postMessage({op:"focusIssue",number});
+      },
+      displayName(username){
+        const names=current.displayNames;
+        return names && Object.hasOwn(names,username) ? names[username] : username;
+      },
+      get me(){return current.me},
+      get people(){return current.people},
+      get presence(){return current.presence},
+      get state(){stateReads++;return current.state},
+      onChange(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
+      dispatch(type,data={}){
+        if(pending.size>=8 || typeof type!=="string" || !type || type.length>80 ||
+           !data || typeof data!=="object" || Array.isArray(data))return Promise.resolve(false);
+        let body;
+        try {body=JSON.stringify({type,data})} catch {return Promise.resolve(false)}
+        if(new TextEncoder().encode(body).length>2048)return Promise.resolve(false);
+        if(rehearsal){observed.push(type);return Promise.resolve(true)}
+        return new Promise(resolve=>{
+          const id=++sequence;
+          pending.set(id,resolve);
+          port.postMessage({op:"action",id,body});
+        });
+      }
+    });
+    // Rehearsals run in disposable frames with synthetic identities. No
+    // generated action in this mode is ever forwarded to a live session.
+    const settle=()=>new Promise(resolve=>setTimeout(resolve,80));
+    function gesture(step){
+      const el=document.querySelector(step.selector);
+      if(!el||el.disabled||!el.getClientRects().length)throw Error();
+      if(step.op==="fill"){
+        el.value=step.value||"";
+        el.dispatchEvent(new Event("input",{bubbles:true}));
+        el.dispatchEvent(new Event("change",{bubbles:true}));
+        return;
+      }
+      const box=el.getBoundingClientRect();
+      function pointer(name,x=step.x??0.5,y=step.y??0.5){
+        el.dispatchEvent(new PointerEvent(name,{bubbles:true,cancelable:true,
+          // A real click follows pointerup with no pressed buttons. A zero
+          // click count instead identifies keyboard activation to many UIs.
+          pointerId:1,pointerType:"mouse",isPrimary:true,detail:name==="click"?1:0,
+          buttons:name==="pointerup"||name==="click"?0:1,
+          clientX:box.left+box.width*x,clientY:box.top+box.height*y}));
+      }
+      if(step.op==="click"){
+        pointer("pointerdown");pointer("pointerup");pointer("click");
+      }else if(step.op==="drag"){
+        pointer("pointerdown");pointer("pointermove",step.toX,step.toY);pointer("pointerup",step.toX,step.toY);
+      }else throw Error();
+    }
+    async function rehearse({states,events,actor}){
+      await settle();
+      checkPlayer();
+      const initialReads=stateReads;
+      for(const [i,event] of events.entries()){
+        if(event.actor===actor && event.ui?.length){
+          observed=[];
+          try {
+            for(const step of event.ui){gesture(step);await settle()}
+            if(observed.length!==1 || observed[0]!==event.type)throw Error();
+          } catch {port.postMessage({op:"failed",reason:"interaction"});return}
+        }
+        current={...current,state:states[i+1]};
+        for(const fn of listeners)fn();
+        await settle();
+        checkPlayer();
+      }
+      if(stateReads===initialReads || (!document.body.innerText.trim() && !document.querySelector("canvas,svg,button,input,textarea,img,[role]"))){
+        fail();return;
+      }
+      port.postMessage({op:"started"});
+    }
+    // Use the rendered surface, not the canvas backing-store resolution.
+    // Only numeric ordinals and fractions leave the sandbox. The parent
+    // paints other people's cursors and never passes their points here.
+    const surfaces=["canvas","button,[role=button]","svg","[data-stoop-surface],[role=grid]"];
+    let tracking=false;
+    function measure(anchor){
+      const nodes=document.querySelectorAll(surfaces[anchor>>10]);
+      const rect=nodes[(anchor&1023)-1]?.getBoundingClientRect();
+      port.postMessage({op:"bounds",anchor,box:rect && [rect.left,rect.top,rect.width,rect.height]});
+    }
+    function point(e){
+      if(!tracking || !e.isTrusted || !e.isPrimary)return;
+      const hide=()=>port.postMessage({op:"point",hidden:true});
+      if(e.type==="pointerout"){
+        if(!e.relatedTarget && e.pointerType!=="touch")hide();
+        return;
+      }
+      const x=e.clientX,y=e.clientY;
+      if(e.type==="pointercancel" || x<0 || x>innerWidth || y<0 || y>innerHeight ||
+        e.target.closest?.("input,textarea,select,[contenteditable],[data-stoop-private]"))return hide();
+      let anchor=0, box={left:0,top:0,width:innerWidth,height:innerHeight};
+      for(const [group,selector] of surfaces.entries()){
+        const el=e.target.closest?.(selector);
+        if(!el)continue;
+        const index=Array.prototype.indexOf.call(document.querySelectorAll(selector),el);
+        if(index>=0 && index<1023){
+          anchor=group*1024+index+1;
+          box=el.getBoundingClientRect();
+        }
+        break;
+      }
+      if(!box.width || !box.height)return hide();
+      port.postMessage({op:"point",anchor,x:Math.round((x-box.left)/box.width*10000),
+        y:Math.round((y-box.top)/box.height*10000)});
+    }
+    for(const name of ["pointermove","pointerdown","pointerout","pointercancel"]){
+      window.addEventListener(name,point,{capture:true,passive:true});
+    }
+    port.onmessage=({data})=>{
+      if(data.op==="clock" || data.op==="start"){
+        offset=data.offset??0;
+        durations=data.durations??{};
+      }
+      if(data.op==="track" && current && !rehearsal)tracking=data.enabled;
+      if(data.op==="measure" && tracking && data.anchor>0 && data.anchor<=4095)measure(data.anchor);
+      if(data.op==="resize"){
+        fit(data);
+      }else if(data.op==="ack"){
+        pending.get(data.id)?.(data.ok);
+        pending.delete(data.id);
+      }else if(data.op==="update" && current){
+        current=data.snapshot;
+        for(const fn of listeners)fn();
+      }else if(data.op==="start" && !current){
+        fit(data);
+        rehearsal=!!data.rehearsal;
+        media=data.media;
+        current=data.snapshot;
+        if(data.three){
+          const engine=document.createElement("script");
+          engine.nonce=nonce;
+          engine.textContent='(function(exports){\n'+data.three+'\n})(window.THREE = {});';
+          document.head.appendChild(engine);
+          engine.remove();
+        }
+        const sheet=document.createElement("style");
+        sheet.textContent=data.css;
+        document.head.appendChild(sheet);
+        document.body.innerHTML=data.html;
+        const script=document.createElement("script");
+        script.nonce=nonce;
+        Object.defineProperty(window,"stoop",{value:api});
+        script.textContent='(function(stoop){"use strict";\n'+data.js+'\n})(window.stoop);';
+        document.body.appendChild(script);
+        script.remove();
+        // The shell has already loaded by the time its port receives the
+        // bundle. Give startup listeners the app's own DOM-ready event.
+        document.dispatchEvent(new Event("DOMContentLoaded",{bubbles:true}));
+        if(rehearsal)rehearse(data.rehearsal).catch(fail);
+        else {if(media)trackPlayer();port.postMessage({op:"started"});}
+      }
+    };
+    port.postMessage({op:"ready"});
+  }
+  window.addEventListener("message",attach);
+})();
+</script>
+</body>
+</html>

@@ -12,11 +12,13 @@ import { chatClient } from "../api/clients";
 import { errorText } from "../api/errors";
 import { isMuted, mutedByCaller, sidebarTextChannels } from "../api/mutes";
 import { useChannels, useSpaces, useSpaceVoice } from "../api/queries";
+import { useDesktop } from "../api/studio";
 import { isAlerting } from "../api/unreads";
 import { welcomeSeen } from "../api/welcome";
 import { ChannelGlyph } from "../components/ChannelGlyph";
 import { ChannelGroupHeading } from "../components/ChannelGroupHeading";
 import { ChannelMenu } from "../components/ChannelMenu";
+import { ChannelViewers } from "../components/ChannelViewers";
 import { DotsMenu, type MenuItem } from "../components/DotsMenu";
 import { GearIcon } from "../components/Icons";
 import { MembersPanel } from "../components/MembersPanel";
@@ -35,9 +37,12 @@ import { canManageChannels } from "../core/permissions";
 import { badgeCount } from "../core/unreads";
 import { type Channel, ChannelKind } from "../gen/stoop/chat/v1/channel_pb";
 import { SpaceRole } from "../gen/stoop/chat/v1/space_pb";
+import { useSharing } from "../hooks/useSharedChannel";
 import { confirm, notice } from "../stores/dialogs";
 import { useLayoutStore } from "../stores/layout";
 import { openSidePanel } from "../stores/sidePanel";
+import { Studio } from "./Studio";
+import { AppChannelList } from "./Studio/AppChannels";
 
 // Space layout: channel sidebar on the left, the active channel (via
 // Outlet) on the right.
@@ -53,7 +58,14 @@ export function SpaceLayout() {
   const [creating, setCreating] = useState<"text" | "voice" | null>(null);
 
   const space = spaces?.find((s) => s.id === spaceId);
-  const textChannels = sidebarTextChannels(channels, openChannelId);
+  const desktop = useDesktop(spaceId);
+  const { sharing, toggle } = useSharing(spaceId);
+  const textChannels = sidebarTextChannels(channels, openChannelId).filter(
+    (c) =>
+      c.kind !== ChannelKind.APP ||
+      (!desktop.loading &&
+        !desktop.desk?.windows.some((w) => w.chatId === c.id)),
+  );
   const manage = !!space && canManageChannels(space);
   const voiceChannels =
     channels?.filter((c) => c.kind === ChannelKind.VOICE) ?? [];
@@ -92,6 +104,28 @@ export function SpaceLayout() {
       label: "About this space",
       onSelect: () => setAboutOpen(true),
     });
+    spaceActions.push({
+      label: sharing
+        ? "Hide my channel and cursor"
+        : "Share my channel and cursor",
+      onSelect: toggle,
+    });
+    spaceActions.push({
+      label: "Space changes",
+      onSelect: () => {
+        useLayoutStore.getState().closeDrawer();
+        openSidePanel("spaceChanges", { spaceId });
+      },
+    });
+    if (desktop.desk) {
+      spaceActions.push({
+        label: "Open classic desktop",
+        onSelect: () => {
+          useLayoutStore.getState().closeDrawer();
+          navigate({ to: "/s/$spaceId/desktop", params: { spaceId } });
+        },
+      });
+    }
     if (!manage) {
       spaceActions.push({
         label: "Integrations",
@@ -222,6 +256,9 @@ export function SpaceLayout() {
                 >
                   <ChannelGlyph channel={channel} />
                   <span className="channel-name">{channel.name}</span>
+                  {!channel.private && (
+                    <ChannelViewers spaceId={spaceId} channelId={channel.id} />
+                  )}
                   {mutedByCaller(channel) && <MutedMark />}
                   {/* The server's count of your unread mentions and
                       replies, mutes applied (core/alerts.ts). */}
@@ -235,6 +272,13 @@ export function SpaceLayout() {
               <ChannelMenu channel={channel} space={space} />
             </div>
           ))}
+          {desktop.enabled && (
+            <AppChannelList
+              spaceId={spaceId}
+              desk={desktop.desk}
+              loading={desktop.loading}
+            />
+          )}
           {(voiceChannels.length > 0 || addVoice) && (
             <ChannelGroupHeading
               label="Voice channels"
@@ -252,7 +296,19 @@ export function SpaceLayout() {
         </div>
         <VoiceBar />
         <MutedBar spaceId={spaceId} channels={channels} />
-        <MembersPanel spaceId={spaceId} />
+        <MembersPanel
+          spaceId={spaceId}
+          locations={
+            new Map([
+              ...(channels ?? [])
+                .filter((c) => !c.private)
+                .map((c) => [c.id, `#${c.name}`] as const),
+              ...(desktop.desk?.windows ?? [])
+                .filter((w) => w.chatId && !w.hidden)
+                .map((w) => [w.chatId ?? "", w.title] as const),
+            ])
+          }
+        />
       </aside>
       <Outlet />
     </>
@@ -267,12 +323,23 @@ export function SpaceIndex() {
   const { data: spaces } = useSpaces();
   const space = spaces?.find((s) => s.id === spaceId);
   const landing = landingChannel(space, channels);
+  const { desk, loading } = useDesktop(spaceId);
 
-  if (isLoading || !spaces) {
+  if (isLoading || !spaces || loading) {
     return <div className="centered muted">Loading…</div>;
   }
   if (space?.welcome && !welcomeSeen(spaceId, space.welcome)) {
     return <SpaceWelcome space={space} channel={landing} />;
+  }
+  const home = desk?.windows.find((w) => w.id === desk.home && !w.hidden);
+  if (home) {
+    return (
+      <Navigate
+        to="/s/$spaceId/apps/$appId"
+        params={{ spaceId, appId: home.id }}
+        replace
+      />
+    );
   }
   if (landing) {
     return (
@@ -283,4 +350,24 @@ export function SpaceIndex() {
     );
   }
   return <div className="centered muted">No channels yet.</div>;
+}
+
+export function SpaceDesktopPage() {
+  const { spaceId } = useParams({ strict: false }) as { spaceId: string };
+  const { data: spaces } = useSpaces();
+  const { data: channels } = useChannels(spaceId);
+  const space = spaces?.find((s) => s.id === spaceId);
+  const { desk, loading } = useDesktop(spaceId);
+  if (loading || !space || !channels)
+    return <div className="centered muted">Opening desktop…</div>;
+  if (!desk) return <Navigate to="/s/$spaceId" params={{ spaceId }} replace />;
+  return (
+    <Studio
+      key={spaceId}
+      spaceId={spaceId}
+      name={space.name}
+      desktop={desk}
+      channelId={landingChannel(space, channels)?.id}
+    />
+  );
 }

@@ -40,6 +40,8 @@ func whileHeld(rule authctx.Rule) authctx.Rule {
 // gate stays in the owning module. procedures_test.go fails on any
 // procedure missing here.
 var procedures = map[string]authctx.Rule{
+	chatv1connect.ChatServiceStudioProcedure:                  needs(authctx.MessagesRead),
+	chatv1connect.ChatServiceRunCreationProcedure:             needs(authctx.MessagesRead),
 	authv1connect.AuthServiceRegisterProcedure:                public,
 	authv1connect.AuthServiceLoginProcedure:                   public,
 	authv1connect.AuthServiceLogoutProcedure:                  whileHeld(anyCaller),

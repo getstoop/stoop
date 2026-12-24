@@ -1,0 +1,429 @@
+/* The plus menu and /make also work in narrow composers. */
+.composer-actions:has(.composer-make) {
+  container-type: inline-size;
+}
+
+.composer-make {
+  display: none;
+}
+
+@container (min-width: 440px) {
+  .chip.composer-make {
+    display: block;
+    margin-left: 8px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: transparent;
+    font-weight: 600;
+  }
+
+  .chip.composer-make:hover {
+    border-color: var(--accent);
+  }
+}
+
+/* Generated content uses the same layout in private previews and messages. */
+.creation-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 12px;
+  /* off-scale: matches the width of a poll in the channel */
+  max-width: 460px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-ui);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.creation-bar,
+.creation-examples,
+.creation-entry,
+.creation-view {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.creation-bar {
+  align-items: center;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.creation-bar > :first-child {
+  margin-right: auto;
+}
+
+.creation-card > .creation-bar {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  font-size: var(--text-xs);
+}
+
+.creation-text,
+.creation-entry {
+  width: 100%;
+  white-space: pre-wrap;
+}
+
+.creation-stat {
+  flex: 1 1 30%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--accent-soft);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.creation-stat strong {
+  font-size: var(--text-body);
+  color: var(--text);
+}
+
+.creation-entry {
+  flex-wrap: nowrap;
+}
+
+.creation-entry input {
+  flex: 1;
+  min-width: 0;
+}
+
+.creation-check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  font-size: var(--text-ui);
+  color: var(--text);
+}
+.creation-check:hover {
+  border-color: var(--accent);
+}
+.creation-check:has(:checked) {
+  background: var(--raised);
+  color: var(--text-muted);
+}
+.creation-check input:checked + span {
+  text-decoration: line-through;
+}
+.creation-check input.checkbox {
+  border-color: var(--text-muted);
+}
+
+.creation-entry button,
+.creation-button {
+  white-space: normal;
+  max-width: 50%;
+}
+
+.creation-button,
+.creation-cell {
+  background: var(--raised);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.creation-button {
+  flex: 1 1 auto;
+  max-width: 100%;
+}
+
+.creation-button:enabled:hover,
+.creation-cell:enabled:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.creation-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  /* off-scale: cap eight columns at a comfortable tile size */
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+.creation-cell {
+  aspect-ratio: 1;
+  padding: 2px;
+  overflow: hidden;
+  font-size: var(--text-lg);
+}
+
+.creation-progress {
+  font-size: var(--text-sm);
+  color: var(--accent);
+}
+
+.creation-models,
+.creation-setup {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.creation-providers {
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.creation-providers button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 8px 12px;
+  background: var(--panel);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.creation-providers button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+}
+.creation-providers b::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--text-muted);
+  border-radius: 50% /* off-scale: circular radio indicator */;
+  margin-right: 6px;
+}
+.creation-providers button[aria-pressed="true"] b::before {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.creation-providers small,
+.creation-notice,
+.creation-setup {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.creation-setup {
+  background: var(--raised);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+.creation-setup a {
+  text-decoration: underline;
+}
+.creation-setup code {
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  color: var(--text);
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.creation-setup .chip {
+  border: 1px solid var(--border);
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--text);
+}
+
+/* Fixed high-contrast illustrations are shared by all viewers of a game. */
+.creation-view {
+  --game-ink: #202338; /* off-scale: illustrated pieces have light faces in all themes */
+  --game-face: #bfe7f6; /* off-scale: ocean */
+  --game-edge: #286393; /* off-scale: ocean */
+  --game-type: 26px;
+  --game-radius: 12px;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  align-items: center;
+}
+.creation-view[data-theme-name="orchard"] {
+  --game-face: #c7e8b0; /* off-scale: orchard */
+  --game-edge: #28704c; /* off-scale: orchard */
+}
+.creation-view[data-theme-name="sunset"] {
+  --game-face: #ffd3b0; /* off-scale: sunset */
+  --game-edge: #b74d63; /* off-scale: sunset */
+}
+.creation-view[data-theme-name="arcade"] {
+  --game-face: #ded6ff; /* off-scale: arcade */
+  --game-edge: #54409c; /* off-scale: arcade */
+}
+.creation-banner {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-height: 80px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  color: var(--game-ink);
+  background: var(--game-face);
+  border: 2px solid var(--game-ink);
+  border-radius: var(--game-radius);
+  overflow: hidden;
+  font-size: var(--text-sm);
+}
+.creation-banner > span,
+.creation-choice > span {
+  flex: none;
+  font-size: var(--game-type);
+}
+.creation-banner > div {
+  flex: 1;
+  padding-right: min(25%, 120px); /* off-scale: leave room for the landscape */
+}
+.creation-banner strong {
+  display: block;
+  font-size: var(--text-lg);
+  letter-spacing: -0.03em;
+}
+.creation-scenery {
+  position: absolute;
+  height: auto;
+  width: min(27%, 135px);
+  right: 0;
+  bottom: 0;
+}
+.creation-meter {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  align-items: center;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.creation-meter progress {
+  width: 100%;
+  grid-column: 1 / -1;
+  height: 8px;
+  appearance: none;
+  border: none;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--raised);
+  accent-color: var(--game-edge);
+}
+.creation-meter progress::-webkit-progress-bar {
+  background: var(--raised);
+}
+.creation-meter progress::-webkit-progress-value {
+  background: var(--game-edge);
+}
+.creation-view .creation-choice {
+  min-width: 0;
+  display: grid;
+  flex: 1 1 108px;
+  align-self: stretch;
+  align-content: start;
+  gap: 4px;
+  padding: 12px 8px;
+  border: 2px solid var(--game-ink);
+  box-shadow: 0 3px var(--game-ink);
+  border-radius: var(--game-radius);
+  color: var(--game-ink);
+  background: color-mix(in srgb, var(--game-face) 50%, white);
+  margin-bottom: 4px;
+}
+.creation-board {
+  width: 100%;
+}
+.creation-view .creation-grid {
+  container-type: inline-size;
+  max-width: min(100%, calc(var(--columns) * 76px), 436px);
+  padding: 8px;
+  gap: 6px;
+  border-radius: var(--game-radius);
+  background: var(--game-ink);
+  border: 2px solid var(--game-ink);
+}
+.creation-grid .creation-cell {
+  --face: var(--game-face);
+  color: var(--game-ink);
+  border: none;
+  min-width: 0;
+  font-size: clamp(
+    10px,
+    calc(44cqw / var(--columns)),
+    28px
+  ); /* off-scale: scale tiles with board density */
+  box-shadow:
+    inset 0 2px color-mix(in srgb, var(--face) 50%, white),
+    inset 0 -4px color-mix(in srgb, var(--face) 66%, var(--game-ink));
+  background: var(--face);
+  transition: transform var(--dur-fast);
+}
+.creation-grid .creation-cell[data-word="true"] {
+  font-size: clamp(
+    9px,
+    calc(21cqw / var(--columns)),
+    15px
+  ); /* off-scale: fit player names on small tiles */
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.creation-grid [data-tone="filled"] {
+  --face: #fff9ed; /* off-scale: turned game piece */
+}
+.creation-grid [data-tone="gold"] {
+  --face: #ffe17d; /* off-scale: game piece */
+}
+.creation-grid [data-tone="mint"] {
+  --face: #98e4ae; /* off-scale: game piece */
+}
+.creation-grid [data-tone="rose"] {
+  --face: #ff9b9a; /* off-scale: game piece */
+}
+.creation-grid [data-tone="sky"] {
+  --face: #7bcfff; /* off-scale: game piece */
+}
+.creation-grid [data-tone="violet"] {
+  --face: #c0a7fb; /* off-scale: game piece */
+}
+.creation-grid .creation-cell:enabled:hover,
+.creation-view .creation-choice:enabled:hover {
+  background: color-mix(in srgb, var(--face, var(--game-face)) 60%, white);
+  transform: translateY(-2px);
+}
+.creation-grid .creation-cell:enabled:active,
+.creation-view .creation-choice:enabled:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+@container (max-width: 290px) {
+  .creation-scenery {
+    display: none;
+  }
+  .creation-banner > div {
+    padding-right: 0;
+  }
+  .creation-view .creation-grid {
+    gap: 2px;
+    padding: 4px;
+  }
+}

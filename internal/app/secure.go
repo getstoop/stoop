@@ -74,6 +74,7 @@ func contentSecurityPolicy(scriptSrc, host string) string {
 		"base-uri 'self'",
 		"object-src 'none'",
 		"frame-ancestors 'none'",
+		"frame-src 'self' https://www.youtube-nocookie.com/embed/",
 		"form-action 'self'",
 		"script-src " + scriptSrc,
 		"style-src 'self' 'unsafe-inline'",

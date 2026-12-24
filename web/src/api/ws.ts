@@ -17,6 +17,7 @@ import {
   type ServerEvent,
   ServerEventSchema,
 } from "../gen/stoop/realtime/v1/realtime_pb";
+import { useChannelViews } from "../stores/channelViews";
 import { typingKey, useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
 import { startActiveReport } from "./activeReport";
@@ -206,6 +207,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
     ws = null;
     liveSocket = null;
     useConnectionStore.getState().setOnline([]);
+    useChannelViews.getState().replace([]);
     if (code === CLOSE_CREDENTIAL_REVOKED) {
       useConnectionStore.getState().setStatus("reconnecting");
       void stillSignedIn().then((signedIn) => {
@@ -289,6 +291,7 @@ export function startRealtime(queryClient: QueryClient): () => void {
     ws?.close();
     liveSocket = null;
     useConnectionStore.getState().setStatus("disconnected");
+    useChannelViews.getState().replace([]);
   };
 }
 
@@ -308,6 +311,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         .getState()
         .setOnline(payload.value.presences.map((presence) => presence.userId));
       useConnectionStore.getState().setPresences(payload.value.presences);
+      useChannelViews.getState().replace(payload.value.viewers ?? []);
       useVoiceStore.getState().setParticipants(payload.value.voiceParticipants);
       if (isPageOutdated(payload.value.webBuild)) {
         useConnectionStore.getState().setPageOutdated();
@@ -497,7 +501,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // question), and every vote is an update: no refetch for a poll.
       // Nor for an answer on an event's card: an edit or a cancel raises
       // its revision and is refetched like any change.
-      if (!isPollRow(payload.value) && !isAnswerOnly(before, payload.value)) {
+      if (
+        !event.creationOnly &&
+        !isPollRow(payload.value) &&
+        !isAnswerOnly(before, payload.value)
+      ) {
         refetchCopy(queryClient, payload.value.channelId, payload.value.id);
         refetchReportsShowing(queryClient, payload.value.id);
         if (payload.value.spaceId === "") {
@@ -594,6 +602,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     }
     case "channelUpdated": {
       const c = payload.value;
+      void queryClient.invalidateQueries({
+        queryKey: ["space-changes", c.spaceId],
+      });
       // What a bot may do, on a profile open on it, can change with this.
       queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
@@ -615,6 +626,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     }
     case "channelDeleted":
+      void queryClient.invalidateQueries({
+        queryKey: ["space-changes", payload.value.spaceId],
+      });
       forget(payload.value.channelId);
       // What a bot may do, on a profile open on it, can change with this.
       queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
@@ -644,6 +658,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       break;
     case "channelsReordered":
+      void queryClient.invalidateQueries({
+        queryKey: ["space-changes", payload.value.spaceId],
+      });
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
       patchList<Channel>(
         queryClient,
@@ -652,6 +669,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       );
       break;
     case "channelCreated":
+      void queryClient.invalidateQueries({
+        queryKey: ["space-changes", payload.value.spaceId],
+      });
       queryClient.invalidateQueries({ queryKey: ["all-channels"] });
       // A private channel the reader joined brings its events with it.
       invalidateEvents(queryClient, payload.value.spaceId);
@@ -725,6 +745,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     }
     case "memberJoined":
+      queryClient.invalidateQueries({
+        queryKey: ["studio", payload.value.spaceId],
+      });
       // What a bot may do, on a profile open on it, can change with this.
       queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       queryClient.invalidateQueries({
@@ -772,6 +795,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       // the upload returns, so our own and a bot's go too.
       if (payload.value.spaceId) {
         queryClient.invalidateQueries({
+          queryKey: ["studio", payload.value.spaceId],
+        });
+        queryClient.invalidateQueries({
           queryKey: ["member", payload.value.spaceId, payload.value.userId],
         });
         queryClient.invalidateQueries({
@@ -808,6 +834,9 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       }
       break;
     case "memberRemoved":
+      queryClient.invalidateQueries({
+        queryKey: ["studio", payload.value.spaceId],
+      });
       // What a bot may do, on a profile open on it, can change with this.
       queryClient.invalidateQueries({ queryKey: BOT_ACCESS_KEY });
       queryClient.invalidateQueries({
@@ -843,6 +872,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         refetchActivity(queryClient);
         // Whether we may add custom emoji can go with a space's role.
         queryClient.invalidateQueries({ queryKey: CUSTOM_EMOJI_KEY });
+        useChannelViews.getState().forgetSpace(payload.value.spaceId);
         leaveVoiceIn(payload.value.spaceId);
       }
       break;
@@ -853,7 +883,31 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         queryKey: groupsKey(payload.value.spaceId),
       });
       break;
+    case "viewing":
+      useChannelViews.getState().changed(payload.value);
+      break;
+    case "appPointer":
+      window.dispatchEvent(
+        new CustomEvent("app-pointer", { detail: payload.value }),
+      );
+      break;
+    case "studioChanged": {
+      const change = payload.value;
+      if (change.cursorUser) {
+        window.dispatchEvent(
+          new CustomEvent("studio-pointer", { detail: change }),
+        );
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ["studio", change.spaceId],
+        });
+      }
+      break;
+    }
     case "spaceUpdated": {
+      void queryClient.invalidateQueries({
+        queryKey: ["space-changes", payload.value.space?.id],
+      });
       queryClient.invalidateQueries({ queryKey: ["spaces"] });
       // The space's voice switch decides which channels it lists.
       const space = payload.value.space;
@@ -879,6 +933,7 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
       break;
     case "spaceDeleted": {
       const id = payload.value.spaceId;
+      useChannelViews.getState().forgetSpace(id);
       queryClient.setQueryData<Space[]>(["spaces"], (old) =>
         old?.filter((s) => s.id !== id),
       );

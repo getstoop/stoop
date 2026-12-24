@@ -18,8 +18,10 @@ import { canPost, canStartThreads } from "../../core/permissions";
 import { ChannelKind } from "../../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useMarkChannelRead } from "../../hooks/useMarkChannelRead";
+import { useSharedChannel } from "../../hooks/useSharedChannel";
 import { tabFromSearch, tabSearch } from "../Activity/cards";
 import { DMTitle } from "../DirectMessages/DMTitle";
+import { ReturnToApp } from "../Studio/AppChat";
 import { AccountClosed } from "./AccountClosed";
 import { isBeingRead } from "./beingRead";
 import { Composer } from "./Composer";
@@ -40,6 +42,14 @@ export function ChannelView() {
   // the people come from the DM's participants (api/dms.ts).
   const spaceId = params.spaceId ?? "";
   const { channel, loaded } = useChannelRecord(spaceId, channelId);
+  useSharedChannel(
+    spaceId,
+    channel &&
+      !channel.private &&
+      (channel.kind === ChannelKind.TEXT || channel.kind === ChannelKind.APP)
+      ? channelId
+      : undefined,
+  );
   const { data: spaces } = useSpaces();
   const space = spaces?.find((s) => s.id === spaceId);
   const isDM = spaceId === "";
@@ -178,7 +188,11 @@ export function ChannelView() {
             <span className="channel-title">{channel?.name ?? "…"}</span>
           </>
         )}
-        {channel && <ChannelTopic channel={channel} space={space} />}
+        {channel?.kind === ChannelKind.APP ? (
+          <ReturnToApp spaceId={spaceId} channelId={channelId} />
+        ) : (
+          channel && <ChannelTopic channel={channel} space={space} />
+        )}
         {channel?.private && <PeopleButton channel={channel} />}
         {!isDM && <PinnedMessages spaceId={spaceId} channelId={channelId} />}
         {!isDM && <SearchLauncher spaceId={spaceId} channelId={channelId} />}
@@ -224,6 +238,7 @@ export function ChannelView() {
               notes={isNotes}
               announcement={isAnnouncement(channel)}
               textChannel={!isDM && channel?.kind === ChannelKind.TEXT}
+              appChat={channel?.kind === ChannelKind.APP}
               spaceId={spaceId}
               replyTo={replyTo}
               onCancelReply={() => setReplyTo(null)}

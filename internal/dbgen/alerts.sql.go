@@ -18,7 +18,7 @@ JOIN spaces s ON s.id = c.space_id
 JOIN messages m ON m.id = a.message_id
 WHERE a.user_id = $1::uuid AND a.read_at IS NULL
   AND a.kind IN ('mention', 'reply')
-  AND (c.kind = 1 OR (c.kind = 2 AND $2::bool AND s.voice_enabled))
+  AND (c.kind IN (1, 4) OR (c.kind = 2 AND $2::bool AND s.voice_enabled))
   AND ($3::uuid IS NULL OR c.space_id = $3::uuid)
   AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = c.id AND cr.user_id = $1::uuid)
   AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = $1::uuid AND cm.channel_id = c.id)

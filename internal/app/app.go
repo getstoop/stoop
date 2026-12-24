@@ -159,6 +159,10 @@ func newModules(ctx context.Context, cfg config.Config, log *slog.Logger, newBus
 	instanceSvc.UseWebhooksEnv(cfg.Webhooks)
 	instanceSvc.UseTestEmailThrottle(ratelimit.New(stores, "ratelimit_test_email", 5, 5))
 	chatSvc.UseInstancePolicy(instanceSvc)
+	if cfg.CreationURL != "" {
+		instanceSvc.CreationModel = chatSvc.EnableCreations(stores, cfg.CreationURL, cfg.CreationModel, cfg.CreationKey, ratelimit.New(stores, "ratelimit_creations", 10, 10))
+		instanceSvc.CreationOpenAI = chatSvc.EnableCreationOpenAI(cfg.CreationOpenAIKey, cfg.CreationOpenAIKeyFile)
+	}
 	chatSvc.UseSearchThrottle(ratelimit.New(stores, "ratelimit_search", cfg.SearchRateLimit, cfg.SearchRateLimit))
 	chatSvc.UseReportThrottle(ratelimit.NewPer(stores, "ratelimit_reports", chat.ReportsPerHour, time.Hour))
 	chatSvc.UseUserReportPorts(userReportAccounts{authSvc}, userReportAccounts{authSvc})
@@ -247,6 +251,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger) (_ *App, err 
 	// The other direction: chat ends calls through the SFU.
 	chatSvc.UseVoiceRooms(voiceSvc)
 	gateway := realtime.NewGateway(bus, identityVerifier{authSvc}, chatSvc, chatSvc, cfg.AllowedWSOrigins, log)
+	gateway.SetViewLookup(chatSvc.PublicView)
 	gateway.UseDoNotDisturb(authSvc)
 	gateway.SetPresenceGrace(cfg.PresenceGrace)
 	gateway.SetWebBuild(webui.BuildID())
@@ -391,6 +396,9 @@ func newHandler(cfg config.Config, log *slog.Logger, shared *modules, voiceSvc *
 	)
 
 	mux := http.NewServeMux()
+	if cfg.CreationURL != "" {
+		mux.HandleFunc("GET /studio-runtime.html", serveStudioFrame)
+	}
 	mux.Handle(authv1connect.NewAuthServiceHandler(authSvc, interceptors))
 	mux.Handle(chatv1connect.NewChatServiceHandler(chatSvc, interceptors))
 	mux.Handle(instancev1connect.NewInstanceServiceHandler(instanceSvc, interceptors))

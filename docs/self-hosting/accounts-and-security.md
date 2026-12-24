@@ -34,12 +34,23 @@ domain.
 HSTS is sent only when the request arrived over TLS — directly, or with
 `X-Forwarded-Proto: https` from an address you named under Trusted
 proxies — so a LAN or tailnet install reached over plain HTTP never gets
-it. The content policy is "everything comes from this server". It lets
+it. The content policy allows Stoop to load a YouTube player from
+`https://www.youtube-nocookie.com/embed/` after a viewer connects.
+Generated apps cannot load the player directly. The policy lets
 the app compile WebAssembly (`'wasm-unsafe-eval'` in `script-src`), which
 the noise-removal model for voice is, and nothing else that is evaluated
 at run time. A policy of your own in front of Stoop that leaves that word
 out stops the model loading. What each directive allows, and why, is in
 [architecture/runtime.md](../architecture/runtime.md#security-headers).
+
+When [creations](creations.md) are enabled, `/studio-runtime.html` has
+its own headers. This fixed bootstrap permits framing by the same origin
+and uses `sandbox allow-scripts` with an opaque origin. A fresh nonce
+authorizes the bootstrap and the generated client inside the frame.
+Connections, forms, workers and nested frames are blocked. The frame
+permits inline styles and data URLs for images, media and fonts. Stoop
+passes app data and actions over a dedicated message port. Only enable
+this prototype for trusted members.
 
 `GET /version` tells anyone which Stoop version this is; the desktop app
 needs it before login. The web app's asset names already change with

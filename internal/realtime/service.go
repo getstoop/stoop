@@ -76,6 +76,7 @@ type RoomAccess struct {
 }
 
 type Gateway struct {
+	views          viewState
 	bus            events.Bus
 	verifier       SessionVerifier
 	members        MembershipLister
