@@ -684,6 +684,40 @@ describe("a message read as it landed, then an older answer", () => {
     expect(heldDM(queryClient)).toMatchObject({ lastReadMessageId: id(400) });
   });
 
+  it.each([
+    ["", ["dms"]],
+    ["s1", ["channels", "s1"]],
+  ])(
+    "asks for the list once when telling it fails (space %j)",
+    async (spaceId, queryKey) => {
+      const queryClient = lands(spaceId);
+      const asked = vi.spyOn(queryClient, "invalidateQueries");
+      markRead.mockRejectedValue(new Error("offline"));
+      for (let time = 0; time < 3; time++) {
+        await expect(
+          markChannelRead(queryClient, spaceId, CHANNEL, id(400)),
+        ).rejects.toThrow("offline");
+      }
+      expect(asked.mock.calls).toEqual([[{ queryKey, exact: true }]]);
+    },
+  );
+
+  it("keeps the hold on one the server has when sending the next fails", async () => {
+    const queryClient = lands("");
+    markRead.mockResolvedValue({});
+    await markChannelRead(queryClient, "", CHANNEL, id(400));
+    landsOutOfView(queryClient);
+    markRead.mockRejectedValueOnce(new Error("offline"));
+    await expect(
+      markChannelRead(queryClient, "", CHANNEL, id(401)),
+    ).rejects.toThrow("offline");
+    listDirectMessages.mockResolvedValue({
+      directMessages: [conversation(general(id(401), id(399), 2))],
+    });
+    await queryClient.fetchQuery(directMessagesQuery);
+    expect(heldDM(queryClient)).toMatchObject({ lastReadMessageId: id(400) });
+  });
+
   it("goes by the server's word once off screen", async () => {
     const queryClient = lands("");
     useConnectionStore.setState({ activeChannelId: null });

@@ -627,8 +627,10 @@ are testable and reusable:
   none of them moves its marker back past that message
   (`keepReadOnArrival`, `shownMarker`), which would show it unread and
   raise a desktop banner for it. Off screen the server's word stands, and
-  so it does when sending the read failed: the marker moves back, which
-  sends it again (`useSendRead`), once per move.
+  so it does when sending the read failed: its list is asked for once,
+  the marker moves back, and each move back sends the read once more
+  (`readSender.ts`). The server's marker reaching the message, in a list
+  or a `channel_read`, ends that, even before the read's own answer.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client
