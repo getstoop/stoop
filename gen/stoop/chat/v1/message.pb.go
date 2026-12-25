@@ -2056,8 +2056,9 @@ type ThreadSummary struct {
 	Participating bool `protobuf:"varint,4,opt,name=participating,proto3" json:"participating,omitempty"`
 	// The caller muted the thread; see SetThreadMuted.
 	Muted bool `protobuf:"varint,5,opt,name=muted,proto3" json:"muted,omitempty"`
-	// Replies by others after the caller's read marker. 0 unless
-	// participating and not muted.
+	// Replies by others after the caller's read marker. 0 when muted, and 0
+	// unless participating, except in a one-to-one conversation, where it
+	// counts either way.
 	UnreadCount int32 `protobuf:"varint,6,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
 	// Those unread replies hold an unread mention of the caller or reply to
 	// one of their messages, as an Activity thread card's at_you says.

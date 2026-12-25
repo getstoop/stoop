@@ -171,6 +171,7 @@ SELECT r.id AS root_id,
                 WHERE mm.user_id = $1::uuid
                   AND (m.id = r.id OR m.thread_root_id = r.id)
                   AND NOT m.mentions_entire_channel AND NOT m.mentions_here))::bool AS participating,
+    ((SELECT count(*) FROM dm_members d WHERE d.channel_id = r.channel_id) = 2)::bool AS one_to_one,
     EXISTS (SELECT 1 FROM thread_mutes tm
             WHERE tm.user_id = $1::uuid AND tm.root_message_id = r.id)::bool AS muted,
     (SELECT count(*) FROM messages m
@@ -193,6 +194,7 @@ type ThreadViewerStatesParams struct {
 type ThreadViewerStatesRow struct {
 	RootID            string
 	Participating     bool
+	OneToOne          bool
 	Muted             bool
 	UnreadCount       int32
 	LastReadMessageID *string
@@ -201,7 +203,8 @@ type ThreadViewerStatesRow struct {
 
 // ThreadViewerStates is one person's view of each root: whether they are
 // in its thread (started it, replied, or were @mentioned by name in it;
-// @channel and @here don't count), whether they muted it, their read
+// @channel and @here don't count), whether it is in a one-to-one
+// conversation (two dm_members), whether they muted it, their read
 // marker (null when they never read it), and how many replies by others
 // came after it. A deleted reply is a tombstone and counts for nothing
 // here. at_you is an Activity thread card's (ListActivityCards): an unread
@@ -218,6 +221,7 @@ func (q *Queries) ThreadViewerStates(ctx context.Context, arg ThreadViewerStates
 		if err := rows.Scan(
 			&i.RootID,
 			&i.Participating,
+			&i.OneToOne,
 			&i.Muted,
 			&i.UnreadCount,
 			&i.LastReadMessageID,
