@@ -89,14 +89,17 @@ export function readOverlay(lastReadMessageId: string): ThreadOverlay {
 // Where the "New messages" line goes as a thread opens: after this id,
 // above the first reply new to the reader (firstNewMessageId). That is
 // their read marker, or for a thread they never read its root, which comes
-// before every reply. Null, for no line, with nothing unread: they aren't
-// in the thread, muted it, or read it all. The root must be one
-// ListMessages or ListChanges answered with: no other copy has the
-// reader's half.
+// before every reply. Null, for no line, when they muted the thread or
+// nothing in it is unread. The count says so only of a thread they are in:
+// one they are not in counts nothing, and is all new until they read it.
+// The root must be one ListMessages or ListChanges answered with: no other
+// copy has the reader's half.
 export function threadNewAfterId(root: Message): string | null {
   const { thread } = root;
-  if (!thread?.unreadCount) return null;
-  return thread.lastReadMessageId || root.id;
+  if (!thread || thread.muted) return null;
+  const { lastReadMessageId, participating, unreadCount } = thread;
+  if (!unreadCount && (participating || lastReadMessageId)) return null;
+  return lastReadMessageId || root.id;
 }
 
 // The reader's half once they mute or unmute the thread, here or on

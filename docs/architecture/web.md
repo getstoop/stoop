@@ -444,12 +444,17 @@ root's summary as the thread opens (`threadNewAfterId`,
 `core/threadUnread.ts`), so no page is asked for until the root is known.
 Only `ListMessages` and `ListChanges` fill that half: a root in the
 channel's range has it, and any other is fetched for it, held or not,
-since an event may have brought the held one. With `unreadCount` 0 (not in
-the thread, muted it, or read it all) there is no reader to pass and no
-line: the newest page. Otherwise the line goes after the thread's read
-marker (`lastReadMessageId`), and `openingPage` picks the page. A thread
-never read has no marker: the line goes after its root, so above its first
-reply, and one longer than a page opens on its oldest page. `ThreadView`
+since an event may have brought the held one. A thread the reader muted, or
+with nothing unread in it, has no reader to pass and no line: the newest
+page. Otherwise the line goes after the thread's read marker
+(`lastReadMessageId`), and `openingPage` picks the page. A thread never
+read has no marker: the line goes after its root, so above its first
+reply, and one longer than a page opens on its oldest page. That is so
+whether or not they are in the thread: `unreadCount` is always 0 in one
+they are not in, so there the missing marker alone says it is all new. The
+oldest page starts at the root and not at the retention floor, as a
+conversation's does: a thread is kept or swept whole, with its root.
+`ThreadView`
 takes this once and holds it, since reading the thread moves the marker. A
 thread opened on one reply (`focusId`) lands there, on the page around it,
 and draws the same line, as a channel opened by a link does: above the
@@ -1004,7 +1009,10 @@ window" is what the view's range holds.
   place when it is above it, and at the bottom when the view is there
   (`shouldAdjustScrollPositionOnItemSizeChange`); a row's first
   measurement keeps the virtualiser's rule, since the rows a landing is
-  settling over must not each move the view.
+  settling over must not each move the view. The virtualiser records no
+  height for a row measured at exactly its estimate (a one-line message
+  that runs on), so the list records it (`measureRow`): otherwise that
+  row's growth would count as its first measurement.
 - **Landing is by index.** `scrollToIndex` centres a jumped-to row
   (`landOn`, a reply quote, a deep link) and `scrollToEnd` lands at the
   bottom; the virtualiser keeps retargeting as rows around the target are

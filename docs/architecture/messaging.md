@@ -1358,9 +1358,10 @@ The event goes out for every item, so a desktop banner fires per message.
 In the direct message on screen, with the window focused, a message outside
 a thread fires none if it is read as it lands, whatever the item's kind, and
 fires if it lands out of view. A reply in a thread, one also sent to the
-channel included, does not go by that: it fires none while its thread is
-being read, open at the bottom, nor, when its item is of the direct message kind, while its
-conversation is on screen, the thread open or not. A push is queued
+channel included, does not go by that: in a conversation as in a space, it
+fires none only while its thread is being read, open at the bottom. With the
+thread closed, or scrolled up so the reply lands out of view, it fires,
+whatever the item's kind. A push is queued
 per message, which the device shows as one notification per conversation
 or thread; a delivery whose item has a newer unread one for the same
 place sends nothing ([push-payload.md](push-payload.md)). That split is
@@ -3493,7 +3494,8 @@ in the root's thread and not in the channel's timeline
 - **Where a thread opens.** On the web, with unread replies and no reply
   asked for, at the "New messages" line above the first reply new to the
   reader: after their read marker, or above the first reply when they have
-  never read the thread. Else at the newest reply. One opened on a reply
+  never read the thread, whether or not they are in it. Else, and in a
+  thread they muted, at the newest reply. One opened on a reply
   lands on it, with the line drawn where it falls
   ([web.md](web.md#state-one-source-of-truth)).
 - **Deleting a reply** tombstones it and recounts its root's summary

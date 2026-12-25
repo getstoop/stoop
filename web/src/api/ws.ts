@@ -694,25 +694,19 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         const looking = item.channelId === activeChannelId && hasAttention();
         // The message's own event came first (the server publishes it first,
         // on the same socket) and moved our marker to it if it landed in
-        // view (messageCreated, above). Any reply in a thread, one also sent
-        // to the channel included, is not judged by that: a DM item is held
-        // while its DM is on screen, any other while its thread is read.
+        // view (messageCreated, above). A reply in a thread, one also sent to
+        // the channel included, goes by its thread instead, in a DM as in a
+        // space: held only while that thread is read.
         const marker =
           heldChannel(queryClient, item.spaceId, item.channelId)
             ?.lastReadMessageId ?? "";
-        const seenInDM =
-          looking &&
-          item.spaceId === "" &&
-          (item.threadRootId
-            ? item.kind === ActivityKind.DM
-            : item.messageId <= marker);
-        const readingThread =
-          item.threadRootId !== "" &&
-          isReadingThread(item.channelId, item.threadRootId);
+        const seen = item.threadRootId
+          ? isReadingThread(item.channelId, item.threadRootId)
+          : looking && item.spaceId === "" && item.messageId <= marker;
         maybeDesktopNotify(
           item,
           activityPath(item),
-          myDnd(queryClient) || item.muted || readingThread || seenInDM,
+          myDnd(queryClient) || item.muted || seen,
           item.kind === ActivityKind.USER_REPORT
             ? queryClient.getQueryData<GetInstanceStatusResponse>(
                 INSTANCE_STATUS_KEY,
