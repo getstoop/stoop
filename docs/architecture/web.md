@@ -1004,7 +1004,10 @@ window" is what the view's range holds.
   place when it is above it, and at the bottom when the view is there
   (`shouldAdjustScrollPositionOnItemSizeChange`); a row's first
   measurement keeps the virtualiser's rule, since the rows a landing is
-  settling over must not each move the view.
+  settling over must not each move the view. The virtualiser records no
+  height for a row measured at exactly its estimate (a one-line message
+  that runs on), so the list records it (`measureRow`): otherwise that
+  row's growth would count as its first measurement.
 - **Landing is by index.** `scrollToIndex` centres a jumped-to row
   (`landOn`, a reply quote, a deep link) and `scrollToEnd` lands at the
   bottom; the virtualiser keeps retargeting as rows around the target are
