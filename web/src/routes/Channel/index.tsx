@@ -148,12 +148,20 @@ export function ChannelView() {
   const covered = narrow && panelOther;
   // The channel is read only while its timeline is on screen: here, or
   // in the side panel beside the stage. A stage without its chat leaves
-  // it unread, and so do a panel over the page and a link's jump until it
-  // lands.
+  // it unread, and so do a panel over the page, a link's jump until it
+  // lands, and a thread's link until the reader turns to the channel beside
+  // the thread.
   useMarkChannelRead(
     spaceId,
     channelId,
-    isBeingRead({ known, stage, chatShown, covered, jumpTarget }),
+    isBeingRead({
+      known,
+      stage,
+      chatShown,
+      covered,
+      jumpTarget,
+      backdrop: link.backdrop,
+    }),
   );
   // The message being replied to, if any; cleared on send or Esc.
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -215,6 +223,9 @@ export function ChannelView() {
               group={isGroup}
               notes={isNotes}
               {...list}
+              onReaderScroll={
+                link.backdrop && !jumpTarget ? link.turnTo : undefined
+              }
               editingId={editingId}
               onEdit={setEditingId}
               onReply={setReplyTo}

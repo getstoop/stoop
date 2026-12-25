@@ -554,3 +554,35 @@ test("inside Activity, the room's chat comes back the same", async ({
     await expect.poll(marker).toBe(last);
   }
 });
+
+// The room is opened beside the thread, so it is not being read until its
+// chat takes the thread's place in the panel (web.md → When a channel is
+// read).
+test("a room opened by a thread's link is read once its chat is shown", async ({
+  browser,
+  request,
+}) => {
+  const seeded = await seedRoom(request, 5, 3);
+  const { tokens, channelId, messageIds, marker, path } = seeded;
+  const { message: reply } = await rpc(tokens.ada, "SendMessage", {
+    channelId,
+    threadRootId: messageIds[2],
+    content: "in the thread",
+  });
+  const page = await openPage(
+    browser,
+    tokens.bea,
+    `${path}?t=${messageIds[2]}&m=${reply.id}`,
+  );
+  await expect(page.locator(".side-panel")).toContainText("in the thread");
+  // Staying unread needs time to pass.
+  await page.waitForTimeout(1000);
+  expect(await marker(), "unread beside the thread").toBe(messageIds[4]);
+
+  await chatButton(page, "Show chat").click();
+  await expect(page.locator(".side-panel-title")).toHaveText("Chat");
+  await expect(rowByText(page, "message 8")).toBeInViewport();
+  await expect.poll(marker).toBe(messageIds[7]);
+  const late = await seeded.post("one more");
+  await expect.poll(marker, "and what lands in it").toBe(late);
+});

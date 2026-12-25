@@ -197,7 +197,10 @@ or a reply quote opens the channel *around* that message in one round trip
 its thread the server centres the channel on the root and names the
 thread, and the timeline opens it in the side panel at that reply.
 `?t=<root>` (with `?m=` for one reply) is a thread's own link: the side
-panel opens it and then takes both out of the address. A link is landed
+panel opens it and then takes both out of the address. The channel it
+opens lands at the thread's root. With that channel already on the page
+only the panel opens, and the timeline stays exactly where it is
+(`followedLinkFrom`, `routes/Channel/followedLink.ts`). A link is landed
 on once: returning to the channel later (a plain click, the browser's
 Back, coming back from Activity) opens it as if no link had been followed:
 at the "New messages" line, or the bottom when nothing is unread
@@ -530,6 +533,14 @@ While a followed link's jump is out the channel is not being read at all
 (`isBeingRead`, `routes/Channel/beingRead.ts`): the rows drawn meanwhile
 may be a window an open thread kept, and the rule is for the one the jump
 loads. A jump that finds nothing ends the wait too.
+
+Nor is a channel that a thread's link (`?t=`) opened, which only stands
+beside the thread (`backdrop`, `routes/Channel/followedLink.ts`): nothing
+in it is read, and what lands there goes unread and alerts, until the
+reader scrolls it (by hand, by a quote or by the pill), posts in it or
+closes the side panel, or a voice room's chat takes the thread's place in
+the panel. From then the rule above applies. A link to a message (`?m=` alone), or a thread opened
+from a channel already on the page, holds nothing.
 
 **When a thread is read.** The thread open in the side panel goes by the
 same rule through the same functions (`reachedAfter` and `readTarget`,
@@ -1647,7 +1658,9 @@ not build its own.
   or replaced, and a reload keeps it.
 - **A link only opens it.** A kind can claim a search parameter in the
   registry (`components/SidePanel/registry.ts`). When a link carries it, the
-  panel opens and the parameter leaves the address bar (`links.ts`).
+  panel opens and the parameter leaves the address bar (`links.ts`). A
+  channel opened by a thread's link is not read until the reader turns to
+  it ([When a channel is read](#the-channel-log-store)).
 - **Content draws itself in `SidePanelFrame`.** The frame has the title,
   a subtitle naming where the content came from, Close, the scrolling
   body and an optional footer. Focus moves to the title when it opens and

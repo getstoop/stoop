@@ -83,6 +83,7 @@ import { PollRow } from "./PollRow";
 import { ReminderRow } from "./ReminderRow";
 import { SystemRow } from "./SystemRow";
 import { useBlockedRows } from "./useBlockedRows";
+import { useReaderScroll } from "./useReaderScroll";
 import { useRowHandlers } from "./useRowHandlers";
 
 // Rows rendered beyond the visible ones at each end, so a scroll has
@@ -118,6 +119,7 @@ export function MessageList({
   onJumped,
   dividerLanded = false,
   onDividerLanded,
+  onReaderScroll,
   editingId,
   onEdit,
   onReply,
@@ -156,6 +158,9 @@ export function MessageList({
   // earlier mount: draw it, but open at the bottom (landsOnNewLine).
   dividerLanded?: boolean;
   onDividerLanded?: () => void;
+  // The reader moved the list themselves: by hand, by the pill or a
+  // quote, or by posting.
+  onReaderScroll?: () => void;
   // The message open in the inline editor, if any.
   editingId: string | null;
   onEdit: (id: string | null) => void;
@@ -311,6 +316,8 @@ export function MessageList({
     list.addEventListener("scroll", noteBottom, { passive: true });
     return () => list.removeEventListener("scroll", noteBottom);
   }, [noteBottom]);
+
+  useReaderScroll(listRef, onReaderScroll);
 
   // Edge loading: the next page is asked for when the rows on screen come
   // within EDGE_LEAD of the window's end. The one rule, run on each of the
@@ -542,6 +549,9 @@ export function MessageList({
       anchor.current = null;
       if (land === "bottom") {
         landed(view);
+        // A post from history, whose newest page replaced the rows drawn.
+        // With none drawn before, it is a link's message that was gone.
+        if (seenRef.current) onReaderScroll?.();
         scrollToBottom();
         return;
       }
@@ -651,6 +661,15 @@ export function MessageList({
     [scrollToItem, flashLanded, view, spaceId, channelId],
   );
 
+  // A quote's or a line's own jump, which the reader asked for.
+  const jumpToQuoted = useCallback(
+    (id: string) => {
+      onReaderScroll?.();
+      return jumpTo(id);
+    },
+    [jumpTo, onReaderScroll],
+  );
+
   // A deep link: the jump brings the page around the message and lands on
   // it (the view was not opened on its newest page for it, useOpenView).
   // A message that isn't there (deleted, a bogus link) opens the newest
@@ -708,6 +727,7 @@ export function MessageList({
   const pendingNewer = range?.pendingNewer ?? 0;
   const newCount = unseen + pendingNewer;
   const jumpToLatest = async () => {
+    onReaderScroll?.();
     setUnseen(0);
     if (live) scrollToBottom();
     else await jumpViewToLatest(view);
@@ -751,10 +771,9 @@ export function MessageList({
     }
     const arrived = arrivedSince(seen, generation, messages);
     if (arrived.length === 0) return;
-    if (
-      atBottomRef.current ||
-      arrived.some((message) => isOwnPost(message, me?.id))
-    ) {
+    const posted = arrived.some((message) => isOwnPost(message, me?.id));
+    if (posted) onReaderScroll?.();
+    if (atBottomRef.current || posted) {
       // Followed past a line above them: a list mounted later in this
       // opening does not go back to it.
       passLine();
@@ -811,7 +830,7 @@ export function MessageList({
       readOnly={readOnly}
       withDay={!!threadRootId}
       rowIdPrefix={rowIdPrefix}
-      onJumpTo={jumpTo}
+      onJumpTo={jumpToQuoted}
       onCard={rows.showCard}
       onGroup={rows.showGroup}
       onReact={rows.showPicker}
@@ -1065,7 +1084,7 @@ export function MessageList({
                       rowIdPrefix={rowIdPrefix}
                       onCard={rows.showCard}
                       onDelete={rows.removeSystem}
-                      onJumpTo={jumpTo}
+                      onJumpTo={jumpToQuoted}
                       unfolded={unfolded.has(item.message.id)}
                       onToggleFold={toggleFold}
                     />
@@ -1090,7 +1109,7 @@ export function MessageList({
                       rowIdPrefix={rowIdPrefix}
                       onCard={rows.showCard}
                       onDelete={rows.removeSystem}
-                      onJumpTo={jumpTo}
+                      onJumpTo={jumpToQuoted}
                     />
                   );
                 case "reminder":

@@ -1,8 +1,11 @@
 import { useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import type { Channel } from "../../gen/stoop/chat/v1/channel_pb";
+import { useSidePanelStore } from "../../stores/sidePanel";
+import { type FollowedLink, followedLinkFrom } from "./followedLink";
 import { type NewLine, newLineFrom } from "./newLine";
+import { isChatOf } from "./useVoiceChat";
 
 // Where a channel page's timeline lands: the message a link names, and
 // the "New messages" line from the read marker as it was when the
@@ -19,8 +22,6 @@ import { type NewLine, newLineFrom } from "./newLine";
 // in MessageList/edges.ts). Links and openings are numbered for the app's
 // life, so each is its own.
 
-let links = 0;
-
 // MessageList's props for it.
 export interface ListLanding {
   newAfterId: string | null;
@@ -34,18 +35,9 @@ export interface ListLanding {
 
 interface Landing {
   channelId: string;
-  jump: { id: string; visit: number; quiet: boolean } | null;
+  jump: FollowedLink["jump"];
   newAfterId: string | null;
   opening: number;
-}
-
-// The link followed to this channel, if any.
-interface Link {
-  jump: { id: string; visit: number; quiet: boolean } | null;
-  // The number of the last link followed to a message in the channel's
-  // own timeline (?m= without a thread), 0 for none: each one asks for
-  // the timeline to be shown.
-  reveal: number;
 }
 
 const useLandingStore = create<{
@@ -61,64 +53,50 @@ const markDivided = (opening: number) =>
     divided: new Set(s.divided).add(opening),
   }));
 
-export function useLink(channelId: string): Link {
-  // ?m=<messageId>: open the view around that message rather than the
-  // newest page (activity, shared links).
-  // A thread link opens the channel at its root, which ?t= names (the
-  // server centres a bare ?m= reply's window there too); the side panel
-  // opens the thread itself.
+// The link that brought the reader to this channel. ?m=<messageId> opens
+// the view around that message rather than the newest page (activity,
+// shared links). A thread link opens the channel at its root, which ?t=
+// names (the server centres a bare ?m= reply's window there too), and the
+// side panel opens the thread itself; with the channel already on the page
+// only the panel opens, and the timeline stays where it is. `turnTo` says
+// the reader has turned to a channel opened as a thread's backdrop; closing
+// the panel is that too, and so is a voice room's chat taking the thread's
+// place in it.
+export function useLink(
+  channelId: string,
+): FollowedLink & { turnTo: () => void } {
   const { m, t, at } = useSearch({ strict: false }) as {
     m?: string;
     t?: string;
     at?: string;
   };
-  // Held for the channel it arrived in: the side panel takes a thread
-  // link's ?t= and ?m= out of the address before the first page may have
-  // landed, and the channel must still land on the root. `visit` counts
-  // the links followed, so the same message linked twice lands twice.
-  // `quiet` for ?at=, a place kept rather than a link followed: no flash.
-  const [arrival, setArrival] = useState<{
-    channelId: string;
-    id: string;
-    inAddress: boolean;
-    visit: number;
-    quiet: boolean;
-    reveal: boolean;
-  } | null>(null);
-  const linked = t ?? m ?? at;
-  if (
-    linked &&
-    (!arrival?.inAddress ||
-      arrival.id !== linked ||
-      arrival.channelId !== channelId)
-  ) {
-    setArrival({
-      channelId,
-      id: linked,
-      inAddress: true,
-      visit: ++links,
-      quiet: !t && !m,
-      reveal: !t && !!m,
-    });
-  } else if (!linked && arrival?.inAddress) {
-    setArrival({ ...arrival, inAddress: false });
-  }
-  const here = arrival?.channelId === channelId ? arrival : null;
-  const id = here?.id;
-  const visit = here?.visit ?? 0;
-  const quiet = here?.quiet ?? false;
-  const jump = useMemo(
-    () => (id ? { id, visit, quiet } : null),
-    [id, visit, quiet],
+  const [held, setLink] = useState<FollowedLink | null>(null);
+  const link = followedLinkFrom(held, { channelId, m, t, at });
+  if (link !== held) setLink(link);
+  const { backdrop } = link;
+  const turnTo = useCallback(
+    () => setLink((now) => now && { ...now, backdrop: false }),
+    [],
   );
-  return { jump, reveal: here?.reveal ? visit : 0 };
+  useEffect(() => {
+    if (!backdrop) return;
+    return useSidePanelStore.subscribe((state, before) => {
+      const closed = before.open && !state.open;
+      // Over a thread only the reader puts it there: a room arrived at
+      // opens its chat in an empty panel, before the link's thread.
+      const chat =
+        before.open?.kind === "thread" && isChatOf(state.open, channelId);
+      if (closed || chat) turnTo();
+    });
+  }, [backdrop, channelId, turnTo]);
+  return { ...link, turnTo };
 }
 
 // `away` while the page shows the channel without its timeline.
 export function useLanding(
   channelId: string,
   channel: Channel | undefined,
-  jump: Link["jump"],
+  jump: FollowedLink["jump"],
   away: boolean,
 ): Landing {
   const [held, setLine] = useState<NewLine | null>(null);
