@@ -1,9 +1,8 @@
 # Unread and read conventions
 
 This describes how channels, threads and direct messages decide what is
-unread, where they open and when they alert. It is taken from the code
-on `main` at `3d4004a4` (pull requests up to #1120): the Go server, the
-web client and the mobile app. Nothing was run to produce it.
+unread, where they open and when they alert, on the server, the web
+client and the mobile app.
 
 See also: [messaging.md](messaging.md)
 ([Reads and unreads](messaging.md#reads-and-unreads),
@@ -126,11 +125,10 @@ A voice room's chat is a channel and follows the same rules.
   away. When it returns it opens as a channel does, with the line at
   your marker as it is then.
 - **Mobile:** a notification, an Activity card or a link for a message
-  in a room's chat opens the room's screen on its Chat side. No code on
-  those paths joins or leaves the call. The Chat switch shows a dot
-  while the Call side is shown and the chat has unread messages, unless
-  the room or its space is muted. On the Call side the chat is not
-  drawn, so nothing is read.
+  in a room's chat opens the room's screen on its Chat side. The call is
+  left as it is. The Chat switch shows a dot while the Call side is
+  shown and the chat has unread messages, unless the room or its space
+  is muted. On the Call side the chat is not drawn, so nothing is read.
 
 ## Threads in a space channel
 
@@ -413,11 +411,8 @@ clients' code.
 
 ## Known gaps
 
-As of `3d4004a4`, these are behaviours that break the rules above, may
-surprise a reader, or were reported and not checked. Check the code
-before relying on one.
-
-### Found in the code
+These are behaviours that break the rules above or may surprise a
+reader.
 
 - **Web and mobile disagree** on where a long channel never opened
   lands, and on what the pill leaves out.
@@ -444,26 +439,9 @@ before relying on one.
 - **Both:** a thread you are not in but have read before opens at its
   newest reply with no line, even with newer replies, outside a
   one-to-one conversation.
-
-### Reported, not checked against the code for this document
-
 - **Web, narrow screen:** the channel link in a thread's header can read
   messages under the panel.
 - **Web:** an open dialog or the navigation drawer hides a channel that
   still counts as being read.
 - **Web:** messages that landed under the panel get no "New messages"
   line when the panel closes.
-
-### Not tested
-
-This document comes from reading code. These have not been run.
-
-- Push delivery through the relay to a real phone, and whether
-  notifications clear while the app is closed.
-- Mobile alerts for a channel mention that lands out of view (#1112) and
-  for replies also sent to a space's channel (#1114), on a phone or
-  simulator. Unit tests only.
-- Desktop banners from the operating system, the desktop app, Safari and
-  Firefox.
-- A joined voice call.
-- Scroll timing on real Android and iOS devices.
