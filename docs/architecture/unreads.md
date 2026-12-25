@@ -29,9 +29,11 @@ See also: [messaging.md](messaging.md)
    Scrolled up, it stays unread and is counted on the pill.
 5. **Only a message addressed to you can alert**: a mention, a reply to
    your message, a direct message, or a reply in a thread you are in. It
-   is quiet only if you saw it land.
+   is quiet only if you saw it land. A report also alerts the people who
+   handle it.
 6. **A marker that moves reads the Activity items it passes.** Reading
-   an item in Activity does not move a marker.
+   an item in Activity does not move a marker. (Mark all read on direct
+   messages is the exception.)
 7. **A thread is read apart from the place it sits in.** Reading the
    channel or conversation does not read a reply kept in a thread.
 
@@ -275,7 +277,7 @@ Only an Activity item can raise one, so an ordinary message in a space
 channel that does not address you never alerts. Each message writes at
 most one item per person, by the first of these that fits: a mention, a
 reply to their message, a reply in a thread they are in, a direct
-message.
+message. A report also alerts the people who handle it.
 
 ### When an arrival is quiet
 
@@ -311,7 +313,9 @@ lands in the place you have open while you are scrolled up.
   channel.
 - **Reading it in Activity**, by item, by card or with Mark all read.
   This moves no marker, so a conversation's badge or a thread's "N new"
-  stays.
+  stays, except that Mark all read on For you, or on its direct
+  messages, moves those conversations' markers ([Direct
+  messages](#direct-messages)).
 - **A report's item** has no channel or message, so no marker reads it.
   It is read in Activity.
 
@@ -409,8 +413,9 @@ clients' code.
 
 ## Known gaps
 
-These are behaviours in `main` that break the rules above or are not yet
-checked.
+As of `3d4004a4`, these are behaviours that break the rules above, may
+surprise a reader, or were reported and not checked. Check the code
+before relying on one.
 
 ### Found in the code
 
@@ -422,7 +427,7 @@ checked.
   the thread.
 - **Web:** reading never closes a desktop banner.
 - **Web:** a reload during the hold on a conversation behind a thread
-  link ends the hold. This is a choice still open.
+  link ends the hold.
 - **Mobile:** a thread opened on a reply the loaded page does not hold
   does not land on it.
 - **Mobile:** the photo viewer and the message menu do not stop the
@@ -455,9 +460,10 @@ This document comes from reading code. These have not been run.
 
 - Push delivery through the relay to a real phone, and whether
   notifications clear while the app is closed.
-- The mobile changes in #1112 and #1114 on a phone or simulator. They
-  have unit tests only.
+- Mobile alerts for a channel mention that lands out of view (#1112) and
+  for replies also sent to a space's channel (#1114), on a phone or
+  simulator. Unit tests only.
 - Desktop banners from the operating system, the desktop app, Safari and
-  Firefox. Web checks ran in headless Chromium.
+  Firefox.
 - A joined voice call.
 - Scroll timing on real Android and iOS devices.
