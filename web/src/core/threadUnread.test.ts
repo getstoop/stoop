@@ -149,10 +149,21 @@ describe("threadNewAfterId", () => {
     expect(opened({ unreadCount: 9 })).toBe("root");
   });
 
+  it("is the root of a thread never read that the reader is not in", () => {
+    expect(opened({})).toBe("root");
+  });
+
   it("is no line with nothing unread, or no replies", () => {
     expect(opened({ lastReadMessageId: "r6" })).toBeNull();
-    expect(opened({})).toBeNull();
+    // Every reply is their own.
+    expect(opened({ participating: true })).toBeNull();
     expect(threadNewAfterId(root())).toBeNull();
+  });
+
+  it("is no line in a muted thread, never read or not", () => {
+    expect(opened({ muted: true })).toBeNull();
+    expect(opened({ muted: true, participating: true })).toBeNull();
+    expect(opened({ muted: true, lastReadMessageId: "r6" })).toBeNull();
   });
 });
 
