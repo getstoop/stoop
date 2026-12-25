@@ -7,7 +7,7 @@ import {
   useSidePanelStore,
 } from "../../stores/sidePanel";
 import { SidePanelControls } from "./context";
-import { panelFromLink } from "./links";
+import { arrivedSearch, panelFromLink } from "./links";
 import { useNarrowHistory } from "./narrowHistory";
 import { type PanelRegistry, panels } from "./registry";
 
@@ -23,16 +23,21 @@ export function SidePanel({ registry = panels }: { registry?: PanelRegistry }) {
   const storeClose = useSidePanelStore((s) => s.close);
   const close = useNarrowHistory(open);
   const router = useRouter();
-  const search = useRouterState({ select: (s) => s.location.searchStr });
+  const search = useRouterState({ select: arrivedSearch });
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
-  // A link that names a panel opens it once, then leaves the address.
+  // A link that names a panel opens it once, then leaves the address, but
+  // not before the page it leads to has read it (arrivedSearch).
   useEffect(() => {
     const found = panelFromLink(search, pathname, registry);
     if (!found) return;
     show(found.panel);
     const { hash, state } = router.history.location;
     router.history.replace(`${pathname}${found.search}${hash}`, state);
+    // Written now: the history joins writes made together into one, and the
+    // entry a narrow screen adds (narrowHistory.ts) would leave the link in
+    // the one under it, for Back to open the panel again.
+    router.history.flush();
   }, [search, pathname, registry, show, router]);
 
   const definition = open ? registry[open.kind] : undefined;
