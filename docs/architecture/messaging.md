@@ -1376,9 +1376,9 @@ written for a muted recipient, read items are swept
 The event goes out for every item, so a desktop banner fires per message.
 In the direct message on screen, with the window focused, a message outside
 a thread fires none if it is read as it lands, whatever the item's kind, and
-fires if it lands out of view. A reply in a thread does not go by that: in
-a conversation as in a space, it
-fires none only while its thread is being read, open at the bottom. With the
+fires if it lands out of view, as it does under a side panel that covers
+the conversation on a narrow screen. A reply in a thread does not go by
+that: in a conversation as in a space, it fires none only while its thread is being read, open at the bottom. With the
 thread closed, or scrolled up so the reply lands out of view, it fires,
 whatever the item's kind. A reply also sent to the conversation is a
 message in both places, so being seen in either as it lands is enough: it
@@ -1411,7 +1411,9 @@ to the channel's last message. A message arriving while it is on screen is
 read at once when the reader is at the bottom. Arriving out of view it
 moves nothing: the channel is unread, in the sidebar and on their other
 devices, until they get to the bottom, by scrolling or by the "N new
-messages" pill. Opening a channel at an old message, with
+messages" pill. On a narrow screen the side panel covers the channel, so
+a message landing under an open thread is out of view too, until the panel
+closes. Opening a channel at an old message, with
 everything loaded older than the marker, leaves it unread until the reader
 pages forward past the marker. A channel never opened has no marker, and
 stays unread there until the reader gets to its newest message

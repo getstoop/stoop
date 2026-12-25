@@ -1,6 +1,7 @@
 import type { Browser } from "@playwright/test";
 import { BASE } from "../e2e/seed.mjs";
 import {
+  channelLink,
   expect,
   focus,
   pastGate,
@@ -37,9 +38,14 @@ async function rpc(token: string, proc: string, body: object) {
 
 // Headless Chrome can't show native notifications; stub the API and
 // record the body of each banner asked for.
-async function openPage(browser: Browser, token: string, path: string) {
+async function openPage(
+  browser: Browser,
+  token: string,
+  path: string,
+  width = 1100,
+) {
   const context = await browser.newContext({
-    viewport: { width: 1100, height: 700 },
+    viewport: { width, height: 700 },
     permissions: ["notifications"],
   });
   await context.addInitScript(() => {
@@ -200,6 +206,119 @@ test("a reply also sent to the DM alerts only out of view there", async ({
   await expect(page.locator(".jump-latest")).toHaveText("Jump to latest ↓");
   await post("it is in the shed", alsoSent);
   await expect.poll(banners).toEqual(["it is in the shed"]);
+});
+
+// On a narrow screen the side panel covers the page, so what lands in the
+// channel under it is out of view; on a wide one it stands beside it
+// (docs/architecture/web.md → When a channel is read).
+for (const { width, covered } of [
+  { width: 600, covered: true },
+  { width: 1300, covered: false },
+]) {
+  const outcome = covered ? "unread until it closes" : "read as it lands";
+  test(`a DM's message with a thread open, ${width}px wide: ${outcome}`, async ({
+    browser,
+  }) => {
+    const { tokens, ids } = await seed();
+    const { directMessage } = await rpc(tokens.ada, "OpenDirectMessage", {
+      userIds: [ids.bea],
+    });
+    const channelId = directMessage.channel.id;
+    const post = async (content: string, threadRootId = "") => {
+      const { message } = await rpc(tokens.ada, "SendMessage", {
+        channelId,
+        content,
+        threadRootId,
+      });
+      return message;
+    };
+    const root = await post("who has a ladder?");
+    await post("the first reply", root.id);
+    // Bea's marker as the server has it.
+    const marker = async () => {
+      const { directMessages } = await rpc(
+        tokens.bea,
+        "ListDirectMessages",
+        {},
+      );
+      return directMessages[0].channel.lastReadMessageId;
+    };
+    const { page, banners } = await openPage(
+      browser,
+      tokens.bea,
+      `/dm/${channelId}`,
+      width,
+    );
+    await expect.poll(marker).toBe(root.id);
+    await page.locator(".channel-view .thread-summary").click();
+    const panel = page.locator(".side-panel");
+    await expect(panel.getByText("the first reply")).toBeInViewport();
+
+    const landed = await post("in the conversation");
+    if (covered) {
+      await expect.poll(banners).toEqual(["in the conversation"]);
+      // Staying unread needs time to pass.
+      await page.waitForTimeout(700);
+      expect(await marker(), "not read under the panel").toBe(root.id);
+    } else {
+      await expect.poll(marker).toBe(landed.id);
+      // Staying quiet needs time to pass.
+      await page.waitForTimeout(700);
+      expect(await banners(), "seen beside the panel").toEqual([]);
+    }
+
+    // The thread keeps its own rule.
+    const before = await banners();
+    await post("in the thread", root.id);
+    await expect(panel.getByText("in the thread")).toBeInViewport();
+    await page.waitForTimeout(700);
+    expect(await banners(), "seen in the thread").toEqual(before);
+
+    await panel
+      .getByRole("button", { name: covered ? "Back" : "Close" })
+      .click();
+    await expect(rowByText(page, "in the conversation")).toBeInViewport();
+    await expect.poll(marker).toBe(landed.id);
+  });
+}
+
+test("a mention in a channel under the side panel counts until it closes", async ({
+  browser,
+}) => {
+  const { tokens, ids, suffix, space, channels } = await seed();
+  const channelId = channels.general;
+  const { message: root } = await rpc(tokens.bea, "SendMessage", {
+    channelId,
+    content: "who has a ladder?",
+  });
+  await rpc(tokens.ada, "SendMessage", {
+    channelId,
+    threadRootId: root.id,
+    content: "the first reply",
+  });
+  const { page } = await openPage(
+    browser,
+    tokens.bea,
+    `/s/${space.id}/c/${channelId}`,
+    600,
+  );
+  await page.locator(".channel-view .thread-summary").click();
+  const panel = page.locator(".side-panel");
+  await expect(panel.getByText("the first reply")).toBeInViewport();
+
+  await rpc(tokens.ada, "SendMessage", {
+    channelId,
+    content: `<@u:${ids.bea}:bea${suffix}> in the channel`,
+  });
+  // In the drawer, off screen but drawn.
+  const badge = channelLink(page, "general").locator(".channel-badge");
+  await expect(badge).toHaveText("1");
+  // Staying unread needs time to pass.
+  await page.waitForTimeout(700);
+  await expect(badge).toHaveText("1");
+
+  await panel.getByRole("button", { name: "Back" }).click();
+  await expect(badge).toHaveCount(0);
 });
 
 test("a reminder in your notes alerts only out of view", async ({
