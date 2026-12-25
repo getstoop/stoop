@@ -130,8 +130,8 @@ func TestPayloadPreviewIsCutToFit(t *testing.T) {
 }
 
 // The topic collapses what the app shows as one notification: a direct
-// message's conversation, a thread reply's thread; any other item is its
-// own. It is 32 base64url characters.
+// message's conversation, or its thread for a reply in one, a thread
+// reply's thread; any other item is its own. It is 32 base64url characters.
 func TestPushTopic(t *testing.T) {
 	dm := func(id string) ItemFacts {
 		return ItemFacts{ID: id, Kind: int32(chatv1.ActivityKind_ACTIVITY_KIND_DM), ChannelID: "dm-1"}
@@ -142,6 +142,11 @@ func TestPushTopic(t *testing.T) {
 	mentionIn := func(id string) ItemFacts {
 		return ItemFacts{ID: id, Kind: int32(chatv1.ActivityKind_ACTIVITY_KIND_MENTION), ChannelID: "c-1", ThreadRootID: "root-1"}
 	}
+	dmReply := func(id, rootID string) ItemFacts {
+		item := dm(id)
+		item.ThreadRootID = rootID
+		return item
+	}
 	shape := regexp.MustCompile(`^[A-Za-z0-9_-]{32}$`)
 	for _, item := range []ItemFacts{dm("a"), reply("a"), mentionIn("a")} {
 		if !shape.MatchString(pushTopic(item)) {
@@ -150,6 +155,12 @@ func TestPushTopic(t *testing.T) {
 	}
 	if pushTopic(dm("a")) != pushTopic(dm("b")) || pushTopic(reply("a")) != pushTopic(reply("b")) {
 		t.Error("one conversation or thread got two topics")
+	}
+	if pushTopic(dmReply("a", "root-1")) != pushTopic(dmReply("b", "root-1")) || pushTopic(dmReply("a", "root-1")) == pushTopic(dmReply("a", "root-2")) {
+		t.Error("a direct message's thread is not one topic of its own")
+	}
+	if pushTopic(dmReply("a", "root-1")) == pushTopic(dm("a")) {
+		t.Error("a reply in a direct message's thread collapses with the conversation")
 	}
 	if pushTopic(mentionIn("a")) == pushTopic(mentionIn("b")) {
 		t.Error("two mentions share a topic")

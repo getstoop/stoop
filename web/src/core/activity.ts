@@ -5,14 +5,15 @@ import {
 import { shortDateTime } from "./dates";
 
 // What an item's notification stands for: a direct message's its
-// conversation, a thread's its thread, anything else itself. A
+// conversation, a thread's its thread, a direct message's reply in one
+// included, anything else itself. A
 // notification collapses by this key (the phone's collapse key, the
 // desktop banner's tag), so a conversation or a thread holds one
 // notification in the tray.
 export function activityEntryKey(item: ActivityItem): string {
   switch (item.kind) {
     case ActivityKind.DM:
-      return item.channelId;
+      return item.threadRootId || item.channelId;
     case ActivityKind.THREAD_REPLY:
       return item.threadRootId;
     default:

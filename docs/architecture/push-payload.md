@@ -102,8 +102,9 @@ configured anywhere yet).
 **The collapse key** is `<kind>:<key>`, `kind` the `ActivityKind` number
 and `key` the mobile app's grouping (`activityEntryKey` in
 `web/src/core/activity.ts`, which names its notification identifier): a
-direct message's `channelId`, a thread reply's `threadRootId`, any other
-item's own `itemId`. A newer message under the same topic replaces one
+direct message's `channelId`, or its `threadRootId` for a reply in a
+thread there, a thread reply's `threadRootId`, any other item's own
+`itemId`. A newer message under the same topic replaces one
 the push service still holds undelivered, as a newer notification
 replaces the shown one on the device.
 

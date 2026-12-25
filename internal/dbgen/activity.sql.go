@@ -259,7 +259,7 @@ WHERE a.id = $1::uuid AND a.user_id = $2::uuid AND a.read_at IS NULL
                        LEFT JOIN messages nm ON nm.id = n.message_id
                        WHERE n.user_id = a.user_id AND n.read_at IS NULL
                          AND n.kind = a.kind AND n.channel_id = a.channel_id AND n.id > a.id
-                         AND (a.kind = 'dm' OR nm.thread_root_id = m.thread_root_id)))
+                         AND nm.thread_root_id IS NOT DISTINCT FROM m.thread_root_id))
 `
 
 type GetPendingActivityItemParams struct {
@@ -302,8 +302,9 @@ type GetPendingActivityItemRow struct {
 // says in reads_user_reports, as ListUserReports asks. It is never muted
 // and has no preview. A dm or
 // thread_reply item is also no longer pending once the recipient has a
-// newer unread item of its kind in the same conversation or thread
-// (found among their unread items, activity_items_user_unread_idx): the
+// newer unread item of its kind in the same conversation or thread, a
+// dm item for a reply in a thread going by the thread (found among
+// their unread items, activity_items_user_unread_idx): the
 // device shows one notification per place, so only the newest is worth
 // sending, and an older delivery retried late cannot take a newer
 // one's place.

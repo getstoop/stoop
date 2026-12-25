@@ -34,11 +34,12 @@ internal data class PushPayload(
     )
 
   // The entry this item stands for, as core's activityEntryKey has it
-  // (web/src/core/activity.ts): a direct message's conversation, a
-  // thread reply's thread, anything else the item itself.
+  // (web/src/core/activity.ts): a direct message's conversation, or its
+  // thread for a reply in one, a thread reply's thread, anything else the
+  // item itself.
   val entryKey: String
     get() = when (kind) {
-      DIRECT_MESSAGE -> channelId
+      DIRECT_MESSAGE -> threadRootId.ifEmpty { channelId }
       THREAD_REPLY -> threadRootId
       else -> itemId
     }

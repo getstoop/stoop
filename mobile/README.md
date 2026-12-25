@@ -2515,8 +2515,9 @@ push (below), in a build with a relay set.
   the server only when several are saved; the body the server's
   preview. Its identifier is the server's ID and the entry's key
   (`core/activity` `activityEntryKey`), so a conversation or a thread
-  holds one notification, each message replacing the last, and a
-  mention or a reply is its own. Its data (`NotificationData`) says
+  holds one notification, each message replacing the last (a reply in
+  a direct message's thread is the thread's, not the conversation's),
+  and a mention or a reply is its own. Its data (`NotificationData`) says
   where it points, the one shape a tap reads, a push's included. A
   report reads "Bea Marsh reported a message" with the space as its
   body, the server as its subtitle only when several are saved, and

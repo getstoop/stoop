@@ -72,6 +72,9 @@ describe("notificationContent", () => {
   it("is identified by its entry under its server", () => {
     expect(notificationContent(item(), server, {}, { manyServers: false }).identifier).toBe("abc123:i1");
     expect(notificationContent(dm(), server, {}, { manyServers: false }).identifier).toBe("abc123:d1");
+    // A reply in a thread there leaves the conversation's own alone.
+    const inThread = dm({ threadRootId: "root" });
+    expect(notificationContent(inThread, server, {}, { manyServers: false }).identifier).toBe("abc123:root");
     const reply = item({ kind: ActivityKind.THREAD_REPLY, threadRootId: "root" });
     expect(notificationContent(reply, server, {}, { manyServers: false }).identifier).toBe("abc123:root");
   });

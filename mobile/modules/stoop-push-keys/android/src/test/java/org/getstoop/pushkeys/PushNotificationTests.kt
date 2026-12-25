@@ -108,7 +108,7 @@ class PushNotificationTests {
   @Test
   fun theEntryKeyFollowsTheKind() {
     val keys = mapOf(
-      0 to "item", 1 to "item", 2 to "item", 3 to "channel", 4 to "root", 5 to "item")
+      0 to "item", 1 to "item", 2 to "item", 3 to "root", 4 to "root", 5 to "item")
     for ((kind, expected) in keys) {
       val payload = checkNotNull(
         PushPayload.parse(
@@ -117,6 +117,13 @@ class PushNotificationTests {
             mapOf("kind" to kind, "itemId" to "item", "channelId" to "channel", "threadRootId" to "root"))))
       assertEquals("kind $kind", expected, payload.entryKey)
     }
+  }
+
+  @Test
+  fun aDirectMessageOutsideAThreadIsKeyedByItsConversation() {
+    val payload = checkNotNull(
+      PushPayload.parse(Repo.changed("payload-dm.json", mapOf("channelId" to "channel", "threadRootId" to ""))))
+    assertEquals("channel", payload.entryKey)
   }
 
   // After the app's data is cleared, or before its first write: the

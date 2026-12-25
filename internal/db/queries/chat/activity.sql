@@ -117,8 +117,9 @@ WHERE a.user_id = sqlc.arg(user_id) AND c.id = a.channel_id
 -- says in reads_user_reports, as ListUserReports asks. It is never muted
 -- and has no preview. A dm or
 -- thread_reply item is also no longer pending once the recipient has a
--- newer unread item of its kind in the same conversation or thread
--- (found among their unread items, activity_items_user_unread_idx): the
+-- newer unread item of its kind in the same conversation or thread, a
+-- dm item for a reply in a thread going by the thread (found among
+-- their unread items, activity_items_user_unread_idx): the
 -- device shows one notification per place, so only the newest is worth
 -- sending, and an older delivery retried late cannot take a newer
 -- one's place.
@@ -151,7 +152,7 @@ WHERE a.id = sqlc.arg(id)::uuid AND a.user_id = sqlc.arg(user_id)::uuid AND a.re
                        LEFT JOIN messages nm ON nm.id = n.message_id
                        WHERE n.user_id = a.user_id AND n.read_at IS NULL
                          AND n.kind = a.kind AND n.channel_id = a.channel_id AND n.id > a.id
-                         AND (a.kind = 'dm' OR nm.thread_root_id = m.thread_root_id)));
+                         AND nm.thread_root_id IS NOT DISTINCT FROM m.thread_root_id));
 
 -- RefreshReportActivityItems is a later filing on an open case, for the
 -- moderators who still hold its item unread: the item names the newest
