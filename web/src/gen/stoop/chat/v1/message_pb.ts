@@ -1110,8 +1110,9 @@ export type ThreadSummary = Message$1<"stoop.chat.v1.ThreadSummary"> & {
   muted: boolean;
 
   /**
-   * Replies by others after the caller's read marker. 0 unless
-   * participating and not muted.
+   * Replies by others after the caller's read marker. 0 when muted, and 0
+   * unless participating, except in a one-to-one conversation, where it
+   * counts either way.
    *
    * @generated from field: int32 unread_count = 6;
    */

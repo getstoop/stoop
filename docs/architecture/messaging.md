@@ -3498,11 +3498,15 @@ in the root's thread and not in the channel's timeline
   since every viewer gets the same event. `last_read_message_id` is the
   marker itself, empty when the caller never read the thread, and is set
   whether or not they are in it or muted it. `unread_count` counts others'
-  replies after the marker, and is 0 unless the caller is in the thread
-  and hasn't muted it. `at_you` is the thread's Activity card's: an
-  unread `mention` or `reply` item of the caller's in the thread, read
-  from the items themselves so the line and the card agree; it is false
-  while `unread_count` is 0. Reading the thread reads those items
+  replies after the marker. It is 0 in a thread they muted, and unless
+  they are in the thread, in a space and in a group conversation alike;
+  in a one-to-one conversation every reply is for the other person, so it
+  counts whether or not they are in it. It only marks the thread's line:
+  it writes no item and is no part of the conversation's `unread_count`.
+  `at_you` is the thread's Activity card's: an unread `mention` or
+  `reply` item of the caller's in the thread, read from the items
+  themselves so the line and the card agree; it is false while
+  `unread_count` is 0. Reading the thread reads those items
   (`MarkThreadActivityRead`), and reading the card in Activity clears
   `at_you` but leaves the count. When an open thread is read is
   [Reads and unreads](#reads-and-unreads)' to say. `SetThreadMuted` and `MarkThreadRead` tell the

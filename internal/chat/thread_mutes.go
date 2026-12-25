@@ -206,7 +206,9 @@ func (s *Service) addThreadViewerStates(ctx context.Context, messages []*chatv1.
 		if state.LastReadMessageID != nil {
 			summary.LastReadMessageId = *state.LastReadMessageID
 		}
-		if state.Participating && !state.Muted {
+		// One to one, every reply is for the other person, in the thread or
+		// not.
+		if (state.Participating || state.OneToOne) && !state.Muted {
 			summary.UnreadCount = state.UnreadCount
 			summary.AtYou = state.UnreadCount > 0 && state.AtYou
 		}

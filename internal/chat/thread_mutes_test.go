@@ -302,3 +302,55 @@ func TestThreadLineAtYouMatchesActivity(t *testing.T) {
 		t.Errorf("muted: line unread=%d at_you=%v, want 0 false", got.UnreadCount, got.AtYou)
 	}
 }
+
+// One to one, a thread's line counts the replies its reader has not read,
+// whether or not they are in the thread; in a group conversation, as in a
+// space, only for someone in it. A mute counts nothing, and the count is
+// no part of the conversation's own.
+func TestThreadLineCountsEveryReplyOneToOne(t *testing.T) {
+	fixture := newCardsFixture(t)
+	group := openDM(t, fixture.svc, fixture.ada, fixture.beaID, fixture.caseyID).Channel.Id
+	// talk is bea answering herself twice, in a thread ada is not in.
+	talk := func(channelID string) (root, first *chatv1.Message) {
+		root = fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: channelID, Content: "lost my keys"})
+		first = fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: channelID, Content: "still looking", ThreadRootId: root.Id})
+		fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: channelID, Content: "found them", ThreadRootId: root.Id})
+		return root, first
+	}
+	expect := func(step string, who context.Context, root *chatv1.Message, want int32) {
+		t.Helper()
+		res, err := fixture.svc.ListMessages(who, connect.NewRequest(&chatv1.ListMessagesRequest{ChannelId: root.ChannelId}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, message := range res.Msg.Messages {
+			if message.Id == root.Id {
+				if got := message.Thread; got.UnreadCount != want || got.AtYou {
+					t.Errorf("%s: unread_count %d, at_you %v; want %d and false", step, got.UnreadCount, got.AtYou, want)
+				}
+				return
+			}
+		}
+		t.Fatalf("%s: root not on the page", step)
+	}
+
+	root, first := talk(fixture.dm)
+	expect("one to one", fixture.ada, root, 2)
+	expect("one to one, their own replies", fixture.bea, root, 0)
+	if got := fixture.conversation(fixture.dm).UnreadCount; got != 1 {
+		t.Errorf("conversation unread_count = %d, want 1, the root alone", got)
+	}
+	if _, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id, ReplyId: first.Id})); err != nil {
+		t.Fatal(err)
+	}
+	expect("one to one, read to the first reply", fixture.ada, root, 1)
+	if _, err := fixture.svc.SetThreadMuted(fixture.ada, connect.NewRequest(&chatv1.SetThreadMutedRequest{MessageId: root.Id, Muted: true})); err != nil {
+		t.Fatal(err)
+	}
+	expect("one to one, muted", fixture.ada, root, 0)
+
+	inGroup, _ := talk(group)
+	expect("a group", fixture.ada, inGroup, 0)
+	inSpace, _ := talk(fixture.channelID)
+	expect("a space", fixture.ada, inSpace, 0)
+}
