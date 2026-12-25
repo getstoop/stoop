@@ -292,7 +292,13 @@ type ActivityItem struct {
 	// mention items only.
 	MentionsEntireChannel bool `protobuf:"varint,12,opt,name=mentions_entire_channel,json=mentionsEntireChannel,proto3" json:"mentions_entire_channel,omitempty"`
 	// The message @mentioned everyone online (@here); set on mention items only.
-	MentionsHere  bool `protobuf:"varint,13,opt,name=mentions_here,json=mentionsHere,proto3" json:"mentions_here,omitempty"`
+	MentionsHere bool `protobuf:"varint,13,opt,name=mentions_here,json=mentionsHere,proto3" json:"mentions_here,omitempty"`
+	// Whether the message shows in the channel's timeline
+	// (Message.in_channel): true outside a thread and for a reply also sent
+	// to the channel, false for a reply that stays in its thread and for a
+	// report or a person report. In a direct message such a reply counts as
+	// a message of the conversation's, for its card and its notification.
+	InChannel     bool `protobuf:"varint,14,opt,name=in_channel,json=inChannel,proto3" json:"in_channel,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -414,6 +420,13 @@ func (x *ActivityItem) GetMentionsEntireChannel() bool {
 func (x *ActivityItem) GetMentionsHere() bool {
 	if x != nil {
 		return x.MentionsHere
+	}
+	return false
+}
+
+func (x *ActivityItem) GetInChannel() bool {
+	if x != nil {
+		return x.InChannel
 	}
 	return false
 }
@@ -702,7 +715,7 @@ var File_stoop_chat_v1_activity_proto protoreflect.FileDescriptor
 
 const file_stoop_chat_v1_activity_proto_rawDesc = "" +
 	"\n" +
-	"\x1cstoop/chat/v1/activity.proto\x12\rstoop.chat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bstoop/chat/v1/message.proto\x1a\x1cstoop/chat/v1/reaction.proto\"\xff\x03\n" +
+	"\x1cstoop/chat/v1/activity.proto\x12\rstoop.chat.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1bstoop/chat/v1/message.proto\x1a\x1cstoop/chat/v1/reaction.proto\"\x9e\x04\n" +
 	"\fActivityItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12/\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1b.stoop.chat.v1.ActivityKindR\x04kind\x12\x19\n" +
@@ -720,7 +733,9 @@ const file_stoop_chat_v1_activity_proto_rawDesc = "" +
 	" \x01(\bR\x05muted\x12$\n" +
 	"\x0ethread_root_id\x18\v \x01(\tR\fthreadRootId\x126\n" +
 	"\x17mentions_entire_channel\x18\f \x01(\bR\x15mentionsEntireChannel\x12#\n" +
-	"\rmentions_here\x18\r \x01(\bR\fmentionsHere\"\xe6\x03\n" +
+	"\rmentions_here\x18\r \x01(\bR\fmentionsHere\x12\x1d\n" +
+	"\n" +
+	"in_channel\x18\x0e \x01(\bR\tinChannel\"\xe6\x03\n" +
 	"\fActivityCard\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.stoop.chat.v1.ActivityCardKindR\x04kind\x12\x19\n" +

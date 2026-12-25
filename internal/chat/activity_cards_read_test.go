@@ -61,7 +61,7 @@ func TestEitherMarkerReadsAReplyAlsoSentToTheConversation(t *testing.T) {
 		},
 	} {
 		fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes", ThreadRootId: root.Id, AlsoSendToChannel: true})
-		if card := fixture.expect(forYou, key)[0]; card.NewCount != 1 || card.Items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY {
+		if card := fixture.expect(forYou, key)[0]; card.NewCount != 1 || card.Items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY || !card.Items[0].InChannel {
 			t.Errorf("before %s marker = %+v, want the reply new on the conversation's card", name, card)
 		}
 		fixture.expect(threads)

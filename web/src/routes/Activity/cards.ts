@@ -173,7 +173,10 @@ export function itemTarget(
 // conversation) from the link to its place; the channel's marker would
 // pass the rest when read there. An older item of a stack reads nothing
 // here, so the stack holds still while it is worked through; the
-// channel's marker reads it. A thread is read by its view, as before.
+// channel's marker reads it. A thread is read by its view, and so is a
+// thread's reply on a conversation's card (one also sent there): it opens
+// in its thread, with the conversation beside it at the thread's root, so
+// the conversation's other messages may not have been seen.
 export function cardsReadByOpening(
   card: ActivityCard,
   opened: ActivityItem | "place",
@@ -182,6 +185,7 @@ export function cardsReadByOpening(
   if (opened === "place") {
     return card.kind === ActivityCardKind.DM ? [card.key] : [];
   }
+  if (opened.threadRootId) return [];
   return opened.id === card.items[0]?.id ? [card.key] : [];
 }
 

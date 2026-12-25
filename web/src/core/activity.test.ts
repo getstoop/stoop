@@ -94,6 +94,24 @@ describe("activityEntryKey", () => {
     ).toBe("root1");
   });
 
+  it("is the conversation for a reply also sent there, the thread in a space", () => {
+    for (const kind of [ActivityKind.DM, ActivityKind.THREAD_REPLY]) {
+      const reply = { kind, threadRootId: "root1", inChannel: true };
+      expect(
+        activityEntryKey(
+          item("x", { ...reply, spaceId: "", channelId: "ada" }),
+        ),
+      ).toBe("ada");
+    }
+    const inSpace = {
+      kind: ActivityKind.THREAD_REPLY,
+      spaceId: "s1",
+      threadRootId: "root1",
+      inChannel: true,
+    };
+    expect(activityEntryKey(item("x", inSpace))).toBe("root1");
+  });
+
   it("is the item itself for a mention or a reply", () => {
     expect(activityEntryKey(item("x"))).toBe("x");
     expect(activityEntryKey(item("y", { kind: ActivityKind.REPLY }))).toBe("y");

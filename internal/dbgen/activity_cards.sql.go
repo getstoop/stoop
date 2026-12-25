@@ -181,7 +181,7 @@ WITH picked AS (
     WHERE r.user_id = $4::uuid AND r.read_at IS NOT NULL AND r.id >= $5::uuid
 ), item AS (
     SELECT a.id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at,
-        m.thread_root_id, m.content AS message_content, m.kind AS message_kind, m.data AS message_data,
+        m.thread_root_id, m.in_channel, m.content AS message_content, m.kind AS message_kind, m.data AS message_data,
         m.mentions_entire_channel, m.mentions_here,
         CASE WHEN (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel)) THEN 'thread' WHEN a.space_id IS NULL THEN 'dm' ELSE 'mentions' END AS card_kind,
         CASE WHEN (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel)) THEN m.thread_root_id WHEN a.space_id IS NULL THEN a.channel_id ELSE a.actor_id END AS card_ref,
@@ -194,7 +194,7 @@ WITH picked AS (
       AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = $4::uuid AND sm.space_id = a.space_id)
       AND NOT EXISTS (SELECT 1 FROM thread_mutes tm WHERE tm.user_id = $4::uuid AND tm.root_message_id = m.thread_root_id)
 ), placed AS (
-    SELECT item.id, item.kind, item.space_id, item.channel_id, item.message_id, item.actor_id, item.created_at, item.read_at, item.thread_root_id, item.message_content, item.message_kind, item.message_data, item.mentions_entire_channel, item.mentions_here, item.card_kind, item.card_ref, item.card_split,
+    SELECT item.id, item.kind, item.space_id, item.channel_id, item.message_id, item.actor_id, item.created_at, item.read_at, item.thread_root_id, item.in_channel, item.message_content, item.message_kind, item.message_data, item.mentions_entire_channel, item.mentions_here, item.card_kind, item.card_ref, item.card_split,
         count(*) OVER card AS item_count,
         count(*) FILTER (WHERE item.read_at IS NULL) OVER card AS new_count,
         bool_or(item.read_at IS NULL AND item.kind IN ('mention', 'reply')) OVER card AS at_you,
@@ -204,12 +204,12 @@ WITH picked AS (
     FROM item
     WINDOW card AS (PARTITION BY item.channel_id, item.card_ref, item.card_split)
 ), ranked AS (
-    SELECT placed.id, placed.kind, placed.space_id, placed.channel_id, placed.message_id, placed.actor_id, placed.created_at, placed.read_at, placed.thread_root_id, placed.message_content, placed.message_kind, placed.message_data, placed.mentions_entire_channel, placed.mentions_here, placed.card_kind, placed.card_ref, placed.card_split, placed.item_count, placed.new_count, placed.at_you, placed.head_id, placed.first_unread_message_id, placed.position,
+    SELECT placed.id, placed.kind, placed.space_id, placed.channel_id, placed.message_id, placed.actor_id, placed.created_at, placed.read_at, placed.thread_root_id, placed.in_channel, placed.message_content, placed.message_kind, placed.message_data, placed.mentions_entire_channel, placed.mentions_here, placed.card_kind, placed.card_ref, placed.card_split, placed.item_count, placed.new_count, placed.at_you, placed.head_id, placed.first_unread_message_id, placed.position,
         dense_rank() OVER (PARTITION BY placed.new_count > 0 ORDER BY placed.head_id DESC) AS card_rank
     FROM placed
 )
 SELECT c.id, c.kind, c.space_id, c.channel_id, c.message_id, c.actor_id, c.created_at, c.read_at,
-    c.thread_root_id AS message_thread_root_id, c.message_content, c.message_kind, c.message_data,
+    c.thread_root_id AS message_thread_root_id, c.in_channel AS message_in_channel, c.message_content, c.message_kind, c.message_data,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = c.message_id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
     c.mentions_entire_channel, c.mentions_here,
     c.card_kind::text AS card_kind, c.card_ref::uuid AS card_ref,
@@ -241,6 +241,7 @@ type ListActivityCardsRow struct {
 	CreatedAt             time.Time
 	ReadAt                *time.Time
 	MessageThreadRootID   *string
+	MessageInChannel      bool
 	MessageContent        string
 	MessageKind           int16
 	MessageData           []byte
@@ -315,6 +316,7 @@ func (q *Queries) ListActivityCards(ctx context.Context, arg ListActivityCardsPa
 			&i.CreatedAt,
 			&i.ReadAt,
 			&i.MessageThreadRootID,
+			&i.MessageInChannel,
 			&i.MessageContent,
 			&i.MessageKind,
 			&i.MessageData,

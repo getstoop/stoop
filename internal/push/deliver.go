@@ -190,7 +190,7 @@ func (s *Service) buildPayload(ctx context.Context, serverID string, item ItemFa
 	payload := Payload{
 		V: PayloadVersion, ServerID: serverID,
 		ItemID: item.ID, Kind: item.Kind, SpaceID: item.SpaceID, ChannelID: item.ChannelID,
-		ThreadRootID: item.ThreadRootID, MessageID: item.MessageID,
+		ThreadRootID: item.ThreadRootID, MessageID: item.MessageID, InChannel: item.InChannel,
 		ActorName: actorName(now.GetActor()), Preview: now.GetPreview(),
 	}
 	if s.chat == nil {

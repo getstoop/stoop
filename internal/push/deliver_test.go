@@ -62,7 +62,7 @@ func TestDeliveryOpensWithTheDeviceKey(t *testing.T) {
 	}
 	want := map[string]any{
 		"v": 1.0, "serverId": "k3x9pq", "itemId": args.Item.ID, "kind": 1.0,
-		"spaceId": args.Item.SpaceID, "channelId": args.Item.ChannelID, "threadRootId": "", "messageId": args.Item.MessageID,
+		"spaceId": args.Item.SpaceID, "channelId": args.Item.ChannelID, "threadRootId": "", "messageId": args.Item.MessageID, "inChannel": true,
 		"actorName": "Bea Marsh", "preview": "@ada can you look at the build?", "previewCut": false,
 		"spaceName": "The Stoop", "channelName": "general", "waiting": 3.0,
 	}
@@ -326,7 +326,7 @@ func TestReportCarriesNoMessageText(t *testing.T) {
 	}
 	want := map[string]any{
 		"v": 1.0, "serverId": "k3x9pq", "itemId": args.Item.ID, "kind": 5.0,
-		"spaceId": report().SpaceId, "channelId": "", "threadRootId": "", "messageId": "",
+		"spaceId": report().SpaceId, "channelId": "", "threadRootId": "", "messageId": "", "inChannel": false,
 		"actorName": "Bea Marsh", "preview": "", "previewCut": false,
 		"spaceName": "The Stoop", "channelName": "", "waiting": 3.0,
 	}
@@ -368,7 +368,7 @@ func TestUserReportCarriesOnlyItsReporter(t *testing.T) {
 	}
 	want := map[string]any{
 		"v": 1.0, "serverId": "k3x9pq", "itemId": args.Item.ID, "kind": 6.0,
-		"spaceId": "", "channelId": "", "threadRootId": "", "messageId": "",
+		"spaceId": "", "channelId": "", "threadRootId": "", "messageId": "", "inChannel": false,
 		"actorName": "Bea Marsh", "preview": "", "previewCut": false,
 		"spaceName": "", "channelName": "", "waiting": 3.0,
 	}

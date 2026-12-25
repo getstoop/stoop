@@ -77,7 +77,7 @@ func (s *Service) renderActivityCards(ctx context.Context, rows []dbgen.ListActi
 				MessageID: row.MessageID, ActorID: row.ActorID, CreatedAt: row.CreatedAt, ReadAt: row.ReadAt,
 			},
 			MessageContent: &row.MessageContent, MessageKind: row.MessageKind, MessageData: row.MessageData,
-			MessageThreadRootID: row.MessageThreadRootID, MessageFirstFileID: row.MessageFirstFileID,
+			MessageThreadRootID: row.MessageThreadRootID, MessageInChannel: row.MessageInChannel, MessageFirstFileID: row.MessageFirstFileID,
 		}
 	}
 	items, err := s.renderActivity(ctx, feed)

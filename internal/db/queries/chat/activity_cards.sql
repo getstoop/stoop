@@ -44,7 +44,7 @@ WITH picked AS (
     WHERE r.user_id = sqlc.arg(user_id)::uuid AND r.read_at IS NOT NULL AND r.id >= sqlc.arg(since)::uuid
 ), item AS (
     SELECT a.id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at,
-        m.thread_root_id, m.content AS message_content, m.kind AS message_kind, m.data AS message_data,
+        m.thread_root_id, m.in_channel, m.content AS message_content, m.kind AS message_kind, m.data AS message_data,
         m.mentions_entire_channel, m.mentions_here,
         CASE WHEN (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel)) THEN 'thread' WHEN a.space_id IS NULL THEN 'dm' ELSE 'mentions' END AS card_kind,
         CASE WHEN (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel)) THEN m.thread_root_id WHEN a.space_id IS NULL THEN a.channel_id ELSE a.actor_id END AS card_ref,
@@ -72,7 +72,7 @@ WITH picked AS (
     FROM placed
 )
 SELECT c.id, c.kind, c.space_id, c.channel_id, c.message_id, c.actor_id, c.created_at, c.read_at,
-    c.thread_root_id AS message_thread_root_id, c.message_content, c.message_kind, c.message_data,
+    c.thread_root_id AS message_thread_root_id, c.in_channel AS message_in_channel, c.message_content, c.message_kind, c.message_data,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = c.message_id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
     c.mentions_entire_channel, c.mentions_here,
     c.card_kind::text AS card_kind, c.card_ref::uuid AS card_ref,

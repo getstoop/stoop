@@ -171,12 +171,14 @@ type ItemFacts struct {
 	ChannelID    string `json:"channel_id"`
 	ThreadRootID string `json:"thread_root_id"`
 	MessageID    string `json:"message_id"`
+	InChannel    bool   `json:"in_channel"`
 }
 
 func itemFacts(userID string, item *chatv1.ActivityItem) ItemFacts {
 	return ItemFacts{
 		UserID: userID, ID: item.Id, Kind: int32(item.Kind),
 		SpaceID: item.SpaceId, ChannelID: item.ChannelId, ThreadRootID: item.ThreadRootId, MessageID: item.MessageId,
+		InChannel: item.InChannel,
 	}
 }
 

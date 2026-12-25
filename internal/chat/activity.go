@@ -182,7 +182,7 @@ func (s *Service) publishActivity(items []dbgen.ActivityItem, msg messageRow, au
 		s.bus.Publish(events.UserTopic(item.UserID), events.Stamp(&realtimev1.ServerEvent{
 			Payload: &realtimev1.ServerEvent_ActivityItemCreated{
 				ActivityItemCreated: &realtimev1.ActivityItemCreated{
-					Item:   toProtoActivityItem(item, &preview, msg.ThreadRootID, author, false),
+					Item:   toProtoActivityItem(item, &preview, msg.ThreadRootID, msg.InChannel, author, false),
 					UserId: item.UserID,
 				},
 			},
@@ -202,6 +202,7 @@ type activityRow struct {
 	MessageKind         int16
 	MessageData         []byte
 	MessageThreadRootID *string
+	MessageInChannel    bool
 	MessageFirstFileID  string
 	Muted               bool
 	ReportText          *string
@@ -250,7 +251,7 @@ func (s *Service) renderActivity(ctx context.Context, rows []activityRow) ([]*ch
 			shown := names.preview(r.MessageKind, r.MessageData, *content, firstAttachment)
 			preview = &shown
 		}
-		out[i] = toProtoActivityItem(r.ActivityItem, preview, r.MessageThreadRootID, actors[r.ActivityItem.ActorID], r.Muted)
+		out[i] = toProtoActivityItem(r.ActivityItem, preview, r.MessageThreadRootID, r.MessageInChannel, actors[r.ActivityItem.ActorID], r.Muted)
 	}
 	return out, nil
 }
@@ -332,9 +333,10 @@ func (s *Service) MarkActivityRead(ctx context.Context, req *connect.Request[cha
 
 // toProtoActivityItem renders an activity item; preview is its message's
 // excerpt, nil when the message is gone; threadRootID is the message's
-// thread, if it is a reply in one; and muted is the recipient's
-// effective mute for where it happened.
-func toProtoActivityItem(item dbgen.ActivityItem, preview, threadRootID *string, actor *chatv1.MessageAuthor, muted bool) *chatv1.ActivityItem {
+// thread, if it is a reply in one; inChannel is whether the channel's
+// timeline shows the message; and muted is the recipient's effective mute
+// for where it happened.
+func toProtoActivityItem(item dbgen.ActivityItem, preview, threadRootID *string, inChannel bool, actor *chatv1.MessageAuthor, muted bool) *chatv1.ActivityItem {
 	if actor == nil {
 		actor = unknownAuthor(item.ActorID)
 	}
@@ -355,6 +357,7 @@ func toProtoActivityItem(item dbgen.ActivityItem, preview, threadRootID *string,
 		Id: item.ID, Kind: kind, Actor: actor,
 		CreatedAt: timestamppb.New(item.CreatedAt),
 		Muted:     muted,
+		InChannel: inChannel,
 	}
 	// A report has no channel: it points at no message. A person report
 	// has no space either.

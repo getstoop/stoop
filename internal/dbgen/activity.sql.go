@@ -233,7 +233,7 @@ func (q *Queries) DeleteReportActivityForSpace(ctx context.Context, arg DeleteRe
 const getPendingActivityItem = `-- name: GetPendingActivityItem :one
 SELECT a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at, a.report_id, a.user_report_id, m.content AS message_content, COALESCE(m.kind, 0)::smallint AS message_kind,
     m.data AS message_data,
-    m.thread_root_id AS message_thread_root_id,
+    m.thread_root_id AS message_thread_root_id, COALESCE(m.in_channel, false)::bool AS message_in_channel,
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text AS message_first_file_id,
     (a.report_id IS NULL AND a.user_report_id IS NULL
         AND (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
@@ -259,7 +259,8 @@ WHERE a.id = $1::uuid AND a.user_id = $2::uuid AND a.read_at IS NULL
                        LEFT JOIN messages nm ON nm.id = n.message_id
                        WHERE n.user_id = a.user_id AND n.read_at IS NULL
                          AND n.kind = a.kind AND n.channel_id = a.channel_id AND n.id > a.id
-                         AND nm.thread_root_id IS NOT DISTINCT FROM m.thread_root_id))
+                         AND CASE WHEN n.space_id IS NOT NULL OR NOT nm.in_channel THEN nm.thread_root_id END
+                             IS NOT DISTINCT FROM CASE WHEN a.space_id IS NOT NULL OR NOT m.in_channel THEN m.thread_root_id END))
 `
 
 type GetPendingActivityItemParams struct {
@@ -276,6 +277,7 @@ type GetPendingActivityItemRow struct {
 	MessageKind         int16
 	MessageData         []byte
 	MessageThreadRootID *string
+	MessageInChannel    bool
 	MessageFirstFileID  string
 	Muted               bool
 	ReportText          *string
@@ -302,9 +304,10 @@ type GetPendingActivityItemRow struct {
 // says in reads_user_reports, as ListUserReports asks. It is never muted
 // and has no preview. A dm or
 // thread_reply item is also no longer pending once the recipient has a
-// newer unread item of its kind in the same conversation or thread, a
-// dm item for a reply in a thread going by the thread (found among
-// their unread items, activity_items_user_unread_idx): the
+// newer unread item of its kind in the same place (found among their
+// unread items, activity_items_user_unread_idx), which is its card's: the
+// thread for a reply in one, except in a direct message one also sent to
+// the conversation, which goes by the conversation. The
 // device shows one notification per place, so only the newest is worth
 // sending, and an older delivery retried late cannot take a newer
 // one's place.
@@ -333,6 +336,7 @@ func (q *Queries) GetPendingActivityItem(ctx context.Context, arg GetPendingActi
 		&i.MessageKind,
 		&i.MessageData,
 		&i.MessageThreadRootID,
+		&i.MessageInChannel,
 		&i.MessageFirstFileID,
 		&i.Muted,
 		&i.ReportText,
