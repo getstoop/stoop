@@ -13,6 +13,7 @@ const data: NotificationData = {
   channelId: "d1",
   threadRootId: "",
   messageId: "m1",
+  inChannel: true,
 };
 
 const response = (over: { action?: string; date?: number; data?: unknown } = {}): TapResponse => ({

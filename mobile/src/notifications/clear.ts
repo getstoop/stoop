@@ -1,3 +1,4 @@
+import { sentToConversation } from "@stoop/core/activity";
 import { ActivityKind, ActivitySection, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import type { NotificationData } from "./content";
@@ -14,8 +15,10 @@ import type { NotificationData } from "./content";
 // (left; closed, or its person blocked: `goneChannelId`) takes
 // everything in it, its threads' replies too; a conversation read whole
 // from Activity (`conversationId`) all but its threads' replies. A
-// thread's reply also sent to its channel counts as the thread's alone: the data
-// doesn't say it is in the channel too.
+// thread's reply also sent to its direct message is in both, as the
+// server reads its item: a read of the conversation clears it or a read
+// of the thread, and in Activity it is Direct messages', not Threads'.
+// One also sent to a space's channel is the thread's alone.
 
 export type Read = { serverId: string } & (
   | { all: true }
@@ -36,9 +39,12 @@ export function clears(read: Read, data: NotificationData): boolean {
     return data.threadRootId === read.threadRootId && data.messageId <= read.upTo;
   }
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
-  if ("conversationId" in read) return !data.threadRootId && data.channelId === read.conversationId;
-  return !data.threadRootId && data.channelId === read.channelId && data.messageId <= read.upTo;
+  if ("conversationId" in read) return !inThreadOnly(data) && data.channelId === read.conversationId;
+  return !inThreadOnly(data) && data.channelId === read.channelId && data.messageId <= read.upTo;
 }
+
+// Whether only its thread's read clears it.
+const inThreadOnly = (data: NotificationData): boolean => data.threadRootId !== "" && !sentToConversation(data);
 
 // What an event says was read: a channel or a thread up to the marker it
 // moved, here or on another device; null for any other event.
@@ -55,14 +61,15 @@ export function readOfEvent(serverId: string, { payload }: ServerEvent): Read | 
 
 // Whether a notification's item is one Mark all read reads in a tab, or
 // a section's button in a section of For you: Direct messages holds
-// everything in a conversation outside its threads; Mentions and replies
-// a mention or a reply in a space's channel, outside threads; Threads
-// everything in a thread, in a space or a conversation. A report is no
+// everything a conversation shows, a thread's reply also sent there
+// included; Mentions and replies a mention or a reply in a space's
+// channel, outside threads; Threads everything else in a thread, in a
+// space or a conversation. A report is no
 // tab's.
 function inTab(tab: ActivityTab, section: ActivitySection | undefined, data: NotificationData): boolean {
   if (data.kind === ActivityKind.REPORT || data.kind === ActivityKind.USER_REPORT) return false;
-  if (tab === ActivityTab.THREADS) return data.threadRootId !== "";
-  if (data.threadRootId !== "") return false;
+  if (tab === ActivityTab.THREADS) return inThreadOnly(data);
+  if (inThreadOnly(data)) return false;
   const dm = !data.spaceId;
   const mention = !dm && [ActivityKind.MENTION, ActivityKind.REPLY].includes(data.kind);
   if (section === ActivitySection.DIRECT_MESSAGES) return dm;

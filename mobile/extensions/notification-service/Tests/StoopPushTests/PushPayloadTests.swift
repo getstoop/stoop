@@ -5,7 +5,7 @@ import XCTest
 final class PushPayloadTests: XCTestCase {
   private let fixtures = [
     "payload-mention.json", "payload-dm.json", "payload-thread-reply.json", "payload-cut.json", "payload-report.json",
-    "payload-user-report.json",
+    "payload-user-report.json", "payload-also-sent-reply.json",
   ]
 
   // A fixture with fields replaced, or removed by NSNull.
@@ -42,10 +42,19 @@ final class PushPayloadTests: XCTestCase {
         "channelId": "0193a5b2-7c1e-7000-8000-0000000000c1",
         "threadRootId": "0193a5b2-7c1e-7000-8000-0000000000e0",
         "messageId": "0193a5b2-7c1e-7000-8000-0000000000e3",
+        "inChannel": false,
       ] as NSDictionary)
     // As JSON the kind is a number, which the app's notificationData asks for.
     let json = String(decoding: try JSONSerialization.data(withJSONObject: data), as: UTF8.self)
     XCTAssertTrue(json.contains("\"kind\":4"), json)
+  }
+
+  // The app reads inChannel as a boolean, never a number.
+  func testCarriesAReplyAlsoSentToItsDirectMessage() throws {
+    let reply = try XCTUnwrap(PushPayload(json: Repo.fixture("payload-also-sent-reply.json")))
+    XCTAssertEqual(reply.threadRootId, "0193a5b2-7c1e-7000-8000-0000000000e5")
+    let json = String(decoding: try JSONSerialization.data(withJSONObject: reply.data), as: UTF8.self)
+    XCTAssertTrue(json.contains("\"inChannel\":true"), json)
   }
 
   func testReadsAReportWithNoChannelOrMessage() throws {
@@ -62,6 +71,7 @@ final class PushPayloadTests: XCTestCase {
         "channelId": "",
         "threadRootId": "",
         "messageId": "",
+        "inChannel": false,
       ] as NSDictionary)
     // A tap opens its space's Reports, so it can't do without the space.
     XCTAssertNil(PushPayload(json: try changed("payload-report.json", ["spaceId": ""])))
@@ -80,6 +90,7 @@ final class PushPayloadTests: XCTestCase {
         "channelId": "",
         "threadRootId": "",
         "messageId": "",
+        "inChannel": false,
       ])
   }
 
@@ -94,7 +105,7 @@ final class PushPayloadTests: XCTestCase {
   }
 
   func testRefusesAPayloadThatIsNotWhole() throws {
-    for field in ["serverId", "itemId", "kind", "spaceId", "channelId", "threadRootId", "messageId", "actorName",
+    for field in ["serverId", "itemId", "kind", "spaceId", "channelId", "threadRootId", "messageId", "inChannel", "actorName",
       "preview", "spaceName", "channelName", "waiting"]
     {
       XCTAssertNil(PushPayload(json: try changed("payload-mention.json", [field: NSNull()])), field)

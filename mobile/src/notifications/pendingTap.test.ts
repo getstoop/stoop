@@ -11,6 +11,7 @@ const tap = (serverId: string): NotificationData => ({
   channelId: "general",
   threadRootId: "",
   messageId: "m1",
+  inChannel: true,
 });
 
 let n = 0;
