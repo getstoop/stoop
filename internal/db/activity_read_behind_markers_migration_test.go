@@ -13,8 +13,8 @@ import (
 )
 
 // The activity_read_behind_markers migration reads the unread items a
-// marker has passed, of every kind, by MarkChannelActivityRead's and
-// MarkThreadActivityRead's rules: a channel's marker reads what its
+// marker has passed, of every kind, by the rules MarkChannelActivityRead
+// and MarkThreadActivityRead had when it was written: a channel's marker reads what its
 // timeline shows but a thread_reply (anything in a direct message), a
 // thread's marker the replies in it. Every other item stays as it was.
 func TestActivityReadBehindMarkersMigration(t *testing.T) {
