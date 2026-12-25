@@ -317,7 +317,7 @@ func TestUserReportActivityPushNeedsAnAdmin(t *testing.T) {
 	fixture.reportPerson(fixture.ada, fixture.bea)
 	pending := func(person context.Context, itemID string) bool {
 		t.Helper()
-		item, err := fixture.svc.PendingActivity(ctx, authctx.UserID(person), itemID)
+		item, err := fixture.svc.PendingActivity(ctx, authctx.UserID(person), itemID, nil)
 		if err != nil {
 			t.Fatalf("pending activity: %v", err)
 		}
@@ -328,7 +328,7 @@ func TestUserReportActivityPushNeedsAnAdmin(t *testing.T) {
 	if len(theirs) != 1 || !pending(fixture.rue, theirs[0].Id) {
 		t.Fatalf("rue's item: %+v", theirs)
 	}
-	pushed, err := fixture.svc.PendingActivity(ctx, authctx.UserID(fixture.rue), theirs[0].Id)
+	pushed, err := fixture.svc.PendingActivity(ctx, authctx.UserID(fixture.rue), theirs[0].Id, nil)
 	if err != nil || pushed.GetKind() != chatv1.ActivityKind_ACTIVITY_KIND_USER_REPORT || pushed.GetPreview() != "" ||
 		pushed.GetSpaceId() != "" || pushed.GetActor().GetUsername() != "ada" {
 		t.Errorf("what push is given: %+v, %v", pushed, err)

@@ -371,7 +371,7 @@ func TestCreatePollInAConversation(t *testing.T) {
 					t.Fatalf("activity for someone else = %v, want one unread dm item previewed %q", items, want)
 				}
 				// What push reads before it sends.
-				pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(other), items[0].Id)
+				pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(other), items[0].Id, nil)
 				if err != nil || pending.GetPreview() != want {
 					t.Errorf("pending activity = %v, %v; want it previewed %q", pending, err, want)
 				}
@@ -460,7 +460,7 @@ func TestClosingRowAndItsPreviews(t *testing.T) {
 	if len(items) != 2 || items[0].MessageId != row.ID || items[0].Preview != want || items[1].MessageId != poll.Id {
 		t.Fatalf("activity = %v, want a dm item for the closing row, previewed %q, above the poll's", items, want)
 	}
-	pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(fixture.bea), items[0].Id)
+	pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(fixture.bea), items[0].Id, nil)
 	if err != nil || pending.GetPreview() != want {
 		t.Errorf("pending activity = %v, %v; want it previewed %q", pending, err, want)
 	}

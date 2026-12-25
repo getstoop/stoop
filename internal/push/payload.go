@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"strconv"
 	"strings"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
@@ -101,19 +100,18 @@ const maxNameRunes = 64
 
 // collapseKey is what a newer notification replaces an older one by: the
 // mobile app's notification identifier less its server (core
-// activityEntryKey, by kind): for a direct message or a thread reply its
+// activityEntryKey): for a direct message or a thread reply its
 // thread, or its conversation outside one and for a reply also sent
 // there, and any other item on its own.
 func collapseKey(item ItemFacts) string {
-	key := item.ID
 	switch chatv1.ActivityKind(item.Kind) {
 	case chatv1.ActivityKind_ACTIVITY_KIND_DM, chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY:
-		key = item.ChannelID
 		if item.ThreadRootID != "" && (item.SpaceID != "" || !item.InChannel) {
-			key = item.ThreadRootID
+			return item.ThreadRootID
 		}
+		return item.ChannelID
 	}
-	return strconv.Itoa(int(item.Kind)) + ":" + key
+	return item.ID
 }
 
 // pushTopic is the Topic header for an item (RFC 8030 §5.4): 24 bytes of

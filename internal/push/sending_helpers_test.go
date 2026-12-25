@@ -10,6 +10,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -96,7 +97,10 @@ type fakeChat struct {
 
 // PendingActivity answers as chat would for the rig's mention: its
 // actor and preview as they read now, or nil once stale.
-func (f fakeChat) PendingActivity(_ context.Context, _, itemID string) (*chatv1.ActivityItem, error) {
+func (f fakeChat) PendingActivity(_ context.Context, _, itemID string, kinds []int32) (*chatv1.ActivityItem, error) {
+	if len(kinds) == 0 {
+		return nil, errors.New("asked without the kinds the device wants")
+	}
 	if f.stale[itemID] {
 		return nil, nil
 	}

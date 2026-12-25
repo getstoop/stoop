@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -41,10 +42,11 @@ func (s *Service) PlaceNames(ctx context.Context, channelID string) (space, chan
 // unread (read, or deleted with its message, a block, or a channel they
 // lost), in a channel they can no longer read, or muted for them now. A
 // direct message's or thread reply's item is also no longer pending once
-// a newer unread one of its kind is there for the same conversation (a
+// a newer unread one of either kind is there for the same conversation (a
 // reply also sent to one counts there) or thread: only the newest per
-// place is worth sending.
-func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*chatv1.ActivityItem, error) {
+// place is worth sending. The newer one counts only when its kind is among
+// kinds, the ones the device wants: it is sent no other.
+func (s *Service) PendingActivity(ctx context.Context, userID, itemID string, kinds []int32) (*chatv1.ActivityItem, error) {
 	// Push speaks for a signed-in device, whose session covers every
 	// action; whether the person is a server admin is the directory's to
 	// say, since no caller's identity is in ctx here.
@@ -55,6 +57,7 @@ func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*
 	recipient := people[userID]
 	row, err := s.q.GetPendingActivityItem(ctx, dbgen.GetPendingActivityItemParams{
 		ID: itemID, UserID: userID, ReadsReports: true, ServerAdmin: recipient.InstanceAdmin,
+		PlaceKinds:       placeKinds(kinds),
 		ReadsUserReports: recipient.InstanceAdmin && !recipient.Deactivated,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -74,6 +77,19 @@ func (s *Service) PendingActivity(ctx context.Context, userID, itemID string) (*
 		return nil, err
 	}
 	return items[0], nil
+}
+
+// placeKinds is which of kinds share one notification per place, as their
+// items are stored: a direct message's and a thread reply's.
+func placeKinds(kinds []int32) []string {
+	stored := []string{}
+	if slices.Contains(kinds, int32(chatv1.ActivityKind_ACTIVITY_KIND_DM)) {
+		stored = append(stored, activityKindDM)
+	}
+	if slices.Contains(kinds, int32(chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY)) {
+		stored = append(stored, activityKindThreadReply)
+	}
+	return stored
 }
 
 // WaitingTotal is what the apps put on the icon for this server: the

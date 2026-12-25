@@ -77,7 +77,7 @@ func (s *Service) DeliverPush(ctx context.Context, args DeliveryArgs, attempt in
 		// The device no longer wants this kind (empty means none).
 		return Verdict{Done: true}, nil
 	}
-	now, err := s.stillWanted(ctx, sub.CredentialID, args.Item)
+	now, err := s.stillWanted(ctx, sub, args.Item)
 	if err != nil || now == nil {
 		return Verdict{Done: err == nil}, err
 	}
@@ -165,18 +165,18 @@ func (s *Service) fail(ctx context.Context, sub dbgen.GetPushSubscriptionRow, ve
 // may have been read, deleted, muted, followed by a newer one for the
 // same conversation or thread, or put out of the recipient's reach.
 // Each ends the delivery unsent and unrecorded: nothing failed.
-func (s *Service) stillWanted(ctx context.Context, sessionID string, item ItemFacts) (*chatv1.ActivityItem, error) {
+func (s *Service) stillWanted(ctx context.Context, sub dbgen.GetPushSubscriptionRow, item ItemFacts) (*chatv1.ActivityItem, error) {
 	if s.accounts == nil || s.chat == nil {
 		return nil, errors.New("push is not wired")
 	}
-	live, err := s.accounts.LiveSessions(ctx, []string{sessionID})
+	live, err := s.accounts.LiveSessions(ctx, []string{sub.CredentialID})
 	if err != nil {
 		return nil, fmt.Errorf("check session: %w", err)
 	}
-	if !slices.Contains(live, sessionID) {
+	if !slices.Contains(live, sub.CredentialID) {
 		return nil, nil
 	}
-	pending, err := s.chat.PendingActivity(ctx, item.UserID, item.ID)
+	pending, err := s.chat.PendingActivity(ctx, item.UserID, item.ID, sub.Kinds)
 	if err != nil {
 		return nil, fmt.Errorf("check item: %w", err)
 	}

@@ -75,8 +75,9 @@ when:
    a server admin), and is otherwise pending for as long as it
    exists, never muted. A direct message's or
    thread reply's item is not pending once the recipient has a newer
-   unread item of the same kind for the same conversation or thread,
-   so an older delivery retried after the newer one sends nothing and
+   unread item, of either kind, for the same conversation or thread
+   (only a kind this device wants counts: one it is never sent sets
+   nothing aside), so an older delivery retried after the newer one sends nothing and
    does not replace it under their shared topic (a reply also sent to
    the conversation counts as the conversation's, as in the collapse key
    below), and after an outage
@@ -101,14 +102,14 @@ configured anywhere yet).
 | `Topic` | 32 base64url characters: the first 24 bytes of SHA-256 of the collapse key, so the push service sees no id. |
 | `Urgency` | Not sent (the push service's default). |
 
-**The collapse key** is `<kind>:<key>`, `kind` the `ActivityKind` number
-and `key` the mobile app's grouping (`activityEntryKey` in
+**The collapse key** is the mobile app's grouping (`activityEntryKey` in
 `web/src/core/activity.ts`, which names its notification identifier). For a
 direct message or a thread reply it is the place of the item's Activity
 card: the `threadRootId` of a reply in a thread, else the `channelId`,
 and in a direct message (no `spaceId`) the `channelId` too for a reply
 also sent to the conversation (`inChannel`). For any other item it is its
-own `itemId`. A newer message under the same topic replaces one
+own `itemId`. The kind is no part of it: a direct message and a thread
+reply share a place's one notification. A newer message under the same topic replaces one
 the push service still holds undelivered, as a newer notification
 replaces the shown one on the device.
 

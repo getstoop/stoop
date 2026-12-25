@@ -175,8 +175,20 @@ func TestPushTopic(t *testing.T) {
 		item.ThreadRootID, item.InChannel = rootID, true
 		return item
 	}
-	if collapseKey(participant("root-1")) != "4:c-1" || pushTopic(participant("root-1")) != pushTopic(participant("root-2")) {
-		t.Errorf("a participant's also-sent reply collapses by %q", collapseKey(participant("root-1")))
+	if collapseKey(participant("root-1")) != "c-1" {
+		t.Errorf("a participant's also-sent reply collapses by %q, want the conversation", collapseKey(participant("root-1")))
+	}
+	// The device has one notification per place, so the kind makes no
+	// difference: a participant's item and another's collapse together.
+	keptIn := reply("a")
+	keptIn.ChannelID = "dm-1"
+	if pushTopic(dmReply("b", "root-1")) != pushTopic(keptIn) {
+		t.Error("one thread's replies got two topics by kind")
+	}
+	both := participant("root-1")
+	both.ChannelID = "dm-1"
+	if pushTopic(both) != pushTopic(dm("b")) {
+		t.Error("one conversation got two topics by kind")
 	}
 	inSpace := participant("root-1")
 	inSpace.SpaceID = "s-1"
@@ -186,7 +198,7 @@ func TestPushTopic(t *testing.T) {
 	if pushTopic(mentionIn("a")) == pushTopic(mentionIn("b")) {
 		t.Error("two mentions share a topic")
 	}
-	if pushTopic(mentionIn("root-1")) == pushTopic(reply("x")) {
-		t.Error("a mention collapses with a thread's replies")
+	if pushTopic(mentionIn("a")) == pushTopic(reply("x")) {
+		t.Error("a mention collapses with its thread's replies")
 	}
 }

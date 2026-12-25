@@ -147,7 +147,7 @@ func TestActivityPending(t *testing.T) {
 	}
 	pendingFor := func(userID, itemID string) bool {
 		t.Helper()
-		item, err := fixture.svc.PendingActivity(ctx, userID, itemID)
+		item, err := fixture.svc.PendingActivity(ctx, userID, itemID, placeKinds)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -168,7 +168,7 @@ func TestActivityPending(t *testing.T) {
 	})); err != nil {
 		t.Fatal(err)
 	}
-	if item, err := fixture.svc.PendingActivity(ctx, ada, mention); err != nil || item == nil ||
+	if item, err := fixture.svc.PendingActivity(ctx, ada, mention, placeKinds); err != nil || item == nil ||
 		!strings.Contains(item.Preview, "edited") || item.Actor.GetUsername() != "bea" {
 		t.Errorf("pending item = %v, %v; want the edited preview and bea as actor", item, err)
 	}
@@ -231,10 +231,10 @@ func TestActivityPending(t *testing.T) {
 		t.Errorf("after a reply also sent to the conversation: older message pending %v, it %v, the thread's reply %v; want false, true, true",
 			pendingFor(ada, newer), pendingFor(ada, beside), pendingFor(ada, replyTwo))
 	}
-	if item, err := fixture.svc.PendingActivity(ctx, ada, beside); err != nil || !item.GetInChannel() || item.GetThreadRootId() != alone.Id {
+	if item, err := fixture.svc.PendingActivity(ctx, ada, beside, placeKinds); err != nil || !item.GetInChannel() || item.GetThreadRootId() != alone.Id {
 		t.Errorf("the also-sent reply's item = %v, %v; want it in the channel and the thread", item, err)
 	}
-	if item, err := fixture.svc.PendingActivity(ctx, ada, replyTwo); err != nil || item == nil || item.InChannel {
+	if item, err := fixture.svc.PendingActivity(ctx, ada, replyTwo, placeKinds); err != nil || item == nil || item.InChannel {
 		t.Errorf("a reply kept in its thread = %v, %v; want it out of the channel", item, err)
 	}
 
@@ -272,39 +272,70 @@ func TestActivityPending(t *testing.T) {
 	}
 }
 
-// For someone in the threads (a thread_reply item) too, a reply also sent
-// to the conversation sets aside the last one sent there, whichever
-// thread it is in, and never a reply kept in its thread.
-func TestActivityPendingForAlsoSentRepliesToAParticipant(t *testing.T) {
+// A place has one notification whatever its items' kinds: a direct
+// message's and a thread reply's set each other aside in the conversation
+// and in a thread, for a device that wants both, and a kind the device is
+// never sent sets nothing aside.
+func TestActivityPendingGoesByThePlaceNotTheKind(t *testing.T) {
 	fixture := newCardsFixture(t)
 	ctx := context.Background()
-	rootA := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "whose bike?"})
-	rootB := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "and the helmet?"})
-	reply := func(content, rootID string, alsoSend bool) string {
+	// itemOf sends bea's message and gives ada's item for it.
+	itemOf := func(wantKind string, message *chatv1.SendMessageRequest) string {
 		t.Helper()
-		message := fixture.send(fixture.bea, &chatv1.SendMessageRequest{
-			ChannelId: fixture.dm, Content: content, ThreadRootId: rootID, AlsoSendToChannel: alsoSend,
-		})
+		message.ChannelId = fixture.dm
+		sent := fixture.send(fixture.bea, message)
 		var id, kind string
 		if err := fixture.pool.QueryRow(ctx,
-			`SELECT id, kind FROM activity_items WHERE user_id = $1 AND message_id = $2`, fixture.adaID, message.Id).Scan(&id, &kind); err != nil {
+			`SELECT id, kind FROM activity_items WHERE user_id = $1 AND message_id = $2`, fixture.adaID, sent.Id).Scan(&id, &kind); err != nil {
 			t.Fatal(err)
 		}
-		if kind != "thread_reply" {
-			t.Fatalf("%q is a %s item, want thread_reply", content, kind)
+		if kind != wantKind {
+			t.Fatalf("%q is a %s item, want %s", message.Content, kind, wantKind)
 		}
 		return id
 	}
-	kept := reply("mine", rootA.Id, false)
-	first := reply("mine too", rootA.Id, true)
-	second := reply("casey's", rootB.Id, true)
-	for id, want := range map[string]bool{kept: true, first: false, second: true} {
-		item, err := fixture.svc.PendingActivity(ctx, fixture.adaID, id)
+	expect := func(step, itemID string, kinds []int32, want bool) {
+		t.Helper()
+		item, err := fixture.svc.PendingActivity(ctx, fixture.adaID, itemID, kinds)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if (item != nil) != want {
-			t.Errorf("kept %q, first %q, second %q: %q pending %v, want %v", kept, first, second, id, item != nil, want)
+			t.Errorf("%s: pending %v, want %v", step, item != nil, want)
 		}
 	}
+	directMessages := []int32{int32(chatv1.ActivityKind_ACTIVITY_KIND_DM)}
+
+	// In the conversation, ada in both threads.
+	rootA := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "whose bike?"})
+	rootB := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "and the helmet?"})
+	kept := itemOf("thread_reply", &chatv1.SendMessageRequest{Content: "mine", ThreadRootId: rootA.Id})
+	plain := itemOf("dm", &chatv1.SendMessageRequest{Content: "hello"})
+	expect("a message, nothing newer in the conversation", plain, placeKinds, true)
+	first := itemOf("thread_reply", &chatv1.SendMessageRequest{Content: "mine too", ThreadRootId: rootA.Id, AlsoSendToChannel: true})
+	expect("a message before an also-sent reply", plain, placeKinds, false)
+	expect("the same, on a device with threads off", plain, directMessages, true)
+	second := itemOf("thread_reply", &chatv1.SendMessageRequest{Content: "casey's", ThreadRootId: rootB.Id, AlsoSendToChannel: true})
+	expect("an also-sent reply before another thread's", first, placeKinds, false)
+	expect("the newest also-sent reply", second, placeKinds, true)
+	later := itemOf("dm", &chatv1.SendMessageRequest{Content: "bye"})
+	expect("an also-sent reply before a message", second, placeKinds, false)
+	expect("the newest message", later, placeKinds, true)
+	expect("a reply kept in its thread", kept, placeKinds, true)
+
+	// In a thread of bea's own that ada joins partway, by being named.
+	alone := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "lost my keys"})
+	outside := itemOf("dm", &chatv1.SendMessageRequest{Content: "still looking", ThreadRootId: alone.Id})
+	named := itemOf("mention", &chatv1.SendMessageRequest{Content: mentionOf(fixture.ada) + " seen them?", ThreadRootId: alone.Id})
+	expect("a reply before a mention", outside, placeKinds, true)
+	inside := itemOf("thread_reply", &chatv1.SendMessageRequest{Content: "found them", ThreadRootId: alone.Id})
+	expect("a reply from before ada was in the thread", outside, placeKinds, false)
+	expect("the thread's newest reply", inside, placeKinds, true)
+	expect("a mention, its own notification", named, placeKinds, true)
+}
+
+// placeKinds is the kinds of a device that wants direct messages and
+// thread replies, which share one notification per place.
+var placeKinds = []int32{
+	int32(chatv1.ActivityKind_ACTIVITY_KIND_DM), int32(chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY),
 }

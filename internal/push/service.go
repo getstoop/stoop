@@ -54,8 +54,8 @@ type Chat interface {
 	// preview), or nil once it is no longer the person's and unread, in a
 	// channel they can read, and unmuted: read, deleted or muted since,
 	// or followed by a newer unread item for the same conversation or
-	// thread.
-	PendingActivity(ctx context.Context, userID, itemID string) (*chatv1.ActivityItem, error)
+	// thread of one of kinds, the ones the device wants.
+	PendingActivity(ctx context.Context, userID, itemID string, kinds []int32) (*chatv1.ActivityItem, error)
 }
 
 // Policy is the server-wide switch. Nothing implements it yet: there is

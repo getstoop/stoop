@@ -107,7 +107,7 @@ func TestReminderMentionAlertsThePerson(t *testing.T) {
 		items[0].Preview != want || items[0].Actor.GetId() != authctx.UserID(fixture.ada) || items[0].ReadAt != nil {
 		t.Fatalf("bea's activity = %v, want one unread mention by ada previewed %q", items, want)
 	}
-	if pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(fixture.bea), items[0].Id); err != nil || pending.GetPreview() != want {
+	if pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(fixture.bea), items[0].Id, nil); err != nil || pending.GetPreview() != want {
 		t.Errorf("pending activity = %v, %v; want it previewed %q", pending, err, want)
 	}
 	var alerted int
@@ -180,7 +180,7 @@ func TestReminderNamingItsSetterAlertsThem(t *testing.T) {
 	if len(items) != 1 || items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_MENTION || items[0].MessageId != posted.Id || items[0].Preview != want {
 		t.Fatalf("their activity = %v, want one mention previewed %q", items, want)
 	}
-	if pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(fixture.ada), items[0].Id); err != nil || pending.GetPreview() != want {
+	if pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(fixture.ada), items[0].Id, nil); err != nil || pending.GetPreview() != want {
 		t.Errorf("pending activity = %v, %v; want it previewed %q", pending, err, want)
 	}
 	var alerted int

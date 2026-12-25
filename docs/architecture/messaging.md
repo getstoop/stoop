@@ -1354,10 +1354,11 @@ it by their ids would leave the rest: `MarkActivityRead` with
 `card_keys` reads every unread item on the cards named (`dm:<channel>`,
 `thread:<root>`, `mentions:<channel>:<actor>:unread`), alongside any
 `ids`, up to `up_to_item_id` when it is given. A key that names none of
-the caller's cards reads nothing. On web, opening a conversation's card,
-or its newest item, reads the card this way, except from a thread's reply
-also sent there: that opens in its thread, with the conversation at the
-thread's root beside it, so each is read by its own view.
+the caller's cards reads nothing. On web, opening a conversation from
+its card reads the card this way, and so does opening the newest item of
+its stack, unless that is a thread's reply also sent there: it opens in
+its thread, with the conversation at the thread's root beside it, so each
+is read by its own view.
 
 **`ActivityRead` tells the person's other tabs and devices.** A
 `MarkActivityRead` that was asked to read something (by id, by card, or
@@ -1388,7 +1389,7 @@ push is queued
 per message, which the device shows as one notification per conversation
 or thread, a reply also sent to the conversation under the conversation's,
 as on its card; a delivery whose item has a newer unread one for the same
-place sends nothing ([push-payload.md](push-payload.md)). That split is
+place, a `dm` or a `thread_reply` alike, sends nothing ([push-payload.md](push-payload.md)). That split is
 intentional: the *list* is the places needing attention, while a
 *banner* is a real-time interruption, and collapsing the second would
 lose messages a person was meant to see arrive.

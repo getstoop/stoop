@@ -258,7 +258,7 @@ WHERE a.id = $1::uuid AND a.user_id = $2::uuid AND a.read_at IS NULL
            AND EXISTS (SELECT 1 FROM activity_items n
                        LEFT JOIN messages nm ON nm.id = n.message_id
                        WHERE n.user_id = a.user_id AND n.read_at IS NULL
-                         AND n.kind = a.kind AND n.channel_id = a.channel_id AND n.id > a.id
+                         AND n.kind = ANY($6::text[]) AND n.channel_id = a.channel_id AND n.id > a.id
                          AND CASE WHEN n.space_id IS NOT NULL OR NOT nm.in_channel THEN nm.thread_root_id END
                              IS NOT DISTINCT FROM CASE WHEN a.space_id IS NOT NULL OR NOT m.in_channel THEN m.thread_root_id END))
 `
@@ -269,6 +269,7 @@ type GetPendingActivityItemParams struct {
 	ReadsUserReports bool
 	ReadsReports     bool
 	ServerAdmin      bool
+	PlaceKinds       []string
 }
 
 type GetPendingActivityItemRow struct {
@@ -304,10 +305,11 @@ type GetPendingActivityItemRow struct {
 // says in reads_user_reports, as ListUserReports asks. It is never muted
 // and has no preview. A dm or
 // thread_reply item is also no longer pending once the recipient has a
-// newer unread item of its kind in the same place (found among their
+// newer unread item of either kind in the same place (found among their
 // unread items, activity_items_user_unread_idx), which is its card's: the
 // thread for a reply in one, except in a direct message one also sent to
-// the conversation, which goes by the conversation. The
+// the conversation, which goes by the conversation. Only a newer one of
+// place_kinds counts, the ones of the two its device wants. The
 // device shows one notification per place, so only the newest is worth
 // sending, and an older delivery retried late cannot take a newer
 // one's place.
@@ -318,6 +320,7 @@ func (q *Queries) GetPendingActivityItem(ctx context.Context, arg GetPendingActi
 		arg.ReadsUserReports,
 		arg.ReadsReports,
 		arg.ServerAdmin,
+		arg.PlaceKinds,
 	)
 	var i GetPendingActivityItemRow
 	err := row.Scan(

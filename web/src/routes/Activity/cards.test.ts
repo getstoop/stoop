@@ -245,10 +245,21 @@ describe("cardsReadByOpening", () => {
     expect(cardsReadByOpening(stack, "place")).toEqual([]);
   });
 
-  it("leaves a thread's reply on a conversation's card to its thread", () => {
+  it("reads a conversation's card of one item, a thread's reply too", () => {
+    const reply = item("1", { threadRootId: "root", inChannel: true });
+    const dm = card("dm:c1", ActivityCardKind.DM, { items: [reply] });
+    // It opens the conversation, not the thread.
+    expect(cardTarget(dm, "for-you").search).toEqual({});
+    expect(cardsReadByOpening(dm, reply)).toEqual(["dm:c1"]);
+  });
+
+  it("leaves a thread's reply in a conversation's stack to its thread", () => {
     const reply = item("2", { threadRootId: "root", inChannel: true });
     const dm = card("dm:c1", ActivityCardKind.DM, {
       items: [reply, item("1")],
+    });
+    expect(itemTarget(dm, reply, "for-you").search).toMatchObject({
+      t: "root",
     });
     expect(cardsReadByOpening(dm, reply)).toEqual([]);
     expect(cardsReadByOpening(dm, "place")).toEqual(["dm:c1"]);

@@ -133,7 +133,7 @@ func TestReminderIsDeliveredInAConversation(t *testing.T) {
 					t.Fatalf("activity for someone else = %v, want one unread dm item by ada previewed %q", items, want)
 				}
 				// What push reads before it sends.
-				pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(other), items[0].Id)
+				pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(other), items[0].Id, nil)
 				if err != nil || pending.GetPreview() != want {
 					t.Errorf("pending activity = %v, %v; want it previewed %q", pending, err, want)
 				}
@@ -145,7 +145,7 @@ func TestReminderIsDeliveredInAConversation(t *testing.T) {
 				mine[0].ChannelId != conversation.ID || mine[0].Preview != want || mine[0].ReadAt != nil {
 				t.Fatalf("activity for the person who set it = %v, want one unread dm item previewed %q", mine, want)
 			}
-			if pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(fixture.ada), mine[0].Id); err != nil || pending.GetPreview() != want {
+			if pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(fixture.ada), mine[0].Id, nil); err != nil || pending.GetPreview() != want {
 				t.Errorf("their pending activity = %v, %v; want it previewed %q", pending, err, want)
 			}
 			if listed := fixture.listedConversation(fixture.ada, conversation.ID); listed.Channel.UnreadCount != 1 || listed.LastMessage.GetMessageId() != rows[0].id {
