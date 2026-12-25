@@ -596,7 +596,7 @@ are testable and reusable:
   lands at the bottom of the channel being read
   ([When a channel is read](#the-channel-log-store)); else unread, the
   reader's own post through a token included. A message landing there
-  is shown read at once by `ws.ts` and noted here; the server
+  is shown read at once by `ws.ts` and noted in `readOnArrival.ts`; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
   moment between a navigation and its render is never read by a channel
@@ -616,12 +616,21 @@ are testable and reusable:
   would still answer unread, so it asks for nothing (`ahead`); the
   `channel_read` that follows asks. A reorder dragged in Space settings
   is ahead too and written directly, and its `channels_reordered` asks.
-  Two things sit outside the rule. The space dot is worked out from the
+  One thing sits outside the rule. The space dot is worked out from the
   channel list held (`recomputeSpaceUnread`), so one worked out in the
   moment a burst shows an older channel list stays until the space list
-  is next fetched. And a conversation's message read as it lands can be
-  overwritten by an older list landing before its `channel_read`, whose
-  preview line then stays a message behind until the next fetch.
+  is next fetched.
+- `readOnArrival.ts` — the message last shown read as it landed, by
+  channel. Until the server has heard of it, its answers are from before:
+  a channel list or the conversations fetched for any reason, or the
+  `channel_read` of the message before. While the channel is on screen
+  none of them moves its marker back past that message
+  (`keepReadOnArrival`, `shownMarker`), which would show it unread and
+  raise a desktop banner for it. Off screen the server's word stands, and
+  so it does when sending the read failed: its list is asked for once,
+  the marker moves back, and each move back sends the read once more
+  (`readSender.ts`). The server's marker reaching the message, in a list
+  or a `channel_read`, ends that, even before the read's own answer.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client

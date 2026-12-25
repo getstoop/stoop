@@ -62,7 +62,7 @@ export function useMarkChannelRead(
       markChannelRead(queryClient, spaceId, channelId, messageId),
     [queryClient, spaceId, channelId],
   );
-  useSendRead(onScreen ? target : "", send);
+  useSendRead(onScreen ? target : "", send, channel?.lastReadMessageId);
 }
 
 // The newest message that is not quiet, "" for none.

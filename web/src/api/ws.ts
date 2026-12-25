@@ -57,6 +57,7 @@ import { socketUrl } from "./origin";
 import { invalidatePins } from "./pins";
 import { myDnd, patchMyDnd } from "./presence";
 import { BOT_ACCESS_KEY, linkedMessageKey } from "./queries";
+import { noteReadOnArrival, shownMarker } from "./readOnArrival";
 import { invalidateEvents } from "./scheduledEvents";
 import { patchList, refetch, refetchMatching, refetchOlderThan } from "./stale";
 import {
@@ -71,12 +72,7 @@ import {
   recheckAtYou,
 } from "./threads";
 import { startTimeZoneReport } from "./timeZoneReport";
-import {
-  noteReadOnArrival,
-  patchChannel,
-  recomputeSpaceUnread,
-  setSpaceUnread,
-} from "./unreads";
+import { patchChannel, recomputeSpaceUnread, setSpaceUnread } from "./unreads";
 import { leaveVoice, reportVoiceState } from "./voice";
 import { isPageOutdated } from "./webBuild";
 
@@ -450,12 +446,14 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
     }
     case "channelRead": {
       // Read on another device (or this one); clear it everywhere, or
-      // ask again when the marker stopped short of the newest message.
+      // ask again when the marker stopped short of the newest message. One
+      // sent before a message seen landing since does not undo that.
       const read = payload.value;
       let behind = false;
       patchChannel(queryClient, read.spaceId, read.channelId, (c) => {
-        behind = c.lastMessageId > read.lastReadMessageId;
-        return channelReadPatch(c, read.lastReadMessageId);
+        const marker = shownMarker(c.id, read.lastReadMessageId);
+        behind = c.lastMessageId > marker;
+        return channelReadPatch(c, marker);
       });
       if (behind && read.spaceId === "") refetchDirectMessages(queryClient);
       else if (behind) {

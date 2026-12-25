@@ -5,9 +5,14 @@ import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import {
+  failedReadOnArrival,
+  noteReadOnArrival,
+  shownMarker,
+  toldReadOnArrival,
+} from "./readOnArrival";
+import {
   channelReadTarget,
   isAlerting,
-  noteReadOnArrival,
   patchChannel,
   type Reached,
   reachedAfter,
@@ -262,6 +267,36 @@ describe("channelReadTarget", () => {
     noteReadOnArrival("random", "09");
     const read = channel("random", "09", "09");
     expect(channelReadTarget(read, reading()("09"))).toBe("09");
+  });
+
+  it("is still that message once a newer one arrives out of view", () => {
+    noteReadOnArrival("random", "09");
+    const step = reading();
+    step("09");
+    const newer = channel("random", "10", "09");
+    expect(channelReadTarget(newer, step("10"))).toBe("09");
+    toldReadOnArrival("random", "09");
+    expect(channelReadTarget(newer, step("10"))).toBe("");
+  });
+
+  it("is that message after a failure, until the server's marker is at it", () => {
+    noteReadOnArrival("random", "09");
+    failedReadOnArrival("random", "09");
+    const read = channel("random", "09", "09");
+    expect(channelReadTarget(read, reading()("09"))).toBe("09");
+    expect(shownMarker("random", "08")).toBe("08");
+    expect(channelReadTarget(read, reading()("09"))).toBe("09");
+    expect(shownMarker("random", "09")).toBe("09");
+    expect(channelReadTarget(read, reading()("09"))).toBe("");
+  });
+
+  it("stays told when sending it, or a later one, fails", () => {
+    noteReadOnArrival("random", "09");
+    toldReadOnArrival("random", "09");
+    failedReadOnArrival("random", "09");
+    failedReadOnArrival("random", "10");
+    const read = channel("random", "09", "09");
+    expect(channelReadTarget(read, reading()("09"))).toBe("");
   });
 });
 

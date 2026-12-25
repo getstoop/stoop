@@ -27,20 +27,41 @@ import {
   resetServer,
   server,
 } from "./channelLogTestServer";
-import { BOT_ACCESS_KEY, botsQuery, linkedMessageKey } from "./queries";
+import { directMessagesQuery } from "./dms";
+import {
+  BOT_ACCESS_KEY,
+  botsQuery,
+  channelsQuery,
+  linkedMessageKey,
+} from "./queries";
 import { markChannelRead } from "./unreads";
 import { sendClientEvent, startRealtime } from "./ws";
 
 // The RPC clients and the page's origin are not there in node; these
 // tests never reach them beyond the channel log's pages.
-const { listMessages, listChanges, getMe, markRead } = vi.hoisted(() => ({
+const {
+  listMessages,
+  listChanges,
+  listChannels,
+  listDirectMessages,
+  getMe,
+  markRead,
+} = vi.hoisted(() => ({
   listMessages: vi.fn(),
+  listChannels: vi.fn(),
+  listDirectMessages: vi.fn(),
   listChanges: vi.fn(),
   getMe: vi.fn(),
   markRead: vi.fn(),
 }));
 vi.mock("./clients", () => ({
-  chatClient: { listMessages, listChanges, markChannelRead: markRead },
+  chatClient: {
+    listMessages,
+    listChanges,
+    listChannels,
+    listDirectMessages,
+    markChannelRead: markRead,
+  },
   authClient: { getMe },
   voiceClient: {},
 }));
@@ -494,6 +515,218 @@ describe("the desktop banner for a message in the channel on screen", () => {
     expect(banners(MENTION, { spaceId: "s1" })).toBe(1);
     useConnectionStore.setState({ atBottom: false });
     expect(banners(MENTION, { spaceId: "s1" })).toBe(1);
+  });
+});
+
+// The server's word from before it heard of a message read as it landed.
+describe("a message read as it landed, then an older answer", () => {
+  const general = (newest: string, marker: string, unreadCount = 0) =>
+    ({
+      id: CHANNEL,
+      lastMessageId: newest,
+      lastReadMessageId: marker,
+      unreadCount,
+    }) as Channel;
+  const conversation = (channel: Channel) =>
+    ({ channel, participants: [] }) as unknown as DirectMessage;
+  const landed = {
+    lastMessageId: id(400),
+    lastReadMessageId: id(400),
+    unreadCount: 0,
+  };
+  const shown = vi.fn();
+  const lands = (spaceId: string) => {
+    shown.mockClear();
+    vi.stubGlobal("document", {
+      visibilityState: "visible",
+      hasFocus: () => true,
+    });
+    const FakeNotification = class {
+      static permission = "granted";
+      constructor(title: string) {
+        shown(title);
+      }
+    };
+    vi.stubGlobal("window", {
+      isSecureContext: true,
+      Notification: FakeNotification,
+    });
+    vi.stubGlobal("Notification", FakeNotification);
+    useConnectionStore.setState({ activeChannelId: CHANNEL });
+    const queryClient = new QueryClient();
+    const held = general(id(399), id(399));
+    queryClient.setQueryData(["channels", "s1"], [held]);
+    queryClient.setQueryData(["dms"], [conversation(held)]);
+    receive(queryClient, {
+      case: "messageCreated",
+      value: { ...postOnServer(id(400), {}, false), spaceId },
+    });
+    return queryClient;
+  };
+  const alerts = (queryClient: QueryClient, messageId = id(400)) => {
+    receive(queryClient, {
+      case: "activityItemCreated",
+      value: {
+        item: {
+          id: "a1",
+          kind: ActivityKind.DM,
+          spaceId: "",
+          channelId: CHANNEL,
+          messageId,
+        },
+      },
+    });
+    return shown.mock.calls.length;
+  };
+  const heldDM = (queryClient: QueryClient) =>
+    queryClient.getQueryData<DirectMessage[]>(["dms"])?.[0].channel;
+
+  // One more, with the reader scrolled up.
+  const landsOutOfView = (queryClient: QueryClient) => {
+    useConnectionStore.setState({ atBottom: false });
+    receive(queryClient, {
+      case: "messageCreated",
+      value: { ...postOnServer(id(401), {}, false), spaceId: "" },
+    });
+  };
+
+  afterEach(() =>
+    useConnectionStore.setState({ activeChannelId: null, atBottom: true }),
+  );
+
+  it.each([
+    ["before the message", general(id(399), id(398), 1)],
+    ["before the read", general(id(400), id(399), 1)],
+  ])("stays read and quiet over a list from %s", async (_from, answer) => {
+    const queryClient = lands("");
+    listDirectMessages.mockResolvedValue({
+      directMessages: [conversation(answer)],
+    });
+    await queryClient.fetchQuery(directMessagesQuery);
+    expect(heldDM(queryClient)).toMatchObject(landed);
+    expect(alerts(queryClient)).toBe(0);
+  });
+
+  it("stays so once the server is told, until a list says so", async () => {
+    const queryClient = lands("");
+    markRead.mockResolvedValue({});
+    await markChannelRead(queryClient, "", CHANNEL, id(400));
+    listDirectMessages.mockResolvedValue({
+      directMessages: [conversation(general(id(400), id(399), 1))],
+    });
+    await queryClient.fetchQuery(directMessagesQuery);
+    expect(heldDM(queryClient)).toMatchObject(landed);
+    expect(alerts(queryClient)).toBe(0);
+  });
+
+  it("stays read and quiet over the read of the message before", () => {
+    const queryClient = lands("");
+    receive(queryClient, {
+      case: "channelRead",
+      value: { spaceId: "", channelId: CHANNEL, lastReadMessageId: id(399) },
+    });
+    expect(heldDM(queryClient)).toMatchObject(landed);
+    expect(alerts(queryClient)).toBe(0);
+  });
+
+  it("stays read in a space's channel", async () => {
+    const queryClient = lands("s1");
+    listChannels.mockResolvedValue({
+      channels: [general(id(400), id(399), 1)],
+    });
+    const channels = await queryClient.fetchQuery(channelsQuery("s1"));
+    expect(channels[0]).toMatchObject(landed);
+  });
+
+  it("stays read over the read of the message before in a space's channel", () => {
+    const queryClient = lands("s1");
+    receive(queryClient, {
+      case: "channelRead",
+      value: { spaceId: "s1", channelId: CHANNEL, lastReadMessageId: id(399) },
+    });
+    expect(
+      queryClient.getQueryData<Channel[]>(["channels", "s1"])?.[0],
+    ).toMatchObject(landed);
+  });
+
+  it("alerts for the next one, landing out of view", async () => {
+    const queryClient = lands("");
+    landsOutOfView(queryClient);
+    listDirectMessages.mockResolvedValue({
+      directMessages: [conversation(general(id(401), id(399), 2))],
+    });
+    await queryClient.fetchQuery(directMessagesQuery);
+    expect(heldDM(queryClient)).toMatchObject({
+      lastMessageId: id(401),
+      lastReadMessageId: id(400),
+    });
+    expect(alerts(queryClient)).toBe(0);
+    expect(alerts(queryClient, id(401))).toBe(1);
+  });
+
+  it("goes by the server's word when telling it failed, until it is told", async () => {
+    const queryClient = lands("");
+    markRead.mockRejectedValueOnce(new Error("offline"));
+    await expect(
+      markChannelRead(queryClient, "", CHANNEL, id(400)),
+    ).rejects.toThrow("offline");
+    landsOutOfView(queryClient);
+    const unread = general(id(401), id(399), 2);
+    listDirectMessages.mockResolvedValue({
+      directMessages: [conversation(unread)],
+    });
+    await queryClient.fetchQuery(directMessagesQuery);
+    expect(heldDM(queryClient)).toEqual(unread);
+
+    markRead.mockResolvedValue({});
+    await markChannelRead(queryClient, "", CHANNEL, id(400));
+    await queryClient.fetchQuery(directMessagesQuery);
+    expect(heldDM(queryClient)).toMatchObject({ lastReadMessageId: id(400) });
+  });
+
+  it.each([
+    ["", ["dms"]],
+    ["s1", ["channels", "s1"]],
+  ])(
+    "asks for the list once when telling it fails (space %j)",
+    async (spaceId, queryKey) => {
+      const queryClient = lands(spaceId);
+      const asked = vi.spyOn(queryClient, "invalidateQueries");
+      markRead.mockRejectedValue(new Error("offline"));
+      for (let time = 0; time < 3; time++) {
+        await expect(
+          markChannelRead(queryClient, spaceId, CHANNEL, id(400)),
+        ).rejects.toThrow("offline");
+      }
+      expect(asked.mock.calls).toEqual([[{ queryKey, exact: true }]]);
+    },
+  );
+
+  it("keeps the hold on one the server has when sending the next fails", async () => {
+    const queryClient = lands("");
+    markRead.mockResolvedValue({});
+    await markChannelRead(queryClient, "", CHANNEL, id(400));
+    landsOutOfView(queryClient);
+    markRead.mockRejectedValueOnce(new Error("offline"));
+    await expect(
+      markChannelRead(queryClient, "", CHANNEL, id(401)),
+    ).rejects.toThrow("offline");
+    listDirectMessages.mockResolvedValue({
+      directMessages: [conversation(general(id(401), id(399), 2))],
+    });
+    await queryClient.fetchQuery(directMessagesQuery);
+    expect(heldDM(queryClient)).toMatchObject({ lastReadMessageId: id(400) });
+  });
+
+  it("goes by the server's word once off screen", async () => {
+    const queryClient = lands("");
+    useConnectionStore.setState({ activeChannelId: null });
+    const unread = general(id(400), id(399), 1);
+    listDirectMessages.mockResolvedValue({
+      directMessages: [conversation(unread)],
+    });
+    await queryClient.fetchQuery(directMessagesQuery);
+    expect(heldDM(queryClient)).toEqual(unread);
   });
 });
 
