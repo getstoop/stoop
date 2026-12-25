@@ -412,33 +412,34 @@ for (const turn of ["closes the panel", "scrolls the channel"]) {
       );
       return list.find((one: { id: string }) => one.id === channelId);
     };
-    const A = await (await browser.newContext()).newPage();
-    await signIn(A, tokens.ada, "/activity?tab=threads");
-    await focus(A);
-    await section(A, "New").locator(".activity-card").click();
+    const page = await (await browser.newContext()).newPage();
+    await signIn(page, tokens.ada, "/activity?tab=threads");
+    await focus(page);
+    await section(page, "New").locator(".activity-card").click();
     await expectLandedAtRoot(
-      A,
+      page,
       root.id,
       async () => (await channel()).lastReadMessageId,
       root.id,
       { line: true },
     );
     // The thread is read as ever.
-    await expect(tab(A, "Threads").locator(".text-tab-dot")).toHaveCount(0);
+    await expect(tab(page, "Threads").locator(".text-tab-dot")).toHaveCount(0);
 
     // Nor is one that lands meanwhile.
     await send(tokens.bea, channelId, "one more");
-    await A.waitForTimeout(1000);
+    await page.waitForTimeout(1000);
     expect((await channel()).lastReadMessageId, "still unread").toBe(root.id);
 
     if (turn === "closes the panel") {
-      await A.locator(".side-panel")
+      await page
+        .locator(".side-panel")
         .getByRole("button", { name: "Close" })
         .click();
     } else {
-      await A.locator(".channel-view .message-list").hover();
-      await A.mouse.wheel(0, 100);
-      await expect(A.locator(".side-panel")).toBeVisible();
+      await page.locator(".channel-view .message-list").hover();
+      await page.mouse.wheel(0, 100);
+      await expect(page.locator(".side-panel")).toBeVisible();
     }
     // The usual rule from here: all there was on opening is read, and the
     // one that landed out of view waits for the bottom.
@@ -490,15 +491,15 @@ for (const [name, turn] of Object.entries(turns)) {
       return list.find((one: { id: string }) => one.id === channelId)
         .lastReadMessageId;
     };
-    const A = await (await browser.newContext()).newPage();
-    await signIn(A, tokens.ada, "/activity?tab=threads");
-    await focus(A);
-    await section(A, "New").locator(".activity-card").click();
-    await expectLandedAtRoot(A, rootId, marker, markerId);
+    const page = await (await browser.newContext()).newPage();
+    await signIn(page, tokens.ada, "/activity?tab=threads");
+    await focus(page);
+    await section(page, "New").locator(".activity-card").click();
+    await expectLandedAtRoot(page, rootId, marker, markerId);
 
-    await turn(A);
+    await turn(page);
     const { message: late } = await send(tokens.bea, channelId, "one more");
-    await expect(rowByText(A, "one more")).toBeInViewport();
+    await expect(rowByText(page, "one more")).toBeInViewport();
     await expect.poll(marker, "read as it lands").toBe(late.id);
   });
 }
@@ -521,21 +522,21 @@ test("on a phone, leaving from a card's thread leaves its channel unread", async
     `ask in <#${channels.random}:random>`,
     root.id,
   );
-  const A = await (
+  const page = await (
     await browser.newContext({
       viewport: { width: 390, height: 800 },
       isMobile: true,
       hasTouch: true,
     })
   ).newPage();
-  await signIn(A, tokens.ada, "/activity?tab=threads");
-  await A.locator(".menu-button").tap();
-  await section(A, "New").locator(".activity-card").tap();
-  await A.locator(".side-panel").getByRole("link", { name: "random" }).tap();
-  await expect(A).toHaveURL(new RegExp(`/c/${channels.random}$`));
-  await expect(A.locator(".side-panel")).toHaveCount(0);
+  await signIn(page, tokens.ada, "/activity?tab=threads");
+  await page.locator(".menu-button").tap();
+  await section(page, "New").locator(".activity-card").tap();
+  await page.locator(".side-panel").getByRole("link", { name: "random" }).tap();
+  await expect(page).toHaveURL(new RegExp(`/c/${channels.random}$`));
+  await expect(page.locator(".side-panel")).toHaveCount(0);
   // Staying unread needs time to pass.
-  await A.waitForTimeout(1000);
+  await page.waitForTimeout(1000);
   const { channels: list } = await rpc(
     "chat.v1.ChatService/ListChannels",
     { spaceId: space.id },
@@ -560,20 +561,23 @@ test("a DM that lands beside a linked thread counts as unread", async ({
   const channelId = directMessage.channel.id;
   const { message: root } = await send(tokens.ada, channelId, "saturday?");
   await send(tokens.bea, channelId, "yes, at ten", root.id);
-  const A = await (await browser.newContext()).newPage();
-  await signIn(A, tokens.ada, "/activity?tab=threads");
-  await focus(A);
-  await section(A, "New").locator(".activity-card").click();
-  await expect(A.locator(".side-panel")).toContainText("yes, at ten");
-  await expect(rowByText(A, "saturday?").first()).toBeVisible();
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page, tokens.ada, "/activity?tab=threads");
+  await focus(page);
+  await section(page, "New").locator(".activity-card").click();
+  await expect(page.locator(".side-panel")).toContainText("yes, at ten");
+  await expect(rowByText(page, "saturday?").first()).toBeVisible();
 
   await send(tokens.bea, channelId, "one more");
-  const badge = A.locator(".space-pill.dms .pill-badge");
+  const badge = page.locator(".space-pill.dms .pill-badge");
   await expect(badge).toHaveText("1");
   // Staying unread needs time to pass.
-  await A.waitForTimeout(1000);
+  await page.waitForTimeout(1000);
   await expect(badge).toHaveText("1");
-  await A.locator(".side-panel").getByRole("button", { name: "Close" }).click();
+  await page
+    .locator(".side-panel")
+    .getByRole("button", { name: "Close" })
+    .click();
   await expect(badge).toHaveCount(0);
 });
 

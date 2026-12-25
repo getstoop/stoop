@@ -64,13 +64,13 @@ const markDivided = (opening: number) =>
 export function useLink(
   channelId: string,
 ): FollowedLink & { turnTo: () => void } {
-  const { m, t, at } = useSearch({ strict: false }) as {
+  const search = useSearch({ strict: false }) as {
     m?: string;
     t?: string;
     at?: string;
   };
   const [held, setLink] = useState<FollowedLink | null>(null);
-  const link = followedLinkFrom(held, { channelId, m, t, at });
+  const link = followedLinkFrom(held, { ...search, channelId });
   if (link !== held) setLink(link);
   const { backdrop } = link;
   const turnTo = useCallback(

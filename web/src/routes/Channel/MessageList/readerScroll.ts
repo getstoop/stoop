@@ -14,11 +14,13 @@ const SCROLL_KEYS = new Set([
 export const scrollsByWheel = (turn: { deltaY: number; ctrlKey: boolean }) =>
   turn.deltaY !== 0 && !turn.ctrlKey;
 
-// Whether a press at `x` from the list's left edge is on its scrollbar,
+// Whether a press that far from the list's left edge is on its scrollbar,
 // which sits past its client width, and not on the blank space under a
 // short list's rows.
-export const onScrollbar = (x: number, list: { clientWidth: number }) =>
-  x >= list.clientWidth;
+export const onScrollbar = (
+  offsetFromLeft: number,
+  list: { clientWidth: number },
+) => offsetFromLeft >= list.clientWidth;
 
 // Whether a key pressed with the focus there scrolls the list: in a row, or
 // on the page or the list itself (`bare`). Space on a button in a row

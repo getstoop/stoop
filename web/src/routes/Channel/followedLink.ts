@@ -30,17 +30,17 @@ export function followedLinkFrom(
   before: FollowedLink | null,
   now: { channelId: string; m?: string; t?: string; at?: string },
 ): FollowedLink {
-  const { channelId, m, t, at } = now;
-  const linked = t ?? m ?? at;
+  const { channelId, m: messageId, t: rootId, at: placeId } = now;
+  const linked = rootId ?? messageId ?? placeId;
   const opening = before?.channelId !== channelId;
   if (!opening && before.inAddress === linked) return before;
-  if (!opening && (t || !linked)) return { ...before, inAddress: linked };
+  if (!opening && (rootId || !linked)) return { ...before, inAddress: linked };
   const visit = linked ? ++links : 0;
   return {
     channelId,
     inAddress: linked,
-    jump: linked ? { id: linked, visit, quiet: !t && !m } : null,
-    reveal: !t && m ? visit : 0,
-    backdrop: !!t,
+    jump: linked ? { id: linked, visit, quiet: !rootId && !messageId } : null,
+    reveal: !rootId && messageId ? visit : 0,
+    backdrop: !!rootId,
   };
 }

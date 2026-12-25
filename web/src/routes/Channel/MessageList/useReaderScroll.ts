@@ -22,8 +22,8 @@ export function useReaderScroll(
     const press = (event: PointerEvent) => {
       const { target } = event;
       pressedHere = target instanceof Node && list.contains(target);
-      const x = event.clientX - list.getBoundingClientRect().left;
-      if (target === list && onScrollbar(x, list)) onScroll();
+      const offsetFromLeft = event.clientX - list.getBoundingClientRect().left;
+      if (target === list && onScrollbar(offsetFromLeft, list)) onScroll();
     };
     const key = (event: KeyboardEvent) => {
       const { target } = event;
