@@ -45,6 +45,7 @@ class PushNotificationTests {
           "channelId" to "0193a5b2-7c1e-7000-8000-0000000000c1",
           "threadRootId" to "",
           "messageId" to "0193a5b2-7c1e-7000-8000-0000000000e1",
+          "inChannel" to true,
         ),
       ),
       pushed("payload-mention.json"))
@@ -68,6 +69,7 @@ class PushNotificationTests {
           "channelId" to "",
           "threadRootId" to "",
           "messageId" to "",
+          "inChannel" to false,
         ),
       ),
       pushed("payload-report.json"))
@@ -93,6 +95,27 @@ class PushNotificationTests {
     assertEquals("#releases · The Stoop · Elm Street", shown.subtitle)
     assertEquals("Agreed, ship it.", shown.body)
     assertEquals("0193a5b2-7c1e-7000-8000-0000000000e0", shown.data["threadRootId"])
+  }
+
+  @Test
+  fun aReplyAlsoSentToADirectMessageIsHeldUnderItsConversation() {
+    val shown = checkNotNull(pushed("payload-also-sent-reply.json"))
+    assertEquals("home_server-2:0193a5b2-7c1e-7000-8000-0000000000d1", shown.identifier)
+    assertEquals("0193a5b2-7c1e-7000-8000-0000000000e5", shown.data["threadRootId"])
+    assertEquals(true, shown.data["inChannel"])
+  }
+
+  // Whoever it is for, in the thread or not; in a space it is its thread's.
+  @Test
+  fun anAlsoSentReplyIsKeyedByItsConversationAndByItsThreadInASpace() {
+    for (kind in listOf(3, 4)) {
+      val change = mapOf("kind" to kind, "channelId" to "channel", "threadRootId" to "root")
+      val direct = checkNotNull(PushPayload.parse(Repo.changed("payload-also-sent-reply.json", change)))
+      assertEquals("kind $kind", "channel", direct.entryKey)
+      val inSpace = checkNotNull(
+        PushPayload.parse(Repo.changed("payload-also-sent-reply.json", change + ("spaceId" to "space"))))
+      assertEquals("kind $kind", "root", inSpace.entryKey)
+    }
   }
 
   @Test

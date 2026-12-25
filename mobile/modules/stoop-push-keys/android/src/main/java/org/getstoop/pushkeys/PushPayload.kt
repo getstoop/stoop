@@ -14,6 +14,7 @@ internal data class PushPayload(
   val channelId: String,
   val threadRootId: String,
   val messageId: String,
+  val inChannel: Boolean,
   val actorName: String,
   val preview: String,
   val spaceName: String,
@@ -31,16 +32,19 @@ internal data class PushPayload(
       "channelId" to channelId,
       "threadRootId" to threadRootId,
       "messageId" to messageId,
+      "inChannel" to inChannel,
     )
 
   // The entry this item stands for, as core's activityEntryKey has it
-  // (web/src/core/activity.ts): a direct message's conversation, or its
-  // thread for a reply in one, a thread reply's thread, anything else the
-  // item itself.
+  // (web/src/core/activity.ts): for a direct message or a thread reply its
+  // thread, or its conversation outside one and for a reply also sent
+  // there; anything else the item itself.
   val entryKey: String
     get() = when (kind) {
-      DIRECT_MESSAGE -> threadRootId.ifEmpty { channelId }
-      THREAD_REPLY -> threadRootId
+      DIRECT_MESSAGE, THREAD_REPLY -> {
+        val sentToConversation = spaceId.isEmpty() && inChannel
+        if (threadRootId.isEmpty() || sentToConversation) channelId else threadRootId
+      }
       else -> itemId
     }
 
@@ -80,6 +84,7 @@ internal data class PushPayload(
         channelId = fields.opt("channelId") as? String ?: return null,
         threadRootId = fields.opt("threadRootId") as? String ?: return null,
         messageId = fields.opt("messageId") as? String ?: return null,
+        inChannel = fields.opt("inChannel") as? Boolean ?: return null,
         actorName = fields.opt("actorName") as? String ?: return null,
         preview = fields.opt("preview") as? String ?: return null,
         spaceName = fields.opt("spaceName") as? String ?: return null,

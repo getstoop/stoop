@@ -2518,9 +2518,13 @@ push (below), in a build with a relay set.
   preview. Its identifier is the server's ID and the entry's key
   (`core/activity` `activityEntryKey`), so a conversation or a thread
   holds one notification, each message replacing the last (a reply in
-  a direct message's thread is the thread's, not the conversation's),
+  a direct message's thread is the thread's, not the conversation's,
+  unless it was also sent to the conversation),
   and a mention or a reply is its own. Its data (`NotificationData`) says
-  where it points, the one shape a tap reads, a push's included. A
+  where it points, the one shape a tap reads, a push's included, every
+  field required. So a notification still in the list from before an
+  update that added one (`inChannel`) isn't cleared by a read or by
+  signing out, and a tap on it only opens the app. A
   report reads "Bea Marsh reported a message" with the space as its
   body, the server as its subtitle only when several are saved, and
   never the message's words; its data has the space and no channel or
@@ -2546,7 +2550,8 @@ push (below), in a build with a relay set.
   notification goes once the marker passes it. A space's channel is
   quiet wherever the reader has scrolled in it.
   A thread's reply still rings over the channel or conversation it is
-  in. The channel and thread screens say when they are the place
+  in, except one also sent to a direct message: that landed in both, so
+  it is quiet where either screen reveals it. The channel and thread screens say when they are the place
   on screen (`focus.ts`).
 - Do not disturb holds a server's banners (`src/dnd`; `quiet.ts` takes
   it as the arrival's `held`, a plain answer a push handler can give
@@ -2689,7 +2694,8 @@ push (below), in a build with a relay set.
   unread (`clear.ts` for which, `dismiss.ts` for the taking out, by the
   data each presented notification carries). A channel's or a
   conversation's go up to the reader's marker, not what came after it,
-  nor its threads' replies: when ChannelRead arrives on the server's
+  nor its threads' replies (but for one also sent to a conversation,
+  below): when ChannelRead arrives on the server's
   socket, so reading here or on another device clears them, and while
   its screen is on top, by the marker its header holds
   (`useClearedToMarker.ts`), for one read elsewhere while the app was
@@ -2708,22 +2714,18 @@ push (below), in a build with a relay set.
   or a request the server refuses), signing in again and forgetting the
   server clear all of that server's. Both systems take a tapped
   notification out themselves.
-  A thread's reply also sent to the channel
-  or the conversation counts as the thread's alone, since its data
-  doesn't say it is in the channel too. So reading the channel or the
-  conversation, there or in Activity's For you, leaves its notification,
-  though its item is read in a conversation, and the thread's read clears
-  it; and Mark all read on Threads clears it, though in a conversation
-  its item is For you's and stays unread. Not cleared either: a
+  A thread's reply also sent to a direct message is in both places
+  (`inChannel` in its data), so whichever is read first clears it, the
+  conversation, there or in Activity's For you, or the thread; Mark all
+  read on Threads leaves it, as its item is For you's. One also sent to a
+  space's channel is cleared by its thread's read alone, even a mention
+  or a reply, whose item the channel's read reads. Not cleared: a
   notification still waiting for its names when the read lands, which then shows; and one
   for the newest message in a channel or a thread, deleted before it was
-  read, which stays until a later one there is read. A reply in a
-  one-to-one conversation's thread is a direct message item for a reader
-  not in the thread and a thread reply once they join it. The two share
-  the thread's one notification on the phone, but not a push topic, nor
-  the server's check for a newer item before it sends (both go by kind),
-  so an older push of the first kind that arrives late can take the
-  newer one's place. The person's own message sent from another device clears what it read:
+  read, which stays until a later one there is read. The conversation's one notification is shared
+  with replies also sent there: one that replaced a plain message's,
+  then cleared by reading its thread alone, leaves that message unread
+  with no notification. The person's own message sent from another device clears what it read:
   the server sends its ChannelRead or ThreadRead too.
 - The icon's badge is every saved server's total added up
   (`src/alerts/store.ts` `waitingEverywhere`), each the server's count

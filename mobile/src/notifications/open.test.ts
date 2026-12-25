@@ -11,6 +11,7 @@ const mention: NotificationData = {
   channelId: "general",
   threadRootId: "",
   messageId: "m1",
+  inChannel: true,
 };
 const reply = { ...mention, threadRootId: "root" };
 const dm = { ...mention, kind: ActivityKind.DM, spaceId: "" };

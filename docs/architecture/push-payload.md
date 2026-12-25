@@ -138,7 +138,7 @@ does not know, and refuse a `v` it does not know.
 | `channelName` | string | The channel's name, without `#`; `""` for a direct message and for either report. |
 | `waiting` | integer | The recipient's total on this server, what the app's icon counts for it (`alertingTotal`: alerts over every space plus one per open, unmuted conversation with unread messages), read when the job ran. |
 
-The first seven of these, less `v`, are the app's `NotificationData`
+The first nine of these, less `v`, are the app's `NotificationData`
 (`mobile/src/notifications/content.ts`) with the same names and types.
 The rest are raw facts: the device composes the title, subtitle and body
 itself and applies its own "hide text" setting. Whether to name the space

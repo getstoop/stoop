@@ -13,8 +13,11 @@ const inChannel: NotificationData = {
   channelId: "general",
   threadRootId: "",
   messageId: "m1",
+  inChannel: true,
 };
-const inThread = { ...inChannel, itemId: "two", threadRootId: "root" };
+const inThread = { ...inChannel, itemId: "two", threadRootId: "root", inChannel: false };
+// A thread's reply also sent to its direct message.
+const alsoSent = { ...inThread, kind: ActivityKind.DM, spaceId: "", channelId: "d1", inChannel: true };
 
 describe("what a read clears", () => {
   it("is the channel's own notifications for a channel, not its threads'", () => {
@@ -49,7 +52,7 @@ describe("what a read clears", () => {
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
     const read = { serverId: "a", channelId: "d1", upTo: "m1" };
     expect(clears(read, dm)).toBe(true);
-    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(false);
+    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root", inChannel: false })).toBe(false);
   });
 
   it("is the thread's notifications for a thread", () => {
@@ -95,7 +98,7 @@ describe("what a read clears", () => {
     expect(clears(threads, inThread)).toBe(true);
     expect(clears(threads, { ...inThread, kind: ActivityKind.THREAD_REPLY })).toBe(true);
     expect(clears(threads, inChannel)).toBe(false);
-    const inDmThread = { ...dm, threadRootId: "root" };
+    const inDmThread = { ...dm, threadRootId: "root", inChannel: false };
     expect(clears(threads, inDmThread)).toBe(true);
     expect(clears(forYou, inDmThread)).toBe(false);
     expect(clears(dms, inDmThread)).toBe(false);
@@ -105,8 +108,39 @@ describe("what a read clears", () => {
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
     const read = { serverId: "a", conversationId: "d1" };
     expect(clears(read, dm)).toBe(true);
-    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(false);
+    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root", inChannel: false })).toBe(false);
     expect(clears(read, { ...dm, channelId: "d2" })).toBe(false);
+  });
+
+  it("is a reply also sent to a direct message by the conversation's read or the thread's, up to its marker", () => {
+    for (const kind of [ActivityKind.DM, ActivityKind.THREAD_REPLY, ActivityKind.MENTION, ActivityKind.REPLY]) {
+      const data = { ...alsoSent, kind };
+      expect(clears({ serverId: "a", channelId: "d1", upTo: "m1" }, data)).toBe(true);
+      expect(clears({ serverId: "a", channelId: "d1", upTo: "m0" }, data)).toBe(false);
+      expect(clears({ serverId: "a", conversationId: "d1" }, data)).toBe(true);
+      expect(clears({ serverId: "a", conversationId: "d2" }, data)).toBe(false);
+      expect(clears({ serverId: "a", threadRootId: "root", upTo: "m1" }, data)).toBe(true);
+      expect(clears({ serverId: "a", threadRootId: "root", upTo: "m0" }, data)).toBe(false);
+    }
+  });
+
+  it("is a reply also sent to a direct message on For you, never on Threads", () => {
+    const forYou = { serverId: "a", activityTab: ActivityTab.FOR_YOU };
+    for (const kind of [ActivityKind.DM, ActivityKind.THREAD_REPLY, ActivityKind.MENTION]) {
+      const data = { ...alsoSent, kind };
+      expect(clears(forYou, data)).toBe(true);
+      expect(clears({ ...forYou, section: ActivitySection.DIRECT_MESSAGES }, data)).toBe(true);
+      expect(clears({ ...forYou, section: ActivitySection.MENTIONS }, data)).toBe(false);
+      expect(clears({ serverId: "a", activityTab: ActivityTab.THREADS }, data)).toBe(false);
+    }
+  });
+
+  it("is the thread's alone for a reply also sent to a space's channel", () => {
+    const data = { ...inThread, inChannel: true };
+    expect(clears({ serverId: "a", channelId: "general", upTo: "m1" }, data)).toBe(false);
+    expect(clears({ serverId: "a", activityTab: ActivityTab.FOR_YOU }, data)).toBe(false);
+    expect(clears({ serverId: "a", activityTab: ActivityTab.THREADS }, data)).toBe(true);
+    expect(clears({ serverId: "a", threadRootId: "root", upTo: "m1" }, data)).toBe(true);
   });
 
   it("is everything for all", () => {

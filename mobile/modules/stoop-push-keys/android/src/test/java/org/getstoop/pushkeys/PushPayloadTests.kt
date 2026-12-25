@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 class PushPayloadTests {
   private val fixtures = listOf(
     "payload-mention.json", "payload-dm.json", "payload-thread-reply.json", "payload-cut.json", "payload-report.json",
-    "payload-user-report.json")
+    "payload-user-report.json", "payload-also-sent-reply.json")
 
   private fun changed(change: Map<String, Any>) = PushPayload.parse(Repo.changed("payload-mention.json", change))
 
@@ -44,6 +44,7 @@ class PushPayloadTests {
         "channelId" to "0193a5b2-7c1e-7000-8000-0000000000c1",
         "threadRootId" to "0193a5b2-7c1e-7000-8000-0000000000e0",
         "messageId" to "0193a5b2-7c1e-7000-8000-0000000000e3",
+        "inChannel" to false,
       ),
       reply.data)
     // As JSON the kind is a number, which the app's notificationData asks for.
@@ -65,6 +66,7 @@ class PushPayloadTests {
         "channelId" to "",
         "threadRootId" to "",
         "messageId" to "",
+        "inChannel" to false,
       ),
       report.data)
     // Its own item: a later report of the same message keeps the id.
@@ -86,6 +88,7 @@ class PushPayloadTests {
         "channelId" to "",
         "threadRootId" to "",
         "messageId" to "",
+        "inChannel" to false,
       ),
       report.data)
     // Its own item.
@@ -107,7 +110,8 @@ class PushPayloadTests {
   @Test
   fun refusesAPayloadThatIsNotWhole() {
     val every = listOf(
-      "serverId", "itemId", "kind", "spaceId", "channelId", "threadRootId", "messageId", "actorName", "preview",
+      "serverId", "itemId", "kind", "spaceId", "channelId", "threadRootId", "messageId", "inChannel", "actorName",
+      "preview",
       "spaceName", "channelName", "waiting")
     for (field in every) {
       assertNull(field, changed(mapOf(field to JSONObject.NULL)))

@@ -13,6 +13,7 @@ struct PushPayload: Equatable {
   let channelId: String
   let threadRootId: String
   let messageId: String
+  let inChannel: Bool
   let actorName: String
   let preview: String
   let spaceName: String
@@ -41,6 +42,7 @@ struct PushPayload: Equatable {
       let channelId = object["channelId"] as? String,
       let threadRootId = object["threadRootId"] as? String,
       let messageId = object["messageId"] as? String,
+      let inChannel = object["inChannel"] as? Bool,
       let actorName = object["actorName"] as? String,
       let preview = object["preview"] as? String,
       let spaceName = object["spaceName"] as? String,
@@ -61,6 +63,7 @@ struct PushPayload: Equatable {
     self.channelId = channelId
     self.threadRootId = threadRootId
     self.messageId = messageId
+    self.inChannel = inChannel
     self.actorName = actorName
     self.preview = preview
     self.spaceName = spaceName
@@ -79,6 +82,7 @@ struct PushPayload: Equatable {
       "channelId": channelId,
       "threadRootId": threadRootId,
       "messageId": messageId,
+      "inChannel": inChannel,
     ]
   }
 

@@ -16,6 +16,9 @@ export type NotificationData = {
   channelId: string;
   threadRootId: string;
   messageId: string;
+  // Whether the channel or conversation shows the message: with a
+  // threadRootId, a reply also sent there.
+  inChannel: boolean;
 };
 
 const text = (value: unknown): value is string => typeof value === "string";
@@ -27,15 +30,17 @@ const text = (value: unknown): value is string => typeof value === "string";
 // space instead.
 export function notificationData(data: unknown): NotificationData | null {
   if (typeof data !== "object" || data === null) return null;
-  const { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId } = data as Record<string, unknown>;
+  const { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId, inChannel } = data as Record<string, unknown>;
   if (!text(serverId) || !text(itemId) || !text(channelId) || !text(messageId)) return null;
   if (!text(spaceId) || !text(threadRootId) || typeof kind !== "number") return null;
+  if (typeof inChannel !== "boolean") return null;
   if (!serverId || !itemId) return null;
   // A report about a person names nothing: a tap opens the server's
   // Reports.
-  if (kind === ActivityKind.USER_REPORT) return { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId };
+  const read = { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId, inChannel };
+  if (kind === ActivityKind.USER_REPORT) return read;
   if (kind === ActivityKind.REPORT ? !spaceId : !channelId || !messageId) return null;
-  return { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId };
+  return read;
 }
 
 export type NotificationContent = {
@@ -78,6 +83,7 @@ export function notificationContent(
     channelId: item.channelId,
     threadRootId: item.threadRootId,
     messageId: item.messageId,
+    inChannel: item.inChannel,
   };
   const identifier = `${server.id}:${activityEntryKey(item)}`;
   if (item.kind === ActivityKind.USER_REPORT) {

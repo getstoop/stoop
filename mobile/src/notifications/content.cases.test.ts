@@ -48,6 +48,7 @@ function content({ fixture, change, settings }: Case) {
     channelId: payload.channelId,
     threadRootId: payload.threadRootId,
     messageId: payload.messageId,
+    inChannel: payload.inChannel,
     actor: payload.actorName ? { displayName: payload.actorName, username: "" } : undefined,
     preview: payload.preview,
   } as ActivityItem;
@@ -68,8 +69,8 @@ describe("the cases shared with the notification service extension", () => {
       const { payload, content: said } = content(entry);
       expect({ title: said.title, subtitle: said.subtitle ?? "", body: said.body }).toEqual(entry.expect);
       // Where a tap goes is the payload's own fields, whatever is said.
-      const { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId } = payload;
-      expect(said.data).toEqual({ serverId, itemId, kind, spaceId, channelId, threadRootId, messageId });
+      const { serverId, itemId, kind, spaceId, channelId, threadRootId, messageId, inChannel } = payload;
+      expect(said.data).toEqual({ serverId, itemId, kind, spaceId, channelId, threadRootId, messageId, inChannel });
     });
   }
 });

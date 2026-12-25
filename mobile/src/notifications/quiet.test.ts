@@ -110,6 +110,36 @@ describe("staysQuiet in a direct message on screen", () => {
   });
 });
 
+describe("staysQuiet for a reply also sent to its direct message", () => {
+  const alsoSent = { ...reply, spaceId: "", channelId: "dm", inChannel: true };
+  const conversation = { serverId: "a", channelId: "dm" };
+  const thread = { ...conversation, threadRootId: "root" };
+  const kinds = [ActivityKind.DM, ActivityKind.THREAD_REPLY, ActivityKind.MENTION, ActivityKind.REPLY];
+
+  it("is quiet where the conversation or the thread reveals it, whatever its kind", () => {
+    for (const kind of kinds) {
+      expect(staysQuiet({ ...alsoSent, kind }, { ...conversation, reveals: seen })).toBe(true);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...thread, reveals: seen })).toBe(true);
+    }
+  });
+
+  it("rings out of view on either, and anywhere else", () => {
+    for (const kind of kinds) {
+      expect(staysQuiet({ ...alsoSent, kind }, { ...conversation, reveals: outOfView })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...thread, reveals: outOfView })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...thread, threadRootId: "other", reveals: seen })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...conversation, channelId: "other", reveals: seen })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, null)).toBe(false);
+    }
+  });
+
+  it("changes nothing in a space, where it goes by its thread", () => {
+    const inSpace = { ...reply, inChannel: true };
+    expect(staysQuiet(inSpace, { serverId: "a", channelId: "general", reveals: seen })).toBe(false);
+    expect(staysQuiet(inSpace, { serverId: "a", channelId: "general", threadRootId: "root", reveals: seen })).toBe(true);
+  });
+});
+
 describe("staysQuiet by kind", () => {
   const alerts = { mentions: true, directMessages: true, threads: false };
 

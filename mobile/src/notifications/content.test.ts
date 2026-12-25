@@ -15,6 +15,7 @@ const item = (over: Partial<ActivityItem> = {}): ActivityItem =>
     preview: "@ada are you coming?",
     muted: false,
     threadRootId: "",
+    inChannel: true,
     ...over,
   }) as ActivityItem;
 
@@ -73,8 +74,13 @@ describe("notificationContent", () => {
     expect(notificationContent(item(), server, {}, { manyServers: false }).identifier).toBe("abc123:i1");
     expect(notificationContent(dm(), server, {}, { manyServers: false }).identifier).toBe("abc123:d1");
     // A reply in a thread there leaves the conversation's own alone.
-    const inThread = dm({ threadRootId: "root" });
+    const inThread = dm({ threadRootId: "root", inChannel: false });
     expect(notificationContent(inThread, server, {}, { manyServers: false }).identifier).toBe("abc123:root");
+    // One also sent to the conversation is a message there.
+    for (const kind of [ActivityKind.DM, ActivityKind.THREAD_REPLY]) {
+      const alsoSent = dm({ kind, threadRootId: "root" });
+      expect(notificationContent(alsoSent, server, {}, { manyServers: false }).identifier).toBe("abc123:d1");
+    }
     const reply = item({ kind: ActivityKind.THREAD_REPLY, threadRootId: "root" });
     expect(notificationContent(reply, server, {}, { manyServers: false }).identifier).toBe("abc123:root");
   });
@@ -89,6 +95,7 @@ describe("notificationContent", () => {
       channelId: "c1",
       threadRootId: "root",
       messageId: "m1",
+      inChannel: true,
     });
   });
 });
@@ -172,6 +179,7 @@ describe("notificationData", () => {
     expect(notificationData({ ...sent, threadRootId: null })).toBeNull();
     expect(notificationData({ ...sent, spaceId: undefined })).toBeNull();
     expect(notificationData({ ...sent, kind: "mention" })).toBeNull();
+    expect(notificationData({ ...sent, inChannel: undefined })).toBeNull();
   });
 
   it("takes a report with no channel or message, and never without its space", () => {
