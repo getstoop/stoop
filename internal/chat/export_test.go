@@ -13,7 +13,7 @@ import (
 const heldActivityQuery = `
 SELECT a.id, a.user_id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at,
     a.report_id, a.user_report_id,
-    m.content, COALESCE(m.kind, 0)::smallint, m.data, m.thread_root_id,
+    m.content, COALESCE(m.kind, 0)::smallint, m.data, m.thread_root_id, COALESCE(m.in_channel, false),
     COALESCE((SELECT f.file_id::text FROM message_attachments f WHERE f.message_id = m.id ORDER BY f.position LIMIT 1), '')::text,
     (a.report_id IS NULL AND a.user_report_id IS NULL
         AND (EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
@@ -43,7 +43,7 @@ func (s *Service) HeldActivity(ctx context.Context) ([]*chatv1.ActivityItem, err
 		item := &row.ActivityItem
 		if err := rows.Scan(&item.ID, &item.UserID, &item.Kind, &item.SpaceID, &item.ChannelID, &item.MessageID,
 			&item.ActorID, &item.CreatedAt, &item.ReadAt, &item.ReportID, &item.UserReportID,
-			&row.MessageContent, &row.MessageKind, &row.MessageData, &row.MessageThreadRootID, &row.MessageFirstFileID,
+			&row.MessageContent, &row.MessageKind, &row.MessageData, &row.MessageThreadRootID, &row.MessageInChannel, &row.MessageFirstFileID,
 			&row.Muted, &row.ReportText, &row.ReportFirstFile); err != nil {
 			return nil, fmt.Errorf("held activity: %w", err)
 		}

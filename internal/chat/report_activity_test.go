@@ -471,7 +471,7 @@ func TestReportActivityPushNeedsAModerator(t *testing.T) {
 	fixture.mustReport(fixture.ada, fixture.send(fixture.bea, "buy my coins", ""))
 	pending := func(person context.Context, itemID string) bool {
 		t.Helper()
-		item, err := fixture.svc.PendingActivity(ctx, authctx.UserID(person), itemID)
+		item, err := fixture.svc.PendingActivity(ctx, authctx.UserID(person), itemID, nil)
 		if err != nil {
 			t.Fatalf("pending activity: %v", err)
 		}

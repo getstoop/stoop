@@ -64,6 +64,12 @@ message ActivityItem {
   bool mentions_entire_channel = 12;
   // The message @mentioned everyone online (@here); set on mention items only.
   bool mentions_here = 13;
+  // Whether the message shows in the channel's timeline
+  // (Message.in_channel): true outside a thread and for a reply also sent
+  // to the channel, false for a reply that stays in its thread and for a
+  // report or a person report. In a direct message such a reply counts as
+  // a message of the conversation's, for its card and its notification.
+  bool in_channel = 14;
 }
 
 // ActivityTab is one of the Activity sidebar's tabs.

@@ -4,22 +4,31 @@ import {
 } from "../gen/stoop/chat/v1/activity_pb";
 import { shortDateTime } from "./dates";
 
-// What an item's notification stands for: a direct message's its
-// conversation, a thread's its thread, a direct message's reply in one
-// included, anything else itself. A
-// notification collapses by this key (the phone's collapse key, the
+// What an item's notification stands for: a direct message or a thread's
+// reply its place, as its Activity card has it, and anything else itself.
+// The place is the thread for a reply in one, in a direct message too,
+// except there one also sent to the conversation, which is the
+// conversation's like any message in it. A notification collapses by this key (the phone's collapse key, the
 // desktop banner's tag), so a conversation or a thread holds one
 // notification in the tray.
 export function activityEntryKey(item: ActivityItem): string {
   switch (item.kind) {
     case ActivityKind.DM:
-      return item.threadRootId || item.channelId;
     case ActivityKind.THREAD_REPLY:
-      return item.threadRootId;
+      return item.threadRootId && !sentToConversation(item)
+        ? item.threadRootId
+        : item.channelId;
     default:
       return item.id;
   }
 }
+
+// Whether an item is about a thread's reply also sent to its direct
+// message: a message of the conversation's too, so either place shows it
+// and either's read reads it.
+export const sentToConversation = (
+  item: Pick<ActivityItem, "spaceId" | "threadRootId" | "inChannel">,
+): boolean => !item.spaceId && item.threadRootId !== "" && item.inChannel;
 
 export function activityVerb(kind: ActivityKind): string {
   switch (kind) {

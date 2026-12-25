@@ -75,9 +75,12 @@ when:
    a server admin), and is otherwise pending for as long as it
    exists, never muted. A direct message's or
    thread reply's item is not pending once the recipient has a newer
-   unread item of the same kind for the same conversation or thread,
-   so an older delivery retried after the newer one sends nothing and
-   does not replace it under their shared topic, and after an outage
+   unread item, of either kind, for the same conversation or thread
+   (one that is not sent sets nothing aside: a kind this device does not
+   want, or a reply in a thread muted since), so an older delivery retried after the newer one sends nothing and
+   does not replace it under their shared topic (a reply also sent to
+   the conversation counts as the conversation's, as in the collapse key
+   below), and after an outage
    only the newest per place is sent. (Two attempts in flight at the
    same moment are not ordered: an older one already past this check
    can still land last.)
@@ -99,12 +102,14 @@ configured anywhere yet).
 | `Topic` | 32 base64url characters: the first 24 bytes of SHA-256 of the collapse key, so the push service sees no id. |
 | `Urgency` | Not sent (the push service's default). |
 
-**The collapse key** is `<kind>:<key>`, `kind` the `ActivityKind` number
-and `key` the mobile app's grouping (`activityEntryKey` in
-`web/src/core/activity.ts`, which names its notification identifier): a
-direct message's `channelId`, or its `threadRootId` for a reply in a
-thread there, a thread reply's `threadRootId`, any other item's own
-`itemId`. A newer message under the same topic replaces one
+**The collapse key** is the mobile app's grouping (`activityEntryKey` in
+`web/src/core/activity.ts`, which names its notification identifier). For a
+direct message or a thread reply it is the place of the item's Activity
+card: the `threadRootId` of a reply in a thread, else the `channelId`,
+and in a direct message (no `spaceId`) the `channelId` too for a reply
+also sent to the conversation (`inChannel`). For any other item it is its
+own `itemId`. The kind is no part of it: a direct message and a thread
+reply share a place's one notification. A newer message under the same topic replaces one
 the push service still holds undelivered, as a newer notification
 replaces the shown one on the device.
 
@@ -125,6 +130,7 @@ does not know, and refuse a `v` it does not know.
 | `channelId` | string | The channel or conversation. `""` for a report and a person report, never otherwise. |
 | `threadRootId` | string | The thread the message is in; `""` when it is in no thread, and for either report. |
 | `messageId` | string | The message. `""` for a report and a person report, never otherwise. |
+| `inChannel` | boolean | Whether the channel's or conversation's timeline shows the message: `true` outside a thread and, with a `threadRootId`, for a reply also sent there; `false` for a reply that stays in its thread, and for either report. |
 | `actorName` | string | Who did it: their display name, else their username, read when the job ran. An account the server cannot find reads as `unknown`; `""` only when neither name is set. |
 | `preview` | string | The message excerpt as the Activity feed shows it when the job ran (an edit since is in it, mentions under each person's current name), at most 140 characters as chat makes it (an attachment's name, or a clip's kind and length, when there is no text, "Poll: " and the question for a poll, "Event starting: ", "Event changed: " or "Event cancelled: " and the title for a line about an [event](messaging.md#events)); may be `""`. Always `""` for a report: the reported message's text is never pushed, though the feed's item previews it. Always `""` for a person report. |
 | `previewCut` | boolean | `true` when the server shortened `preview` further to fit the limit below. |
@@ -162,19 +168,27 @@ to at most 64 characters ending in `…`, before the preview is fitted;
 A mention (`testdata/payload-mention.json`):
 
 ```json
-{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000001","kind":1,"spaceId":"0193a5b2-7c1e-7000-8000-0000000000a1","channelId":"0193a5b2-7c1e-7000-8000-0000000000c1","threadRootId":"","messageId":"0193a5b2-7c1e-7000-8000-0000000000e1","actorName":"Bea Marsh","preview":"@ada can you look at the build? It says \"<no tests>\" & stops","previewCut":false,"spaceName":"The Stoop","channelName":"general","waiting":3}
+{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000001","kind":1,"spaceId":"0193a5b2-7c1e-7000-8000-0000000000a1","channelId":"0193a5b2-7c1e-7000-8000-0000000000c1","threadRootId":"","messageId":"0193a5b2-7c1e-7000-8000-0000000000e1","inChannel":true,"actorName":"Bea Marsh","preview":"@ada can you look at the build? It says \"<no tests>\" & stops","previewCut":false,"spaceName":"The Stoop","channelName":"general","waiting":3}
 ```
 
 A direct message (`testdata/payload-dm.json`): no space, no names.
 
 ```json
-{"v":1,"serverId":"home_server-2","itemId":"0193a5b2-7c1e-7000-8000-000000000002","kind":3,"spaceId":"","channelId":"0193a5b2-7c1e-7000-8000-0000000000d1","threadRootId":"","messageId":"0193a5b2-7c1e-7000-8000-0000000000e2","actorName":"Joaquín","preview":"café at 4? ☕","previewCut":false,"spaceName":"","channelName":"","waiting":1}
+{"v":1,"serverId":"home_server-2","itemId":"0193a5b2-7c1e-7000-8000-000000000002","kind":3,"spaceId":"","channelId":"0193a5b2-7c1e-7000-8000-0000000000d1","threadRootId":"","messageId":"0193a5b2-7c1e-7000-8000-0000000000e2","inChannel":true,"actorName":"Joaquín","preview":"café at 4? ☕","previewCut":false,"spaceName":"","channelName":"","waiting":1}
 ```
 
 A thread reply (`testdata/payload-thread-reply.json`):
 
 ```json
-{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000003","kind":4,"spaceId":"0193a5b2-7c1e-7000-8000-0000000000a1","channelId":"0193a5b2-7c1e-7000-8000-0000000000c1","threadRootId":"0193a5b2-7c1e-7000-8000-0000000000e0","messageId":"0193a5b2-7c1e-7000-8000-0000000000e3","actorName":"dee","preview":"Agreed, ship it.","previewCut":false,"spaceName":"The Stoop","channelName":"releases","waiting":12}
+{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000003","kind":4,"spaceId":"0193a5b2-7c1e-7000-8000-0000000000a1","channelId":"0193a5b2-7c1e-7000-8000-0000000000c1","threadRootId":"0193a5b2-7c1e-7000-8000-0000000000e0","messageId":"0193a5b2-7c1e-7000-8000-0000000000e3","inChannel":false,"actorName":"dee","preview":"Agreed, ship it.","previewCut":false,"spaceName":"The Stoop","channelName":"releases","waiting":12}
+```
+
+A direct message's thread reply also sent to the conversation
+(`testdata/payload-also-sent-reply.json`): a thread, and in the
+conversation too, whose notification it takes.
+
+```json
+{"v":1,"serverId":"home_server-2","itemId":"0193a5b2-7c1e-7000-8000-000000000007","kind":3,"spaceId":"","channelId":"0193a5b2-7c1e-7000-8000-0000000000d1","threadRootId":"0193a5b2-7c1e-7000-8000-0000000000e5","messageId":"0193a5b2-7c1e-7000-8000-0000000000e7","inChannel":true,"actorName":"Joaquín","preview":"Found them, all good.","previewCut":false,"spaceName":"","channelName":"","waiting":1}
 ```
 
 A report (`testdata/payload-report.json`): the space and who reported,
@@ -184,7 +198,7 @@ reported and names the space; `actorName` is the person who reported it
 which a later report of the same message does not change.
 
 ```json
-{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000005","kind":5,"spaceId":"0193a5b2-7c1e-7000-8000-0000000000a1","channelId":"","threadRootId":"","messageId":"","actorName":"Bea Marsh","preview":"","previewCut":false,"spaceName":"The Stoop","channelName":"","waiting":3}
+{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000005","kind":5,"spaceId":"0193a5b2-7c1e-7000-8000-0000000000a1","channelId":"","threadRootId":"","messageId":"","inChannel":false,"actorName":"Bea Marsh","preview":"","previewCut":false,"spaceName":"The Stoop","channelName":"","waiting":3}
 ```
 
 A person report (`testdata/payload-user-report.json`): who reported and
@@ -194,14 +208,14 @@ server as the body. `actorName` is the newest person to report; the
 collapse key is its own `itemId`.
 
 ```json
-{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000006","kind":6,"spaceId":"","channelId":"","threadRootId":"","messageId":"","actorName":"Bea Marsh","preview":"","previewCut":false,"spaceName":"","channelName":"","waiting":3}
+{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000006","kind":6,"spaceId":"","channelId":"","threadRootId":"","messageId":"","inChannel":false,"actorName":"Bea Marsh","preview":"","previewCut":false,"spaceName":"","channelName":"","waiting":3}
 ```
 
 A reply whose preview was cut, from an actor with no name known
 (`testdata/payload-cut.json`, illustrative):
 
 ```json
-{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000004","kind":2,"spaceId":"0193a5b2-7c1e-7000-8000-0000000000a1","channelId":"0193a5b2-7c1e-7000-8000-0000000000c1","threadRootId":"","messageId":"0193a5b2-7c1e-7000-8000-0000000000e4","actorName":"","preview":"The first part of a reply far too long to fit","previewCut":true,"spaceName":"The Stoop","channelName":"general","waiting":0}
+{"v":1,"serverId":"k3x9pq","itemId":"0193a5b2-7c1e-7000-8000-000000000004","kind":2,"spaceId":"0193a5b2-7c1e-7000-8000-0000000000a1","channelId":"0193a5b2-7c1e-7000-8000-0000000000c1","threadRootId":"","messageId":"0193a5b2-7c1e-7000-8000-0000000000e4","inChannel":true,"actorName":"","preview":"The first part of a reply far too long to fit","previewCut":true,"spaceName":"The Stoop","channelName":"general","waiting":0}
 ```
 
 ## What the push service's answer does

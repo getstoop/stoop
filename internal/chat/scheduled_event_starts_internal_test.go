@@ -152,7 +152,7 @@ func TestEventStartIsDelivered(t *testing.T) {
 			items[0].Actor.GetId() != adaID || items[0].Preview != "Event starting: "+title {
 			t.Fatalf("%s: activity = %v, want one mention by ada previewing the start", name, items)
 		}
-		pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(person), items[0].Id)
+		pending, err := fixture.svc.PendingActivity(context.Background(), authctx.UserID(person), items[0].Id, nil)
 		if err != nil || pending.GetPreview() != "Event starting: "+title {
 			t.Errorf("%s: a push would preview %q, %v", name, pending.GetPreview(), err)
 		}

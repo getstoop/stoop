@@ -57,8 +57,8 @@ func TestPayloadFixtures(t *testing.T) {
 			}
 			var fields map[string]any
 			_ = json.Unmarshal(raw, &fields)
-			if len(fields) != 14 {
-				t.Errorf("%d fields, want all 14 present", len(fields))
+			if len(fields) != 15 {
+				t.Errorf("%d fields, want all 15 present", len(fields))
 			}
 			// What the server writes for it, unless the fixture shows a
 			// cut, whose preview the server would have cut itself.
@@ -130,8 +130,9 @@ func TestPayloadPreviewIsCutToFit(t *testing.T) {
 }
 
 // The topic collapses what the app shows as one notification: a direct
-// message's conversation, or its thread for a reply in one, a thread
-// reply's thread; any other item is its own. It is 32 base64url characters.
+// message's or a thread reply's thread, or its conversation outside one
+// and for a reply also sent there; any other item is its own. It is 32
+// base64url characters.
 func TestPushTopic(t *testing.T) {
 	dm := func(id string) ItemFacts {
 		return ItemFacts{ID: id, Kind: int32(chatv1.ActivityKind_ACTIVITY_KIND_DM), ChannelID: "dm-1"}
@@ -162,10 +163,42 @@ func TestPushTopic(t *testing.T) {
 	if pushTopic(dmReply("a", "root-1")) == pushTopic(dm("a")) {
 		t.Error("a reply in a direct message's thread collapses with the conversation")
 	}
+	alsoSent := dmReply("a", "root-1")
+	alsoSent.InChannel = true
+	if pushTopic(alsoSent) != pushTopic(dm("b")) || pushTopic(alsoSent) == pushTopic(dmReply("a", "root-1")) {
+		t.Error("a reply also sent to the conversation does not collapse with it")
+	}
+	// A participant's item for one goes by the conversation too; in a
+	// space it stays its thread's.
+	participant := func(rootID string) ItemFacts {
+		item := reply("a")
+		item.ThreadRootID, item.InChannel = rootID, true
+		return item
+	}
+	if collapseKey(participant("root-1")) != "c-1" {
+		t.Errorf("a participant's also-sent reply collapses by %q, want the conversation", collapseKey(participant("root-1")))
+	}
+	// The device has one notification per place, so the kind makes no
+	// difference: a participant's item and another's collapse together.
+	keptIn := reply("a")
+	keptIn.ChannelID = "dm-1"
+	if pushTopic(dmReply("b", "root-1")) != pushTopic(keptIn) {
+		t.Error("one thread's replies got two topics by kind")
+	}
+	both := participant("root-1")
+	both.ChannelID = "dm-1"
+	if pushTopic(both) != pushTopic(dm("b")) {
+		t.Error("one conversation got two topics by kind")
+	}
+	inSpace := participant("root-1")
+	inSpace.SpaceID = "s-1"
+	if pushTopic(inSpace) != pushTopic(reply("b")) {
+		t.Error("a space's also-sent reply does not collapse with its thread")
+	}
 	if pushTopic(mentionIn("a")) == pushTopic(mentionIn("b")) {
 		t.Error("two mentions share a topic")
 	}
-	if pushTopic(mentionIn("root-1")) == pushTopic(reply("x")) {
-		t.Error("a mention collapses with a thread's replies")
+	if pushTopic(mentionIn("a")) == pushTopic(reply("x")) {
+		t.Error("a mention collapses with its thread's replies")
 	}
 }

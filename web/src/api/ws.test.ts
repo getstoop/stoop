@@ -334,7 +334,13 @@ describe("the desktop banner for a message in the channel on screen", () => {
       spaceId = "",
       attention = true,
       threadRootId = "",
-    }: { spaceId?: string; attention?: boolean; threadRootId?: string } = {},
+      inChannel = !threadRootId,
+    }: {
+      spaceId?: string;
+      attention?: boolean;
+      threadRootId?: string;
+      inChannel?: boolean;
+    } = {},
   ) => {
     const shown = vi.fn();
     vi.stubGlobal("document", {
@@ -368,11 +374,7 @@ describe("the desktop banner for a message in the channel on screen", () => {
     receive(queryClient, {
       case: "messageCreated",
       value: {
-        ...postOnServer(
-          id(400),
-          { threadRootId, inChannel: !threadRootId },
-          false,
-        ),
+        ...postOnServer(id(400), { threadRootId, inChannel }, false),
         spaceId,
       },
     });
@@ -386,6 +388,7 @@ describe("the desktop banner for a message in the channel on screen", () => {
           channelId: CHANNEL,
           messageId: id(400),
           threadRootId,
+          inChannel,
         },
       },
     });
@@ -453,6 +456,39 @@ describe("the desktop banner for a message in the channel on screen", () => {
       }
     },
   );
+
+  describe("for a reply also sent to the DM", () => {
+    const threadRootId = id(390);
+    const alsoSent = { threadRootId, inChannel: true };
+
+    it.each(threadKinds)("is held at the DM's bottom (kind %i)", (kind) => {
+      expect(banners(kind, alsoSent)).toBe(0);
+    });
+
+    it.each(threadKinds)("fires out of view in both (kind %i)", (kind) => {
+      useConnectionStore.setState({ atBottom: false });
+      expect(banners(kind, alsoSent)).toBe(1);
+      useConnectionStore.setState({ atBottom: true });
+      expect(banners(kind, { ...alsoSent, attention: false })).toBe(1);
+    });
+
+    it("is held in the open thread, the DM scrolled up", async () => {
+      await openThread(CHANNEL, threadRootId);
+      useSidePanelStore.setState({
+        open: { kind: "thread", params: { rootId: threadRootId } },
+      });
+      useConnectionStore.setState({ atBottom: false });
+      for (const kind of threadKinds) {
+        expect(banners(kind, alsoSent), `kind ${kind}`).toBe(0);
+      }
+    });
+
+    it("still goes by the thread alone in a space's channel", () => {
+      for (const kind of threadKinds) {
+        expect(banners(kind, { ...alsoSent, spaceId: "s1" })).toBe(1);
+      }
+    });
+  });
 
   it("fires for a mention in a space's channel, at the bottom or not", () => {
     expect(banners(MENTION, { spaceId: "s1" })).toBe(1);

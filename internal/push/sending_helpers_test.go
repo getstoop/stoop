@@ -92,11 +92,16 @@ type fakeChat struct {
 	stale map[string]bool
 	// pending is the item chat answers with; the rig's mention when nil.
 	pending func() *chatv1.ActivityItem
+	// askedKinds, when set, takes the kinds PendingActivity was given.
+	askedKinds *[]int32
 }
 
 // PendingActivity answers as chat would for the rig's mention: its
 // actor and preview as they read now, or nil once stale.
-func (f fakeChat) PendingActivity(_ context.Context, _, itemID string) (*chatv1.ActivityItem, error) {
+func (f fakeChat) PendingActivity(_ context.Context, _, itemID string, kinds []int32) (*chatv1.ActivityItem, error) {
+	if f.askedKinds != nil {
+		*f.askedKinds = kinds
+	}
 	if f.stale[itemID] {
 		return nil, nil
 	}
@@ -240,9 +245,9 @@ func mention() *chatv1.ActivityItem {
 	return &chatv1.ActivityItem{
 		Id: "0193a5b2-0000-7000-8000-000000000001", Kind: chatv1.ActivityKind_ACTIVITY_KIND_MENTION,
 		SpaceId: "0193a5b2-0000-7000-8000-0000000000a1", ChannelId: "0193a5b2-0000-7000-8000-0000000000c1",
-		MessageId: "0193a5b2-0000-7000-8000-0000000000e1",
-		Actor:     &chatv1.MessageAuthor{Username: "bea", DisplayName: "Bea Marsh"},
-		Preview:   "@ada can you look at the build?",
+		MessageId: "0193a5b2-0000-7000-8000-0000000000e1", InChannel: true,
+		Actor:   &chatv1.MessageAuthor{Username: "bea", DisplayName: "Bea Marsh"},
+		Preview: "@ada can you look at the build?",
 	}
 }
 

@@ -1,6 +1,6 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { QueryClient } from "@tanstack/react-query";
-import { activityPath } from "../core/activity";
+import { activityPath, sentToConversation } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
 import { isAnswerOnly, isEventCard } from "../core/scheduledEvents";
@@ -694,15 +694,20 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         const looking = item.channelId === activeChannelId && hasAttention();
         // The message's own event came first (the server publishes it first,
         // on the same socket) and moved our marker to it if it landed in
-        // view (messageCreated, above). A reply in a thread, one also sent to
-        // the channel included, goes by its thread instead, in a DM as in a
-        // space: held only while that thread is read.
+        // view (messageCreated, above). A reply in a thread goes by its
+        // thread instead, in a DM as in a space: held only while that thread
+        // is read. One also sent to the DM lands in both, and is held when
+        // seen in either.
         const marker =
           heldChannel(queryClient, item.spaceId, item.channelId)
             ?.lastReadMessageId ?? "";
-        const seen = item.threadRootId
-          ? isReadingThread(item.channelId, item.threadRootId)
-          : looking && item.spaceId === "" && item.messageId <= marker;
+        const inConversation =
+          item.spaceId === "" &&
+          (item.threadRootId === "" || sentToConversation(item));
+        const seen =
+          (item.threadRootId !== "" &&
+            isReadingThread(item.channelId, item.threadRootId)) ||
+          (inConversation && looking && item.messageId <= marker);
         maybeDesktopNotify(
           item,
           activityPath(item),

@@ -2,11 +2,9 @@ package push
 
 import (
 	"bytes"
-	"cmp"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"strconv"
 	"strings"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
@@ -34,8 +32,11 @@ type Payload struct {
 	ChannelID    string `json:"channelId"`
 	ThreadRootID string `json:"threadRootId"`
 	MessageID    string `json:"messageId"`
-	ActorName    string `json:"actorName"`
-	Preview      string `json:"preview"`
+	// InChannel says the channel's timeline shows the message: with a
+	// ThreadRootID, a reply also sent to the channel.
+	InChannel bool   `json:"inChannel"`
+	ActorName string `json:"actorName"`
+	Preview   string `json:"preview"`
 	// PreviewCut says the preview was shortened to fit the payload limit.
 	PreviewCut  bool   `json:"previewCut"`
 	SpaceName   string `json:"spaceName"`
@@ -99,18 +100,18 @@ const maxNameRunes = 64
 
 // collapseKey is what a newer notification replaces an older one by: the
 // mobile app's notification identifier less its server (core
-// activityEntryKey, by kind): a direct message's conversation, or its
-// thread for a reply in one, a thread reply's thread, and any other item
-// on its own.
+// activityEntryKey): for a direct message or a thread reply its
+// thread, or its conversation outside one and for a reply also sent
+// there, and any other item on its own.
 func collapseKey(item ItemFacts) string {
-	key := item.ID
 	switch chatv1.ActivityKind(item.Kind) {
-	case chatv1.ActivityKind_ACTIVITY_KIND_DM:
-		key = cmp.Or(item.ThreadRootID, item.ChannelID)
-	case chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY:
-		key = cmp.Or(item.ThreadRootID, item.ID)
+	case chatv1.ActivityKind_ACTIVITY_KIND_DM, chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY:
+		if item.ThreadRootID != "" && (item.SpaceID != "" || !item.InChannel) {
+			return item.ThreadRootID
+		}
+		return item.ChannelID
 	}
-	return strconv.Itoa(int(item.Kind)) + ":" + key
+	return item.ID
 }
 
 // pushTopic is the Topic header for an item (RFC 8030 §5.4): 24 bytes of

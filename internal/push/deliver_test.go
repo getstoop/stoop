@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -62,7 +63,7 @@ func TestDeliveryOpensWithTheDeviceKey(t *testing.T) {
 	}
 	want := map[string]any{
 		"v": 1.0, "serverId": "k3x9pq", "itemId": args.Item.ID, "kind": 1.0,
-		"spaceId": args.Item.SpaceID, "channelId": args.Item.ChannelID, "threadRootId": "", "messageId": args.Item.MessageID,
+		"spaceId": args.Item.SpaceID, "channelId": args.Item.ChannelID, "threadRootId": "", "messageId": args.Item.MessageID, "inChannel": true,
 		"actorName": "Bea Marsh", "preview": "@ada can you look at the build?", "previewCut": false,
 		"spaceName": "The Stoop", "channelName": "general", "waiting": 3.0,
 	}
@@ -76,6 +77,22 @@ func TestDeliveryOpensWithTheDeviceKey(t *testing.T) {
 	}
 	if _, _, succeeded, _ := bench.record(t); !succeeded {
 		t.Error("success was not recorded")
+	}
+}
+
+// Chat is asked with the kinds this device wants as they stand now, so
+// that a newer item it is never sent sets nothing aside.
+func TestDeliveryAsksWithTheDevicesKinds(t *testing.T) {
+	bench := newRig(t)
+	args := bench.heard(t, mention())
+	bench.updateKinds(t, chatv1.ActivityKind_ACTIVITY_KIND_MENTION, chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY)
+	var asked []int32
+	bench.svc.UseSending(nil, bench.accounts, fakeChat{space: "The Stoop", channel: "general", askedKinds: &asked}, bench.jobs, nil)
+	if verdict, err := bench.svc.DeliverPush(context.Background(), args, 1); err != nil || verdict != (Verdict{Done: true}) {
+		t.Fatalf("verdict %+v, err %v", verdict, err)
+	}
+	if !slices.Equal(asked, []int32{1, 4}) {
+		t.Errorf("asked with kinds %v, want the subscription's [1 4]", asked)
 	}
 }
 
@@ -326,7 +343,7 @@ func TestReportCarriesNoMessageText(t *testing.T) {
 	}
 	want := map[string]any{
 		"v": 1.0, "serverId": "k3x9pq", "itemId": args.Item.ID, "kind": 5.0,
-		"spaceId": report().SpaceId, "channelId": "", "threadRootId": "", "messageId": "",
+		"spaceId": report().SpaceId, "channelId": "", "threadRootId": "", "messageId": "", "inChannel": false,
 		"actorName": "Bea Marsh", "preview": "", "previewCut": false,
 		"spaceName": "The Stoop", "channelName": "", "waiting": 3.0,
 	}
@@ -368,7 +385,7 @@ func TestUserReportCarriesOnlyItsReporter(t *testing.T) {
 	}
 	want := map[string]any{
 		"v": 1.0, "serverId": "k3x9pq", "itemId": args.Item.ID, "kind": 6.0,
-		"spaceId": "", "channelId": "", "threadRootId": "", "messageId": "",
+		"spaceId": "", "channelId": "", "threadRootId": "", "messageId": "", "inChannel": false,
 		"actorName": "Bea Marsh", "preview": "", "previewCut": false,
 		"spaceName": "", "channelName": "", "waiting": 3.0,
 	}
