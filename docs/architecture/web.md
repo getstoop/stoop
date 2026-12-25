@@ -1667,8 +1667,9 @@ not build its own.
 - **On a phone it is a screen of its own.** `mobile.css` makes it full
   screen and swaps Close for Back, one DOM as everywhere else.
   `narrowHistory.ts` adds one history entry while it is open, so the
-  device's Back closes it, and going to another page closes it too. The
-  channel under it is not being read
+  device's Back closes it, and going to another page closes it too, as that
+  page takes the old one's place, so the channel left is not uncovered on
+  the way out. The channel under the panel is not being read
   ([When a channel is read](#the-channel-log-store)). On a wide screen
   history is left alone, and Back never closes the panel.
 
