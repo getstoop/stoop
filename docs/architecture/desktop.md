@@ -207,8 +207,9 @@ app does not special-case them:
   outside. Provider sign-in depends on that: its outbound leg is a
   `window.open` of this server's own `/auth/` address.
 - **Attention.** `document.hasFocus()` answers the attention check in
-  `api/notifications.ts`, so a banner fires only when the window is not
-  in front.
+  `api/notifications.ts`, so with the window not in front no message
+  counts as seen as it lands, and none is held back for that
+  ([messaging.md](messaging.md#one-item-per-message)).
 
 ## Sessions
 

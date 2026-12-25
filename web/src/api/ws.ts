@@ -684,10 +684,10 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         ) {
           askAtYou(item.channelId, item.threadRootId);
         }
-        // No banner for a message seen as it landed in the DM on screen, for
-        // the thread being read, while we're on Do not disturb, or from
-        // somewhere we muted — the server stamped that on the item, so it
-        // holds even for a space this tab has never opened.
+        // No banner for a message seen as it landed in the channel or DM on
+        // screen, for the thread being read, while we're on Do not disturb,
+        // or from somewhere we muted — the server stamped that on the item,
+        // so it holds even for a space this tab has never opened.
         const { activeChannelId } = useConnectionStore.getState();
         const looking = item.channelId === activeChannelId && hasAttention();
         // The message's own event came first (the server publishes it first,
@@ -699,13 +699,11 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         const marker =
           heldChannel(queryClient, item.spaceId, item.channelId)
             ?.lastReadMessageId ?? "";
-        const inConversation =
-          item.spaceId === "" &&
-          (item.threadRootId === "" || sentToConversation(item));
+        const inTimeline = item.threadRootId === "" || sentToConversation(item);
         const seen =
           (item.threadRootId !== "" &&
             isReadingThread(item.channelId, item.threadRootId)) ||
-          (inConversation && looking && item.messageId <= marker);
+          (inTimeline && looking && item.messageId <= marker);
         maybeDesktopNotify(
           item,
           activityPath(item),

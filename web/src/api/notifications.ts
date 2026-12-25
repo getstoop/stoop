@@ -43,7 +43,7 @@ export async function requestDesktopPermission(): Promise<DesktopPermission> {
 
 // Shows a desktop notification for an activity item (whether or not this
 // window is focused — a native banner is still the clearest cue) unless
-// the caller says to keep quiet (Do not disturb, a muted space, a DM being
+// the caller says to keep quiet (Do not disturb, a muted space, a message
 // read as it arrives). Clicking it focuses the tab and jumps there. A
 // report's banner says who reported a message and in which space
 // (placeName), never what the message said, as its push does; a person
