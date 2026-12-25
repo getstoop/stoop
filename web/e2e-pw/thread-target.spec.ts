@@ -25,7 +25,11 @@ async function rpc(token: string, proc: string, body: object) {
 // open at its newest. The reply numbered `alsoSent` is in the channel too.
 async function openThread(
   browser: Browser,
-  { count, alsoSent }: { count: number; alsoSent?: number },
+  {
+    count,
+    alsoSent,
+    after = 0,
+  }: { count: number; alsoSent?: number; after?: number },
 ) {
   const { tokens, space, channels } = await seed();
   const channelId = channels.general;
@@ -43,6 +47,12 @@ async function openThread(
     });
     ids.push(message.id);
   }
+  for (let number = 1; number <= after; number++) {
+    await rpc(tokens.ada, "SendMessage", {
+      channelId,
+      content: `after ${number}`,
+    });
+  }
   await rpc(tokens.bea, "MarkThreadRead", { messageId: root.id });
   const page = await (
     await browser.newContext({ viewport: VIEWPORT })
@@ -52,6 +62,8 @@ async function openThread(
   await gotoShared(page, path);
   await pastGate(page);
   await focus(page);
+  // With more after it the root is out of the first page's view.
+  if (after) await gotoShared(page, `${path}?m=${root.id}`);
   await page.locator(".channel-view .thread-summary").click();
   await expect(reply(page, ids[count - 1])).toBeInViewport();
   // The thread's link to one reply, followed inside the app: no reload.
@@ -60,7 +72,7 @@ async function openThread(
       (link) => window.history.pushState({}, "", link),
       `${path}?t=${root.id}&m=${id}`,
     );
-  return { page, ids, follow };
+  return { page, ids, follow, channelId, space, tokens };
 }
 
 const reply = (page: Page, id: string) => page.locator(`#thread-msg-${id}`);
@@ -105,6 +117,45 @@ test("a reply also sent to the channel lands in its open thread", async ({
   const { page, ids } = await openThread(browser, { count: 40, alsoSent: 20 });
   await page.locator(".channel-view .thread-origin").click();
   await expectLanded(page, ids[19]);
+});
+
+test("a thread's link in the channel on screen leaves the channel where it is", async ({
+  browser,
+}) => {
+  const { page, ids, follow, channelId, space, tokens } = await openThread(
+    browser,
+    { count: 5, after: 80 },
+  );
+  await page
+    .locator(".side-panel")
+    .getByRole("button", { name: "Close" })
+    .click();
+  await page.getByRole("button", { name: /Jump to latest/ }).click();
+  const list = page.locator(".channel-view .message-list");
+  await expect(page.getByText("after 80", { exact: true })).toBeInViewport();
+  const place = () => list.evaluate((element) => element.scrollTop);
+  const before = await place();
+  for (const time of ["once", "twice"]) {
+    await follow(ids[2]);
+    await expectLanded(page, ids[2]);
+    await expect(page).not.toHaveURL(/[?&][tm]=/);
+    expect(await place(), `followed ${time}`).toBe(before);
+    await expect(page.getByText("after 80", { exact: true })).toBeInViewport();
+  }
+  // The reader was reading it, and still is.
+  const { message } = await rpc(tokens.ada, "SendMessage", {
+    channelId,
+    content: "one more",
+  });
+  await expect
+    .poll(async () => {
+      const { channels } = await rpc(tokens.bea, "ListChannels", {
+        spaceId: space.id,
+      });
+      return channels.find((one: { id: string }) => one.id === channelId)
+        .lastReadMessageId;
+    })
+    .toBe(message.id);
 });
 
 test("a link followed before the last one's page answers keeps its place", async ({

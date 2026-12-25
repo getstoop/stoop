@@ -1,8 +1,10 @@
 import type { Page } from "@playwright/test";
 import {
+  COMPOSER,
   channelLink,
   expect,
   focus,
+  moreAction,
   reload,
   rowByText,
   seed,
@@ -272,6 +274,7 @@ async function expectLandedAtRoot(
   rootId: string,
   marker: () => Promise<string>,
   markerId: string,
+  { line = false } = {},
 ) {
   await expect(page.locator(".side-panel"), "the thread opens").toContainText(
     "yes, at ten",
@@ -281,7 +284,10 @@ async function expectLandedAtRoot(
   // Staying there, and unread, needs time to pass.
   await page.waitForTimeout(1500);
   await expect(root).toBeInViewport();
-  await expect(page.locator(".channel-view .new-divider")).toHaveCount(0);
+  // Its window holds the New messages line only when the root is near it.
+  await expect(page.locator(".channel-view .new-divider")).toHaveCount(
+    line ? 1 : 0,
+  );
   expect(await marker(), "the conversation stays unread").toBe(markerId);
 }
 
@@ -372,6 +378,207 @@ test("on a phone, Back from a card's thread shows the channel at the root", asyn
     A.locator(`.channel-view #msg-${rootId}`),
     "the channel is at the root",
   ).toBeInViewport();
+});
+
+// The root and the unread messages in one page, so the page that lands on
+// the root passes the marker: only the thread's link keeps it from being
+// read (docs/architecture/web.md, When a channel is read).
+for (const turn of ["closes the panel", "scrolls the channel"]) {
+  test(`a channel beside a card's thread is read once the reader ${turn}`, async ({
+    browser,
+  }) => {
+    const { tokens, space, channels } = await seed();
+    const channelId = channels.general;
+    const { message: root } = await send(tokens.ada, channelId, "saturday?");
+    await rpc(
+      "chat.v1.ChatService/MarkChannelRead",
+      { channelId, messageId: root.id },
+      tokens.ada,
+    );
+    let newest = root;
+    for (let number = 1; number <= 30; number++) {
+      ({ message: newest } = await send(
+        tokens.bea,
+        channelId,
+        `unread ${number}`,
+      ));
+    }
+    await send(tokens.bea, channelId, "yes, at ten", root.id);
+    const channel = async () => {
+      const { channels: list } = await rpc(
+        "chat.v1.ChatService/ListChannels",
+        { spaceId: space.id },
+        tokens.ada,
+      );
+      return list.find((one: { id: string }) => one.id === channelId);
+    };
+    const page = await (await browser.newContext()).newPage();
+    await signIn(page, tokens.ada, "/activity?tab=threads");
+    await focus(page);
+    await section(page, "New").locator(".activity-card").click();
+    await expectLandedAtRoot(
+      page,
+      root.id,
+      async () => (await channel()).lastReadMessageId,
+      root.id,
+      { line: true },
+    );
+    // The thread is read as ever.
+    await expect(tab(page, "Threads").locator(".text-tab-dot")).toHaveCount(0);
+
+    // Nor is one that lands meanwhile.
+    await send(tokens.bea, channelId, "one more");
+    await page.waitForTimeout(1000);
+    expect((await channel()).lastReadMessageId, "still unread").toBe(root.id);
+
+    if (turn === "closes the panel") {
+      await page
+        .locator(".side-panel")
+        .getByRole("button", { name: "Close" })
+        .click();
+    } else {
+      await page.locator(".channel-view .message-list").hover();
+      await page.mouse.wheel(0, 100);
+      await expect(page.locator(".side-panel")).toBeVisible();
+    }
+    // The usual rule from here: all there was on opening is read, and the
+    // one that landed out of view waits for the bottom.
+    await expect
+      .poll(async () => (await channel()).lastReadMessageId)
+      .toBe(newest.id);
+  });
+}
+
+// The root far above the newest message, so the window stops short of it
+// and what the reader does replaces the window with the newest page: from
+// then what lands at the bottom is read as it lands.
+const turns: Record<string, (page: Page) => Promise<void>> = {
+  "posts in it": async (page) => {
+    await page.locator(`.channel-view ${COMPOSER}`).click();
+    await page.keyboard.type("on my way");
+    await page.keyboard.press("Enter");
+    await expect(rowByText(page, "on my way")).toBeInViewport();
+  },
+  "posts a poll in it": async (page) => {
+    await moreAction(page, "Create a poll");
+    const form = page.getByRole("dialog", { name: "Create a poll" });
+    await form.getByRole("textbox", { name: "Question" }).fill("What day?");
+    await form.getByRole("textbox", { name: "Option 1" }).fill("Friday");
+    await form.getByRole("textbox", { name: "Option 2" }).fill("Sunday");
+    await form.getByRole("button", { name: "Post poll" }).click();
+    await expect(
+      page.locator(".poll-row", { hasText: "What day?" }),
+    ).toBeInViewport();
+  },
+  "jumps to the latest": async (page) => {
+    await page.locator(".channel-view .jump-latest").click();
+    await expect(rowByText(page, "unread 60")).toBeInViewport();
+  },
+};
+for (const [name, turn] of Object.entries(turns)) {
+  test(`a channel beside a far thread is read once the reader ${name}`, async ({
+    browser,
+  }) => {
+    const { tokens, space, channels } = await seed();
+    const channelId = channels.general;
+    const { rootId, markerId } = await threadFarAboveUnread(tokens, channelId);
+    const marker = async () => {
+      const { channels: list } = await rpc(
+        "chat.v1.ChatService/ListChannels",
+        { spaceId: space.id },
+        tokens.ada,
+      );
+      return list.find((one: { id: string }) => one.id === channelId)
+        .lastReadMessageId;
+    };
+    const page = await (await browser.newContext()).newPage();
+    await signIn(page, tokens.ada, "/activity?tab=threads");
+    await focus(page);
+    await section(page, "New").locator(".activity-card").click();
+    await expectLandedAtRoot(page, rootId, marker, markerId);
+
+    await turn(page);
+    const { message: late } = await send(tokens.bea, channelId, "one more");
+    await expect(rowByText(page, "one more")).toBeInViewport();
+    await expect.poll(marker, "read as it lands").toBe(late.id);
+  });
+}
+
+test("on a phone, leaving from a card's thread leaves its channel unread", async ({
+  browser,
+}) => {
+  const { tokens, space, channels } = await seed();
+  const channelId = channels.general;
+  const { message: root } = await send(tokens.ada, channelId, "saturday?");
+  await rpc(
+    "chat.v1.ChatService/MarkChannelRead",
+    { channelId, messageId: root.id },
+    tokens.ada,
+  );
+  await send(tokens.bea, channelId, "unread");
+  await send(
+    tokens.bea,
+    channelId,
+    `ask in <#${channels.random}:random>`,
+    root.id,
+  );
+  const page = await (
+    await browser.newContext({
+      viewport: { width: 390, height: 800 },
+      isMobile: true,
+      hasTouch: true,
+    })
+  ).newPage();
+  await signIn(page, tokens.ada, "/activity?tab=threads");
+  await page.locator(".menu-button").tap();
+  await section(page, "New").locator(".activity-card").tap();
+  await page.locator(".side-panel").getByRole("link", { name: "random" }).tap();
+  await expect(page).toHaveURL(new RegExp(`/c/${channels.random}$`));
+  await expect(page.locator(".side-panel")).toHaveCount(0);
+  // Staying unread needs time to pass.
+  await page.waitForTimeout(1000);
+  const { channels: list } = await rpc(
+    "chat.v1.ChatService/ListChannels",
+    { spaceId: space.id },
+    tokens.ada,
+  );
+  expect(
+    list.find((one: { id: string }) => one.id === channelId).lastReadMessageId,
+  ).toBe(root.id);
+});
+
+// The channel's list is at the bottom of what it holds, where one that
+// lands would be read, counted or not and announced as seen.
+test("a DM that lands beside a linked thread counts as unread", async ({
+  browser,
+}) => {
+  const { tokens, ids } = await seed();
+  const { directMessage } = await rpc(
+    "chat.v1.ChatService/OpenDirectMessage",
+    { userIds: [ids.ada] },
+    tokens.bea,
+  );
+  const channelId = directMessage.channel.id;
+  const { message: root } = await send(tokens.ada, channelId, "saturday?");
+  await send(tokens.bea, channelId, "yes, at ten", root.id);
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page, tokens.ada, "/activity?tab=threads");
+  await focus(page);
+  await section(page, "New").locator(".activity-card").click();
+  await expect(page.locator(".side-panel")).toContainText("yes, at ten");
+  await expect(rowByText(page, "saturday?").first()).toBeVisible();
+
+  await send(tokens.bea, channelId, "one more");
+  const badge = page.locator(".space-pill.dms .pill-badge");
+  await expect(badge).toHaveText("1");
+  // Staying unread needs time to pass.
+  await page.waitForTimeout(1000);
+  await expect(badge).toHaveText("1");
+  await page
+    .locator(".side-panel")
+    .getByRole("button", { name: "Close" })
+    .click();
+  await expect(badge).toHaveCount(0);
 });
 
 // The line under the root agrees with the card (STOOP-725): its count

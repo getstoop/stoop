@@ -7,6 +7,7 @@ const text = {
   chatShown: true,
   covered: false,
   jumpTarget: undefined,
+  backdrop: false,
 };
 
 describe("isBeingRead", () => {
@@ -20,6 +21,10 @@ describe("isBeingRead", () => {
 
   it("is not so under a side panel that covers it", () => {
     expect(isBeingRead({ ...text, covered: true })).toBe(false);
+  });
+
+  it("is not so for the backdrop of a thread a link opened", () => {
+    expect(isBeingRead({ ...text, backdrop: true })).toBe(false);
   });
 
   it("waits for the channel's record", () => {
