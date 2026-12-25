@@ -75,7 +75,7 @@ export function CardFace({
         {when ? activityTime(when, true) : ""}
       </span>
       <span className="muted activity-place">
-        {isDM ? (
+        {card.spaceId === "" ? (
           "Direct message"
         ) : (
           <Place spaceId={card.spaceId} channelId={card.channelId} />

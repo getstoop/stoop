@@ -881,7 +881,8 @@ type ListActivityCardsResponse struct {
 	// however many cards are listed.
 	// A For you card is unread: a direct message, a mention or a reply.
 	ForYouAlert bool `protobuf:"varint,2,opt,name=for_you_alert,json=forYouAlert,proto3" json:"for_you_alert,omitempty"`
-	// A thread holds an unread mention of, or reply to, the caller.
+	// A thread holds an unread mention of, or reply to, the caller, or a
+	// thread in a direct message holds anything unread.
 	ThreadsAlert bool `protobuf:"varint,3,opt,name=threads_alert,json=threadsAlert,proto3" json:"threads_alert,omitempty"`
 	// A Threads card is unread, with or without such an item.
 	ThreadsUnread bool `protobuf:"varint,4,opt,name=threads_unread,json=threadsUnread,proto3" json:"threads_unread,omitempty"`

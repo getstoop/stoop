@@ -93,7 +93,7 @@ export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: Ca
       if (card.kind !== ActivityCardKind.THREAD || card.threadRootId !== read.threadRootId) return card;
       items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
     } else if ("channelId" in read) {
-      // A conversation's marker reads it all, its threads' items too.
+      // A conversation's marker reads its card; its threads have their own.
       if (card.kind !== ActivityCardKind.DM || card.channelId !== read.channelId) return card;
       items = items.map((item) => (item.readAt ? item : { ...item, readAt }));
     } else {

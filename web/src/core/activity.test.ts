@@ -87,6 +87,13 @@ describe("activityEntryKey", () => {
     ).toBe("root1");
   });
 
+  it("is the thread for a direct message's reply in one", () => {
+    const reply = { kind: ActivityKind.DM, spaceId: "", channelId: "ada" };
+    expect(
+      activityEntryKey(item("x", { ...reply, threadRootId: "root1" })),
+    ).toBe("root1");
+  });
+
   it("is the item itself for a mention or a reply", () => {
     expect(activityEntryKey(item("x"))).toBe("x");
     expect(activityEntryKey(item("y", { kind: ActivityKind.REPLY }))).toBe("y");

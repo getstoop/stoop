@@ -7,12 +7,13 @@
 -- (chat.ListActivityCards); they come card by card, unread cards first,
 -- the newest card first in each half, and newest first inside a card.
 --
--- An item's card is its place. In a direct message (no space) it is the
--- conversation, a mention or a thread reply there included. Else, when
--- its message is in a thread, the thread, whatever the item's kind. Else
--- the channel and the person who wrote, with unread and read items apart.
--- card_ref is what tells one card from another in a channel: the channel
--- itself for a direct message, the thread's root, or the actor. The
+-- An item's card is its place, whatever the item's kind. When its message
+-- is a reply in a thread it is the thread, in a direct message (no space)
+-- as in a channel, except for a reply also sent to the conversation. Else
+-- in a direct message it is the conversation, and in a channel the
+-- channel and the person who wrote, with unread and read items apart.
+-- card_ref is what tells one card from another in a channel: the thread's
+-- root, the channel itself for a direct message, or the actor. The
 -- Threads tab holds the thread cards, For you the other two kinds.
 --
 -- Unread items are read from activity_items_user_unread_idx and read ones
@@ -45,12 +46,12 @@ WITH picked AS (
     SELECT a.id, a.kind, a.space_id, a.channel_id, a.message_id, a.actor_id, a.created_at, a.read_at,
         m.thread_root_id, m.content AS message_content, m.kind AS message_kind, m.data AS message_data,
         m.mentions_entire_channel, m.mentions_here,
-        CASE WHEN a.space_id IS NULL THEN 'dm' WHEN m.thread_root_id IS NOT NULL THEN 'thread' ELSE 'mentions' END AS card_kind,
-        CASE WHEN a.space_id IS NULL THEN a.channel_id ELSE COALESCE(m.thread_root_id, a.actor_id) END AS card_ref,
+        CASE WHEN (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel)) THEN 'thread' WHEN a.space_id IS NULL THEN 'dm' ELSE 'mentions' END AS card_kind,
+        CASE WHEN (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel)) THEN m.thread_root_id WHEN a.space_id IS NULL THEN a.channel_id ELSE a.actor_id END AS card_ref,
         (a.space_id IS NOT NULL AND m.thread_root_id IS NULL AND a.read_at IS NULL) AS card_split
     FROM picked a
     JOIN messages m ON m.id = a.message_id
-    WHERE (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = sqlc.arg(threads)::bool
+    WHERE (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel)) = sqlc.arg(threads)::bool
       AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = sqlc.arg(user_id)::uuid)
       AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = sqlc.arg(user_id)::uuid AND cm.channel_id = a.channel_id)
       AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = sqlc.arg(user_id)::uuid AND sm.space_id = a.space_id)
@@ -97,14 +98,14 @@ WHERE m.id = ANY(sqlc.arg(ids)::uuid[]);
 -- for_you says a direct message's, mentions' or replies' card is unread,
 -- threads_unread that a thread's is, and threads_alert that a thread
 -- holds an unread mention of the person or reply to them, which is what
--- sets its card's at_you. Each is its own check, which stops at the
+-- sets its card's at_you, or is in a direct message. Each is its own check, which stops at the
 -- first item it finds.
 -- name: ActivityAlerts :one
 SELECT
     EXISTS (
         SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
         WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
-          AND (a.space_id IS NULL OR m.thread_root_id IS NULL)
+          AND NOT (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel))
           AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
           AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
           AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
@@ -113,7 +114,8 @@ SELECT
     EXISTS (
         SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
         WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
-          AND a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL AND a.kind IN ('mention', 'reply')
+          AND (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel))
+          AND (a.space_id IS NULL OR a.kind IN ('mention', 'reply'))
           AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
           AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
           AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
@@ -122,7 +124,7 @@ SELECT
     EXISTS (
         SELECT 1 FROM activity_items a JOIN messages m ON m.id = a.message_id
         WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
-          AND a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL
+          AND (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel))
           AND EXISTS (SELECT 1 FROM channel_readers cr WHERE cr.channel_id = a.channel_id AND cr.user_id = a.user_id)
           AND NOT EXISTS (SELECT 1 FROM channel_mutes cm WHERE cm.user_id = a.user_id AND cm.channel_id = a.channel_id)
           AND NOT EXISTS (SELECT 1 FROM space_mutes sm WHERE sm.user_id = a.user_id AND sm.space_id = a.space_id)
@@ -144,7 +146,7 @@ WITH done AS (
     FROM messages m
     WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
       AND m.id = a.message_id
-      AND (a.space_id IS NOT NULL AND m.thread_root_id IS NOT NULL) = sqlc.arg(threads)::bool
+      AND (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel)) = sqlc.arg(threads)::bool
       AND (sqlc.narg(direct_messages)::bool IS NULL OR (a.space_id IS NULL) = sqlc.narg(direct_messages)::bool)
       AND (sqlc.narg(up_to_id)::uuid IS NULL OR a.id <= sqlc.narg(up_to_id)::uuid)
     RETURNING a.message_id, a.space_id
@@ -220,8 +222,8 @@ UPDATE activity_items a SET read_at = now()
 FROM messages m
 WHERE a.user_id = sqlc.arg(user_id)::uuid AND a.read_at IS NULL
   AND m.id = a.message_id
-  AND CASE WHEN a.space_id IS NULL THEN a.channel_id = ANY(sqlc.arg(dm_channel_ids)::uuid[])
-           WHEN m.thread_root_id IS NOT NULL THEN m.thread_root_id = ANY(sqlc.arg(thread_root_ids)::uuid[])
+  AND CASE WHEN (m.thread_root_id IS NOT NULL AND (a.space_id IS NOT NULL OR NOT m.in_channel)) THEN m.thread_root_id = ANY(sqlc.arg(thread_root_ids)::uuid[])
+           WHEN a.space_id IS NULL THEN a.channel_id = ANY(sqlc.arg(dm_channel_ids)::uuid[])
            ELSE (a.channel_id, a.actor_id) IN (SELECT unnest(sqlc.arg(mention_channel_ids)::uuid[]), unnest(sqlc.arg(mention_actor_ids)::uuid[]))
       END
   AND (sqlc.narg(up_to_id)::uuid IS NULL OR a.id <= sqlc.narg(up_to_id)::uuid)

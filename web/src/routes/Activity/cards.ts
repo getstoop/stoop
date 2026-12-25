@@ -70,8 +70,8 @@ export const stacks = (card: ActivityCard) => card.items.length > 1;
 
 // A card's chip: "N new" on a new conversation or thread (with an @ on a
 // thread that names you), else a stack's count of items. `alert` draws it
-// in the badges' red: a new conversation, a thread that names you, a new
-// stack of mentions.
+// in the badges' red: a new conversation, a thread in one or that names
+// you, a new stack of mentions.
 export interface Chip {
   label: string;
   at: boolean;
@@ -84,7 +84,11 @@ export function chipOf(card: ActivityCard): Chip | null {
     return { label: `${card.newCount} new`, at: false, alert: true };
   }
   if (counted && card.kind === ActivityCardKind.THREAD) {
-    return { label: `${card.newCount} new`, at: card.atYou, alert: card.atYou };
+    return {
+      label: `${card.newCount} new`,
+      at: card.atYou,
+      alert: card.atYou || !card.spaceId,
+    };
   }
   if (!stacks(card)) return null;
   return {
@@ -114,7 +118,7 @@ function target(
   at: { m?: string; t?: string },
 ): ActivityTarget {
   const search = { ...(tab === "for-you" ? {} : { tab }), ...at };
-  return card.kind === ActivityCardKind.DM
+  return card.spaceId === ""
     ? {
         to: "/activity/dm/$channelId",
         params: { channelId: card.channelId },

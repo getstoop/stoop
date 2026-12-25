@@ -109,6 +109,17 @@ describe("chipOf", () => {
     });
   });
 
+  it("is red on a thread in a conversation, with an @ only when it names you", () => {
+    const thread = card("t", ActivityCardKind.THREAD, { spaceId: "" });
+    expect(chipOf(thread)).toEqual({ label: "1 new", at: false, alert: true });
+    expect(chipOf({ ...thread, atYou: true })).toEqual({
+      label: "1 new",
+      at: true,
+      alert: true,
+    });
+    expect(chipOf({ ...thread, unread: false, newCount: 0 })).toBe(null);
+  });
+
   it("counts a stack's items, red while its mentions are new", () => {
     const stack = card("m", ActivityCardKind.MENTIONS, {
       items: [item("2"), item("1")],
@@ -140,6 +151,19 @@ describe("placeTarget", () => {
       to: "/activity/s/$spaceId/c/$channelId",
       params: { spaceId: "s1", channelId: "c1" },
       search: {},
+    });
+  });
+
+  it("opens a thread in a conversation there", () => {
+    const thread = card("t", ActivityCardKind.THREAD, {
+      spaceId: "",
+      threadRootId: "root",
+      firstUnreadMessageId: "first",
+    });
+    expect(placeTarget(thread, "threads")).toEqual({
+      to: "/activity/dm/$channelId",
+      params: { channelId: "c1" },
+      search: { tab: "threads", t: "root", m: "first" },
     });
   });
 

@@ -25,11 +25,12 @@ type conversationReads struct {
 // (docs/architecture/messaging.md → Mark all read).
 //
 // A conversation's marker moves to the newest message its timeline shows
-// among those whose items this request read, and each thread's marker
-// there to the newest such reply: never to a message that arrived after,
-// and never back. Only conversations with an unread item Activity lists
-// move; a muted one, or a muted thread, stays as it is. MarkActivityRead
-// is the app's alone, as every read is.
+// among those whose items this request read: never to a message that
+// arrived after, and never back. When tab is unspecified, so the threads'
+// items are read too, each thread's marker there moves the same way. Only
+// conversations with an unread item Activity lists move; a muted one, or
+// a muted thread, stays as it is. MarkActivityRead is the app's alone, as
+// every read is.
 //
 // With upToID it reads only the items at or before it, the newest the
 // client's list held; the markers follow, since they move only to
@@ -86,6 +87,9 @@ func (s *Service) markActivityTabRead(ctx context.Context, userID string, tab ch
 			UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,
 		}); err != nil {
 			return fmt.Errorf("advance conversation reads: %w", err)
+		}
+		if tab != chatv1.ActivityTab_ACTIVITY_TAB_UNSPECIFIED {
+			return nil
 		}
 		if moved.threads, err = qtx.AdvanceConversationThreadReads(ctx, dbgen.AdvanceConversationThreadReadsParams{
 			UserID: userID, MessageIds: messageIDs, ChannelIds: channelIDs,

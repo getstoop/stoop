@@ -175,6 +175,22 @@ func TestActivityPending(t *testing.T) {
 		t.Error("a mention stopped being pending when a conversation got a newer message")
 	}
 
+	// A reply in a thread there that ada is not in is a dm item too, with a
+	// notification of its own: it sets aside an older reply in the same
+	// thread, never the conversation's message, nor the other way around.
+	alone := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "lost my keys"})
+	newer = itemFor(alone.Id)
+	replyOne := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "still looking", ThreadRootId: alone.Id}).Id)
+	replyTwo := itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "found them", ThreadRootId: alone.Id}).Id)
+	if !pendingFor(ada, newer) || pendingFor(ada, replyOne) || !pendingFor(ada, replyTwo) {
+		t.Errorf("a conversation's message pending %v, its thread's replies %v and %v; want true, false and true",
+			pendingFor(ada, newer), pendingFor(ada, replyOne), pendingFor(ada, replyTwo))
+	}
+	older, newer = newer, itemFor(fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "all good"}).Id)
+	if pendingFor(ada, older) || !pendingFor(ada, newer) || !pendingFor(ada, replyTwo) {
+		t.Error("a newer message in the conversation: want it and the thread's newest reply pending, the older message not")
+	}
+
 	// A thread's replies the same way, each thread on its own, and a
 	// mention in the channel is never set aside by a later one.
 	rootA := fixture.send(fixture.owner, &chatv1.SendMessageRequest{Content: "thread a"})

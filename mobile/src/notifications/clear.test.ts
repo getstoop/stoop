@@ -95,14 +95,17 @@ describe("what a read clears", () => {
     expect(clears(threads, inThread)).toBe(true);
     expect(clears(threads, { ...inThread, kind: ActivityKind.THREAD_REPLY })).toBe(true);
     expect(clears(threads, inChannel)).toBe(false);
-    expect(clears(threads, { ...dm, threadRootId: "root" })).toBe(false);
+    const inDmThread = { ...dm, threadRootId: "root" };
+    expect(clears(threads, inDmThread)).toBe(true);
+    expect(clears(forYou, inDmThread)).toBe(false);
+    expect(clears(dms, inDmThread)).toBe(false);
   });
 
-  it("is everything in a conversation read whole, its threads' replies too", () => {
+  it("is a conversation read whole, not its threads' replies", () => {
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
     const read = { serverId: "a", conversationId: "d1" };
     expect(clears(read, dm)).toBe(true);
-    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(true);
+    expect(clears(read, { ...dm, kind: ActivityKind.THREAD_REPLY, threadRootId: "root" })).toBe(false);
     expect(clears(read, { ...dm, channelId: "d2" })).toBe(false);
   });
 

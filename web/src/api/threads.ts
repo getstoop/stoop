@@ -317,9 +317,9 @@ export function recheckAfterReconnect() {
   }
 }
 
-// A channel's marker moved. A conversation's reads every item at or
-// before it, thread replies included; a space channel's only those about
-// replies also sent there, so only roots with one held are asked about.
+// A channel's marker moved. It reads only the items about replies also
+// sent there, so in a space channel only roots with one held are asked
+// about; in a conversation every root at the reader is.
 export function recheckAfterChannelRead(channelId: string, spaceId: string) {
   recheckAtYou(
     channelId,

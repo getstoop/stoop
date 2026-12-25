@@ -2,6 +2,7 @@ package push
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -98,17 +99,16 @@ const maxNameRunes = 64
 
 // collapseKey is what a newer notification replaces an older one by: the
 // mobile app's notification identifier less its server (core
-// activityEntryKey, by kind): a direct message's conversation, a thread
-// reply's thread, and any other item on its own.
+// activityEntryKey, by kind): a direct message's conversation, or its
+// thread for a reply in one, a thread reply's thread, and any other item
+// on its own.
 func collapseKey(item ItemFacts) string {
 	key := item.ID
 	switch chatv1.ActivityKind(item.Kind) {
 	case chatv1.ActivityKind_ACTIVITY_KIND_DM:
-		key = item.ChannelID
+		key = cmp.Or(item.ThreadRootID, item.ChannelID)
 	case chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY:
-		if item.ThreadRootID != "" {
-			key = item.ThreadRootID
-		}
+		key = cmp.Or(item.ThreadRootID, item.ID)
 	}
 	return strconv.Itoa(int(item.Kind)) + ":" + key
 }

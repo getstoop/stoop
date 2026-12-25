@@ -11,8 +11,8 @@ import {
 
 // The Activity sidebar (STOOP-711): cards, not one row per message. A
 // conversation is one card; a thread is one card, with an @ when a reply
-// names you; mentions from one person in one channel stack and expand in
-// place; Mark all read clears only the open tab; a muted channel leaves
+// names you, and red without one in a conversation; mentions from one
+// person in one channel stack and expand in place; Mark all read clears only the open tab; a muted channel leaves
 // no card. Reactions (STOOP-718) lists the reader's reacted-to messages,
 // one card each, with no read state. The sections, links and the rail link's rules are
 // routes/Activity/cards.test.ts.
@@ -191,6 +191,43 @@ test("a thread is one card, with an @ when a reply names you", async ({
     "come get it",
   );
   await expect(A.locator(".activity-card.open")).toHaveCount(1);
+});
+
+// Red, as the conversation's own card is, with no @ when nobody is named.
+test("a thread in a DM is its own card under Threads", async ({ browser }) => {
+  const { tokens, ids } = await seed();
+  const A = await (await browser.newContext()).newPage();
+  const { directMessage } = await rpc(
+    "chat.v1.ChatService/OpenDirectMessage",
+    { userIds: [ids.ada] },
+    tokens.bea,
+  );
+  const dm = directMessage.channel.id;
+  const root = await send(tokens.ada, dm, "saturday?");
+  await send(tokens.bea, dm, "yes", root.message.id);
+  await send(tokens.bea, dm, "hello");
+  await signIn(A, tokens.ada, "/activity");
+
+  // For you has the conversation's own message alone, and reading it
+  // leaves the thread new.
+  await expect(cards(A)).toHaveCount(1);
+  await expect(cards(A)).toContainText("hello");
+  await cards(A).click();
+  await expect(rowByText(A, "hello")).toBeVisible();
+  await expect(tab(A, "For you").locator(".text-tab-dot")).toHaveCount(0);
+  await expect(tab(A, "Threads").locator(".text-tab-dot.alert")).toHaveCount(1);
+
+  await tab(A, "Threads").click();
+  const card = section(A, "New").locator(".activity-card");
+  await expect(card.locator(".activity-card-title")).toHaveText("saturday?");
+  await expect(card.locator(".activity-place")).toHaveText("Direct message");
+  await expect(card.locator(".activity-new.alert")).toHaveText("1 new");
+  await card.click();
+  await expect(A).toHaveURL(new RegExp(`/activity/dm/${dm}`));
+  await expect(A.locator(".side-panel"), "the thread opens").toContainText(
+    "yes",
+  );
+  await expect(tab(A, "Threads").locator(".text-tab-dot")).toHaveCount(0);
 });
 
 // The line under the root agrees with the card (STOOP-725): its count
