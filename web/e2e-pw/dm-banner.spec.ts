@@ -18,7 +18,8 @@ declare global {
 }
 
 // A message seen as it lands in the direct message on screen raises no
-// desktop banner, whatever its kind; one landing out of view does
+// desktop banner, whatever its kind; one landing out of view does. A reply
+// in a thread goes by its thread's view instead
 // (docs/architecture/messaging.md → One item per message).
 async function rpc(token: string, proc: string, body: object) {
   const res = await fetch(`${BASE}/stoop.chat.v1.ChatService/${proc}`, {
@@ -101,6 +102,59 @@ test("a DM on screen alerts only for what lands out of view", async ({
   await expect.poll(banners).toEqual(["a plain one below"]);
   await post(`<@u:${ids.bea}:bea${suffix}> a mention below`);
   await expect.poll(banners).toHaveLength(2);
+});
+
+test("a reply in a DM's thread alerts unless read in the open thread", async ({
+  browser,
+}) => {
+  const { tokens, ids } = await seed();
+  const { directMessage } = await rpc(tokens.ada, "OpenDirectMessage", {
+    userIds: [ids.bea],
+  });
+  const channelId = directMessage.channel.id;
+  // Ada's own thread, which Bea has no part in.
+  const { message: root } = await rpc(tokens.ada, "SendMessage", {
+    channelId,
+    content: "who has a ladder?",
+  });
+  const reply = (content: string) =>
+    rpc(tokens.ada, "SendMessage", {
+      channelId,
+      threadRootId: root.id,
+      content,
+    });
+  for (let number = 1; number < 40; number++) await reply(`reply ${number}`);
+  // All read, so the thread opens at the bottom.
+  const { message: last } = await reply("reply 40");
+  await rpc(tokens.bea, "MarkThreadRead", {
+    messageId: root.id,
+    replyId: last.id,
+  });
+  const { page, banners } = await openPage(
+    browser,
+    tokens.bea,
+    `/dm/${channelId}`,
+  );
+  await expect(rowByText(page, "who has a ladder?")).toBeInViewport();
+
+  await reply("with the thread closed");
+  await expect.poll(banners).toEqual(["with the thread closed"]);
+
+  await page.locator(".channel-view .thread-summary").click();
+  const thread = page.locator(".side-panel .message-list");
+  await expect(thread.getByText("with the thread closed")).toBeInViewport();
+  await reply("seen as it lands");
+  await expect(thread.getByText("seen as it lands")).toBeInViewport();
+  // Staying quiet needs time to pass.
+  await page.waitForTimeout(700);
+  expect(await banners(), "nothing at the bottom").toHaveLength(1);
+
+  await thread.evaluate((list) => {
+    list.scrollTop = 0;
+  });
+  await expect(page.locator(".side-panel .jump-latest")).toBeVisible();
+  await reply("out of view");
+  await expect.poll(banners).toEqual(["with the thread closed", "out of view"]);
 });
 
 test("a reminder in your notes alerts only out of view", async ({

@@ -394,9 +394,14 @@ describe("the desktop banner for a message in the channel on screen", () => {
   const { DM, MENTION, REPLY, THREAD_REPLY } = ActivityKind;
   const kinds = [DM, MENTION, REPLY];
 
-  afterEach(() =>
-    useConnectionStore.setState({ activeChannelId: null, atBottom: true }),
-  );
+  afterEach(() => {
+    useConnectionStore.setState({
+      activeChannelId: null,
+      atBottom: true,
+      threadAtBottom: true,
+    });
+    useSidePanelStore.setState({ open: null });
+  });
 
   it.each(kinds)("is held in a DM at the bottom (kind %i)", (kind) => {
     expect(banners(kind)).toBe(0);
@@ -419,26 +424,35 @@ describe("the desktop banner for a message in the channel on screen", () => {
     expect(banners(kind, { attention: false })).toBe(1);
   });
 
-  it("goes by the thread's own rule for a reply in a DM's thread", () => {
-    const threadRootId = id(390);
-    expect(banners(DM, { threadRootId })).toBe(0);
-    expect(banners(MENTION, { threadRootId })).toBe(1);
-    expect(banners(THREAD_REPLY, { threadRootId })).toBe(1);
-  });
+  const threadKinds = [...kinds, THREAD_REPLY];
 
-  it("goes by the open thread's bottom for a reply in it", async () => {
-    const threadRootId = id(390);
-    await openThread(CHANNEL, threadRootId);
-    useSidePanelStore.setState({
-      open: { kind: "thread", params: { rootId: threadRootId } },
-    });
-    const at = { spaceId: "s1", threadRootId };
-    expect(banners(THREAD_REPLY, at), "read as it lands").toBe(0);
-    useConnectionStore.setState({ threadAtBottom: false });
-    expect(banners(THREAD_REPLY, at), "out of view").toBe(1);
-    useConnectionStore.setState({ threadAtBottom: true });
-    useSidePanelStore.setState({ open: null });
-  });
+  it.each(threadKinds)(
+    "fires for a reply in a DM's thread that is closed (kind %i)",
+    (kind) => {
+      expect(banners(kind, { threadRootId: id(390) })).toBe(1);
+    },
+  );
+
+  it.each([
+    ["a DM", ""],
+    ["a space", "s1"],
+  ])(
+    "goes by the open thread's bottom for a reply in %s",
+    async (_, spaceId) => {
+      const threadRootId = id(390);
+      await openThread(CHANNEL, threadRootId);
+      useSidePanelStore.setState({
+        open: { kind: "thread", params: { rootId: threadRootId } },
+      });
+      const at = { spaceId, threadRootId };
+      for (const kind of threadKinds) {
+        useConnectionStore.setState({ threadAtBottom: true });
+        expect(banners(kind, at), `kind ${kind} read as it lands`).toBe(0);
+        useConnectionStore.setState({ threadAtBottom: false });
+        expect(banners(kind, at), `kind ${kind} out of view`).toBe(1);
+      }
+    },
+  );
 
   it("fires for a mention in a space's channel, at the bottom or not", () => {
     expect(banners(MENTION, { spaceId: "s1" })).toBe(1);
