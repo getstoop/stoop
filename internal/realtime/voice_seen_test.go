@@ -140,6 +140,14 @@ func TestOnlyPeopleInTheCallSeeHowOthersAreInIt(t *testing.T) {
 	bea.send(voiceEvent("", false))
 	bea.expectVoice("bea's own leave", inCall("bea", "attic", true), false)
 	bea.expectVoice("the call bea left", inCall("cal", "attic", false), true)
+	// bea's other tab hears the same, and must have before anyone moves again:
+	// a connection that is behind is sent the call as it is by then, so cal
+	// would show on the porch ahead of the events that lead there.
+	beaTab.waitFor(func(event *realtimev1.ServerEvent) bool {
+		change := event.GetVoiceStateChanged()
+		return change != nil && !change.Joined && proto.Equal(change.Participant, inCall("bea", "attic", true))
+	})
+	beaTab.expectVoice("the call bea left", inCall("cal", "attic", false), true)
 
 	// So does the connection that was in the call closing, for the
 	// person's other connections.

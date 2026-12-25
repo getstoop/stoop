@@ -98,6 +98,13 @@ func TestPrivateVoiceRosterReachesItsPeopleOnly(t *testing.T) {
 		t.Fatalf("ada saw %s in %s (joined %v), want bea joining den", user, channel, joined)
 	}
 	cal.send(voiceEvent("den", false))
+	// cal's typing comes after the report on the same socket, so once dee
+	// hears it the report has been refused. Left waiting, it would be taken
+	// when cal is added to the den below.
+	cal.send(&realtimev1.ClientEvent{Payload: &realtimev1.ClientEvent_Typing{Typing: &realtimev1.Typing{SpaceId: "s1", ChannelId: "porch"}}})
+	if dee.waitFor(func(event *realtimev1.ServerEvent) bool { return event.GetUserTyping().GetUserId() == "cal" }) == nil {
+		t.Fatal("dee never saw cal typing")
+	}
 	dee.send(voiceEvent("porch", true))
 	if user, channel, _ := in(cal.waitFor(voice)); user != "dee" || channel != "porch" {
 		t.Fatalf("someone outside the den was sent %s in %s, want only dee on the porch", user, channel)
