@@ -1374,11 +1374,12 @@ written for a muted recipient, read items are swept
 ([Retention](#retention)), and an item a marker has passed is read.
 
 The event goes out for every item, so a desktop banner fires per message.
-In the direct message on screen, with the window focused, a message outside
-a thread fires none if it is read as it lands, whatever the item's kind, and
-fires if it lands out of view, as it does under a side panel that covers
-the conversation on a narrow screen. A reply in a thread does not go by
-that: in a conversation as in a space, it fires none only while its thread is being read, open at the bottom. With the
+In the direct message or the space's channel on screen, with the window
+focused, a message outside a thread fires none if it is read as it lands,
+whatever the item's kind, and fires if it lands out of view, as it does
+under a side panel that covers the conversation or the channel on a narrow
+screen. A reply in a thread does not go by that: in a conversation as in a
+space, it fires none only while its thread is being read, open at the bottom. With the
 thread closed, or scrolled up so the reply lands out of view, it fires,
 whatever the item's kind. A reply also sent to the conversation is a
 message in both places, so being seen in either as it lands is enough: it
