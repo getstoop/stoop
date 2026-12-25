@@ -1666,10 +1666,11 @@ cases are web's alone.
   It opens at the "New" line above the first reply the reader hadn't
   read, by their read marker in the thread as it was on opening
   (`core/channelScreen` `newAfter`), or at the newest reply when nothing
-  is unread. When more is new than the newest page holds, it opens on the
+  is unread or they muted the thread (`core/threadUnread`
+  `threadNewAfterId`, web's rule). When more is new than the newest page holds, it opens on the
   page around the marker, as a channel does (`api/openingPage.ts`
   `openingReplies`), or on its oldest page when the reader has never read
-  it. The list lands on the line as the channel's does (`useLanding.ts`),
+  it, whether or not they are in it. The list lands on the line as the channel's does (`useLanding.ts`),
   the page after the range loads as the reader scrolls down
   (`newerAsk.ts`), and their own reply brings the newest page back. The
   channel's button (`JumpToLatest.tsx`) is here too: while the reader is

@@ -211,6 +211,20 @@ describe("openingReplies", () => {
     expect(list.mock.calls).toEqual([[{ afterId: ROOT }]]);
   });
 
+  it("is that page too for a reader who is not in it, and so has no count", async () => {
+    const { list, newest } = channel(null);
+    const summary = create(ThreadSummarySchema, { replyCount: TOTAL });
+    const page = await openingReplies(list, newest, { rootId: ROOT, summary, myUserId: "me" });
+    expect(page.messages[0].id).toBe(id(0));
+    expect(page.hasOlder).toBe(false);
+  });
+
+  it("is the newest page of a thread never read that fits it", async () => {
+    const { list, newest, openReplies } = channel(null, { total: 40 });
+    expect(await openReplies()).toBe(newest);
+    expect(list).not.toHaveBeenCalled();
+  });
+
   // A first reply of the reader's own may leave them with no marker.
   it("is the oldest page when the reader's own replies come first, with the others' after them", async () => {
     const { messages } = await channel(null, { mine: (at) => at < 3 }).openReplies();

@@ -22,6 +22,7 @@ import {
   screenReducer,
 } from "@stoop/core/channelScreen";
 import { toggledReactions } from "@stoop/core/reactions";
+import { threadNewAfterId } from "@stoop/core/threadUnread";
 import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { ListMessagesResponse } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { EventResponse, Message } from "@stoop/gen/stoop/chat/v1/message_pb";
@@ -470,8 +471,9 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
   // root is asked for each time: the log may not hold it, or may hold it
   // from an event or an answer, which leaves the reader's half of its
   // summary empty, and an empty marker is only "never read" from the
-  // server's list. The marker is dispatched as it was when the page was
-  // chosen, for the "New" line, since the read that follows moves it. The
+  // server's list. Where the "New" line goes (core/threadUnread
+  // threadNewAfterId) is dispatched as it was when the page was chosen,
+  // since the read that follows moves the marker. The
   // latest open per thread is the one whose answer is wanted, and none
   // once its screen has let go. A root the server has no row for is the
   // thread gone.
@@ -501,10 +503,11 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
         return;
       }
       const summary = root?.thread;
+      const newAfter = root ? threadNewAfterId(root) : null;
       const focus = threadFocus.get(rootId);
       const onFocus = newest.messages.some((reply) => reply.id === focus);
       const res =
-        summary && !onFocus
+        summary && newAfter !== null && !onFocus
           ? await loadOpeningReplies(
               server.origin,
               session,
@@ -516,7 +519,6 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
             )
           : newest;
       if (stale()) return;
-      const newAfter = summary && summary.unreadCount > 0 ? summary.lastReadMessageId : null;
       const lastAtOpening = newest.messages.at(-1)?.id ?? "";
       const rootChanged = state.log.rows.get(rootId) !== held;
       dispatch({ type: "threadOpened", rootId, epoch, res, generation, newAfter, lastAtOpening, root, rootChanged });

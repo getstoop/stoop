@@ -377,6 +377,19 @@ describe("a thread with replies new to the reader", () => {
     expect((await open(0)).current().threads[ROOT].newAfter).toBeNull();
   });
 
+  it("opens above the first reply when never read by someone not in it, and at the newest when muted", async () => {
+    vi.mocked(loadReplies).mockResolvedValue(newest);
+    const first = page(replyRows(20, 30), { hasNewer: true });
+    vi.mocked(loadOpeningReplies).mockResolvedValue(first);
+    for (const muted of [false, true]) {
+      vi.mocked(loadRoot).mockResolvedValue(message(ROOT, { seq: 5n, thread: { replyCount: 70, muted } }));
+      const { engine } = await openEngine(ROOT);
+      expect(engine.current().threads[ROOT].newAfter).toBe(muted ? null : ROOT);
+      expect(range(engine).oldestId).toBe(muted ? id(80) : id(20));
+      for (const release of releases.splice(0)) release();
+    }
+  });
+
   it("opens on the newest page when that holds the reply it is opened on, else as usual", async () => {
     expect(range(await open(55, id(85)))).toEqual({ oldestId: id(80), newestId: id(89), hasNewer: false });
     expect(loadOpeningReplies).not.toHaveBeenCalled();

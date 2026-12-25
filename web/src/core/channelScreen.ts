@@ -67,9 +67,9 @@ export type ThreadScreen = {
   // As the channel's.
   olderFailedAt: number | null;
   newerFailedAt: number | null;
-  // As the channel's: the reader's marker in the thread as it opened, ""
-  // when they had never read it; null for no "New" line, with nothing
-  // unread.
+  // As the channel's: the reader's marker in the thread as it opened, or
+  // its root when they had never read it; null for no "New" line
+  // (threadUnread threadNewAfterId).
   newAfter: string | null;
   // The thread's newest reply as it opened, "" with none, whether or not
   // the page it opened on reaches it: what came after is new here to a

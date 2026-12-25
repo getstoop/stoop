@@ -165,8 +165,8 @@ export function loadReplies(
   );
 }
 
-// The page of replies a thread opens on, given its newest one and its
-// summary from loadRoot (openingReplies). Who is reading is asked
+// The page of replies a thread with something new to the reader opens on,
+// given its newest one and its summary from loadRoot (openingReplies). Who is reading is asked
 // for when the channel's header isn't there to say (a thread opened
 // straight from a notification), and only when a page may need choosing.
 export async function loadOpeningReplies(
@@ -178,7 +178,7 @@ export async function loadOpeningReplies(
   summary: ThreadSummary,
   myUserId: string | undefined,
 ): Promise<ListMessagesResponse> {
-  if (summary.unreadCount === 0 || !newest.hasOlder) return newest;
+  if (!newest.hasOlder) return newest;
   const me = myUserId ?? (await authClient(origin, token).getMe({}, { timeoutMs: TIMEOUT_MS })).user?.id;
   if (!me) throw new Error("The server answered with nothing.");
   const list = (paging: Paging) => loadReplies(origin, token, channelId, rootId, paging);
