@@ -170,15 +170,15 @@ func idsOf(newestFirst ...*chatv1.Message) string {
 	return strings.Join(ids, " ")
 }
 
-// A direct message is one card under For you, whatever is in it: a
-// message, a mention, a reply in a thread there. A conversation read as
-// it arrives stays that one card, under Earlier.
+// A direct message is one card under For you, whatever it shows: a
+// message, a mention, a thread's reply also sent there. A conversation
+// read as it arrives stays that one card, under Earlier.
 func TestActivityCardsDirectMessage(t *testing.T) {
 	fixture := newCardsFixture(t)
 	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
 	plain := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "hello"})
 	named := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: mentionOf(fixture.ada) + " look"})
-	reply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes", ThreadRootId: root.Id})
+	reply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes", ThreadRootId: root.Id, AlsoSendToChannel: true})
 	var kinds string
 	if err := fixture.pool.QueryRow(context.Background(),
 		`SELECT string_agg(kind, ',' ORDER BY id) FROM activity_items WHERE user_id = $1`, fixture.adaID).Scan(&kinds); err != nil {
@@ -220,6 +220,54 @@ func TestActivityCardsDirectMessage(t *testing.T) {
 		t.Errorf("read = %+v, want the same card, read, holding the newest 5 of 7", card)
 	}
 	fixture.alerts(false, false, false)
+}
+
+// A thread in a direct message is a card of its own under Threads, as one
+// in a channel is, and any unread one is an alert, whatever its replies'
+// kind: the thread_reply of someone in it, the dm of someone who is not.
+// Its card is at_you only for a mention or a reply to them. Read by its key, or by Mark all read on Threads, it leaves
+// the conversation's card alone, and the other way around.
+func TestActivityCardsThreadInADirectMessage(t *testing.T) {
+	fixture := newCardsFixture(t)
+	mine := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+	theirs := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "lost my keys"})
+	reply := func(root *chatv1.Message, content string) *chatv1.Message {
+		return fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: content, ThreadRootId: root.Id})
+	}
+	first, second := reply(mine, "yes"), reply(mine, "at ten")
+	found := reply(theirs, "found them")
+
+	conversation, mineKey, theirsKey := "dm:"+fixture.dm, "thread:"+mine.Id, "thread:"+theirs.Id
+	cards := fixture.expect(threads, theirsKey, mineKey)
+	if card := cards[1]; card.Kind != chatv1.ActivityCardKind_ACTIVITY_CARD_KIND_THREAD || !card.Unread || card.AtYou || card.NewCount != 2 ||
+		card.SpaceId != "" || card.ChannelId != fixture.dm || card.ThreadRootId != mine.Id || card.RootPreview != "saturday?" ||
+		card.FirstUnreadMessageId != first.Id || messageIDs(card) != idsOf(second, first) {
+		t.Errorf("the card of a thread ada is in = %+v, want both replies, with no @", card)
+	}
+	if card := cards[0]; card.AtYou || card.NewCount != 1 || messageIDs(card) != idsOf(found) || card.Items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_DM {
+		t.Errorf("the card of a thread ada is not in = %+v, want its dm item, with no @", card)
+	}
+	if card := fixture.expect(forYou, conversation)[0]; card.NewCount != 1 || messageIDs(card) != idsOf(theirs) {
+		t.Errorf("the conversation's card = %+v, want its message alone", card)
+	}
+	fixture.alerts(true, true, true)
+
+	fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{conversation}})
+	fixture.alerts(false, true, true)
+	fixture.markRead(&chatv1.MarkActivityReadRequest{CardKeys: []string{theirsKey}})
+	cards = fixture.expect(threads, mineKey, theirsKey)
+	if !cards[0].Unread || cards[1].Unread {
+		t.Errorf("after reading one card = %+v, want it read and the other new", cards)
+	}
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "hello"})
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: threads})
+	fixture.alerts(true, false, false)
+	reply(mine, mentionOf(fixture.ada)+" bring the ladder")
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou})
+	fixture.alerts(false, true, true)
+	if card := fixture.expect(threads, mineKey, theirsKey)[0]; !card.AtYou || card.NewCount != 1 {
+		t.Errorf("the card with a reply naming ada = %+v, want 1 new, with its @", card)
+	}
 }
 
 // A reply that names you in a thread shows on the thread's card as its @,

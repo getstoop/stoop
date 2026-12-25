@@ -89,10 +89,12 @@ func readEvents(t *testing.T, sub *events.Subscription) (channels []*realtimev1.
 
 // Marking the direct messages read in Activity reads the conversations
 // too: each one Activity lists moves its marker to the newest message of
-// its timeline whose item the request read, and each thread there to the
-// newest such reply, and the other tabs and devices hear of both. A
-// muted conversation stays as it was, and a channel's marker never moves
-// for its mentions.
+// its timeline whose item the request read, and the other tabs and
+// devices hear of it. The threads there have cards of their own under
+// Threads, so they stay as they were until everything is read, which
+// moves each thread's marker to the newest reply it read. A muted
+// conversation stays as it was, and a channel's marker never moves for
+// its mentions.
 func TestMarkActivityReadReadsConversations(t *testing.T) {
 	fixture := newCardsFixture(t)
 	forYou := chatv1.ActivityTab_ACTIVITY_TAB_FOR_YOU
@@ -118,14 +120,14 @@ func TestMarkActivityReadReadsConversations(t *testing.T) {
 	if len(channels) != 1 || channels[0].ChannelId != fixture.dm || channels[0].LastReadMessageId != first.Id || channels[0].SpaceId != "" {
 		t.Errorf("ChannelRead events = %v, want one for the conversation at %s", channels, first.Id)
 	}
-	if len(threads) != 1 || threads[0].ChannelId != fixture.dm || threads[0].RootMessageId != root.Id || threads[0].LastReadMessageId != lastReply.Id {
-		t.Errorf("ThreadRead events = %v, want one for the thread at %s", threads, lastReply.Id)
+	if len(threads) != 0 || fixture.threadMarker(root.Id) != "" {
+		t.Errorf("ThreadRead events = %v, marker %q; want the thread left alone", threads, fixture.threadMarker(root.Id))
+	}
+	if card := fixture.expect(chatv1.ActivityTab_ACTIVITY_TAB_THREADS, "thread:"+root.Id)[0]; card.NewCount != 2 {
+		t.Errorf("the thread's card = %+v, want its 2 replies new", card)
 	}
 	if conversation := fixture.conversation(fixture.dm); conversation.LastReadMessageId != first.Id || conversation.UnreadCount != 1 {
 		t.Errorf("conversation marker %s, unread %d; want %s and 1 (the message read before)", conversation.LastReadMessageId, conversation.UnreadCount, first.Id)
-	}
-	if got := fixture.threadMarker(root.Id); got != lastReply.Id {
-		t.Errorf("thread marker = %s, want %s", got, lastReply.Id)
 	}
 	if conversation := fixture.conversation(quiet); conversation.LastReadMessageId != "" || conversation.UnreadCount != 1 {
 		t.Errorf("muted conversation marker %q, unread %d; want none and 1", conversation.LastReadMessageId, conversation.UnreadCount)
@@ -152,6 +154,16 @@ func TestMarkActivityReadReadsConversations(t *testing.T) {
 		if channel.Id == fixture.channelID && (channel.LastReadMessageId != "" || channel.AlertCount != 0) {
 			t.Errorf("general marker %q, alert_count %d; want no marker and 0", channel.LastReadMessageId, channel.AlertCount)
 		}
+	}
+
+	// Everything, with no tab: the thread too.
+	readEvents(t, sub)
+	fixture.markRead(&chatv1.MarkActivityReadRequest{All: true})
+	if _, threads := readEvents(t, sub); len(threads) != 1 || threads[0].ChannelId != fixture.dm || threads[0].RootMessageId != root.Id || threads[0].LastReadMessageId != lastReply.Id {
+		t.Errorf("ThreadRead events = %v, want one for the thread at %s", threads, lastReply.Id)
+	}
+	if got := fixture.threadMarker(root.Id); got != lastReply.Id {
+		t.Errorf("thread marker = %s, want %s", got, lastReply.Id)
 	}
 }
 

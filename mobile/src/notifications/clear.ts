@@ -12,10 +12,9 @@ import type { NotificationData } from "./content";
 // (inTab, below); and everything goes when the server is forgotten or its
 // session ends. A channel or a conversation that has gone for the reader
 // (left; closed, or its person blocked: `goneChannelId`) takes
-// everything in it, its threads' replies too, and so does a
-// conversation read whole from Activity (`conversationId`): its marker
-// reads its threads' items as well. A thread's reply
-// also sent to its channel counts as the thread's alone: the data
+// everything in it, its threads' replies too; a conversation read whole
+// from Activity (`conversationId`) all but its threads' replies. A
+// thread's reply also sent to its channel counts as the thread's alone: the data
 // doesn't say it is in the channel too.
 
 export type Read = { serverId: string } & (
@@ -37,7 +36,7 @@ export function clears(read: Read, data: NotificationData): boolean {
     return data.threadRootId === read.threadRootId && data.messageId <= read.upTo;
   }
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
-  if ("conversationId" in read) return data.channelId === read.conversationId;
+  if ("conversationId" in read) return !data.threadRootId && data.channelId === read.conversationId;
   return !data.threadRootId && data.channelId === read.channelId && data.messageId <= read.upTo;
 }
 
@@ -56,14 +55,16 @@ export function readOfEvent(serverId: string, { payload }: ServerEvent): Read | 
 
 // Whether a notification's item is one Mark all read reads in a tab, or
 // a section's button in a section of For you: Direct messages holds
-// everything in a conversation; Mentions and replies a mention or a
-// reply in a space's channel, outside threads; Threads a mention, a
-// reply or a thread's reply in a space's thread. A report is no tab's.
+// everything in a conversation outside its threads; Mentions and replies
+// a mention or a reply in a space's channel, outside threads; Threads
+// everything in a thread, in a space or a conversation. A report is no
+// tab's.
 function inTab(tab: ActivityTab, section: ActivitySection | undefined, data: NotificationData): boolean {
   if (data.kind === ActivityKind.REPORT || data.kind === ActivityKind.USER_REPORT) return false;
+  if (tab === ActivityTab.THREADS) return data.threadRootId !== "";
+  if (data.threadRootId !== "") return false;
   const dm = !data.spaceId;
-  if (tab === ActivityTab.THREADS) return !dm && data.threadRootId !== "";
-  const mention = !dm && data.threadRootId === "" && [ActivityKind.MENTION, ActivityKind.REPLY].includes(data.kind);
+  const mention = !dm && [ActivityKind.MENTION, ActivityKind.REPLY].includes(data.kind);
   if (section === ActivitySection.DIRECT_MESSAGES) return dm;
   if (section === ActivitySection.MENTIONS) return mention;
   return dm || mention;

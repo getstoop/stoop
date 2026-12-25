@@ -73,15 +73,15 @@ export function rowsOf(tab: ActivityTab, cards: ActivityCard[], expanded: Readon
 
 // A card's chip, as web's: "N new" on a new conversation or thread (with
 // an @ on a thread that names you), else a stack's count of items.
-// `alert` draws it in the badges' red: a new conversation, a thread that
-// names you, a new stack of mentions.
+// `alert` draws it in the badges' red: a new conversation, a thread in one
+// or that names you, a new stack of mentions.
 export type Chip = { label: string; at: boolean; alert: boolean };
 
 export function chipOf(card: ActivityCard): Chip | null {
   const counted = card.unread && card.newCount > 0;
   if (counted && card.kind === ActivityCardKind.DM) return { label: `${card.newCount} new`, at: false, alert: true };
   if (counted && card.kind === ActivityCardKind.THREAD) {
-    return { label: `${card.newCount} new`, at: card.atYou, alert: card.atYou };
+    return { label: `${card.newCount} new`, at: card.atYou, alert: card.atYou || !card.spaceId };
   }
   if (!isStack(card)) return null;
   return { label: String(card.itemCount), at: false, alert: card.unread && card.kind === ActivityCardKind.MENTIONS };

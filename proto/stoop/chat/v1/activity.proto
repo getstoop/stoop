@@ -69,9 +69,9 @@ message ActivityItem {
 // ActivityTab is one of the Activity sidebar's tabs.
 enum ActivityTab {
   ACTIVITY_TAB_UNSPECIFIED = 0;
-  // Direct messages, and mentions and replies in channels.
+  // Direct messages, and mentions and replies in channels, outside threads.
   ACTIVITY_TAB_FOR_YOU = 1;
-  // Threads in channels.
+  // Threads, in channels and in direct messages.
   ACTIVITY_TAB_THREADS = 2;
 }
 
@@ -87,10 +87,10 @@ enum ActivitySection {
 // ActivityCardKind is what a card stands for.
 enum ActivityCardKind {
   ACTIVITY_CARD_KIND_UNSPECIFIED = 0;
-  // One direct-message conversation, group DMs included: every item from
-  // it, a mention or a reply in a thread there too.
+  // One direct-message conversation, group DMs included: every item about
+  // a message it shows, a mention or a thread reply also sent there too.
   ACTIVITY_CARD_KIND_DM = 1;
-  // One thread in a space's channel.
+  // One thread, in a space's channel or a direct message.
   ACTIVITY_CARD_KIND_THREAD = 2;
   // Mentions and replies from one person in one channel, unread and read apart.
   ACTIVITY_CARD_KIND_MENTIONS = 3;
@@ -102,7 +102,7 @@ message ActivityCard {
   // "mentions:<channel>:<actor>:unread" or "...:read".
   string key = 1;
   ActivityCardKind kind = 2;
-  // Empty for a DM.
+  // Empty for a DM, and for a thread in one.
   string space_id = 3;
   string channel_id = 4;
   // A thread card only.
@@ -114,6 +114,8 @@ message ActivityCard {
   // Unread items on the card: "4 new".
   int32 new_count = 8;
   // A thread card: an unread mention of, or reply to, the caller inside it.
+  // A thread in a DM (no space_id) asks for the caller without one: draw
+  // its card as an alert whenever it is unread.
   bool at_you = 9;
   // When items[0] was made.
   google.protobuf.Timestamp latest_at = 10;

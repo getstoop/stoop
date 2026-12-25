@@ -107,7 +107,7 @@ func TestMarkActivityReadCardsStopAtTheCutoff(t *testing.T) {
 	}
 }
 
-// Reading the direct messages up to a cutoff moves the conversation's
+// Reading everything up to a cutoff moves the conversation's
 // marker, and its thread's, no further than the messages whose items it
 // read.
 func TestMarkActivityReadConversationStopsAtTheCutoff(t *testing.T) {
@@ -121,7 +121,7 @@ func TestMarkActivityReadConversationStopsAtTheCutoff(t *testing.T) {
 
 	sub := fixture.bus.Subscribe("user:" + fixture.adaID)
 	defer sub.Close()
-	read := fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou, UpToItemId: cutoff})
+	read := fixture.markRead(&chatv1.MarkActivityReadRequest{All: true, UpToItemId: cutoff})
 	channels, threadReads := readEvents(t, sub)
 	if len(channels) != 1 || channels[0].LastReadMessageId != seen.Id {
 		t.Errorf("ChannelRead events = %v, want one at %s", channels, seen.Id)
@@ -135,10 +135,10 @@ func TestMarkActivityReadConversationStopsAtTheCutoff(t *testing.T) {
 	if got := fixture.threadMarker(root.Id); got != seenReply.Id {
 		t.Errorf("thread marker = %s, want %s (not %s)", got, seenReply.Id, unseenReply.Id)
 	}
-	fixture.expectRead("For you up to the cutoff", []string{fixture.itemOf(seen.Id), cutoff},
+	fixture.expectRead("everything up to the cutoff", []string{fixture.itemOf(seen.Id), cutoff},
 		[]string{fixture.itemOf(unseen.Id), fixture.itemOf(unseenReply.Id)})
-	if !read.ForYouAlert {
-		t.Errorf("after For you up to the cutoff: %+v, want for_you_alert", read)
+	if !read.ForYouAlert || !read.ThreadsAlert {
+		t.Errorf("after everything up to the cutoff: %+v, want both alerts", read)
 	}
 }
 

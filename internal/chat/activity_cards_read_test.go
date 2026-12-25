@@ -11,41 +11,66 @@ import (
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 )
 
-// Reading a conversation reads everything on its card: a reply in a
-// thread there goes with the conversation's marker, as it would not in a
-// space's channel.
+// Reading a conversation reads its card and leaves a thread's there: a
+// reply kept in the thread waits for the thread's marker, as in a space's
+// channel, however far the conversation's has gone.
 func TestReadingADirectMessageClearsItsCard(t *testing.T) {
 	fixture := newCardsFixture(t)
 	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes", ThreadRootId: root.Id})
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: mentionOf(fixture.ada) + " ten?", ThreadRootId: root.Id})
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: mentionOf(fixture.ada) + " what time?"})
-	last := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "hello?"})
-	key := "dm:" + fixture.dm
-	if card := fixture.expect(forYou, key)[0]; !card.Unread || card.NewCount != 3 {
-		t.Fatalf("before reading = %+v, want 3 new", card)
+	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "hello?"})
+	conversation, thread := "dm:"+fixture.dm, "thread:"+root.Id
+	if card := fixture.expect(forYou, conversation)[0]; !card.Unread || card.NewCount != 2 {
+		t.Fatalf("before reading = %+v, want 2 new", card)
 	}
 	if _, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.dm})); err != nil {
 		t.Fatal(err)
 	}
-	if card := fixture.expect(forYou, key)[0]; card.Unread || card.NewCount != 0 || card.ItemCount != 3 {
-		t.Errorf("after reading the conversation = %+v, want its card read, the thread reply too", card)
+	if card := fixture.expect(forYou, conversation)[0]; card.Unread || card.NewCount != 0 || card.ItemCount != 2 {
+		t.Errorf("after reading the conversation = %+v, want its card read", card)
 	}
-	fixture.alerts(false, false, false)
-
-	// A reply in the thread after the conversation's newest message is
-	// past the marker: it waits for its thread to be read.
-	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "ten?", ThreadRootId: root.Id})
-	if _, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.dm, MessageId: last.Id})); err != nil {
-		t.Fatal(err)
+	if card := fixture.expect(threads, thread)[0]; !card.Unread || card.NewCount != 2 {
+		t.Errorf("after reading the conversation, the thread = %+v, want its 2 replies new", card)
 	}
-	if card := fixture.expect(forYou, key)[0]; !card.Unread || card.NewCount != 1 {
-		t.Errorf("with a newer thread reply = %+v, want 1 new", card)
-	}
+	fixture.alerts(false, true, true)
 	if _, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
 		t.Fatal(err)
 	}
-	if card := fixture.expect(forYou, key)[0]; card.Unread {
-		t.Errorf("after reading the thread = %+v, want the card read", card)
+	if card := fixture.expect(threads, thread)[0]; card.Unread {
+		t.Errorf("after reading the thread = %+v, want its card read", card)
+	}
+	fixture.alerts(false, false, false)
+}
+
+// A thread's reply also sent to the conversation is in both, on the
+// conversation's card, and either marker reads it.
+func TestEitherMarkerReadsAReplyAlsoSentToTheConversation(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "saturday?"})
+	key := "dm:" + fixture.dm
+	for name, read := range map[string]func() error{
+		"the conversation's": func() error {
+			_, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.dm}))
+			return err
+		},
+		"the thread's": func() error {
+			_, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id}))
+			return err
+		},
+	} {
+		fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "yes", ThreadRootId: root.Id, AlsoSendToChannel: true})
+		if card := fixture.expect(forYou, key)[0]; card.NewCount != 1 || card.Items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY {
+			t.Errorf("before %s marker = %+v, want the reply new on the conversation's card", name, card)
+		}
+		fixture.expect(threads)
+		if err := read(); err != nil {
+			t.Fatal(err)
+		}
+		if card := fixture.expect(forYou, key)[0]; card.Unread {
+			t.Errorf("after %s marker = %+v, want it read", name, card)
+		}
 	}
 }
 

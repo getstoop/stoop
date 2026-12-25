@@ -59,11 +59,10 @@ export default memo(function ActivityCard({
   const newest = card.items[0];
   const who = personName(newest?.actor) || "Someone";
   const thread = card.kind === ActivityCardKind.THREAD;
-  const conversation = card.kind === ActivityCardKind.DM;
   const title = thread ? card.rootPreview || "…" : dm ? dmTitle(dm, readerId) : who;
   const sayer = thread || (!!dm && dmIsGroup(dm));
   const when = card.latestAt ? activityTime(timestampDate(card.latestAt), true) : "";
-  const place = conversation
+  const place = !card.spaceId
     ? "Direct message"
     : `${channelName ? `#${channelName}` : "…"}${spaceName ? ` · ${spaceName}` : ""}`;
   const chip = chipOf(card);

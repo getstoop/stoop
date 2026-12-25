@@ -72,7 +72,7 @@ type Store = {
   // activity. Throws when the server refuses.
   readThread: (rootId: string) => Promise<void>;
   // Moves a conversation's read marker to its newest message, which reads
-  // its activity, its threads' too, and its Messages count. Throws when
+  // its activity, not its threads', and its Messages count. Throws when
   // the server refuses.
   readConversation: (channelId: string) => Promise<void>;
 };
@@ -242,7 +242,6 @@ export default function ActivityProvider({ server, children }: { server: SavedSe
         throw err;
       }
       stamp({ channelId });
-      // The marker read the conversation's thread items too.
       void dismissNotifications({ serverId: server.id, conversationId: channelId });
     },
     [server.origin, server.id, token, stamp, end],

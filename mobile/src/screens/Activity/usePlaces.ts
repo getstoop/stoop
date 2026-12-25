@@ -100,7 +100,8 @@ export function usePlaces(origin: string, token: string | null, cards: ActivityC
     [spaces],
   );
   const conversation = useCallback(
-    (card: ActivityCard) => dms?.find((dm) => dm.channel?.id === card.channelId),
+    (card: ActivityCard) =>
+      card.kind === ActivityCardKind.DM ? dms?.find((dm) => dm.channel?.id === card.channelId) : undefined,
     [dms],
   );
   return { channelName, channelKind, spaceName, conversation };

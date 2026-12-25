@@ -420,7 +420,7 @@ WHERE a.user_id = $1 AND a.channel_id = $2::uuid
   AND a.read_at IS NULL
   AND r.user_id = a.user_id AND r.channel_id = a.channel_id
   AND m.id = a.message_id
-  AND (a.space_id IS NULL OR (a.kind <> 'thread_reply' AND m.in_channel))
+  AND m.in_channel AND (a.space_id IS NULL OR a.kind <> 'thread_reply')
   AND a.message_id <= r.last_read_message_id
 `
 
@@ -433,15 +433,9 @@ type MarkChannelActivityReadParams struct {
 // a channel's timeline at or before their stored channel read marker:
 // passing a message there is seeing it. A thread_reply item waits for its
 // thread's marker (MarkThreadActivityRead): it is about a reply, which
-// is read in the thread even when it was also sent to the channel.
-//
-// A direct message (no space) is the exception: there the marker reads
-// every item about a message at or before it, of any kind and in a
-// thread or not. Activity shows a conversation as one card, thread
-// replies included, and reading the conversation has to be able to clear
-// it. A reply in a thread there that is newer than the marker stays
-// unread until its thread's marker, or a later one of the channel's,
-// passes it.
+// is read in the thread even when it was also sent to the channel. In a
+// direct message (no space) one also sent to the conversation is on the
+// conversation's Activity card, so either marker reads it.
 func (q *Queries) MarkChannelActivityRead(ctx context.Context, arg MarkChannelActivityReadParams) error {
 	_, err := q.db.Exec(ctx, markChannelActivityRead, arg.UserID, arg.ChannelID)
 	return err

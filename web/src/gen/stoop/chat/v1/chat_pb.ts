@@ -386,7 +386,8 @@ export type ListActivityCardsResponse = Message<"stoop.chat.v1.ListActivityCards
   forYouAlert: boolean;
 
   /**
-   * A thread holds an unread mention of, or reply to, the caller.
+   * A thread holds an unread mention of, or reply to, the caller, or a
+   * thread in a direct message holds anything unread.
    *
    * @generated from field: bool threads_alert = 3;
    */
@@ -4772,9 +4773,10 @@ export const ChatService: GenService<{
    * what the badges show afterwards. A read of everything, of For you, or
    * of its Direct messages section also moves the caller's read markers
    * in the direct messages it read, each to the newest message whose item
-   * it read and never back, and in their threads the same way; muted ones
-   * keep theirs, and no space channel's marker moves. A token is refused,
-   * as for MarkChannelRead. Each moved marker goes out as a
+   * it read and never back; a read of everything moves the markers in
+   * their threads the same way, and a read of the Threads tab moves none.
+   * Muted ones keep theirs, and no space channel's marker moves. A token
+   * is refused, as for MarkChannelRead. Each moved marker goes out as a
    * ChannelRead or ThreadRead on the caller's personal topic, and when it
    * was asked to read anything, an ActivityRead follows.
    *

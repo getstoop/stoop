@@ -266,9 +266,16 @@ describe("chipOf", () => {
     expect(chipOf({ ...dm("d", 1, [item("1")]), newCount: 3 })).toEqual({ label: "3 new", at: false, alert: true });
   });
 
-  it("is red on a thread only when it names you", () => {
+  it("is red on a thread in a space only when it names you", () => {
     expect(chipOf(thread("t", 1, { newCount: 2 }))).toMatchObject({ label: "2 new", alert: false });
     expect(chipOf(thread("t", 1, { newCount: 2, atYou: true }))).toMatchObject({ at: true, alert: true });
+  });
+
+  it("is red on a thread in a conversation, with an @ only when it names you", () => {
+    const inConversation = { spaceId: "", newCount: 2 };
+    expect(chipOf(thread("t", 1, inConversation))).toEqual({ label: "2 new", at: false, alert: true });
+    expect(chipOf(thread("t", 1, { ...inConversation, atYou: true }))).toMatchObject({ at: true, alert: true });
+    expect(chipOf(thread("t", 1, { spaceId: "", unread: false }))).toBeNull();
   });
 
   it("is a stack's count, red while its mentions are new", () => {
