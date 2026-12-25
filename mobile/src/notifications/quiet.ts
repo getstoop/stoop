@@ -3,9 +3,8 @@ import type { FocusedPlace } from "./focus";
 
 // What a notification would be about, as far as staying quiet goes.
 // Where it landed is in an activity item and in a notification's data
-// alike, an empty spaceId being a direct message, as the server sends it;
-// muted is the item's alone, and is left out by a caller that has
-// only the data. Held is do not disturb, the phone's
+// alike, a direct message as a space's channel; muted is the item's
+// alone, and is left out by a caller that has only the data. Held is do not disturb, the phone's
 // switch or the server's account's (src/dnd), a plain answer so whatever
 // raises a notification can give it. An empty threadRootId is no thread,
 // as the server sends it, and inChannel with a thread is a reply also
@@ -16,7 +15,6 @@ import type { FocusedPlace } from "./focus";
 // server's banners (src/alertPrefs), plain too.
 export type Arrival = {
   serverId: string;
-  spaceId: string;
   channelId: string;
   messageId: string;
   threadRootId?: string;
