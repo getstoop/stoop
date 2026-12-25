@@ -18,10 +18,10 @@ declare global {
   }
 }
 
-// A message seen as it lands in the direct message on screen raises no
-// desktop banner, whatever its kind; one landing out of view does. A reply
-// in a thread goes by its thread's view instead, and one also sent to the
-// conversation by either
+// A message seen as it lands in the direct message or the space's channel on
+// screen raises no desktop banner, whatever its kind; one landing out of
+// view does. A reply in a thread goes by its thread's view instead, and one
+// also sent to the conversation or the channel by either
 // (docs/architecture/messaging.md → One item per message).
 async function rpc(token: string, proc: string, body: object) {
   const res = await fetch(`${BASE}/stoop.chat.v1.ChatService/${proc}`, {
@@ -282,7 +282,7 @@ for (const { width, covered } of [
   });
 }
 
-test("a mention in a channel under the side panel counts until it closes", async ({
+test("a mention in a channel under the side panel alerts, and counts until it closes", async ({
   browser,
 }) => {
   const { tokens, ids, suffix, space, channels } = await seed();
@@ -296,7 +296,7 @@ test("a mention in a channel under the side panel counts until it closes", async
     threadRootId: root.id,
     content: "the first reply",
   });
-  const { page } = await openPage(
+  const { page, banners } = await openPage(
     browser,
     tokens.bea,
     `/s/${space.id}/c/${channelId}`,
@@ -310,6 +310,9 @@ test("a mention in a channel under the side panel counts until it closes", async
     channelId,
     content: `<@u:${ids.bea}:bea${suffix}> in the channel`,
   });
+  await expect
+    .poll(banners)
+    .toEqual([expect.stringContaining("in the channel")]);
   // In the drawer, off screen but drawn.
   const badge = channelLink(page, "general").locator(".channel-badge");
   await expect(badge).toHaveText("1");
@@ -319,6 +322,53 @@ test("a mention in a channel under the side panel counts until it closes", async
 
   await panel.getByRole("button", { name: "Back" }).click();
   await expect(badge).toHaveCount(0);
+});
+
+test("a reply also sent to a space's channel is seen, and read, there", async ({
+  browser,
+}) => {
+  const { tokens, ids, suffix, space, channels } = await seed();
+  const channelId = channels.general;
+  // Bea's own thread, which she never opens.
+  const { message: root } = await rpc(tokens.bea, "SendMessage", {
+    channelId,
+    content: "who has a ladder?",
+  });
+  const alsoSend = (content: string) =>
+    rpc(tokens.ada, "SendMessage", {
+      channelId,
+      content,
+      threadRootId: root.id,
+      alsoSendToChannel: true,
+    });
+  const { page, banners } = await openPage(
+    browser,
+    tokens.bea,
+    `/s/${space.id}/c/${channelId}`,
+  );
+  await expect(rowByText(page, "who has a ladder?")).toBeInViewport();
+  // A plain reply in a thread shows on the rail as the white dot.
+  const activityDot = page.locator(
+    ".space-pill.activity .pill-dot, .space-pill.activity .pill-alert",
+  );
+
+  await alsoSend("found one, all");
+  await alsoSend(`<@u:${ids.bea}:bea${suffix}> come and get it`);
+  await expect(rowByText(page, "come and get it")).toBeInViewport();
+  // Staying quiet needs time to pass.
+  await page.waitForTimeout(1000);
+  expect(await banners(), "nothing at the bottom").toEqual([]);
+  await expect(activityDot, "no unread thread card").toHaveCount(0);
+
+  await channelLink(page, "random").click();
+  await expect(page).toHaveURL(new RegExp(channels.random));
+  await alsoSend("it is in the shed");
+  await expect.poll(banners).toEqual(["it is in the shed"]);
+  await expect(activityDot, "the thread's card is new").toHaveCount(1);
+
+  await channelLink(page, "general").click();
+  await expect(rowByText(page, "it is in the shed")).toBeInViewport();
+  await expect(activityDot, "read in the channel").toHaveCount(0);
 });
 
 // Leaving closes the panel on a narrow screen, with the page it covered
@@ -413,20 +463,53 @@ test("a reminder in your notes alerts only out of view", async ({
     .toEqual([expect.stringContaining("feed the cat")]);
 });
 
-test("a mention in a space's channel on screen still alerts", async ({
+test("a mention in a space's channel alerts unless seen as it lands", async ({
   browser,
 }) => {
   const { tokens, ids, suffix, space, channels } = await seed();
+  const post = async (content: string, channelId = channels.general) => {
+    const { message } = await rpc(tokens.ada, "SendMessage", {
+      channelId,
+      content,
+    });
+    return message;
+  };
+  const mention = (text: string, channelId?: string) =>
+    post(`<@u:${ids.bea}:bea${suffix}> ${text}`, channelId);
+  for (let number = 1; number < 60; number++) await post(`message ${number}`);
+  // All read, so the channel opens at the bottom.
+  const last = await post("message 60");
+  await rpc(tokens.bea, "MarkChannelRead", {
+    channelId: channels.general,
+    messageId: last.id,
+  });
   const { page, banners } = await openPage(
     browser,
     tokens.bea,
     `/s/${space.id}/c/${channels.general}`,
   );
-  await expect(page.locator(".composer")).toBeVisible();
-  await rpc(tokens.ada, "SendMessage", {
-    channelId: channels.general,
-    content: `<@u:${ids.bea}:bea${suffix}> in the channel`,
+  await expect(rowByText(page, "message 60")).toBeInViewport();
+
+  await mention("at the bottom");
+  await expect(rowByText(page, "at the bottom")).toBeInViewport();
+  // Staying quiet needs time to pass.
+  await page.waitForTimeout(700);
+  expect(await banners(), "nothing at the bottom").toEqual([]);
+
+  await mention("in another channel", channels.random);
+  await expect
+    .poll(banners)
+    .toEqual([expect.stringContaining("in another channel")]);
+
+  await page.locator(".message-list").evaluate((list) => {
+    list.scrollTop = list.scrollHeight / 2;
   });
-  await expect(rowByText(page, "in the channel")).toBeInViewport();
-  await expect.poll(banners).toHaveLength(1);
+  await expect(page.locator(".jump-latest")).toHaveText("Jump to latest ↓");
+  await mention("out of view");
+  await expect
+    .poll(banners)
+    .toEqual([
+      expect.stringContaining("in another channel"),
+      expect.stringContaining("out of view"),
+    ]);
 });

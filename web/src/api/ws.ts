@@ -1,6 +1,6 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import type { QueryClient } from "@tanstack/react-query";
-import { activityPath, sentToConversation } from "../core/activity";
+import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
 import { isAnswerOnly, isEventCard } from "../core/scheduledEvents";
@@ -684,7 +684,8 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         ) {
           askAtYou(item.channelId, item.threadRootId);
         }
-        // No banner for a message seen as it landed in the DM on screen, for
+        // No banner for a message seen as it landed in the channel or DM on
+        // screen (a top-level one, or a thread's reply also sent there), for
         // the thread being read, while we're on Do not disturb, or from
         // somewhere we muted — the server stamped that on the item, so it
         // holds even for a space this tab has never opened.
@@ -694,18 +695,16 @@ function applyEvent(queryClient: QueryClient, event: ServerEvent) {
         // on the same socket) and moved our marker to it if it landed in
         // view (messageCreated, above). A reply in a thread goes by its
         // thread instead, in a DM as in a space: held only while that thread
-        // is read. One also sent to the DM lands in both, and is held when
-        // seen in either.
+        // is read. One also sent to the channel or DM lands in both, and is
+        // held when seen in either.
         const marker =
           heldChannel(queryClient, item.spaceId, item.channelId)
             ?.lastReadMessageId ?? "";
-        const inConversation =
-          item.spaceId === "" &&
-          (item.threadRootId === "" || sentToConversation(item));
+        const inTimeline = item.threadRootId === "" || item.inChannel;
         const seen =
           (item.threadRootId !== "" &&
             isReadingThread(item.channelId, item.threadRootId)) ||
-          (inConversation && looking && item.messageId <= marker);
+          (inTimeline && looking && item.messageId <= marker);
         maybeDesktopNotify(
           item,
           activityPath(item),

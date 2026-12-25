@@ -1162,7 +1162,7 @@ own rules ([Report activity](#report-activity)). What follows is about
 the four that are about a message the reader can read. An item goes read when the feed marks
 it read, or when the read marker of the timeline its message is in passes
 it: the channel's for a message the channel shows, the thread's for a
-reply, and in a space only the thread's for a `thread_reply`
+reply, and either for a reply also sent to the channel
 ([Reads and unreads](#reads-and-unreads), where only the app moves a
 marker).
 
@@ -1374,21 +1374,23 @@ written for a muted recipient, read items are swept
 ([Retention](#retention)), and an item a marker has passed is read.
 
 The event goes out for every item, so a desktop banner fires per message.
-In the direct message on screen, with the window focused, a message outside
-a thread fires none if it is read as it lands, whatever the item's kind, and
-fires if it lands out of view, as it does under a side panel that covers
-the conversation on a narrow screen. A reply in a thread does not go by
-that: in a conversation as in a space, it fires none only while its thread is being read, open at the bottom. With the
+In the direct message or the space's channel on screen, with the window
+focused, a message outside a thread fires none if it is read as it lands,
+whatever the item's kind, and fires if it lands out of view, as it does
+under a side panel that covers the conversation or the channel on a narrow
+screen. A reply in a thread does not go by that: in a conversation as in a
+space, it fires none only while its thread is being read, open at the bottom. With the
 thread closed, or scrolled up so the reply lands out of view, it fires,
 whatever the item's kind. A reply also sent to the conversation is a
 message in both places, so being seen in either as it lands is enough: it
 fires only when it lands out of view in the conversation and its thread is
-not being read. One also sent to a space's channel goes by its thread
-alone. `ActivityItem.in_channel` is what tells a client the two apart. A
-push is queued
+not being read. One also sent to a space's channel goes by the same rule,
+with the channel for the conversation. `ActivityItem.in_channel` is what
+tells a client such a reply from one kept in its thread. A push is queued
 per message, which the device shows as one notification per conversation
-or thread, a reply also sent to the conversation under the conversation's,
-as on its card; a delivery whose item has a newer unread one for the same
+or thread, a reply also sent to the conversation under the conversation's
+and one also sent to a space's channel under its thread's, as on their
+cards; a delivery whose item has a newer unread one for the same
 place, a `dm` or a `thread_reply` alike, sends nothing ([push-payload.md](push-payload.md)). That split is
 intentional: the *list* is the places needing attention, while a
 *banner* is a real-time interruption, and collapsing the second would
@@ -1477,26 +1479,27 @@ messages at or before the stored marker in that timeline:
 | --- | --- | --- |
 | `mention`, `reply` | when its message is in the channel (`in_channel`: top-level, or a reply also sent there) | when its message is a reply in the thread |
 | `dm` | when its message is in the conversation | when its message is a reply in the thread |
-| `thread_reply` | never in a space; in a direct message, when the reply was also sent to the conversation | when the reply it points at is passed |
+| `thread_reply` | when the reply was also sent to the channel or conversation | when the reply it points at is passed |
 
 The channel's marker moves with `MarkChannelRead`, with Mark all read on
 the direct messages ([Activity](#activity)), and with the author's own
 post from the app: a message, a poll, a poll's close, an event, an
 event's change or cancel (`MarkChannelActivityRead`); a thread's with
 `MarkThreadRead`, Mark all read, and the author's own reply
-(`MarkThreadActivityRead`). A `thread_reply` item is about a reply, read
-in its thread, so in a space only the thread's marker reads it, even
-when the reply was also sent to the channel. A `dm` item goes with where its message
-is: the conversation's marker for a message the conversation shows, the
-thread's for a reply in a thread there.
+(`MarkThreadActivityRead`). A reply also sent to the channel or
+conversation is in both timelines, so either marker reads its item,
+whatever its kind; one kept in its thread waits for the thread's. In a
+space the reply is on its thread's card, and reading it in the channel
+clears it there but does not move the thread's marker, so the thread's
+line in the channel can still count it as new. A `dm` item goes with
+where its message is: the conversation's marker for a message the
+conversation shows, the thread's for a reply in a thread there.
 
 **In a direct message a thread is read apart from the conversation**, as
 it is in a space: the conversation's marker leaves a reply kept in a
 thread unread, however old it is, and the thread's reads it. A reply
-also sent to the conversation is in both, so either marker reads its
-item, whatever its kind (`MarkChannelActivityRead`); it sits on the
-conversation's card, which reading the conversation has to be able to
-clear.
+also sent to the conversation sits on the conversation's card, not the
+thread's.
 
 The stored marker is the bound, not the request's target: the marker
 only moves forward. A read and a message's posting take turns on the

@@ -346,7 +346,7 @@ describe("a message in a conversation", () => {
   });
 });
 
-describe("the desktop banner for a message in the channel on screen", () => {
+describe("the desktop banner for a message", () => {
   // The message and then its activity item, as the server sends them, in
   // General, all of it read: a conversation, or a space's channel.
   const banners = (
@@ -356,11 +356,13 @@ describe("the desktop banner for a message in the channel on screen", () => {
       attention = true,
       threadRootId = "",
       inChannel = !threadRootId,
+      onScreen = CHANNEL,
     }: {
       spaceId?: string;
       attention?: boolean;
       threadRootId?: string;
       inChannel?: boolean;
+      onScreen?: string | null;
     } = {},
   ) => {
     const shown = vi.fn();
@@ -379,7 +381,7 @@ describe("the desktop banner for a message in the channel on screen", () => {
       Notification: FakeNotification,
     });
     vi.stubGlobal("Notification", FakeNotification);
-    useConnectionStore.setState({ activeChannelId: CHANNEL });
+    useConnectionStore.setState({ activeChannelId: onScreen });
     const queryClient = new QueryClient();
     const channel = {
       id: CHANNEL,
@@ -417,6 +419,7 @@ describe("the desktop banner for a message in the channel on screen", () => {
   };
   const { DM, MENTION, REPLY, THREAD_REPLY } = ActivityKind;
   const kinds = [DM, MENTION, REPLY];
+  const spaceKinds = [MENTION, REPLY];
 
   afterEach(() => {
     useConnectionStore.setState({
@@ -503,18 +506,73 @@ describe("the desktop banner for a message in the channel on screen", () => {
         expect(banners(kind, alsoSent), `kind ${kind}`).toBe(0);
       }
     });
-
-    it("still goes by the thread alone in a space's channel", () => {
-      for (const kind of threadKinds) {
-        expect(banners(kind, { ...alsoSent, spaceId: "s1" })).toBe(1);
-      }
-    });
   });
 
-  it("fires for a mention in a space's channel, at the bottom or not", () => {
-    expect(banners(MENTION, { spaceId: "s1" })).toBe(1);
-    useConnectionStore.setState({ atBottom: false });
-    expect(banners(MENTION, { spaceId: "s1" })).toBe(1);
+  describe("for a thread's reply also sent to a space's channel", () => {
+    const threadRootId = id(390);
+    const alsoSent = { spaceId: "s1", threadRootId, inChannel: true };
+    const kindsInSpace = [MENTION, REPLY, THREAD_REPLY];
+
+    it.each(kindsInSpace)(
+      "is held at the channel's bottom (kind %i)",
+      (kind) => {
+        expect(banners(kind, alsoSent)).toBe(0);
+      },
+    );
+
+    it.each(kindsInSpace)("fires out of view in both (kind %i)", (kind) => {
+      useConnectionStore.setState({ atBottom: false });
+      expect(banners(kind, alsoSent)).toBe(1);
+      useConnectionStore.setState({ atBottom: true });
+      expect(banners(kind, { ...alsoSent, attention: false })).toBe(1);
+    });
+
+    it("is held in the open thread, the channel scrolled up", async () => {
+      await openThread(CHANNEL, threadRootId);
+      useSidePanelStore.setState({
+        open: { kind: "thread", params: { rootId: threadRootId } },
+      });
+      useConnectionStore.setState({ atBottom: false });
+      for (const kind of kindsInSpace) {
+        expect(banners(kind, alsoSent), `kind ${kind}`).toBe(0);
+      }
+    });
+
+    it.each(kindsInSpace)(
+      "fires at the channel's bottom for one kept in the thread (kind %i)",
+      (kind) => {
+        expect(banners(kind, { ...alsoSent, inChannel: false })).toBe(1);
+      },
+    );
+  });
+
+  describe.each(spaceKinds)("in a space's channel (kind %i)", (kind) => {
+    const inSpace = { spaceId: "s1" };
+
+    it("is held at the bottom", () => {
+      expect(banners(kind, inSpace)).toBe(0);
+    });
+
+    it("fires scrolled up", () => {
+      useConnectionStore.setState({ atBottom: false });
+      expect(banners(kind, inSpace)).toBe(1);
+    });
+
+    it("fires showing an older page", async () => {
+      await jumpTo({ channelId: CHANNEL }, id(100));
+      expect(banners(kind, inSpace)).toBe(1);
+    });
+
+    it("fires without attention", () => {
+      expect(banners(kind, { ...inSpace, attention: false })).toBe(1);
+    });
+
+    it.each([
+      ["another channel", "c-other"],
+      ["no channel", null],
+    ])("fires with %s on screen", (_, onScreen) => {
+      expect(banners(kind, { ...inSpace, onScreen })).toBe(1);
+    });
   });
 });
 
