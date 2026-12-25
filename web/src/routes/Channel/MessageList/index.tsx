@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   defaultRangeExtractor,
   type Range,
@@ -657,6 +657,7 @@ export function MessageList({
   // page instead. The param is then dropped so leaving and returning
   // opens the channel as usual.
   const navigate = useNavigate();
+  const router = useRouter();
   const [jumped, setJumped] = useState<string | null>(null);
   const mounted = useRef(true);
   // This mount started a jump: its first page is the jump's to land,
@@ -687,17 +688,17 @@ export function MessageList({
       await jumpViewToLatest(view);
       scrollToBottom();
     });
-    // A thread's link was read by the side panel; only a channel's sits
-    // in the address.
+    // A thread's link (?t=) is the side panel's to read and take out of the
+    // address; taken out here first, the thread would not open.
     // The page stays where it is (a channel, a conversation, or one
     // opened inside Activity, whose tab stays in the address).
-    if (threadRootId) return;
+    const { t } = router.latestLocation.search as { t?: string };
+    if (threadRootId || t) return;
     navigate({
       to: ".",
       search: (prev) => ({
         ...prev,
         m: undefined,
-        t: undefined,
         at: undefined,
       }),
       replace: true,

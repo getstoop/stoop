@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   channelLink,
   expect,
+  focus,
   reload,
   rowByText,
   seed,
@@ -228,6 +229,149 @@ test("a thread in a DM is its own card under Threads", async ({ browser }) => {
     "yes",
   );
   await expect(tab(A, "Threads").locator(".text-tab-dot")).toHaveCount(0);
+});
+
+// A conversation with a thread at its start, read past it, then more
+// unread than a window around the root holds, so only a landing at the New
+// messages line reads it. The thread has one unread reply, sent to the
+// conversation too.
+async function threadFarAboveUnread(
+  tokens: Record<string, string>,
+  channelId: string,
+) {
+  const { message: root } = await send(tokens.ada, channelId, "saturday?");
+  let last = root;
+  for (let number = 1; number <= 60; number++) {
+    ({ message: last } = await send(tokens.bea, channelId, `read ${number}`));
+  }
+  await rpc(
+    "chat.v1.ChatService/MarkChannelRead",
+    { channelId, messageId: last.id },
+    tokens.ada,
+  );
+  for (let number = 1; number <= 60; number++) {
+    await send(tokens.bea, channelId, `unread ${number}`);
+  }
+  await rpc(
+    "chat.v1.ChatService/SendMessage",
+    {
+      channelId,
+      content: "yes, at ten",
+      threadRootId: root.id,
+      alsoSendToChannel: true,
+    },
+    tokens.bea,
+  );
+  return { rootId: root.id, markerId: last.id };
+}
+
+// The thread is in the side panel, the conversation beside it is at the
+// thread's root, and its read marker has not moved.
+async function expectLandedAtRoot(
+  page: Page,
+  rootId: string,
+  marker: () => Promise<string>,
+  markerId: string,
+) {
+  await expect(page.locator(".side-panel"), "the thread opens").toContainText(
+    "yes, at ten",
+  );
+  const root = page.locator(`.channel-view #msg-${rootId}`);
+  await expect(root, "the conversation lands at the root").toBeInViewport();
+  // Staying there, and unread, needs time to pass.
+  await page.waitForTimeout(1500);
+  await expect(root).toBeInViewport();
+  await expect(page.locator(".channel-view .new-divider")).toHaveCount(0);
+  expect(await marker(), "the conversation stays unread").toBe(markerId);
+}
+
+test("a thread card opens a channel at the root and leaves it unread", async ({
+  browser,
+}) => {
+  const { tokens, space, channels } = await seed();
+  const channelId = channels.general;
+  const { rootId, markerId } = await threadFarAboveUnread(tokens, channelId);
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada, "/activity?tab=threads");
+  await focus(A);
+  await section(A, "New").locator(".activity-card").click();
+  await expectLandedAtRoot(
+    A,
+    rootId,
+    async () => {
+      const { channels: list } = await rpc(
+        "chat.v1.ChatService/ListChannels",
+        { spaceId: space.id },
+        tokens.ada,
+      );
+      return list.find((channel: { id: string }) => channel.id === channelId)
+        .lastReadMessageId;
+    },
+    markerId,
+  );
+});
+
+test("a reply also sent to a DM opens it at the root and leaves it unread", async ({
+  browser,
+}) => {
+  const { tokens, ids } = await seed();
+  const { directMessage } = await rpc(
+    "chat.v1.ChatService/OpenDirectMessage",
+    { userIds: [ids.ada] },
+    tokens.bea,
+  );
+  const channelId = directMessage.channel.id;
+  const { rootId, markerId } = await threadFarAboveUnread(tokens, channelId);
+  const A = await (await browser.newContext()).newPage();
+  await signIn(A, tokens.ada, "/activity");
+  await focus(A);
+  const stack = section(A, "Direct messages").locator(".activity-stack");
+  await stack.locator(".activity-stack-head").click();
+  await stack
+    .locator(".activity-stack-item", { hasText: "yes, at ten" })
+    .click();
+  await expectLandedAtRoot(
+    A,
+    rootId,
+    async () => {
+      const { directMessages } = await rpc(
+        "chat.v1.ChatService/ListDirectMessages",
+        {},
+        tokens.ada,
+      );
+      return directMessages.find(
+        (dm: { channel: { id: string } }) => dm.channel.id === channelId,
+      ).channel.lastReadMessageId;
+    },
+    markerId,
+  );
+});
+
+test("on a phone, Back from a card's thread shows the channel at the root", async ({
+  browser,
+}) => {
+  const { tokens, channels } = await seed();
+  const { rootId } = await threadFarAboveUnread(tokens, channels.general);
+  const A = await (
+    await browser.newContext({
+      viewport: { width: 390, height: 800 },
+      isMobile: true,
+      hasTouch: true,
+    })
+  ).newPage();
+  await signIn(A, tokens.ada, "/activity?tab=threads");
+  await A.locator(".menu-button").tap();
+  await section(A, "New").locator(".activity-card").tap();
+  await expect(A.locator(".side-panel")).toContainText("yes, at ten");
+  // The entry the panel adds is what Back takes off.
+  await A.waitForFunction(() => window.history.state?.stoopSidePanel);
+  await A.goBack();
+  await expect(A.locator(".side-panel"), "Back closes it").toHaveCount(0);
+  await expect(A).toHaveURL(new RegExp(`/c/${channels.general}`));
+  await expect(
+    A.locator(`.channel-view #msg-${rootId}`),
+    "the channel is at the root",
+  ).toBeInViewport();
 });
 
 // The line under the root agrees with the card (STOOP-725): its count
