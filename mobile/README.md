@@ -2698,19 +2698,30 @@ push (below), in a build with a relay set.
   screen is on top.
   Reading activity clears what was read (`ActivityProvider`'s
   `markRead`, rules in `clear.ts`): items and whole cards by the ids the
-  server says it read; Mark all read a tab's notifications, For you's
-  direct messages included, or a section's (Direct messages, or
-  Mentions and replies); and a conversation read whole by a swipe all of
-  it, its threads' replies too. A session ending (CredentialRevoked,
+  server says it read; Mark all read a tab's notifications (For you's
+  include the direct messages, but not the replies in their threads,
+  which are Threads'), or a section's (Direct messages, or Mentions and
+  replies); and a conversation read whole by a swipe all of it but its
+  threads' replies, which wait for the thread's read. A session ending (CredentialRevoked,
   or a request the server refuses), signing in again and forgetting the
   server clear all of that server's. Both systems take a tapped
-  notification out themselves. Not cleared: a thread's reply also sent
-  to the channel, by the channel's read (its data doesn't say it is in
-  the channel; the thread's read clears it); a notification still
-  waiting for its names when the read lands, which then shows; and one
+  notification out themselves.
+  A thread's reply also sent to the channel
+  or the conversation counts as the thread's alone, since its data
+  doesn't say it is in the channel too. So reading the channel or the
+  conversation, there or in Activity's For you, leaves its notification,
+  though its item is read in a conversation, and the thread's read clears
+  it; and Mark all read on Threads clears it, though in a conversation
+  its item is For you's and stays unread. Not cleared either: a
+  notification still waiting for its names when the read lands, which then shows; and one
   for the newest message in a channel or a thread, deleted before it was
-  read, which stays until a later one there is read. The
-  person's own message sent from another device clears what it read:
+  read, which stays until a later one there is read. A reply in a
+  one-to-one conversation's thread is a direct message item for a reader
+  not in the thread and a thread reply once they join it. The two share
+  the thread's one notification on the phone, but not a push topic, nor
+  the server's check for a newer item before it sends (both go by kind),
+  so an older push of the first kind that arrives late can take the
+  newer one's place. The person's own message sent from another device clears what it read:
   the server sends its ChannelRead or ThreadRead too.
 - The icon's badge is every saved server's total added up
   (`src/alerts/store.ts` `waitingEverywhere`), each the server's count
