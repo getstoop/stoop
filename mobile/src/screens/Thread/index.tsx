@@ -241,7 +241,7 @@ export default function Thread({
     active,
   });
   // A reply arriving here rings nothing if this screen reveals it, as in
-  // a direct message (reveals.ts).
+  // a channel (reveals.ts).
   useFocusedPlace(
     {
       serverId: server.id,

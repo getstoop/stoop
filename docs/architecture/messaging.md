@@ -1431,6 +1431,12 @@ the reader has seen. A reply that lands out of view there, left unread,
 raises its notification as it would with the thread off screen; one that
 lands in view raises none.
 
+A channel or a direct message on screen on mobile goes by that rule too
+for what arrives outside a thread: a mention or a reply in a space's
+channel raises no notification when it lands in view, with the reader at
+the newest message and the app in front, and raises one when they are
+scrolled up or on another screen.
+
 **Only the app reads.** A read marker, a channel's or a thread's, moves
 only for a sign-in session, and moving one always reads the activity it
 passes. `MarkChannelRead`, `MarkThreadRead` and `MarkActivityRead`

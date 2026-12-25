@@ -1,7 +1,7 @@
 // Whether the channel screen, or the thread screen with its replies,
 // shows a message that has arrived, or will as it lands, rather than
-// leaving it out of the reader's view: what decides if it rings in a
-// direct message or a thread on screen (notifications/quiet.ts). It goes
+// leaving it out of the reader's view: what decides if it rings with
+// that screen in front (notifications/quiet.ts). It goes
 // by what the read rule does (unseen.ts, readPass.ts), so that what is
 // read as it lands says nothing, and what is left unread rings. An
 // activity item may come before its message or after it: before, the edge
