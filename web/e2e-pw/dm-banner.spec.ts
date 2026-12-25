@@ -321,6 +321,52 @@ test("a mention in a channel under the side panel counts until it closes", async
   await expect(badge).toHaveCount(0);
 });
 
+// Leaving closes the panel on a narrow screen, with the page it covered
+// never seen since: that is not reading it.
+test("a channel left from the panel over it stays unread", async ({
+  browser,
+}) => {
+  const { tokens, space, channels } = await seed();
+  const channelId = channels.general;
+  const { message: root } = await rpc(tokens.bea, "SendMessage", {
+    channelId,
+    content: "who has a ladder?",
+  });
+  await rpc(tokens.ada, "SendMessage", {
+    channelId,
+    threadRootId: root.id,
+    content: `ask in <#${channels.random}:random>`,
+  });
+  const { page } = await openPage(
+    browser,
+    tokens.bea,
+    `/s/${space.id}/c/${channelId}`,
+    390,
+  );
+  await page.locator(".channel-view .thread-summary").click();
+  const panel = page.locator(".side-panel");
+  const pill = panel.getByRole("link", { name: "random" });
+  await expect(pill).toBeInViewport();
+
+  await rpc(tokens.ada, "SendMessage", { channelId, content: "underneath" });
+  const row = channelLink(page, "general");
+  await expect(row).toHaveClass(/unread/);
+  await pill.click();
+  await expect(page).toHaveURL(new RegExp(`/c/${channels.random}$`));
+  await expect(panel, "leaving closes it").toHaveCount(0);
+  // Staying unread needs time to pass.
+  await page.waitForTimeout(700);
+  await expect(row).toHaveClass(/unread/);
+  const { channels: listed } = await rpc(tokens.bea, "ListChannels", {
+    spaceId: space.id,
+  });
+  expect(
+    listed.find((one: { id: string }) => one.id === channelId)
+      .lastReadMessageId,
+    "the server has it unread too",
+  ).toBe(root.id);
+});
+
 test("a reminder in your notes alerts only out of view", async ({
   browser,
 }) => {

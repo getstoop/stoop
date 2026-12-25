@@ -39,23 +39,30 @@ export function useNarrowHistory(open: OpenPanel | null): () => void {
     router.history.push(location.href, { ...location.state, [ENTRY]: true });
   }, [open, narrow, router]);
 
-  useEffect(
-    () =>
-      router.history.subscribe(({ location, action }) => {
-        if (!entryPath.current) return;
-        const ours = isPanelEntry(location.state);
-        const leftPage =
-          (action.type === "PUSH" || action.type === "REPLACE") &&
-          location.pathname !== entryPath.current;
-        const backedOut =
-          (action.type === "BACK" || action.type === "GO") && !ours;
-        if (leftPage || backedOut) {
-          entryPath.current = null;
-          close();
-        }
-      }),
-    [router, close],
-  );
+  useEffect(() => {
+    const leave = (entryGone: boolean) => {
+      if (!entryPath.current || !entryGone) return;
+      entryPath.current = null;
+      close();
+    };
+    const offHistory = router.history.subscribe(({ location, action }) =>
+      leave(
+        (action.type === "BACK" || action.type === "GO") &&
+          location.pathname === entryPath.current &&
+          !isPanelEntry(location.state),
+      ),
+    );
+    // Another page closes it as that page takes the old one's place, not
+    // when the address changes, which is before: the page left would be
+    // uncovered for a moment, and a channel there read without being seen.
+    const offPage = router.subscribe("onBeforeRouteMount", ({ toLocation }) =>
+      leave(toLocation.pathname !== entryPath.current),
+    );
+    return () => {
+      offHistory();
+      offPage();
+    };
+  }, [router, close]);
 
   return useCallback(() => {
     if (entryPath.current && isPanelEntry(router.history.location.state))
