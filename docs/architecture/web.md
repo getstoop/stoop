@@ -596,7 +596,7 @@ are testable and reusable:
   lands at the bottom of the channel being read
   ([When a channel is read](#the-channel-log-store)); else unread, the
   reader's own post through a token included. A message landing there
-  is shown read at once by `ws.ts` and noted here; the server
+  is shown read at once by `ws.ts` and noted in `readOnArrival.ts`; the server
   hears of it from `useMarkChannelRead` alone, the hook of the channel
   whose timeline is on screen, so a message judged "being read" in the
   moment between a navigation and its render is never read by a channel
@@ -626,7 +626,9 @@ are testable and reusable:
   `channel_read` of the message before. While the channel is on screen
   none of them moves its marker back past that message
   (`keepReadOnArrival`, `shownMarker`), which would show it unread and
-  raise a desktop banner for it. Off screen the server's word stands.
+  raise a desktop banner for it. Off screen the server's word stands, and
+  so it does when sending the read failed: the marker moves back, which
+  sends it again (`useSendRead`), once per move.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client

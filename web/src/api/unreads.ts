@@ -6,7 +6,7 @@ import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
 import { heldChannel, patchDirectMessage } from "./dms";
 import { isMuted } from "./mutes";
-import { readOnArrivalTarget, toldReadOnArrival } from "./readOnArrival";
+import { readOnArrivalTarget, settleReadOnArrival } from "./readOnArrival";
 import { patchList } from "./stale";
 
 // Unread state lives on the server (channel_reads); the client keeps the
@@ -86,11 +86,12 @@ export function readTarget(
 }
 
 // The same for the channel on screen, or a message shown read there as it
-// arrived.
+// arrived that the server has yet to hear of, newer ones out of view or not.
 export function channelReadTarget(channel: Channel, reached: Reached): string {
-  return isUnread(channel)
+  const target = isUnread(channel)
     ? readTarget(channel.lastReadMessageId, channel.lastMessageId, reached)
-    : readOnArrivalTarget(channel);
+    : "";
+  return target || readOnArrivalTarget(channel);
 }
 
 // Moves the server's read marker for a channel to messageId and shows it
@@ -102,8 +103,13 @@ export async function markChannelRead(
   channelId: string,
   messageId: string,
 ) {
-  await chatClient.markChannelRead({ channelId, messageId });
-  toldReadOnArrival(channelId, messageId);
+  try {
+    await chatClient.markChannelRead({ channelId, messageId });
+  } catch (error) {
+    settleReadOnArrival(channelId, messageId, "failed");
+    throw error;
+  }
+  settleReadOnArrival(channelId, messageId, "told");
   // Only forward: two calls out at once may answer in either order, and
   // the ChannelRead of this one may have come first. Shown read as it
   // landed, that event is still to come if it has not, and does the rest.

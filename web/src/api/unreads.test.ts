@@ -4,7 +4,7 @@ import { emptyView } from "../core/channelLog";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
-import { noteReadOnArrival } from "./readOnArrival";
+import { noteReadOnArrival, settleReadOnArrival } from "./readOnArrival";
 import {
   channelReadTarget,
   isAlerting,
@@ -262,6 +262,16 @@ describe("channelReadTarget", () => {
     noteReadOnArrival("random", "09");
     const read = channel("random", "09", "09");
     expect(channelReadTarget(read, reading()("09"))).toBe("09");
+  });
+
+  it("is still that message once a newer one arrives out of view", () => {
+    noteReadOnArrival("random", "09");
+    const step = reading();
+    step("09");
+    const newer = channel("random", "10", "09");
+    expect(channelReadTarget(newer, step("10"))).toBe("09");
+    settleReadOnArrival("random", "09", "told");
+    expect(channelReadTarget(newer, step("10"))).toBe("");
   });
 });
 
