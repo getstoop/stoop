@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { refreshed, type View } from "../core/channelLog";
+import { dmIsOneToOne } from "../core/dms";
 import {
   asksAtYou,
   mutedOverlay,
@@ -34,6 +35,7 @@ import {
   updateLog,
 } from "./channelLogStore";
 import { chatClient } from "./clients";
+import { cachedDM } from "./dms";
 import { hasAttention } from "./notifications";
 
 // A thread's summary as this person sees it: the shared half comes from
@@ -62,12 +64,13 @@ export function noteMentionInThread(
 
 // A new summary from ThreadChanged: the log takes the shared half at the
 // event's seq, keeping this person's half; then that half moves on. A
-// reply by someone else adds to the count of a thread they are in and
-// haven't muted, unless it is read as it lands (isReadingThread); reading
-// it (MarkThreadRead → ThreadRead) clears it. A
-// reply gone while the line shows unread asks the server (asksAtYou). An
-// event the log did not apply (stale, or the root not held) changes
-// nothing, so a catch-up's copy of the root is never counted twice.
+// reply by someone else adds to the count of a thread they are in, or of
+// any in a one-to-one conversation, unless they muted it or it is read as
+// it lands (isReadingThread); reading it (MarkThreadRead → ThreadRead)
+// clears it. A reply gone while the line shows unread asks the server
+// (asksAtYou). An event the log did not apply (stale, or the root not
+// held) changes nothing, so a catch-up's copy of the root is never counted
+// twice.
 export function applyThreadChanged(
   queryClient: QueryClient,
   event: ServerEvent,
@@ -83,7 +86,13 @@ export function applyThreadChanged(
     return;
   }
   const me = queryClient.getQueryData<GetMeResponse>(["me"])?.user?.id;
-  const half = viewerHalfAfter(root, next, me, namedIn.has(rootId));
+  const half = viewerHalfAfter(
+    root,
+    next,
+    me,
+    namedIn.has(rootId),
+    dmIsOneToOne(cachedDM(queryClient, channelId)),
+  );
   namedIn.delete(rootId);
   // Seen as it landed: shown read at once, and the open thread's hook tells
   // the server (useMarkThreadRead).

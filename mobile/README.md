@@ -1700,7 +1700,8 @@ cases are web's alone.
   counts unread is settled the same way. A new reply's event carries
   only the shared half of the summary, so the reader's count moves on by
   web's rule (`core/threadUnread`, which web runs too): a reply by
-  someone else adds to a thread the reader is in and hasn't muted. A
+  someone else adds to a thread the reader is in, or to any in a
+  one-to-one conversation, unless they muted it. A
   read wins over a page read on the server before it: a marker that page
   puts back is moved again while the thread is on screen. A read that
   fails is asked for again, as the channel's, the next time something

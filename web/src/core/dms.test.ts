@@ -8,6 +8,7 @@ import {
   dmFaces,
   dmIsGroup,
   dmIsNotes,
+  dmIsOneToOne,
   dmMatches,
   dmMembers,
   dmOther,
@@ -197,6 +198,15 @@ describe("dmTitle for a group", () => {
   it("leaves a 1:1 alone", () => {
     expect(dmIsGroup(dm(channel("d1"), [casey, ada]))).toBe(false);
     expect(dmTitle(dm(channel("d1"), [casey, ada]), "u1")).toBe("Ada W.");
+  });
+});
+
+describe("dmIsOneToOne", () => {
+  it("is exactly two people: not notes, a group or no conversation", () => {
+    expect(dmIsOneToOne(dm(channel("d1"), [casey, ada]))).toBe(true);
+    expect(dmIsOneToOne(dm(channel("n1"), [casey]))).toBe(false);
+    expect(dmIsOneToOne(dm(channel("g1"), [casey, ada, bea]))).toBe(false);
+    expect(dmIsOneToOne(undefined)).toBe(false);
   });
 });
 

@@ -35,6 +35,7 @@ import {
   withPatch,
   withThreadOverlay,
 } from "./channelLog";
+import { dmIsOneToOne } from "./dms";
 import { firstNewMessageId } from "./grouping";
 import { newBeforePage } from "./newBeforePage";
 import { mutedOverlay, namesMe, viewerHalfAfter } from "./threadUnread";
@@ -771,6 +772,7 @@ function withThreadChanged(
       next,
       state.header?.myUserId,
       !!state.namedIn[rootId],
+      dmIsOneToOne(state.header?.dm),
     );
     // The reply came first, and may have been read before its summary.
     if (newestReplyRead(log, rootId, half.lastReadMessageId))

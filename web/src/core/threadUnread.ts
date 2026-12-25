@@ -5,11 +5,12 @@ import type { ThreadOverlay } from "./channelLog";
 // fills it per request; between requests each client moves it on from the
 // shared half a ThreadChanged carries (docs/architecture/messaging.md →
 // Threads): a reply by someone else adds to the count of a thread the
-// reader is in and hasn't muted, and reading it all clears it (a read may
-// stop short of the newest reply). atYou is only ever the server's: here
-// it is kept while the thread counts and cleared by a whole read or a
-// mute, and the server is asked again when it may have changed (web's
-// api/threads.ts recheckAtYou, mobile's channelEngine askThreadLine).
+// reader is in, or of any in a one-to-one conversation, unless they muted
+// it, and reading it all clears it (a read may stop short of the newest
+// reply). atYou is only ever the server's: here it is kept while the
+// thread counts and cleared by a whole read or a mute, and the server is
+// asked again when it may have changed (web's api/threads.ts recheckAtYou,
+// mobile's channelEngine askThreadLine).
 
 // Whether a reply names the reader, which counts them in to its thread
 // when its ThreadChanged lands (@channel and @here don't).
@@ -24,12 +25,15 @@ export function namesMe(message: Message, me: string | undefined): boolean {
 }
 
 // The reader's half after a new shared summary (next) for the held root:
-// namedIn is whether a reply since named them (namesMe).
+// namedIn is whether a reply since named them (namesMe), oneToOne whether
+// the conversation is between two people (dmIsOneToOne), where every reply
+// is for the other one, in the thread or not.
 export function viewerHalfAfter(
   root: Message,
   next: ThreadSummary,
   me: string | undefined,
   namedIn: boolean,
+  oneToOne: boolean,
 ): Required<ThreadOverlay> {
   // A first reply has no summary to carry: the root says whether we
   // started it or were named in it (@channel and @here don't count).
@@ -50,7 +54,7 @@ export function viewerHalfAfter(
   const byMe = next.recentAuthors[0]?.id === me;
   const participating =
     previous.participating || (added > 0 && byMe) || namedIn;
-  const counts = participating && !previous.muted;
+  const counts = (participating || oneToOne) && !previous.muted;
   return {
     participating,
     muted: previous.muted,
@@ -90,8 +94,9 @@ export function readOverlay(lastReadMessageId: string): ThreadOverlay {
 // above the first reply new to the reader (firstNewMessageId). That is
 // their read marker, or for a thread they never read its root, which comes
 // before every reply. Null, for no line, when they muted the thread or
-// nothing in it is unread. The count says so only of a thread they are in:
-// one they are not in counts nothing, and is all new until they read it.
+// nothing in it is unread. The count alone can't say so of a thread they
+// are not in: outside a one-to-one conversation it counts nothing there,
+// and the thread is all new until they read it.
 // The root must be one ListMessages or ListChanges answered with: no other
 // copy has the reader's half.
 export function threadNewAfterId(root: Message): string | null {
