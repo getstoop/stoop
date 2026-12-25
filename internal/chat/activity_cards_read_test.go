@@ -74,6 +74,117 @@ func TestEitherMarkerReadsAReplyAlsoSentToTheConversation(t *testing.T) {
 	}
 }
 
+// In a space's channel a thread's reply also sent there is on the
+// thread's card, and either marker reads it, for its reader alone. One
+// kept in the thread waits for the thread's.
+func TestEitherMarkerReadsAReplyAlsoSentToTheChannel(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "who has the ladder?"})
+	key := "thread:" + root.Id
+	readChannel := func(who context.Context) {
+		t.Helper()
+		if _, err := fixture.svc.MarkChannelRead(who, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.channelID})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readThread := func() {
+		t.Helper()
+		if _, err := fixture.svc.MarkThreadRead(fixture.ada, connect.NewRequest(&chatv1.MarkThreadReadRequest{MessageId: root.Id})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reply := func(content string, alsoSend bool) *chatv1.Message {
+		t.Helper()
+		return fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: content, ThreadRootId: root.Id, AlsoSendToChannel: alsoSend})
+	}
+	expectNew := func(step string, want int32) {
+		t.Helper()
+		if card := fixture.expect(threads, key)[0]; card.NewCount != want || card.Unread != (want > 0) {
+			t.Errorf("%s: the thread's card = %+v, want %d new", step, card, want)
+		}
+		fixture.alerts(false, false, want > 0)
+	}
+
+	both := reply("mine", true)
+	expectNew("a reply also sent to the channel", 1)
+	var item string
+	if err := fixture.pool.QueryRow(context.Background(),
+		`SELECT id FROM activity_items WHERE user_id = $1 AND message_id = $2 AND kind = 'thread_reply'`, fixture.adaID, both.Id).Scan(&item); err != nil {
+		t.Fatal(err)
+	}
+	pending := func() bool {
+		t.Helper()
+		got, err := fixture.svc.PendingActivity(context.Background(), fixture.adaID, item, []int32{int32(chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got != nil
+	}
+	if !pending() {
+		t.Error("the unread reply has no push pending")
+	}
+
+	// casey has no part in the thread: no item, and a read of casey's
+	// changes nothing of ada's.
+	var caseys int
+	if err := fixture.pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM activity_items WHERE user_id = $1`, fixture.caseyID).Scan(&caseys); err != nil {
+		t.Fatal(err)
+	}
+	if caseys != 0 {
+		t.Errorf("casey, outside the thread, has %d items, want none", caseys)
+	}
+	readChannel(fixture.casey)
+	expectNew("casey read the channel", 1)
+
+	readChannel(fixture.ada)
+	expectNew("ada read the channel", 0)
+	if pending() {
+		t.Error("the reply read in the channel still has a push pending")
+	}
+
+	reply("and the drill", true)
+	readThread()
+	expectNew("ada read the thread", 0)
+
+	reply("in the shed", false)
+	reply("come by, all", true)
+	readChannel(fixture.ada)
+	expectNew("the channel read, one reply kept in the thread", 1)
+	readThread()
+	expectNew("the thread read", 0)
+}
+
+// A muted thread writes nothing for a reply also sent to the channel. One
+// from before the mute is read by the channel's marker all the same, as a
+// mention there is, so an unmute does not bring it back as new.
+func TestReadingTheChannelReadsAMutedThreadsAlsoSentReply(t *testing.T) {
+	fixture := newCardsFixture(t)
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{Content: "who has the ladder?"})
+	muteThread := func(muted bool) {
+		t.Helper()
+		if _, err := fixture.svc.SetThreadMuted(fixture.ada, connect.NewRequest(&chatv1.SetThreadMutedRequest{MessageId: root.Id, Muted: muted})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reply := func(content string) {
+		t.Helper()
+		fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: content, ThreadRootId: root.Id, AlsoSendToChannel: true})
+	}
+	reply("mine")
+	muteThread(true)
+	reply("still mine")
+	fixture.expect(threads)
+	fixture.alerts(false, false, false)
+	if _, err := fixture.svc.MarkChannelRead(fixture.ada, connect.NewRequest(&chatv1.MarkChannelReadRequest{ChannelId: fixture.channelID})); err != nil {
+		t.Fatal(err)
+	}
+	muteThread(false)
+	if card := fixture.expect(threads, "thread:"+root.Id)[0]; card.Unread || card.ItemCount != 1 {
+		t.Errorf("after the unmute = %+v, want the one reply from before the mute, read", card)
+	}
+}
+
 // A card carries five items and may stand for more; its key reads them
 // all, on any kind of card, and nothing on a card that was not named.
 func TestMarkActivityReadByCard(t *testing.T) {

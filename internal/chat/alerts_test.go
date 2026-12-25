@@ -216,6 +216,10 @@ func TestAlertCountsInThreads(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.expect(fixture.bea, "thread read clears an also-sent reply", 0, 0)
+	fixture.send(fixture.cass, &chatv1.SendMessageRequest{Content: "good, all", ThreadRootId: root.Id, ReplyToMessageId: beas.Id, AlsoSendToChannel: true})
+	fixture.expect(fixture.bea, "also-sent reply to her thread reply", 1, 1)
+	fixture.markChannelRead(fixture.bea, "")
+	fixture.expect(fixture.bea, "channel read clears it", 0, 0)
 }
 
 // A deleted message stops counting, and a blocked author never counts:
