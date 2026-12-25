@@ -205,7 +205,7 @@ describe("applyThreadChanged", () => {
         [
           {
             channel: { id: channelId },
-            participants: people.map((p) => ({ id: p })),
+            participants: people.map((personId) => ({ id: personId })),
           },
         ],
       );

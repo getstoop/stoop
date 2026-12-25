@@ -1713,7 +1713,7 @@ describe("a thread over the channel", () => {
       const dm =
         people &&
         create(DirectMessageSchema, {
-          participants: people.map((p) => ({ id: p })),
+          participants: people.map((personId) => ({ id: personId })),
         });
       const state = run([
         opened(0, {
