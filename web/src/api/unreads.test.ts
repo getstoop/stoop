@@ -4,10 +4,10 @@ import { emptyView } from "../core/channelLog";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
+import { noteReadOnArrival } from "./readOnArrival";
 import {
   channelReadTarget,
   isAlerting,
-  noteReadOnArrival,
   patchChannel,
   type Reached,
   reachedAfter,

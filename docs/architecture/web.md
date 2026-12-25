@@ -616,12 +616,17 @@ are testable and reusable:
   would still answer unread, so it asks for nothing (`ahead`); the
   `channel_read` that follows asks. A reorder dragged in Space settings
   is ahead too and written directly, and its `channels_reordered` asks.
-  Two things sit outside the rule. The space dot is worked out from the
+  One thing sits outside the rule. The space dot is worked out from the
   channel list held (`recomputeSpaceUnread`), so one worked out in the
   moment a burst shows an older channel list stays until the space list
-  is next fetched. And a conversation's message read as it lands can be
-  overwritten by an older list landing before its `channel_read`, whose
-  preview line then stays a message behind until the next fetch.
+  is next fetched.
+- `readOnArrival.ts` — the message last shown read as it landed, by
+  channel. Until the server has heard of it, its answers are from before:
+  a channel list or the conversations fetched for any reason, or the
+  `channel_read` of the message before. While the channel is on screen
+  none of them moves its marker back past that message
+  (`keepReadOnArrival`, `shownMarker`), which would show it unread and
+  raise a desktop banner for it. Off screen the server's word stands.
 - `alerts.ts` — the badges' bookkeeping between answers. A badge shows
   the server's `Channel.alertCount` or `Space.alertCount`
   ([messaging.md](messaging.md#alert-counts)), never a number the client

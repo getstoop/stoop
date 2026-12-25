@@ -25,6 +25,7 @@ import {
   refreshInstanceStatus as refreshStatus,
 } from "./instanceStatus";
 import { serverOrigin } from "./origin";
+import { keepReadOnArrival } from "./readOnArrival";
 import { clockOffset } from "./serverClock";
 
 // Server-state hooks. Query keys are the vocabulary the WS client uses to
@@ -185,7 +186,10 @@ export function useAdminSpaces() {
 export function channelsQuery(spaceId: string) {
   return {
     queryKey: ["channels", spaceId],
-    queryFn: async () => (await chatClient.listChannels({ spaceId })).channels,
+    queryFn: async () =>
+      (await chatClient.listChannels({ spaceId })).channels.map(
+        keepReadOnArrival,
+      ),
     enabled: spaceId !== "",
   };
 }

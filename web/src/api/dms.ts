@@ -7,6 +7,7 @@ import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Member } from "../gen/stoop/chat/v1/member_pb";
 import { chatClient } from "./clients";
 import { useChannels, useMembers } from "./queries";
+import { keepReadOnArrival } from "./readOnArrival";
 import { patchList } from "./stale";
 
 // Direct messages are channels with no space. The channel view, unread
@@ -14,13 +15,16 @@ import { patchList } from "./stale";
 // the ["dms"] cache instead of a space's ["channels", id] list; the
 // helpers here are that seam.
 
+export const directMessagesQuery = {
+  queryKey: ["dms"],
+  queryFn: async () =>
+    (await chatClient.listDirectMessages({})).directMessages.map((dm) =>
+      dm.channel ? { ...dm, channel: keepReadOnArrival(dm.channel) } : dm,
+    ),
+};
+
 export function useDirectMessages(enabled = true) {
-  return useQuery({
-    queryKey: ["dms"],
-    queryFn: async () =>
-      (await chatClient.listDirectMessages({})).directMessages,
-    enabled,
-  });
+  return useQuery({ ...directMessagesQuery, enabled });
 }
 
 // The channel record for a view, from whichever list holds it. `loaded`

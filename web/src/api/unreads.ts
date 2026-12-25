@@ -6,6 +6,7 @@ import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import { chatClient } from "./clients";
 import { heldChannel, patchDirectMessage } from "./dms";
 import { isMuted } from "./mutes";
+import { readOnArrivalTarget, toldReadOnArrival } from "./readOnArrival";
 import { patchList } from "./stale";
 
 // Unread state lives on the server (channel_reads); the client keeps the
@@ -67,26 +68,6 @@ export function reachedAfter(
   return { id, newestId, timelineId, generation, hasNewer, readTo };
 }
 
-// A message shown read the moment it landed in the channel being read
-// (api/ws.ts), by channel, until useMarkChannelRead has told the server.
-// Kept apart from the cache, and sent only by the hook for the channel
-// on screen, so a message judged "being read" while the page was already
-// on its way elsewhere is never read on the server by a channel nobody
-// is looking at; the channel's record is right again on its next list.
-const readOnArrival = new Map<string, string>();
-
-export function noteReadOnArrival(channelId: string, messageId: string) {
-  readOnArrival.set(channelId, messageId);
-}
-
-// The message still to be sent for a channel, if its record still shows
-// it as the one read: a later own message, or a list fetched since,
-// has moved past it otherwise.
-function readOnArrivalTarget(channel: Channel): string {
-  const pending = readOnArrival.get(channel.id);
-  return pending && pending === channel.lastReadMessageId ? pending : "";
-}
-
 // The message to read a timeline on screen up to, "" for nothing: once
 // what the reader reached is past the marker, the timeline's newest, short
 // of what arrived out of view since. A window wholly at or before the
@@ -112,12 +93,6 @@ export function channelReadTarget(channel: Channel, reached: Reached): string {
     : readOnArrivalTarget(channel);
 }
 
-export function clearReadOnArrival(channelId: string, messageId: string) {
-  if ((readOnArrival.get(channelId) ?? "") <= messageId) {
-    readOnArrival.delete(channelId);
-  }
-}
-
 // Moves the server's read marker for a channel to messageId and shows it
 // read here at once; the ChannelRead event that follows is what refetches
 // the activity feed and the alert counts the marker passed.
@@ -128,7 +103,7 @@ export async function markChannelRead(
   messageId: string,
 ) {
   await chatClient.markChannelRead({ channelId, messageId });
-  clearReadOnArrival(channelId, messageId);
+  toldReadOnArrival(channelId, messageId);
   // Only forward: two calls out at once may answer in either order, and
   // the ChannelRead of this one may have come first. Shown read as it
   // landed, that event is still to come if it has not, and does the rest.
