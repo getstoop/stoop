@@ -9,8 +9,8 @@
 -- the channel is shown (with_voice, the instance's voice, and the space's
 -- voice_enabled, as in ListSpacesByUser); a hidden one counts nothing. A
 -- thread_reply item never counts, nor does anything in a direct message
--- (no space): every message in a conversation is addressed to them, and
--- unread_count is the number that matters there. Nothing counts in a
+-- (no space): unread_count, every new message the conversation shows, is
+-- the number that matters there. Nothing counts in a
 -- channel, space or thread they muted. The items themselves keep the
 -- other rules: none is written for an author the person blocked, and
 -- blocking deletes the ones already written (DeleteActivityForBlocked);

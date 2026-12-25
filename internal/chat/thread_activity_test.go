@@ -2,6 +2,7 @@ package chat_test
 
 import (
 	"context"
+	"maps"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -172,4 +173,69 @@ func TestThreadActivityInADM(t *testing.T) {
 	if items := res; len(items) != 1 || items[0].Kind != chatv1.ActivityKind_ACTIVITY_KIND_THREAD_REPLY {
 		t.Errorf("ada's items = %+v, want one thread_reply item", items)
 	}
+}
+
+// In a group conversation a reply kept in a thread tells the people in
+// the thread and nobody else, as in a space's channel. One also sent to
+// the conversation is a message there too, and like any other it tells
+// everyone: the people in the thread as a thread reply, the rest as a
+// direct message. One to one, the other person hears every reply.
+func TestThreadActivityInAGroupDM(t *testing.T) {
+	fixture := newCardsFixture(t)
+	group := openDM(t, fixture.svc, fixture.ada, fixture.beaID, fixture.caseyID).Channel.Id
+	// told is each person's item kind for a message, "" for none.
+	told := func(message *chatv1.Message) map[string]string {
+		t.Helper()
+		rows, err := fixture.pool.Query(context.Background(),
+			`SELECT user_id::text, kind FROM activity_items WHERE message_id = $1`, message.Id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		kinds := map[string]string{}
+		for rows.Next() {
+			var userID, kind string
+			if err := rows.Scan(&userID, &kind); err != nil {
+				t.Fatal(err)
+			}
+			kinds[userID] = kind
+		}
+		if err := rows.Err(); err != nil {
+			t.Fatal(err)
+		}
+		return kinds
+	}
+	expect := func(step string, message *chatv1.Message, want map[string]string) {
+		t.Helper()
+		if got := told(message); !maps.Equal(got, want) {
+			t.Errorf("%s told %v, want %v", step, got, want)
+		}
+	}
+
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: group, Content: "saturday?"})
+	expect("a message", root, map[string]string{fixture.beaID: "dm", fixture.caseyID: "dm"})
+	reply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: group, Content: "yes", ThreadRootId: root.Id})
+	expect("a first reply", reply, map[string]string{fixture.adaID: "thread_reply"})
+	both := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: group, Content: "at ten", ThreadRootId: root.Id, AlsoSendToChannel: true})
+	expect("a reply also sent to the group", both, map[string]string{fixture.adaID: "thread_reply", fixture.caseyID: "dm"})
+	// So casey's Mark all read takes the conversation to its newest message.
+	if _, err := fixture.svc.MarkActivityRead(fixture.casey, connect.NewRequest(&chatv1.MarkActivityReadRequest{All: true, Tab: forYou})); err != nil {
+		t.Fatal(err)
+	}
+	list, err := fixture.svc.ListDirectMessages(fixture.casey, connect.NewRequest(&chatv1.ListDirectMessagesRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if channel := list.Msg.DirectMessages[0].Channel; channel.Id != group || channel.UnreadCount != 0 || channel.LastReadMessageId != both.Id {
+		t.Errorf("casey's group after Mark all read = %+v, want it read to %s", channel, both.Id)
+	}
+	named := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: group, Content: mentionOf(fixture.casey) + " you too?", ThreadRootId: root.Id})
+	expect("a reply naming casey", named, map[string]string{fixture.beaID: "thread_reply", fixture.caseyID: "mention"})
+	later := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: group, Content: "good", ThreadRootId: root.Id})
+	expect("a reply once casey was named", later, map[string]string{fixture.adaID: "thread_reply", fixture.caseyID: "thread_reply"})
+
+	// bea answers herself: ada is not in the thread, and hears of it.
+	alone := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "found it"})
+	answer := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "in the shed", ThreadRootId: alone.Id})
+	expect("a reply one to one", answer, map[string]string{fixture.adaID: "dm"})
 }
