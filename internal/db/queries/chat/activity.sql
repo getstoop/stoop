@@ -121,7 +121,9 @@ WHERE a.user_id = sqlc.arg(user_id) AND c.id = a.channel_id
 -- unread items, activity_items_user_unread_idx), which is its card's: the
 -- thread for a reply in one, except in a direct message one also sent to
 -- the conversation, which goes by the conversation. Only a newer one of
--- place_kinds counts, the ones of the two its device wants. The
+-- place_kinds counts, the ones of the two its device wants, and none in a
+-- thread muted since: neither is sent, and a conversation holds replies of
+-- several threads (a mute of the channel or space covers both items). The
 -- device shows one notification per place, so only the newest is worth
 -- sending, and an older delivery retried late cannot take a newer
 -- one's place.
@@ -155,7 +157,8 @@ WHERE a.id = sqlc.arg(id)::uuid AND a.user_id = sqlc.arg(user_id)::uuid AND a.re
                        WHERE n.user_id = a.user_id AND n.read_at IS NULL
                          AND n.kind = ANY(sqlc.arg(place_kinds)::text[]) AND n.channel_id = a.channel_id AND n.id > a.id
                          AND CASE WHEN n.space_id IS NOT NULL OR NOT nm.in_channel THEN nm.thread_root_id END
-                             IS NOT DISTINCT FROM CASE WHEN a.space_id IS NOT NULL OR NOT m.in_channel THEN m.thread_root_id END));
+                             IS NOT DISTINCT FROM CASE WHEN a.space_id IS NOT NULL OR NOT m.in_channel THEN m.thread_root_id END
+                         AND NOT EXISTS (SELECT 1 FROM thread_mutes ntm WHERE ntm.user_id = a.user_id AND ntm.root_message_id = nm.thread_root_id)));
 
 -- RefreshReportActivityItems is a later filing on an open case, for the
 -- moderators who still hold its item unread: the item names the newest

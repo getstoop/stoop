@@ -45,7 +45,8 @@ func (s *Service) PlaceNames(ctx context.Context, channelID string) (space, chan
 // a newer unread one of either kind is there for the same conversation (a
 // reply also sent to one counts there) or thread: only the newest per
 // place is worth sending. The newer one counts only when its kind is among
-// kinds, the ones the device wants: it is sent no other.
+// kinds, the ones the device wants, and its thread is not muted since: it
+// is sent no other.
 func (s *Service) PendingActivity(ctx context.Context, userID, itemID string, kinds []int32) (*chatv1.ActivityItem, error) {
 	// Push speaks for a signed-in device, whose session covers every
 	// action; whether the person is a server admin is the directory's to

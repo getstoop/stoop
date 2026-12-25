@@ -76,8 +76,8 @@ when:
    exists, never muted. A direct message's or
    thread reply's item is not pending once the recipient has a newer
    unread item, of either kind, for the same conversation or thread
-   (only a kind this device wants counts: one it is never sent sets
-   nothing aside), so an older delivery retried after the newer one sends nothing and
+   (one that is not sent sets nothing aside: a kind this device does not
+   want, or a reply in a thread muted since), so an older delivery retried after the newer one sends nothing and
    does not replace it under their shared topic (a reply also sent to
    the conversation counts as the conversation's, as in the collapse key
    below), and after an outage

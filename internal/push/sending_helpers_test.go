@@ -10,7 +10,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -93,13 +92,15 @@ type fakeChat struct {
 	stale map[string]bool
 	// pending is the item chat answers with; the rig's mention when nil.
 	pending func() *chatv1.ActivityItem
+	// askedKinds, when set, takes the kinds PendingActivity was given.
+	askedKinds *[]int32
 }
 
 // PendingActivity answers as chat would for the rig's mention: its
 // actor and preview as they read now, or nil once stale.
 func (f fakeChat) PendingActivity(_ context.Context, _, itemID string, kinds []int32) (*chatv1.ActivityItem, error) {
-	if len(kinds) == 0 {
-		return nil, errors.New("asked without the kinds the device wants")
+	if f.askedKinds != nil {
+		*f.askedKinds = kinds
 	}
 	if f.stale[itemID] {
 		return nil, nil

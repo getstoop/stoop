@@ -334,6 +334,40 @@ func TestActivityPendingGoesByThePlaceNotTheKind(t *testing.T) {
 	expect("a mention, its own notification", named, placeKinds, true)
 }
 
+// A reply in a thread muted since is not sent, so it sets nothing aside:
+// the conversation's older message is still worth sending.
+func TestActivityPendingIgnoresANewerReplyInAMutedThread(t *testing.T) {
+	fixture := newCardsFixture(t)
+	ctx := context.Background()
+	root := fixture.send(fixture.ada, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "whose bike?"})
+	plain := fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: fixture.dm, Content: "hello"})
+	reply := fixture.send(fixture.bea, &chatv1.SendMessageRequest{
+		ChannelId: fixture.dm, Content: "mine", ThreadRootId: root.Id, AlsoSendToChannel: true,
+	})
+	pending := func(message *chatv1.Message) bool {
+		t.Helper()
+		var id string
+		if err := fixture.pool.QueryRow(ctx,
+			`SELECT id FROM activity_items WHERE user_id = $1 AND message_id = $2`, fixture.adaID, message.Id).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		item, err := fixture.svc.PendingActivity(ctx, fixture.adaID, id, placeKinds)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return item != nil
+	}
+	if pending(plain) || !pending(reply) {
+		t.Fatalf("before the mute: message pending %v, reply %v; want the reply alone", pending(plain), pending(reply))
+	}
+	if _, err := fixture.svc.SetThreadMuted(fixture.ada, connect.NewRequest(&chatv1.SetThreadMutedRequest{MessageId: root.Id, Muted: true})); err != nil {
+		t.Fatal(err)
+	}
+	if !pending(plain) || pending(reply) {
+		t.Errorf("after the mute: message pending %v, reply %v; want the message alone", pending(plain), pending(reply))
+	}
+}
+
 // placeKinds is the kinds of a device that wants direct messages and
 // thread replies, which share one notification per place.
 var placeKinds = []int32{

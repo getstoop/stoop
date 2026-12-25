@@ -260,7 +260,8 @@ WHERE a.id = $1::uuid AND a.user_id = $2::uuid AND a.read_at IS NULL
                        WHERE n.user_id = a.user_id AND n.read_at IS NULL
                          AND n.kind = ANY($6::text[]) AND n.channel_id = a.channel_id AND n.id > a.id
                          AND CASE WHEN n.space_id IS NOT NULL OR NOT nm.in_channel THEN nm.thread_root_id END
-                             IS NOT DISTINCT FROM CASE WHEN a.space_id IS NOT NULL OR NOT m.in_channel THEN m.thread_root_id END))
+                             IS NOT DISTINCT FROM CASE WHEN a.space_id IS NOT NULL OR NOT m.in_channel THEN m.thread_root_id END
+                         AND NOT EXISTS (SELECT 1 FROM thread_mutes ntm WHERE ntm.user_id = a.user_id AND ntm.root_message_id = nm.thread_root_id)))
 `
 
 type GetPendingActivityItemParams struct {
@@ -309,7 +310,9 @@ type GetPendingActivityItemRow struct {
 // unread items, activity_items_user_unread_idx), which is its card's: the
 // thread for a reply in one, except in a direct message one also sent to
 // the conversation, which goes by the conversation. Only a newer one of
-// place_kinds counts, the ones of the two its device wants. The
+// place_kinds counts, the ones of the two its device wants, and none in a
+// thread muted since: neither is sent, and a conversation holds replies of
+// several threads (a mute of the channel or space covers both items). The
 // device shows one notification per place, so only the newest is worth
 // sending, and an older delivery retried late cannot take a newer
 // one's place.
