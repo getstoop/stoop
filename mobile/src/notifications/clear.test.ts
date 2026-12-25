@@ -135,12 +135,23 @@ describe("what a read clears", () => {
     }
   });
 
-  it("is the thread's alone for a reply also sent to a space's channel", () => {
-    const data = { ...inThread, inChannel: true };
-    expect(clears({ serverId: "a", channelId: "general", upTo: "m1" }, data)).toBe(false);
-    expect(clears({ serverId: "a", activityTab: ActivityTab.FOR_YOU }, data)).toBe(false);
+  it("is a reply also sent to a space's channel by the channel's read or the thread's, up to its marker", () => {
+    for (const kind of [ActivityKind.THREAD_REPLY, ActivityKind.MENTION, ActivityKind.REPLY]) {
+      const data = { ...inThread, kind, inChannel: true };
+      expect(clears({ serverId: "a", channelId: "general", upTo: "m1" }, data)).toBe(true);
+      expect(clears({ serverId: "a", channelId: "general", upTo: "m0" }, data)).toBe(false);
+      expect(clears({ serverId: "a", channelId: "random", upTo: "m1" }, data)).toBe(false);
+      expect(clears({ serverId: "a", threadRootId: "root", upTo: "m1" }, data)).toBe(true);
+      expect(clears({ serverId: "a", threadRootId: "root", upTo: "m0" }, data)).toBe(false);
+      // Kept in its thread, it is the thread's alone.
+      expect(clears({ serverId: "a", channelId: "general", upTo: "m1" }, { ...data, inChannel: false })).toBe(false);
+    }
+  });
+
+  it("is a reply also sent to a space's channel on Threads, never on For you", () => {
+    const data = { ...inThread, kind: ActivityKind.THREAD_REPLY, inChannel: true };
     expect(clears({ serverId: "a", activityTab: ActivityTab.THREADS }, data)).toBe(true);
-    expect(clears({ serverId: "a", threadRootId: "root", upTo: "m1" }, data)).toBe(true);
+    expect(clears({ serverId: "a", activityTab: ActivityTab.FOR_YOU }, data)).toBe(false);
   });
 
   it("is everything for all", () => {

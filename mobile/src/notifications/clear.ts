@@ -7,18 +7,19 @@ import type { NotificationData } from "./content";
 // only while what it points at is unread. Always one server's: a
 // channel's read clears what landed in the channel itself up to the
 // reader's marker (`upTo`, a message id), here or moved on another
-// device, and leaves what came after it, and its threads' replies, which
-// only the thread's read clears, up to the thread's own marker; marking
-// activity read clears those items, or one Activity tab's or section's
-// (inTab, below); and everything goes when the server is forgotten or its
-// session ends. A channel or a conversation that has gone for the reader
-// (left; closed, or its person blocked: `goneChannelId`) takes
-// everything in it, its threads' replies too; a conversation read whole
-// from Activity (`conversationId`) all but its threads' replies. A
-// thread's reply also sent to its direct message is in both, as the
-// server reads its item: a read of the conversation clears it or a read
-// of the thread, and in Activity it is Direct messages', not Threads'.
-// One also sent to a space's channel is the thread's alone.
+// device, and leaves what came after it, and the replies kept in its
+// threads, which only the thread's read clears, up to the thread's own
+// marker; marking activity read clears those items, or one Activity
+// tab's or section's (inTab, below); and everything goes when the
+// server is forgotten or its session ends. A channel or a conversation
+// that has gone for the reader (left; closed, or its person blocked:
+// `goneChannelId`) takes everything in it, its threads' replies too; a
+// conversation read whole from Activity (`conversationId`) all but its
+// threads' replies. A thread's reply also sent to its channel or
+// conversation is in both, as the server reads its item: a read of
+// either clears it. In Activity one also sent to a direct message is
+// Direct messages', not Threads'; one also sent to a space's channel
+// stays Threads'.
 
 export type Read = { serverId: string } & (
   | { all: true }
@@ -39,12 +40,12 @@ export function clears(read: Read, data: NotificationData): boolean {
     return data.threadRootId === read.threadRootId && data.messageId <= read.upTo;
   }
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
-  if ("conversationId" in read) return !inThreadOnly(data) && data.channelId === read.conversationId;
-  return !inThreadOnly(data) && data.channelId === read.channelId && data.messageId <= read.upTo;
+  if ("conversationId" in read) return data.inChannel && data.channelId === read.conversationId;
+  return data.inChannel && data.channelId === read.channelId && data.messageId <= read.upTo;
 }
 
-// Whether only its thread's read clears it.
-const inThreadOnly = (data: NotificationData): boolean => data.threadRootId !== "" && !sentToConversation(data);
+// Whether its item is on Activity's Threads tab.
+const onThreadsTab = (data: NotificationData): boolean => data.threadRootId !== "" && !sentToConversation(data);
 
 // What an event says was read: a channel or a thread up to the marker it
 // moved, here or on another device; null for any other event.
@@ -68,8 +69,8 @@ export function readOfEvent(serverId: string, { payload }: ServerEvent): Read | 
 // tab's.
 function inTab(tab: ActivityTab, section: ActivitySection | undefined, data: NotificationData): boolean {
   if (data.kind === ActivityKind.REPORT || data.kind === ActivityKind.USER_REPORT) return false;
-  if (tab === ActivityTab.THREADS) return inThreadOnly(data);
-  if (inThreadOnly(data)) return false;
+  if (tab === ActivityTab.THREADS) return onThreadsTab(data);
+  if (onThreadsTab(data)) return false;
   const dm = !data.spaceId;
   const mention = !dm && [ActivityKind.MENTION, ActivityKind.REPLY].includes(data.kind);
   if (section === ActivitySection.DIRECT_MESSAGES) return dm;

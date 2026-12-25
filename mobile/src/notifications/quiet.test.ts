@@ -133,11 +133,33 @@ describe("staysQuiet for a reply also sent to its direct message", () => {
       expect(staysQuiet({ ...alsoSent, kind }, null)).toBe(false);
     }
   });
+});
 
-  it("changes nothing in a space, where it goes by its thread", () => {
-    const inSpace = { ...reply, inChannel: true };
-    expect(staysQuiet(inSpace, { serverId: "a", channelId: "general", reveals: seen })).toBe(false);
-    expect(staysQuiet(inSpace, { serverId: "a", channelId: "general", threadRootId: "root", reveals: seen })).toBe(true);
+describe("staysQuiet for a reply also sent to its space's channel", () => {
+  const alsoSent = { ...reply, inChannel: true };
+  const channel = { serverId: "a", channelId: "general" };
+  const thread = { ...channel, threadRootId: "root" };
+  const kinds = [ActivityKind.THREAD_REPLY, ActivityKind.MENTION, ActivityKind.REPLY];
+
+  it("is quiet where the channel or the thread reveals it, whatever its kind", () => {
+    for (const kind of kinds) {
+      expect(staysQuiet({ ...alsoSent, kind }, { ...channel, reveals: seen })).toBe(true);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...thread, reveals: seen })).toBe(true);
+    }
+  });
+
+  it("rings out of view on either, and anywhere else", () => {
+    for (const kind of kinds) {
+      expect(staysQuiet({ ...alsoSent, kind }, { ...channel, reveals: outOfView })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...thread, reveals: outOfView })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...thread, threadRootId: "other", reveals: seen })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...channel, channelId: "random", reveals: seen })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, null)).toBe(false);
+    }
+  });
+
+  it("rings over the channel for a reply kept in its thread", () => {
+    expect(staysQuiet({ ...alsoSent, inChannel: false }, { ...channel, reveals: seen })).toBe(false);
   });
 });
 

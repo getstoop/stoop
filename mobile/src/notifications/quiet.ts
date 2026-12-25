@@ -33,8 +33,8 @@ export type Arrival = {
 // disturb holds it, its kind's or its server's switch is off, or the
 // person is reading where it landed. A thread's reply can be quiet only
 // on that thread's screen, so it still rings while its channel is the
-// screen, except one also sent to a direct message, which landed in the
-// conversation too: quiet on either's. Anything else only on its
+// screen, except one also sent to the channel or the conversation, which
+// landed there too: quiet on either's. Anything else only on its
 // channel's. On any of them only what the screen reveals is quiet: one
 // that lands out of view, the reader scrolled up, rings as it would with
 // that screen away.
@@ -46,7 +46,6 @@ export function staysQuiet(arrival: Arrival, focused: FocusedPlace | null): bool
     return focused.threadRootId === arrival.threadRootId && focused.reveals(arrival.messageId);
   }
   if (focused.channelId !== arrival.channelId) return false;
-  const dm = arrival.spaceId === "";
-  if (arrival.threadRootId && !(dm && arrival.inChannel)) return false;
+  if (arrival.threadRootId && !arrival.inChannel) return false;
   return focused.reveals(arrival.messageId);
 }
