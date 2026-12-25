@@ -1,6 +1,9 @@
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { id, page, rows } from "@stoop/core/channelLog/testing";
+import { ThreadSummarySchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { loadChannel } from "./messages";
+import { loadChannel, loadOpeningReplies } from "./messages";
 
 const chat = vi.hoisted(() => ({
   getSpace: vi.fn(),
@@ -39,5 +42,18 @@ describe("loadChannel", () => {
     const heard = vi.fn();
     await expect(loadChannel("https://a.example", "t", "s1", "c1", "", heard)).rejects.toBe(slow);
     expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadOpeningReplies", () => {
+  it("asks for the oldest page of a long thread never read, with no count of it", async () => {
+    const newest = page(rows(80, 90), { hasOlder: true });
+    chat.listMessages.mockResolvedValue(page(rows(20, 30), { hasNewer: true }));
+    const summary = create(ThreadSummarySchema, { replyCount: 70 });
+    const opened = await loadOpeningReplies("https://a.example", "t", "c1", "a-root", newest, summary, "me");
+    expect(chat.listMessages.mock.calls.map(([asked]) => asked)).toEqual([
+      { channelId: "c1", threadId: "a-root", afterId: "a-root", limit: 50 },
+    ]);
+    expect(opened.messages[0].id).toBe(id(20));
   });
 });

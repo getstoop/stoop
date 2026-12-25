@@ -30,18 +30,24 @@ export async function openingPage(
   return firstNewMessageId(page.messages, markerId, myUserId) ? page : newest;
 }
 
-// The page of replies a thread opens on, given its newest one, by the
-// same rule and from the thread's own marker and count, which is of
-// replies by others. A thread the reader is counted in but never read
-// opens on its oldest page: the replies after its root, which no reply
-// comes before, so nothing older is left whatever the server says of it.
+// The page of replies a thread with something new to the reader opens on
+// (core/threadUnread threadNewAfterId), given its newest one, by the same
+// rule and from the thread's own marker and count, which is of replies by
+// others. A thread they never read opens on its oldest page, whether or
+// not they are in it, and so have a count: the replies after its root,
+// which no reply comes before, so nothing older is left whatever the
+// server says of it. Not from the retention floor, as a direct message: a
+// thread is kept or swept whole, with its root.
 export async function openingReplies(
   list: ListPage,
   newest: ListMessagesResponse,
   { rootId, summary, myUserId }: { rootId: string; summary: ThreadSummary; myUserId: string },
 ): Promise<ListMessagesResponse> {
   const markerId = summary.lastReadMessageId;
-  if (!newBeforePage(newest, summary, (reply) => reply.author?.id !== myUserId)) return newest;
+  const further = markerId
+    ? newBeforePage(newest, summary, (reply) => reply.author?.id !== myUserId)
+    : newest.hasOlder;
+  if (!further) return newest;
   const page = markerId ? await markerPage(list, markerId) : { ...(await list({ afterId: rootId })), hasOlder: false };
   return firstNewMessageId(page.messages, markerId, myUserId) ? page : newest;
 }
