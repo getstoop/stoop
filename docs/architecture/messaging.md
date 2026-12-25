@@ -1405,7 +1405,8 @@ the `sweep_activity` job, on the file sweep's interval
 ## Reads and unreads
 
 `channel_reads` holds one row per (user, channel): the newest message id
-they have seen. It only moves forward.
+they have seen. It only moves forward. The rules place by place
+are in [unreads.md](unreads.md).
 
 On web, a channel on screen is read when a page loaded in its timeline
 brings a message after the marker, and then all of it is: the marker moves
