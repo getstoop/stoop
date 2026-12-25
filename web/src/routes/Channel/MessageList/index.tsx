@@ -78,6 +78,7 @@ import {
 } from "./items";
 import { ListHead } from "./ListHead";
 import { MessageSkeleton } from "./MessageSkeleton";
+import { measureRow } from "./measureRow";
 import { PollRow } from "./PollRow";
 import { ReminderRow } from "./ReminderRow";
 import { SystemRow } from "./SystemRow";
@@ -411,6 +412,7 @@ export function MessageList({
       [items],
     ),
     getItemKey: useCallback((index: number) => items[index].key, [items]),
+    measureElement: measureRow,
     overscan: OVERSCAN,
     // A channel's list runs on behind its composer, so a row scrolled to
     // stops short of that. A thread's ends above its composer.
