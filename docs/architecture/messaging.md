@@ -114,7 +114,8 @@ deliberate:
    thread) read for the author when they post from the app ([Reads and
    unreads](#reads-and-unreads)), and write the [activity items](#activity) (`recordActivity`): mentions,
    then the reply target, then the people in the thread, then DM
-   participants — each step skipping anyone an earlier step already told.
+   participants (in a group, not for a reply kept in a thread) — each step
+   skipping anyone an earlier step already told.
    A failure here — a file already attached to another message, say, or an
    item that can't be written — saves nothing, publishes nothing and
    fails the send.
@@ -1208,7 +1209,12 @@ in `SendMessage` enforces it: mentions first, then the reply target unless
 they were mentioned, then, for a reply in a thread, the people in the
 thread, then DM participants, each step skipping anyone an
 earlier one told. Being mentioned in a reply in a DM is one entry, not
-three.
+three. In a group conversation the last step leaves out a reply kept in
+a thread: as in a space's channel, it is for the people in the thread
+([Threads](#threads)), and the rest of the group gets no item. One also
+sent to the conversation is a message there too, so the rest get a `dm`
+item. In a one-to-one conversation the other person gets an item for every reply,
+in the thread or not.
 
 **Blocked people raise nothing, and nobody is told about a room they're
 no longer in or have muted.** `writeActivity` filters every recipient list
@@ -1350,7 +1356,8 @@ asks for the flags publishes nothing, and a read marker that reads
 activity says so with its own `ChannelRead` or `ThreadRead`.
 
 The cost is more rows: a conversation's message makes one per other
-participant and a thread's reply one per person in it. Nothing is
+participant and a thread's reply one per person in it (one to one, the
+other person always). Nothing is
 written for a muted recipient, read items are swept
 ([Retention](#retention)), and an item a marker has passed is read.
 
@@ -1516,8 +1523,8 @@ they open the place or read it in Activity. Every device follows: the
 web fetches the lists again on `ChannelRead`, `ThreadRead` and
 `ActivityRead`, and the phone's badges reload on them.
 
-A direct message's `alert_count` is always 0: every message there is
-addressed to the reader, so `unread_count` is the number, and a client
+A direct message's `alert_count` is always 0: its badge is its
+`unread_count`, every new message the conversation shows, and a client
 counts a conversation as one alert while it has unread messages. A
 space's count is the sum of its channels'. Both are the caller's own,
 like `unread_count` and `muted`, and never set on broadcast events.
@@ -3456,8 +3463,11 @@ in the root's thread and not in the channel's timeline
 - **Pins.** A reply in a thread can't be pinned yet.
 - **Activity.** A reply tells the people in the thread (below) who
   haven't muted it and are still in the space or conversation, after
-  mentions and quote-replies (one item per person). It is a
-  `thread_reply` item, one per reply
+  mentions and quote-replies (one item per person), in a space's
+  channel and a group conversation alike. In a one-to-one conversation
+  someone not in the thread is told too, with a `dm` item, and so is
+  the rest of a group when the reply is also sent there. The people in
+  the thread get a `thread_reply` item, one per reply
   ([One item per message](#one-item-per-message)), grouped by thread
   root when Activity is listed. A thread mute stops them, and a mention
   or a quote-reply in the muted thread with them, as a channel's mute
@@ -3631,8 +3641,8 @@ whether an arrival is noisy, not whether it appears.
 `channel.unreadCount` over the list (`dmUnreadTotal`), using the same
 predicate a row uses, so the pill is always the sum of the badges beside
 it. A conversation's `alert_count` is always 0 ([Alert
-counts](#alert-counts)): every message there is addressed to the reader,
-so `unread_count` is the number. It deliberately does *not* come from the
+counts](#alert-counts)): `unread_count`, every new message the
+conversation shows, is the number. It deliberately does *not* come from the
 activity feed, which leaves out a muted conversation and whose cards
 can be read one by one without the conversation being opened. Reading
 the direct messages all at once in Activity (everything, For you, or

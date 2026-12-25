@@ -35,8 +35,9 @@ const (
 
 // recordActivity writes the items that tell the people a new message
 // concerns: mentions, then the reply target, then a thread's root author
-// and earlier repliers, then DM participants. It runs inside the
-// transaction that posts the message, which holds the channel row
+// and earlier repliers, then DM participants (in a group, not for a reply
+// kept in a thread). It runs inside the transaction that posts the message,
+// which holds the channel row
 // (seq.go), and a read takes that row too before it moves a marker: so
 // the items are there for any read that can see the message, and a write
 // that fails takes the message with it. It returns the items in that
@@ -67,7 +68,11 @@ func recordActivity(ctx context.Context, qtx *dbgen.Queries, known resolvedRecip
 		}
 		items = append(items, inThread...)
 	}
-	if isDM(channel) {
+	// In a group a reply kept in its thread is for the people in the
+	// thread, as in a space; one also sent to the conversation is a message
+	// there too. One to one, the other person hears every reply.
+	group := len(participants) > 2
+	if isDM(channel) && (msg.ThreadRootID == nil || msg.InChannel || !group) {
 		inConversation, err := recordDM(ctx, qtx, known, msg, channel, participants, told)
 		if err != nil {
 			return nil, err

@@ -163,8 +163,8 @@ type Channel struct {
 	// in the app or in Activity, in a channel, space and thread they have
 	// not muted.
 	// What the badge shows; see docs/architecture/messaging.md → Alert
-	// counts. Always 0 for a direct message, where every message is
-	// addressed to them and unread_count is the number that matters. A
+	// counts. Always 0 for a direct message, where unread_count, every new
+	// message the conversation shows, is the number that matters. A
 	// voice channel's chat counts like a text channel's; a voice channel
 	// hidden because voice is off counts nothing. Their own, like
 	// unread_count; never set on broadcast events.
