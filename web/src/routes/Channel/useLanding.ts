@@ -60,8 +60,7 @@ const markDivided = (opening: number) =>
 // side panel opens the thread itself; with the channel already on the page
 // only the panel opens, and the timeline stays where it is. `turnTo` says
 // the reader has turned to a channel opened as a thread's backdrop; closing
-// the panel is that too, and so is a voice room's chat taking the thread's
-// place in it.
+// the panel is that too, and so is showing a voice room's chat there.
 export function useLink(
   channelId: string,
 ): FollowedLink & { turnTo: () => void } {
@@ -82,10 +81,9 @@ export function useLink(
     if (!backdrop) return;
     return useSidePanelStore.subscribe((state, before) => {
       const closed = before.open && !state.open;
-      // Over a thread only the reader puts it there: a room arrived at
-      // opens its chat in an empty panel, before the link's thread.
-      const chat =
-        before.open?.kind === "thread" && isChatOf(state.open, channelId);
+      // Over other content only the reader puts it there: a room arrived
+      // at opens its chat in an empty panel, before the link's thread.
+      const chat = before.open && isChatOf(state.open, channelId);
       if (closed || chat) turnTo();
     });
   }, [backdrop, channelId, turnTo]);

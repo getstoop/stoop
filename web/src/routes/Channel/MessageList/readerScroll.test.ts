@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onScrollbar, scrollsByKey } from "./readerScroll";
+import { onScrollbar, scrollsByKey, scrollsByWheel } from "./readerScroll";
 
 const plain = {
   altKey: false,
@@ -7,6 +7,18 @@ const plain = {
   metaKey: false,
   shiftKey: false,
 };
+
+describe("scrollsByWheel", () => {
+  it("is so up and down, not sideways", () => {
+    expect(scrollsByWheel({ deltaY: 40, ctrlKey: false })).toBe(true);
+    expect(scrollsByWheel({ deltaY: -40, ctrlKey: false })).toBe(true);
+    expect(scrollsByWheel({ deltaY: 0, ctrlKey: false })).toBe(false);
+  });
+
+  it("is not so for a zoom", () => {
+    expect(scrollsByWheel({ deltaY: 40, ctrlKey: true })).toBe(false);
+  });
+});
 
 describe("onScrollbar", () => {
   const list = { clientWidth: 600 };

@@ -37,18 +37,29 @@ async function rpc(token: string, proc: string, body: object) {
 
 // A room with `read` messages of Ada's that Bea has read, and `unread` she
 // has not.
-async function seedRoom(request: APIRequestContext, read = 60, unread = 0) {
+async function seedRoom(
+  request: APIRequestContext,
+  read = 60,
+  unread = 0,
+  privateRoom = false,
+) {
   test.skip(
     !(await hasVoice(request)),
     "no LiveKit on this instance (make dev-services)",
   );
-  const { tokens, space } = await seed();
+  const { tokens, ids, suffix, space } = await seed();
   const { channel } = await rpc(tokens.ada, "CreateChannel", {
     spaceId: space.id,
     name: "lounge",
     kind: "CHANNEL_KIND_VOICE",
+    private: privateRoom,
   });
   const channelId: string = channel.id;
+  if (privateRoom)
+    await rpc(tokens.ada, "AddChannelMembers", {
+      channelId,
+      userIds: [ids.bea],
+    });
   const post = async (content: string): Promise<string> => {
     const { message } = await rpc(tokens.ada, "SendMessage", {
       channelId,
@@ -71,6 +82,7 @@ async function seedRoom(request: APIRequestContext, read = 60, unread = 0) {
   };
   return {
     tokens,
+    mention: `<@u:${ids.bea}:bea${suffix}>`,
     channelId,
     messageIds,
     post,
@@ -585,4 +597,59 @@ test("a room opened by a thread's link is read once its chat is shown", async ({
   await expect.poll(marker).toBe(messageIds[7]);
   const late = await seeded.post("one more");
   await expect.poll(marker, "and what lands in it").toBe(late);
+});
+
+// A private room, whose header has People: the chat comes over that rather
+// than over the thread, and is read all the same.
+test("a room opened by a thread's link is read once its chat replaces People", async ({
+  browser,
+  request,
+}) => {
+  const seeded = await seedRoom(request, 5, 3, true);
+  const { tokens, mention, channelId, messageIds, marker, path } = seeded;
+  const { message: reply } = await rpc(tokens.ada, "SendMessage", {
+    channelId,
+    threadRootId: messageIds[2],
+    content: "in the thread",
+  });
+  const page = await openPage(
+    browser,
+    tokens.bea,
+    `${path}?t=${messageIds[2]}&m=${reply.id}`,
+  );
+  // Headless Chrome shows no native notifications: record what is asked for.
+  await page.evaluate(() => {
+    const bodies: string[] = [];
+    class FakeNotification {
+      static permission = "granted";
+      constructor(_title: string, options?: { body?: string }) {
+        bodies.push(options?.body ?? "");
+      }
+      close() {}
+    }
+    Object.assign(window, {
+      Notification: FakeNotification,
+      __bodies: bodies,
+    });
+  });
+  const banners = () =>
+    page.evaluate(() => (window as unknown as { __bodies: string[] }).__bodies);
+  const title = page.locator(".side-panel-title");
+  await expect(page.locator(".side-panel")).toContainText("in the thread");
+  await page.locator(".people-button").click();
+  await expect(title).toHaveText(/People/);
+  const unseen = await seeded.post(`${mention} beside People`);
+  await expect.poll(banners).toHaveLength(1);
+  expect(await marker(), "People is not the room").toBe(messageIds[4]);
+
+  await chatButton(page, "Show chat").click();
+  await expect(title).toHaveText("Chat");
+  await expect(rowByText(page, "beside People")).toBeInViewport();
+  await expect.poll(marker).toBe(unseen);
+  const seen = await seeded.post(`${mention} in the chat`);
+  await expect(rowByText(page, "in the chat")).toBeInViewport();
+  await expect.poll(marker).toBe(seen);
+  // Staying quiet needs time to pass.
+  await page.waitForTimeout(700);
+  expect(await banners(), "seen as it landed").toHaveLength(1);
 });

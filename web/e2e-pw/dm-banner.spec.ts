@@ -325,6 +325,48 @@ test("a mention in a channel under the side panel alerts, and counts until it cl
   await expect(badge).toHaveCount(0);
 });
 
+// Beside a thread a link opened, the channel is not being read though its
+// list is on screen (web.md, When a channel is read).
+test("a mention in a channel beside a linked thread alerts", async ({
+  browser,
+}) => {
+  const { tokens, ids, suffix, space, channels } = await seed();
+  const channelId = channels.general;
+  const { message: root } = await rpc(tokens.bea, "SendMessage", {
+    channelId,
+    content: "who has a ladder?",
+  });
+  const { message: reply } = await rpc(tokens.ada, "SendMessage", {
+    channelId,
+    threadRootId: root.id,
+    content: "the first reply",
+  });
+  await rpc(tokens.bea, "MarkChannelRead", { channelId, messageId: root.id });
+  const { page, banners } = await openPage(
+    browser,
+    tokens.bea,
+    `/s/${space.id}/c/${channelId}?t=${root.id}&m=${reply.id}`,
+  );
+  await expect(page.locator(".side-panel")).toContainText("the first reply");
+  await expect(rowByText(page, "who has a ladder?").first()).toBeInViewport();
+
+  await rpc(tokens.ada, "SendMessage", {
+    channelId,
+    content: `<@u:${ids.bea}:bea${suffix}> in the channel`,
+  });
+  await expect(rowByText(page, "in the channel")).toBeInViewport();
+  await expect.poll(banners).toHaveLength(1);
+  // Staying unread needs time to pass.
+  await page.waitForTimeout(700);
+  const { channels: listed } = await rpc(tokens.bea, "ListChannels", {
+    spaceId: space.id,
+  });
+  expect(
+    listed.find((one: { id: string }) => one.id === channelId)
+      .lastReadMessageId,
+  ).toBe(root.id);
+});
+
 // Leaving closes the panel on a narrow screen, with the page it covered
 // never seen since: that is not reading it.
 test("a channel left from the panel over it stays unread", async ({

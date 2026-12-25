@@ -538,9 +538,11 @@ Nor is a channel that a thread's link (`?t=`) opened, which only stands
 beside the thread (`backdrop`, `routes/Channel/followedLink.ts`): nothing
 in it is read, and what lands there goes unread and alerts, until the
 reader scrolls it (by hand, by a quote or by the pill), posts in it or
-closes the side panel, or a voice room's chat takes the thread's place in
-the panel. From then the rule above applies. A link to a message (`?m=` alone), or a thread opened
-from a channel already on the page, holds nothing.
+closes the side panel, or shows a voice room's own chat in the panel. From
+then the rule above applies. A link to a message (`?m=` alone), or a thread
+opened from a channel already on the page, holds nothing. A reload opens
+the conversation afresh, so the rule above applies then too, even with the
+thread restored in the panel.
 
 **When a thread is read.** The thread open in the side panel goes by the
 same rule through the same functions (`reachedAfter` and `readTarget`,

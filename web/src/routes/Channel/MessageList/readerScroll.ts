@@ -9,6 +9,11 @@ const SCROLL_KEYS = new Set([
   "End",
 ]);
 
+// Whether a turn of the wheel scrolls the list. Pinching a trackpad to zoom
+// is told as a wheel with Ctrl held, and a sideways turn has no deltaY.
+export const scrollsByWheel = (turn: { deltaY: number; ctrlKey: boolean }) =>
+  turn.deltaY !== 0 && !turn.ctrlKey;
+
 // Whether a press at `x` from the list's left edge is on its scrollbar,
 // which sits past its client width, and not on the blank space under a
 // short list's rows.

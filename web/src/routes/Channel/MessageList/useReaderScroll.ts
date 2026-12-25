@@ -1,6 +1,6 @@
 import { type RefObject, useEffect } from "react";
 import { isTypingTarget } from "../../../api/shortcuts";
-import { onScrollbar, scrollsByKey } from "./readerScroll";
+import { onScrollbar, scrollsByKey, scrollsByWheel } from "./readerScroll";
 
 // Tells when the reader scrolls the list by hand: the wheel, a finger, the
 // scrollbar or a key. Not from the scroll event, which landings, arrivals
@@ -17,7 +17,7 @@ export function useReaderScroll(
     // scroll what was pressed: this list, or something else.
     let pressedHere = false;
     const wheel = (event: WheelEvent) => {
-      if (event.deltaY !== 0) onScroll();
+      if (scrollsByWheel(event)) onScroll();
     };
     const press = (event: PointerEvent) => {
       const { target } = event;
