@@ -18,6 +18,8 @@ import { canPost, canStartThreads } from "../../core/permissions";
 import { ChannelKind } from "../../gen/stoop/chat/v1/channel_pb";
 import type { Message } from "../../gen/stoop/chat/v1/message_pb";
 import { useMarkChannelRead } from "../../hooks/useMarkChannelRead";
+import { useNarrowScreen } from "../../hooks/useNarrowScreen";
+import { useSidePanelStore } from "../../stores/sidePanel";
 import { tabFromSearch, tabSearch } from "../Activity/cards";
 import { DMTitle } from "../DirectMessages/DMTitle";
 import { AccountClosed } from "./AccountClosed";
@@ -28,7 +30,7 @@ import { PostingClosed } from "./PostingClosed";
 import { TypingIndicator } from "./TypingIndicator";
 import { useLanding, useLink, useListLanding } from "./useLanding";
 import { useRestoredQuote } from "./useRestoredQuote";
-import { useVoiceChat } from "./useVoiceChat";
+import { isChatOf, useVoiceChat } from "./useVoiceChat";
 
 export function ChannelView() {
   const params = useParams({ strict: false }) as {
@@ -137,13 +139,21 @@ export function ChannelView() {
     document.exitFullscreen();
     if (chatHidden) toggleChat();
   };
+  // On a narrow screen an open side panel is over the whole page, unless
+  // what it shows is this room's own chat.
+  const narrow = useNarrowScreen();
+  const panelOther = useSidePanelStore(
+    (s) => !!s.open && !isChatOf(s.open, channelId),
+  );
+  const covered = narrow && panelOther;
   // The channel is read only while its timeline is on screen: here, or
   // in the side panel beside the stage. A stage without its chat leaves
-  // it unread, and so does a link's jump until it lands.
+  // it unread, and so do a panel over the page and a link's jump until it
+  // lands.
   useMarkChannelRead(
     spaceId,
     channelId,
-    isBeingRead({ known, stage, chatShown, jumpTarget }),
+    isBeingRead({ known, stage, chatShown, covered, jumpTarget }),
   );
   // The message being replied to, if any; cleared on send or Esc.
   const [replyTo, setReplyTo] = useState<Message | null>(null);

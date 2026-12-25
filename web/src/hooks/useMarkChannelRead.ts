@@ -25,10 +25,12 @@ import { useSendRead } from "./useSendRead";
 // the one place that speaks for the channel on screen: the record it left
 // is read during the same render as the cache patch that re-ran this.
 // `onScreen` is false while the page shows the channel without its
-// timeline (a voice room's stage with its chat hidden or replaced) or a
-// followed link's jump is still out, and then the channel is not being
-// read (routes/Channel/beingRead.ts). A chat that comes back is opened
-// again: with no list, nothing was held back meanwhile.
+// timeline (a voice room's stage with its chat hidden or replaced), while
+// the side panel covers the page on a narrow screen, or while a followed
+// link's jump is still out, and then the channel is not being read
+// (routes/Channel/beingRead.ts). A chat that comes back is opened again:
+// with no list, nothing was held back meanwhile. A list under the panel
+// stays drawn, so what landed at its bottom is read once the panel closes.
 export function useMarkChannelRead(
   spaceId: string,
   channelId: string,

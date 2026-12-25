@@ -22,7 +22,8 @@ interface ConnectionState {
   status: ConnectionStatus;
   userId: string | null;
   // The channel currently on screen, so realtime handlers can tell "new
-  // message in the channel I'm reading" from "new message elsewhere".
+  // message in the channel I'm reading" from "new message elsewhere"; null
+  // while it is not being read (routes/Channel/beingRead.ts).
   activeChannelId: string | null;
   // Whether that channel's list is at the bottom of what it holds, as its
   // pill has it (routes/Channel/MessageList); true with no list drawn.

@@ -284,8 +284,9 @@ message arrived somewhere else", which is the difference between marking
 something read and raising a badge. `useMarkChannelRead` sets it, and
 only while the channel's timeline is on screen: a voice room's stage
 with its chat hidden or replaced shows the channel's page without it
-([voice.md](voice.md#the-clients-track-registry)). Being on screen is not
-enough to be read: what the reader has reached there has to be past the
+([voice.md](voice.md#the-clients-track-registry)). A channel under the
+side panel on a narrow screen, where the panel covers the whole page, is
+not on screen either. Being on screen is not enough to be read: what the reader has reached there has to be past the
 read marker too, or, with no marker yet, the window has to hold the newest
 message ([below](#the-channel-log-store), When a channel is read).
 `atBottom` beside it says whether that channel's list is at its bottom;
@@ -516,6 +517,14 @@ pages on. Paging on past the marker reads the whole channel, messages
 that arrived meanwhile included, and the pill goes on counting those
 still beyond the window. Quiet rows are left out of all of it: one is
 after the marker of a channel that is read.
+
+On a narrow screen an open side panel covers the channel, so the channel
+is not being read either (`isBeingRead`, below), though its list stays
+drawn underneath. A message that lands there goes unread and alerts as one
+landing in any other channel does. When the panel closes the channel is
+read by the rule above: with its list at the bottom, all that landed
+meanwhile is read. Beside the channel, on a wide screen, the panel changes
+nothing. The thread in the panel has its own rule (next).
 
 While a followed link's jump is out the channel is not being read at all
 (`isBeingRead`, `routes/Channel/beingRead.ts`): the rows drawn meanwhile
@@ -1658,8 +1667,10 @@ not build its own.
 - **On a phone it is a screen of its own.** `mobile.css` makes it full
   screen and swaps Close for Back, one DOM as everywhere else.
   `narrowHistory.ts` adds one history entry while it is open, so the
-  device's Back closes it, and going to another page closes it too. On a
-  wide screen history is left alone, and Back never closes the panel.
+  device's Back closes it, and going to another page closes it too. The
+  channel under it is not being read
+  ([When a channel is read](#the-channel-log-store)). On a wide screen
+  history is left alone, and Back never closes the panel.
 
 Adding a kind is a registry entry and its component. The muted channels
 list (`components/MutedChannels`) is the simplest. A voice room's chat

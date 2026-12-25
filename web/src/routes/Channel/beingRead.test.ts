@@ -5,6 +5,7 @@ const text = {
   known: true,
   stage: false,
   chatShown: true,
+  covered: false,
   jumpTarget: undefined,
 };
 
@@ -15,6 +16,10 @@ describe("isBeingRead", () => {
 
   it("waits for a followed link's jump", () => {
     expect(isBeingRead({ ...text, jumpTarget: "m1" })).toBe(false);
+  });
+
+  it("is not so under a side panel that covers it", () => {
+    expect(isBeingRead({ ...text, covered: true })).toBe(false);
   });
 
   it("waits for the channel's record", () => {
