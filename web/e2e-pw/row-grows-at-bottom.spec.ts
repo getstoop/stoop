@@ -74,7 +74,8 @@ async function staysAtBottom(page: Page) {
 const summary = (page: Page) => page.locator(".channel-view .thread-summary");
 
 // The authors of the last messages, the first of which gets the reply.
-// Ada's first runs on from message 40.
+// Ada's first runs on from message 40. The last case is a control: neither
+// row runs on, so it passed before the fix too.
 const LAST: { authors: Name[]; what: string }[] = [
   { authors: ["ada"], what: "a newest message that runs on" },
   { authors: ["ada", "bea"], what: "a message that runs on" },
@@ -113,13 +114,14 @@ test("an edit that adds lines to a message that runs on keeps the bottom", async
   await staysAtBottom(page);
 });
 
+// A control: it passed before the fix too.
 test("a first reply does not move a reader who is scrolled up", async ({
   browser,
 }) => {
   const { page, post, ids } = await openAtBottom(browser, ["ada", "ada"]);
   const list = page.locator(".message-list");
   await list.hover();
-  await page.mouse.wheel(0, -400);
+  await page.mouse.wheel(0, -300);
   const pill = page.locator(".jump-latest");
   await expect(pill).toHaveText("Jump to latest ↓");
   await page.waitForTimeout(500);

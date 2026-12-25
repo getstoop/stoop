@@ -1,7 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
   defaultRangeExtractor,
-  measureElement,
   type Range,
   useVirtualizer,
   type Virtualizer,
@@ -79,6 +78,7 @@ import {
 } from "./items";
 import { ListHead } from "./ListHead";
 import { MessageSkeleton } from "./MessageSkeleton";
+import { measureRow } from "./measureRow";
 import { PollRow } from "./PollRow";
 import { ReminderRow } from "./ReminderRow";
 import { SystemRow } from "./SystemRow";
@@ -97,28 +97,6 @@ const EDGE_LEAD = 4;
 // hides, and a row growing (an image arriving) keeps the view at the end.
 const NEAR_BOTTOM = 120;
 const NO_MESSAGES: Message[] = [];
-
-// The virtualiser records a row's height only when it differs from the one
-// it had, so a row measured at exactly its estimate (a continued one-line
-// message) would stay unmeasured to it: growing later would count as a
-// first measurement, which does not hold the view at the bottom, and a new
-// estimate (the row heads its group now) would move the rows under it.
-// Such a row's height is recorded here.
-function measureRow(
-  element: HTMLDivElement,
-  entry: ResizeObserverEntry | undefined,
-  instance: Virtualizer<HTMLDivElement, HTMLDivElement>,
-): number {
-  const size = measureElement(element, entry, instance);
-  const index = instance.indexFromElement(element);
-  const key = instance.options.getItemKey(index);
-  if (
-    !instance.itemSizeCache.has(key) &&
-    size === instance.options.estimateSize(index)
-  )
-    instance.itemSizeCache.set(key, size);
-  return size;
-}
 
 // A view's rows, virtualised: only the rows near the viewport are in the
 // DOM, positioned by the virtualiser from measured heights, inside a body
