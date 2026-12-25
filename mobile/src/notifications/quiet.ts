@@ -35,11 +35,9 @@ export type Arrival = {
 // on that thread's screen, so it still rings while its channel is the
 // screen, except one also sent to a direct message, which landed in the
 // conversation too: quiet on either's. Anything else only on its
-// channel's. In a thread, and in a
-// direct message (one to one, a group or the reader's own notes), only
-// what the screen reveals is: one that lands out of view, the reader
-// scrolled up, rings as it would with the thread or the conversation off
-// screen. A space's channel is quiet wherever the reader is in it.
+// channel's. On any of them only what the screen reveals is quiet: one
+// that lands out of view, the reader scrolled up, rings as it would with
+// that screen away.
 export function staysQuiet(arrival: Arrival, focused: FocusedPlace | null): boolean {
   if (arrival.muted || arrival.held || arrival.serverOff) return true;
   if (arrival.alerts && arrival.kind !== undefined && !kindAlerts(arrival.alerts, arrival.kind)) return true;
@@ -50,5 +48,5 @@ export function staysQuiet(arrival: Arrival, focused: FocusedPlace | null): bool
   if (focused.channelId !== arrival.channelId) return false;
   const dm = arrival.spaceId === "";
   if (arrival.threadRootId && !(dm && arrival.inChannel)) return false;
-  return !dm || focused.reveals(arrival.messageId);
+  return focused.reveals(arrival.messageId);
 }

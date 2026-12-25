@@ -428,8 +428,8 @@ export default function Channel({
     landing: landOn !== null,
     active,
   });
-  // What arrives here while it is being read rings nothing. In a direct
-  // message that is only what this screen reveals (reveals.ts).
+  // What arrives here rings nothing if this screen reveals it
+  // (reveals.ts).
   useFocusedPlace(
     {
       serverId: server.id,

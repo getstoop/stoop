@@ -2542,13 +2542,11 @@ push (below), in a build with a relay set.
   read, or what is being read as it arrives (`quiet.ts`): a channel's
   or a conversation's arrival while that screen is in front, a thread's
   reply while that thread is, asked again once the names have landed.
-  In a thread, and in a direct message, a group or the reader's own
-  notes, that holds only for what the screen reveals (`reveals.ts`, by
+  That holds only for what the screen reveals (`reveals.ts`, by
   what the read rule counts as seen): the reader at the newest message,
   or the message already seen. One that lands out of view, counted on
   the jump button, rings as it would from another screen, and its
-  notification goes once the marker passes it. A space's channel is
-  quiet wherever the reader has scrolled in it.
+  notification goes once the marker passes it.
   A thread's reply still rings over the channel or conversation it is
   in, except one also sent to a direct message: that landed in both, so
   it is quiet where either screen reveals it. The channel and thread screens say when they are the place
