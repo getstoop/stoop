@@ -2,7 +2,7 @@ import { ActivityKind } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { describe, expect, it } from "vitest";
 import { staysQuiet } from "./quiet";
 
-const mention = { serverId: "a", spaceId: "s", channelId: "general", messageId: "5", threadRootId: "" };
+const mention = { serverId: "a", channelId: "general", messageId: "5", threadRootId: "" };
 const reply = { ...mention, threadRootId: "root" };
 const seen = () => true;
 const outOfView = () => false;
@@ -29,13 +29,20 @@ describe("staysQuiet", () => {
     expect(staysQuiet({ ...mention, serverOff: false }, null)).toBe(false);
   });
 
-  it("is quiet for a channel's mention or reply its screen reveals, and rings for one out of view", () => {
-    const channel = { serverId: "a", channelId: "general" };
-    for (const kind of [ActivityKind.MENTION, ActivityKind.REPLY]) {
-      expect(staysQuiet({ ...mention, kind }, { ...channel, reveals: seen })).toBe(true);
-      expect(staysQuiet({ ...mention, kind }, { ...channel, reveals: outOfView })).toBe(false);
+  it("is quiet for what the channel or the direct message on screen reveals, by one rule for both", () => {
+    const screen = { serverId: "a", channelId: "general" };
+    for (const kind of [ActivityKind.DM, ActivityKind.MENTION, ActivityKind.REPLY]) {
+      expect(staysQuiet({ ...mention, kind }, { ...screen, reveals: seen })).toBe(true);
+      expect(staysQuiet({ ...mention, kind }, { ...screen, reveals: outOfView })).toBe(false);
     }
-    expect(staysQuiet({ ...mention, muted: true }, { ...channel, reveals: outOfView })).toBe(true);
+    expect(staysQuiet({ ...mention, muted: true }, { ...screen, reveals: outOfView })).toBe(true);
+    expect(staysQuiet({ ...mention, held: true }, { ...screen, reveals: outOfView })).toBe(true);
+  });
+
+  it("asks the screen about the message that arrived", () => {
+    const seenToFive = { serverId: "a", channelId: "general", reveals: (messageId: string) => messageId <= "5" };
+    expect(staysQuiet(mention, seenToFive)).toBe(true);
+    expect(staysQuiet({ ...mention, messageId: "6" }, seenToFive)).toBe(false);
   });
 
   it("rings for another channel, and for the same channel ID on another server", () => {
@@ -55,11 +62,10 @@ describe("staysQuiet", () => {
     expect(staysQuiet(reply, { ...thread, serverId: "b", reveals: seen })).toBe(false);
   });
 
-  it("rings for a reply that lands out of view in the thread on screen, in a space or a direct message", () => {
+  it("rings for a reply that lands out of view in the thread on screen, the same in a space and a direct message", () => {
     const thread = { serverId: "a", channelId: "general", threadRootId: "root", reveals: outOfView };
     for (const kind of [ActivityKind.THREAD_REPLY, ActivityKind.MENTION, ActivityKind.REPLY, ActivityKind.DM]) {
       expect(staysQuiet({ ...reply, kind }, thread)).toBe(false);
-      expect(staysQuiet({ ...reply, spaceId: "", kind }, thread)).toBe(false);
     }
     expect(staysQuiet({ ...reply, muted: true }, thread)).toBe(true);
     expect(staysQuiet({ ...reply, held: true }, thread)).toBe(true);
@@ -81,63 +87,31 @@ describe("staysQuiet", () => {
   });
 });
 
-describe("staysQuiet in a direct message on screen", () => {
-  const dm = { ...mention, spaceId: "", channelId: "dm" };
-  const kinds = [ActivityKind.DM, ActivityKind.MENTION, ActivityKind.REPLY];
-  const screen = (reveals: (messageId: string) => boolean) => ({ serverId: "a", channelId: "dm", reveals });
-
-  it("is quiet for a message the screen reveals, whatever its kind", () => {
-    for (const kind of kinds) expect(staysQuiet({ ...dm, kind }, screen(() => true))).toBe(true);
-  });
-
-  it("rings for one that lands out of view, whatever its kind", () => {
-    for (const kind of kinds) expect(staysQuiet({ ...dm, kind }, screen(() => false))).toBe(false);
-  });
-
-  it("asks the screen about the message that arrived", () => {
-    const seenToFive = screen((messageId) => messageId <= "5");
-    expect(staysQuiet(dm, seenToFive)).toBe(true);
-    expect(staysQuiet({ ...dm, messageId: "6" }, seenToFive)).toBe(false);
-  });
-
-  it("is quiet out of view for what is muted or held", () => {
-    expect(staysQuiet({ ...dm, muted: true }, screen(() => false))).toBe(true);
-    expect(staysQuiet({ ...dm, held: true }, screen(() => false))).toBe(true);
-  });
-
-  it("rings for a thread's reply there", () => {
-    const inThread = { ...dm, threadRootId: "root" };
-    expect(staysQuiet(inThread, screen(() => true))).toBe(false);
-  });
-});
-
-describe("staysQuiet for a reply also sent to its direct message", () => {
-  const alsoSent = { ...reply, spaceId: "", channelId: "dm", inChannel: true };
-  const conversation = { serverId: "a", channelId: "dm" };
-  const thread = { ...conversation, threadRootId: "root" };
+describe("staysQuiet for a reply also sent to its channel or direct message, by one rule for both", () => {
+  const alsoSent = { ...reply, inChannel: true };
+  const channel = { serverId: "a", channelId: "general" };
+  const thread = { ...channel, threadRootId: "root" };
   const kinds = [ActivityKind.DM, ActivityKind.THREAD_REPLY, ActivityKind.MENTION, ActivityKind.REPLY];
 
-  it("is quiet where the conversation or the thread reveals it, whatever its kind", () => {
+  it("is quiet where the channel or the thread reveals it, whatever its kind", () => {
     for (const kind of kinds) {
-      expect(staysQuiet({ ...alsoSent, kind }, { ...conversation, reveals: seen })).toBe(true);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...channel, reveals: seen })).toBe(true);
       expect(staysQuiet({ ...alsoSent, kind }, { ...thread, reveals: seen })).toBe(true);
     }
   });
 
   it("rings out of view on either, and anywhere else", () => {
     for (const kind of kinds) {
-      expect(staysQuiet({ ...alsoSent, kind }, { ...conversation, reveals: outOfView })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...channel, reveals: outOfView })).toBe(false);
       expect(staysQuiet({ ...alsoSent, kind }, { ...thread, reveals: outOfView })).toBe(false);
       expect(staysQuiet({ ...alsoSent, kind }, { ...thread, threadRootId: "other", reveals: seen })).toBe(false);
-      expect(staysQuiet({ ...alsoSent, kind }, { ...conversation, channelId: "other", reveals: seen })).toBe(false);
+      expect(staysQuiet({ ...alsoSent, kind }, { ...channel, channelId: "random", reveals: seen })).toBe(false);
       expect(staysQuiet({ ...alsoSent, kind }, null)).toBe(false);
     }
   });
 
-  it("changes nothing in a space, where it goes by its thread", () => {
-    const inSpace = { ...reply, inChannel: true };
-    expect(staysQuiet(inSpace, { serverId: "a", channelId: "general", reveals: seen })).toBe(false);
-    expect(staysQuiet(inSpace, { serverId: "a", channelId: "general", threadRootId: "root", reveals: seen })).toBe(true);
+  it("rings over the channel for a reply kept in its thread", () => {
+    expect(staysQuiet({ ...alsoSent, inChannel: false }, { ...channel, reveals: seen })).toBe(false);
   });
 });
 

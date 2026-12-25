@@ -1431,7 +1431,9 @@ effect on their other devices: `MarkThreadRead` with no `reply_id` from a
 range that stops short of the newest reply, else up to the newest reply
 the reader has seen. A reply that lands out of view there, left unread,
 raises its notification as it would with the thread off screen; one that
-lands in view raises none.
+lands in view raises none. A reply also sent to its channel or
+conversation is in both places: landing in view in either raises none,
+and either's marker passing it clears its notification.
 
 A channel or a direct message on screen on mobile goes by that rule too
 for what arrives outside a thread: a mention or a reply in a space's
