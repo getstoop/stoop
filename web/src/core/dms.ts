@@ -39,6 +39,11 @@ export function dmIsNotes(dm: DirectMessage): boolean {
   return dm.participants.length === 1;
 }
 
+// Exactly two people: not a group, and not my own notes.
+export function dmIsOneToOne(dm: DirectMessage | undefined): boolean {
+  return dm?.participants.length === 2;
+}
+
 // Whether the list's search field keeps a conversation: what was typed
 // is somewhere in the name or the handle of someone in it. My own name
 // finds only my notes, or every conversation would match it. An empty

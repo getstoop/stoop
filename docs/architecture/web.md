@@ -450,8 +450,9 @@ page. Otherwise the line goes after the thread's read marker
 (`lastReadMessageId`), and `openingPage` picks the page. A thread never
 read has no marker: the line goes after its root, so above its first
 reply, and one longer than a page opens on its oldest page. That is so
-whether or not they are in the thread: `unreadCount` is always 0 in one
-they are not in, so there the missing marker alone says it is all new. The
+whether or not they are in the thread: outside a one-to-one conversation
+`unreadCount` is always 0 in one they are not in, so there the missing
+marker alone says it is all new. The
 oldest page starts at the root and not at the retention floor, as a
 conversation's does: a thread is kept or swept whole, with its root.
 `ThreadView`
@@ -1677,7 +1678,8 @@ The summary under a root carries the reader's own half (`participating`,
 `ThreadChanged` never does, since every viewer gets the same event.
 `api/threads.ts` keeps it through `patchThread`: a new summary keeps the
 held half and adds others' replies to the count of a thread the reader is
-in and hasn't muted, and a first reply works that out from the held root.
+in, or of any in a one-to-one conversation (`dmIsOneToOne`), unless they
+muted it, and a first reply works that out from the held root.
 `lastReadMessageId` is the reader's read marker in the thread: a new
 summary and a mute leave it alone, a read moves it to where `ThreadRead` or
 the `MarkThreadRead` answer says, and a patch never moves it back

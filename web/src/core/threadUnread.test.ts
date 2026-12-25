@@ -45,6 +45,7 @@ describe("viewerHalfAfter", () => {
         summary(1, "dee"),
         "me",
         false,
+        false,
       ),
     ).toEqual({
       participating: true,
@@ -58,14 +59,15 @@ describe("viewerHalfAfter", () => {
   it("counts a first reply where I was named, not where @channel was", () => {
     const named = root({ mentionUserIds: ["me"] });
     expect(
-      viewerHalfAfter(named, summary(1, "dee"), "me", false).unreadCount,
+      viewerHalfAfter(named, summary(1, "dee"), "me", false, false).unreadCount,
     ).toBe(1);
     const everyone = root({
       mentionUserIds: ["me"],
       mentionsEntireChannel: true,
     });
     expect(
-      viewerHalfAfter(everyone, summary(1, "dee"), "me", false).unreadCount,
+      viewerHalfAfter(everyone, summary(1, "dee"), "me", false, false)
+        .unreadCount,
     ).toBe(0);
   });
 
@@ -74,23 +76,27 @@ describe("viewerHalfAfter", () => {
       thread: summary(2, "dee", { participating: true, unreadCount: 1 }),
     });
     expect(
-      viewerHalfAfter(held, summary(4, "dee"), "me", false).unreadCount,
+      viewerHalfAfter(held, summary(4, "dee"), "me", false, false).unreadCount,
     ).toBe(3);
     expect(
-      viewerHalfAfter(held, summary(3, "me"), "me", false).unreadCount,
+      viewerHalfAfter(held, summary(3, "me"), "me", false, false).unreadCount,
     ).toBe(1);
     const outside = root({ thread: summary(2, "dee") });
     expect(
-      viewerHalfAfter(outside, summary(3, "me"), "me", false).participating,
+      viewerHalfAfter(outside, summary(3, "me"), "me", false, false)
+        .participating,
     ).toBe(true);
   });
 
   it("counts me in when a reply named me", () => {
     const outside = root({ thread: summary(2, "dee") });
     expect(
-      viewerHalfAfter(outside, summary(3, "dee"), "me", false).unreadCount,
+      viewerHalfAfter(outside, summary(3, "dee"), "me", false, false)
+        .unreadCount,
     ).toBe(0);
-    expect(viewerHalfAfter(outside, summary(3, "dee"), "me", true)).toEqual({
+    expect(
+      viewerHalfAfter(outside, summary(3, "dee"), "me", true, false),
+    ).toEqual({
       participating: true,
       muted: false,
       unreadCount: 1,
@@ -99,11 +105,35 @@ describe("viewerHalfAfter", () => {
     });
   });
 
+  it("counts a reply for a reader not in the thread only in a one-to-one", () => {
+    const half = (
+      held: ReturnType<typeof root>,
+      by: string,
+      oneToOne: boolean,
+    ) => viewerHalfAfter(held, summary(3, by), "me", false, oneToOne);
+    const outside = root({ thread: summary(2, "dee", { unreadCount: 2 }) });
+    expect(half(outside, "dee", true)).toMatchObject({
+      participating: false,
+      unreadCount: 3,
+    });
+    expect(half(outside, "me", true).unreadCount, "my own").toBe(2);
+    const none = root({ thread: summary(2, "dee") });
+    expect(half(none, "dee", false).unreadCount, "elsewhere").toBe(0);
+    const muted = root({ thread: summary(2, "dee", { muted: true }) });
+    expect(half(muted, "dee", true).unreadCount, "muted").toBe(0);
+    expect(
+      viewerHalfAfter(root(), summary(1, "dee"), "me", false, true),
+      "the first reply",
+    ).toMatchObject({ participating: false, unreadCount: 1 });
+  });
+
   it("counts nothing in a muted thread, and never more than the replies left", () => {
     const muted = root({
       thread: summary(2, "dee", { participating: true, muted: true }),
     });
-    expect(viewerHalfAfter(muted, summary(3, "dee"), "me", false)).toEqual({
+    expect(
+      viewerHalfAfter(muted, summary(3, "dee"), "me", false, false),
+    ).toEqual({
       participating: true,
       muted: true,
       unreadCount: 0,
@@ -114,7 +144,7 @@ describe("viewerHalfAfter", () => {
       thread: summary(3, "dee", { participating: true, unreadCount: 3 }),
     });
     expect(
-      viewerHalfAfter(after, summary(2, "dee"), "me", false).unreadCount,
+      viewerHalfAfter(after, summary(2, "dee"), "me", false, false).unreadCount,
     ).toBe(2);
   });
 });
@@ -129,7 +159,8 @@ describe("the read marker", () => {
     });
     for (const by of ["dee", "me"]) {
       expect(
-        viewerHalfAfter(held, summary(3, by), "me", false).lastReadMessageId,
+        viewerHalfAfter(held, summary(3, by), "me", false, false)
+          .lastReadMessageId,
       ).toBe("r2");
     }
     expect(readOverlay("r3")).toEqual({
@@ -200,10 +231,12 @@ describe("at you", () => {
 
   it("is kept from the server's answer, never set by a reply", () => {
     expect(
-      viewerHalfAfter(counted(false), summary(3, "dee"), "me", true).atYou,
+      viewerHalfAfter(counted(false), summary(3, "dee"), "me", true, false)
+        .atYou,
     ).toBe(false);
     expect(
-      viewerHalfAfter(counted(true), summary(3, "dee"), "me", false).atYou,
+      viewerHalfAfter(counted(true), summary(3, "dee"), "me", false, false)
+        .atYou,
     ).toBe(true);
     const muted = root({
       thread: summary(2, "dee", {
@@ -212,16 +245,16 @@ describe("at you", () => {
         atYou: true,
       }),
     });
-    expect(viewerHalfAfter(muted, summary(3, "dee"), "me", false).atYou).toBe(
-      false,
-    );
+    expect(
+      viewerHalfAfter(muted, summary(3, "dee"), "me", false, false).atYou,
+    ).toBe(false);
   });
 
   it("asks only when a reply goes while the line shows unread", () => {
     const asks = (
       held: ReturnType<typeof root>,
       next: ReturnType<typeof summary>,
-    ) => asksAtYou(held, next, viewerHalfAfter(held, next, "me", false));
+    ) => asksAtYou(held, next, viewerHalfAfter(held, next, "me", false, false));
     expect(asks(counted(true), summary(1, "dee")), "a reply gone").toBe(true);
     expect(asks(counted(false), summary(1, "dee")), "not at me").toBe(true);
     const read = root({ thread: summary(2, "dee", { participating: true }) });

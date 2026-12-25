@@ -134,7 +134,9 @@ export function refetchIfPreviewShows(
   if (shown === messageId) refetchDirectMessages(queryClient);
 }
 
-function cachedDM(
+// The conversation as the cache holds it now; undefined for a space's
+// channel, or before the list has loaded.
+export function cachedDM(
   queryClient: QueryClient,
   channelId: string,
 ): DirectMessage | undefined {

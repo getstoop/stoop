@@ -1,7 +1,10 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 import { ChannelSchema } from "../gen/stoop/chat/v1/channel_pb";
-import type { ListMessagesResponse } from "../gen/stoop/chat/v1/chat_pb";
+import {
+  DirectMessageSchema,
+  type ListMessagesResponse,
+} from "../gen/stoop/chat/v1/chat_pb";
 import {
   type Message,
   ThreadSummarySchema,
@@ -1703,6 +1706,34 @@ describe("a thread over the channel", () => {
       unreadCount: 1,
     });
     expect(named.namedIn).toEqual({});
+  });
+
+  it("counts a thread the reader is not in only in a one-to-one conversation", () => {
+    const countIn = (people?: string[]) => {
+      const dm =
+        people &&
+        create(DirectMessageSchema, {
+          participants: people.map((p) => ({ id: p })),
+        });
+      const state = run([
+        opened(0, {
+          header: header({ dm }),
+          rows: rows(0, 10).map((row) =>
+            row.id === root
+              ? {
+                  ...row,
+                  thread: create(ThreadSummarySchema, { replyCount: 2 }),
+                }
+              : row,
+          ),
+        }),
+        { type: "event", event: changed(3, "them", 11) },
+      ]);
+      return state.log.rows.get(root)?.thread?.unreadCount;
+    };
+    expect(countIn(["me", "them"])).toBe(1);
+    expect(countIn(["me", "them", "dee"]), "a group").toBe(0);
+    expect(countIn(), "a space channel").toBe(0);
   });
 
   it("keeps the server's at-you through a reply and clears it on a read", () => {

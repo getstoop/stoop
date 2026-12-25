@@ -195,6 +195,28 @@ describe("applyThreadChanged", () => {
     expect(outside.read()?.unreadCount).toBe(0);
   });
 
+  it("counts a thread I'm not in only in a one-to-one conversation", async () => {
+    const countIn = async (channelId: string, people: string[]) => {
+      const { queryClient, read, change } = await setup({
+        thread: summary(),
+      });
+      queryClient.setQueryData(
+        ["dms"],
+        [
+          {
+            channel: { id: channelId },
+            participants: people.map((p) => ({ id: p })),
+          },
+        ],
+      );
+      change({ replyCount: 2 });
+      return read()?.unreadCount;
+    };
+    expect(await countIn(CHANNEL, [ME, "bea"])).toBe(1);
+    expect(await countIn(CHANNEL, [ME, "bea", "dee"]), "a group").toBe(0);
+    expect(await countIn("another", [ME, "bea"]), "not this one").toBe(0);
+  });
+
   it("never counts more than the replies left after a delete", async () => {
     const { read, change } = await setup({
       thread: summary({ replyCount: 3, participating: true, unreadCount: 3 }),
