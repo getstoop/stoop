@@ -1,5 +1,6 @@
 import { alertingTotal } from "@stoop/core/alerts";
 import { dmUnreadTotal } from "@stoop/core/dms";
+import { badgeCount } from "@stoop/core/unreads";
 import type { DirectMessage } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 
@@ -28,6 +29,11 @@ export function serverBadges(spaces: Space[] | undefined, dms: DirectMessage[] |
     total: alertingTotal(spaces, dms),
   };
 }
+
+// What a screen reader hears for the Messages tab: its name, and the
+// badge's number while it shows.
+export const messagesTabLabel = (unread: number): string =>
+  unread > 0 ? `Messages, ${badgeCount(unread)} unread` : "Messages";
 
 export type AlertsStore = {
   // What a server's badges show: none for a server not in here, which

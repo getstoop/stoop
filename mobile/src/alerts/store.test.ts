@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   alertsStore,
+  messagesTabLabel,
   NO_BADGES,
   type ServerBadges,
   serverBadges,
@@ -146,6 +147,14 @@ describe("spaceCounts", () => {
     store.setSpaceCount("a", undefined);
     expect(store.spaceCounts().has("a")).toBe(false);
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("messagesTabLabel", () => {
+  it("says the badge's number while it shows", () => {
+    expect(messagesTabLabel(0)).toBe("Messages");
+    expect(messagesTabLabel(3)).toBe("Messages, 3 unread");
+    expect(messagesTabLabel(100)).toBe("Messages, 99+ unread");
   });
 });
 

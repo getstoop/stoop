@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useActivityBadge } from "../../../../activity/ActivityProvider";
 import { markLabel } from "../../../../activity/feed";
 import { useAlerts } from "../../../../alerts/AlertsProvider";
+import { messagesTabLabel } from "../../../../alerts/store";
 import { BellIcon, MessagesIcon, PersonIcon, SpacesIcon } from "../../../../components/Icons";
 import CallBar from "../../../../components/CallBar";
 import ServerChip from "../../../../components/ServerChip";
@@ -112,7 +113,7 @@ export default function TabsLayout() {
           title: "Messages",
           tabBarButtonTestID: "tab-messages",
           tabBarBadge: unread > 0 ? badgeCount(unread) : undefined,
-          tabBarAccessibilityLabel: unread > 0 ? `Messages, ${badgeCount(unread)} unread` : "Messages",
+          tabBarAccessibilityLabel: messagesTabLabel(unread),
           tabBarBadgeStyle: badgeStyle,
           tabBarIcon: ({ color }) => <MessagesIcon color={color} />,
         }}

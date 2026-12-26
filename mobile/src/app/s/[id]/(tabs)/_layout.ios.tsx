@@ -3,6 +3,7 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { useActivityBadge } from "../../../../activity/ActivityProvider";
 import { markLabel } from "../../../../activity/feed";
 import { useAlerts } from "../../../../alerts/AlertsProvider";
+import { messagesTabLabel } from "../../../../alerts/store";
 import ServerChipSlot from "../../../../components/ServerChipSlot";
 import { serverChipPlace, useTabRow } from "../../../../hooks/useServerChipRoom";
 import { useTheme } from "../../../../theme";
@@ -72,7 +73,12 @@ export default function TabsLayout() {
         />
         {alerting === "alert" && <NativeTabs.Trigger.Badge />}
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="messages" testID="tab-messages" contentStyle={content}>
+      <NativeTabs.Trigger
+        name="messages"
+        testID="tab-messages"
+        accessibilityLabel={messagesTabLabel(unread)}
+        contentStyle={content}
+      >
         <NativeTabs.Trigger.Label>Messages</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "bubble.left", selected: "bubble.left.fill" }} />
         {unread > 0 && <NativeTabs.Trigger.Badge>{badgeCount(unread)}</NativeTabs.Trigger.Badge>}
