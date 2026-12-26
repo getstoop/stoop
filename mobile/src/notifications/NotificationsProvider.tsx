@@ -37,9 +37,10 @@ import { useNotificationTaps } from "./taps";
 // at is unread (clear.ts for which, dismiss.ts for the taking out): a
 // channel's or a thread's go up to its read marker, as its screen shows
 // (useClearedToMarker.ts) and as the marker moves, on this device or
-// another; a session's all go when it ends or its server is forgotten.
-// A read that lands while a notification still waits for its names
-// doesn't stop it showing. Tapping one is heard here too (taps.ts) and
+// another; a deleted message's goes with it, whatever is on screen; a
+// session's all go when it ends or its server is forgotten.
+// A read or a deletion that lands while a notification still waits for
+// its names doesn't stop it showing. Tapping one is heard here too (taps.ts) and
 // opened by the server's layout. The app's icon badge is kept from here
 // as well (AppIconBadge.tsx), and so is the copy of what words a push,
 // for the notification service extension (src/push/PushMirror.tsx).

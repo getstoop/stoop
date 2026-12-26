@@ -15,9 +15,11 @@ import type { NotificationData } from "./content";
 // that has gone for the reader (left; closed, or its person blocked:
 // `goneChannelId`) takes everything in it, its threads' replies too; a
 // conversation read whole from Activity (`conversationId`) all but its
-// threads' replies. A thread's reply also sent to its channel or
-// conversation is in both, as the server reads its item: a read of
-// either clears it. In Activity one also sent to a direct message is
+// threads' replies. A deleted message (`deletedMessageId`) takes only
+// the notification raised for it: one a newer message has replaced
+// carries that message's id, and stays. A thread's reply also sent to
+// its channel or conversation is in both, as the server reads its item:
+// a read of either clears it. In Activity one also sent to a direct message is
 // Direct messages', not Threads'; one also sent to a space's channel
 // stays Threads'.
 
@@ -28,6 +30,7 @@ export type Read = { serverId: string } & (
   | { channelId: string; upTo: string }
   | { goneChannelId: string }
   | { conversationId: string }
+  | { deletedMessageId: string }
   | { threadRootId: string; upTo: string }
 );
 
@@ -41,20 +44,27 @@ export function clears(read: Read, data: NotificationData): boolean {
   }
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
   if ("conversationId" in read) return data.inChannel && data.channelId === read.conversationId;
+  if ("deletedMessageId" in read) return data.messageId === read.deletedMessageId;
   return data.inChannel && data.channelId === read.channelId && data.messageId <= read.upTo;
 }
 
 // Whether its item is on Activity's Threads tab.
 const onThreadsTab = (data: NotificationData): boolean => data.threadRootId !== "" && !sentToConversation(data);
 
-// What an event says was read: a channel or a thread up to the marker it
-// moved, here or on another device; null for any other event.
+// What an event takes out of the list: a channel's or a thread's up to
+// the marker it moved, here or on another device, or a deleted
+// message's, which is an update for a thread's root kept as a
+// placeholder; null for any other event.
 export function readOfEvent(serverId: string, { payload }: ServerEvent): Read | null {
   switch (payload.case) {
     case "channelRead":
       return { serverId, channelId: payload.value.channelId, upTo: payload.value.lastReadMessageId };
     case "threadRead":
       return { serverId, threadRootId: payload.value.rootMessageId, upTo: payload.value.lastReadMessageId };
+    case "messageDeleted":
+      return { serverId, deletedMessageId: payload.value.messageId };
+    case "messageUpdated":
+      return payload.value.deleted ? { serverId, deletedMessageId: payload.value.id } : null;
     default:
       return null;
   }
