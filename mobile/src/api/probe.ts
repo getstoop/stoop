@@ -6,13 +6,14 @@ import { type ServerIdentity, serverIdentity } from "./identity";
 // both clients accept and refuse the same addresses:
 // docs/architecture/desktop.md → GET /version.
 
-// The oldest server this app works with: the one that carries events
-// (SetEventResponse, an event's card), which the channel screen draws
-// and answers. "dev" and anything else without a version number passes:
+// The oldest server this app works with: the one whose rules the app
+// follows for reads and for what a reply alerts (a reply also sent to
+// its channel or conversation, a direct message's threads). "dev" and
+// anything else without a version number passes:
 // a build without a stamp is newer than any release. A server saved
 // before is not asked again, so a call it lacks answers Unimplemented and
 // is said as any refusal is.
-export const MIN_SERVER_VERSION = "0.31.0";
+export const MIN_SERVER_VERSION = "0.39.0";
 
 const TIMEOUT_MS = 6000;
 
