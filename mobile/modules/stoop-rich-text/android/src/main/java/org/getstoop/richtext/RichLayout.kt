@@ -121,10 +121,12 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
       val covered = run.covered == true
       val color = if (covered) Color.TRANSPARENT else run.color?.let { ColorCompat.toArgb(it) } ?: textColor
       if (run.glyph != null) {
-        // A word joiner first, so the mark never wraps away from the
-        // handle it follows; the span draws over both.
+        // A word joiner first, so the mark stays on its handle's line. It
+        // is outside the span: Android breaks lines as if every character
+        // under a ReplacementSpan were U+FFFC, which hides a joiner there.
+        text.append('\u2060')
         val at = text.length
-        text.append("\u2060\uFFFC")
+        text.append('\uFFFC')
         text.setSpan(
           GlyphSpan(run.glyph, run.size.toFloat() * density, color, 3f * density),
           at,

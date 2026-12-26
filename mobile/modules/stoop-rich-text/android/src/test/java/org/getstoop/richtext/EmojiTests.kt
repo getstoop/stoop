@@ -29,7 +29,7 @@ class EmojiBoxTests {
 }
 
 // A record as JS would hand it over: its fields have no setters.
-private fun <T : Any> T.with(vararg fields: Pair<String, Any?>): T = apply {
+internal fun <T : Any> T.with(vararg fields: Pair<String, Any?>): T = apply {
   for ((name, value) in fields) javaClass.getDeclaredField(name).apply { isAccessible = true }.set(this, value)
 }
 
