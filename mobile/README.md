@@ -2711,15 +2711,24 @@ push (below), in a build with a relay set.
   or a request the server refuses), signing in again and forgetting the
   server clear all of that server's. Both systems take a tapped
   notification out themselves.
+  A message deleted while the app is in front takes its notification
+  with it (MessageDeleted, or for a root whose thread has replies
+  MessageUpdated marking it deleted, on any saved server's socket), in a
+  channel, a conversation or a thread, whichever screen is open and
+  whether the app or a push raised it. A conversation's or a thread's
+  that a newer message has replaced stays. A root deleted with its whole
+  thread (Delete thread) takes its replies' notifications too; one
+  deleted while its replies stay leaves theirs.
   A thread's reply also sent to its channel or conversation is in both
   places (`inChannel` in its data), so whichever is read first clears it,
   as the server reads its item. In Activity, one also sent to a direct
   message is For you's, which Mark all read on Threads leaves; one also
   sent to a space's channel stays Threads', and its notification its
   thread's. Not cleared: a
-  notification still waiting for its names when the read lands, which then shows; and one
-  for the newest message in a channel or a thread, deleted before it was
-  read, which stays until a later one there is read. The conversation's one notification is shared
+  notification still waiting for its names when the read or the deletion
+  lands, which then shows; and one for a message deleted while the app
+  is in the background or closed, when no socket is open to say so and
+  no push does. The conversation's one notification is shared
   with replies also sent there: one that replaced a plain message's,
   then cleared by reading its thread alone, leaves that message unread
   with no notification. In a space it is the thread's one notification
