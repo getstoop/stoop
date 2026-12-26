@@ -2260,8 +2260,8 @@ votes sheet, and closes, pins and deletes it from its long-press menu
 what is not drawing: `core/polls.ts` (reading a poll, the selection a
 press sends, the results and who may do what), `core/pollForm.ts` (the
 form's rules) and the closing row's wording (`systemLine`). The mobile
-app needed a server of 0.24.0 or newer for time polls (since raised for
-events, below). Time polls are built on the server, web and mobile: web creates
+app needed a server of 0.24.0 or newer for time polls (since raised: `MIN_SERVER_VERSION`
+in `mobile/src/api/probe.ts`). Time polls are built on the server, web and mobile: web creates
 one from Find a time in the plus's menu or `/when`, mobile from Find a time in
 the attach sheet or `/when`, each picking times on its own pickers (web's
 DateTimeField, mobile's system pickers), and both cards word each time
