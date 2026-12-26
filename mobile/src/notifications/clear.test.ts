@@ -155,7 +155,7 @@ describe("what a read clears", () => {
   });
 
   it("is a deleted message's own, in a channel, a conversation or a thread", () => {
-    const read = { serverId: "a", deletedMessageId: "m1" };
+    const read = { serverId: "a", deletedMessageId: "m1", repliesStay: false };
     const dm = { ...inChannel, kind: ActivityKind.DM, spaceId: "", channelId: "d1" };
     for (const data of [inChannel, dm, inThread, alsoSent]) {
       expect(clears(read, data)).toBe(true);
@@ -164,10 +164,6 @@ describe("what a read clears", () => {
       expect(clears(read, { ...data, messageId: "m2" })).toBe(false);
       expect(clears({ ...read, serverId: "b" }, data)).toBe(false);
     }
-  });
-
-  it("is not the replies' of a deleted thread root", () => {
-    expect(clears({ serverId: "a", deletedMessageId: "root" }, inThread)).toBe(false);
   });
 
   it("is everything for all", () => {
@@ -203,15 +199,33 @@ describe("what an event takes out", () => {
         case: "messageDeleted",
         value: { messageId: "m1", channelId: "general", spaceId: "space", threadRootId: "root" },
       }),
-    ).toEqual({ serverId: "a", deletedMessageId: "m1" });
+    ).toEqual({ serverId: "a", deletedMessageId: "m1", repliesStay: false });
   });
 
   it("is a deleted thread root's, kept as a placeholder, and nothing for an edit", () => {
     expect(readEvent({ case: "messageUpdated", value: { id: "m1", deleted: true } })).toEqual({
       serverId: "a",
       deletedMessageId: "m1",
+      repliesStay: true,
     });
     expect(readEvent({ case: "messageUpdated", value: { id: "m1", content: "edited" } })).toBeNull();
+  });
+
+  it("is not the replies' of a root deleted while its thread lives on", () => {
+    const read = readEvent({ case: "messageUpdated", value: { id: "root", deleted: true } }) as Read;
+    expect(clears(read, { ...inChannel, messageId: "root" })).toBe(true);
+    expect(clears(read, inThread)).toBe(false);
+    expect(clears(read, { ...inThread, inChannel: true })).toBe(false);
+  });
+
+  it("is the replies' too of a root deleted with its whole thread", () => {
+    const read = readEvent({ case: "messageDeleted", value: { messageId: "root", channelId: "general" } }) as Read;
+    expect(clears(read, { ...inChannel, messageId: "root" })).toBe(true);
+    expect(clears(read, inThread)).toBe(true);
+    expect(clears(read, { ...inThread, inChannel: true })).toBe(true);
+    expect(clears(read, { ...inThread, threadRootId: "another" })).toBe(false);
+    expect(clears(read, { ...inThread, serverId: "b" })).toBe(false);
+    expect(clears(read, inChannel)).toBe(false);
   });
 
   it("is a channel up to its marker, and nothing for another event", () => {

@@ -2714,9 +2714,11 @@ push (below), in a build with a relay set.
   A message deleted while the app is in front takes its notification
   with it (MessageDeleted, or for a root whose thread has replies
   MessageUpdated marking it deleted, on any saved server's socket), in a
-  channel, a conversation or a thread, whichever screen is open and whether the
-  app or a push raised it. Only the one raised for that message goes: a
-  conversation's or a thread's that a newer message has replaced stays.
+  channel, a conversation or a thread, whichever screen is open and
+  whether the app or a push raised it. A conversation's or a thread's
+  that a newer message has replaced stays. A root deleted with its whole
+  thread (Delete thread) takes its replies' notifications too; one
+  deleted while its replies stay leaves theirs.
   A thread's reply also sent to its channel or conversation is in both
   places (`inChannel` in its data), so whichever is read first clears it,
   as the server reads its item. In Activity, one also sent to a direct
@@ -2724,12 +2726,9 @@ push (below), in a build with a relay set.
   sent to a space's channel stays Threads', and its notification its
   thread's. Not cleared: a
   notification still waiting for its names when the read or the deletion
-  lands, which then shows; one for a message deleted while the app is in
-  the background or closed, when no socket is open to say so and no push
-  does; and one for a reply that went with its whole thread (Delete
-  thread), since the server announces the root's deletion alone. If
-  nothing newer is there to read, those last two stay until a later
-  message there is read. The conversation's one notification is shared
+  lands, which then shows; and one for a message deleted while the app
+  is in the background or closed, when no socket is open to say so and
+  no push does. The conversation's one notification is shared
   with replies also sent there: one that replaced a plain message's,
   then cleared by reading its thread alone, leaves that message unread
   with no notification. In a space it is the thread's one notification
