@@ -2794,8 +2794,8 @@ menu with Edit event and Cancel event (`eventPermissions` in
 `/event` open its form, a bottom sheet that creates or edits one. Its
 rules shared with web (the live
 window, where an event stands, the reader's answer) are
-`core/scheduledEvents.ts`. The mobile app needs a server of 0.31.0 or
-newer, the release that carries events.
+`core/scheduledEvents.ts`. Events arrived in server 0.31.0, older than
+the mobile app's minimum (`MIN_SERVER_VERSION` in `mobile/src/api/probe.ts`).
 
 - **The card row.** `content` is the title, as plain text, so the search
   column and a preview need nothing else; `data` is `'{}'`. Everything

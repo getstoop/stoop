@@ -3753,8 +3753,8 @@ phone is the phone.
 
 The check follows the desktop app's (`docs/architecture/desktop.md` →
 `GET /version`): the server must answer as Stoop and be at least
-`MIN_SERVER_VERSION` (`src/api/probe.ts`), now 0.31.0, the release that
-carries events. A dev build reports `dev`, which always passes. The
+`MIN_SERVER_VERSION` (`src/api/probe.ts`), now 0.39.0, the release whose
+rules for reads and for what a reply alerts the app follows. A dev build reports `dev`, which always passes. The
 check runs only when a server is added: one saved before the minimum
 rose is not asked again, and a call it lacks fails as a refusal, said
 where the action was.
