@@ -16,8 +16,7 @@ export type ServerBadges = {
   // web's DM pill counts them (core/dms dmUnreadTotal).
   messages: number;
   // The app icon's share, and the switcher's: the spaces' count plus
-  // one per conversation with unread messages (core/alerts
-  // alertingTotal), so one busy conversation counts once there.
+  // the Messages tab's (core/alerts alertingTotal).
   total: number;
 };
 

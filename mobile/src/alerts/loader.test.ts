@@ -68,7 +68,7 @@ describe("alertsLoader", () => {
     } as never);
     const said: unknown[] = [];
     await alertsLoader(SERVER, (badges) => said.push(badges)).refresh();
-    expect(said).toEqual([{ messages: 5, total: 4 }]);
+    expect(said).toEqual([{ messages: 5, total: 8 }]);
   });
 
   it("says how many spaces the account is in, each time the server answers", async () => {
@@ -90,7 +90,7 @@ describe("alertsLoader", () => {
     const loader = alertsLoader(SERVER, (badges) => said.push(badges));
     await loader.refresh();
     loader.event(revoked);
-    expect(said).toEqual([{ messages: 5, total: 4 }, NO_BADGES]);
+    expect(said).toEqual([{ messages: 5, total: 8 }, NO_BADGES]);
   });
 
   it("asks once, after a moment's quiet, for a burst of events", async () => {

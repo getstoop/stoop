@@ -85,8 +85,8 @@ describe("alertingTotal", () => {
     expect(alertingTotal([space("s1", 2), space("s2", 5, true)], [])).toBe(2);
   });
 
-  it("counts a conversation once while it has unread messages", () => {
-    expect(alertingTotal([], [dm("d1", 7), dm("d2", 1), dm("d3", 0)])).toBe(2);
+  it("counts every unread message in the conversations", () => {
+    expect(alertingTotal([], [dm("d1", 7), dm("d2", 1), dm("d3", 0)])).toBe(8);
   });
 
   it("skips a muted or closed conversation", () => {
@@ -99,7 +99,7 @@ describe("alertingTotal", () => {
   });
 
   it("adds spaces and conversations together", () => {
-    expect(alertingTotal([space("s1", 4)], [dm("d1", 2)])).toBe(5);
+    expect(alertingTotal([space("s1", 4)], [dm("d1", 2)])).toBe(6);
   });
 });
 

@@ -1,6 +1,7 @@
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Message } from "../gen/stoop/chat/v1/message_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
+import { dmUnreadTotal } from "./dms";
 import { isPostedForAuthor } from "./unreads";
 
 // Alerts are the reader's unread mention and reply activity items,
@@ -9,14 +10,13 @@ import { isPostedForAuthor } from "./unreads";
 // badges show those numbers as given; this file holds what a client adds
 // between answers: the one total, and how a live arrival is judged.
 
-// What the desktop shell's dock and tray show for a server, and the
-// mobile app's icon, switcher and You tab for one: the alerts over every space, plus one per
-// conversation with unread messages. A conversation's alertCount is
-// always 0, its unreadCount being the number there, so it
-// counts once however many messages wait. A muted space or conversation
-// counts nothing: the server leaves it out of alertCount, but a mute a
-// moment old is still only local until the refetch, as is a closed
-// conversation's row.
+// What the desktop shell's plate, dock and tray show for a server, and
+// the mobile app's icon, switcher and You tab for one: the red badges
+// someone sees on opening it, added up. That is every space's alertCount
+// and the DM pill's number (core/dms dmUnreadTotal), the unread messages
+// in the conversations. A muted space or conversation counts nothing:
+// the server leaves it out of alertCount, but a mute a moment old is
+// still only local until the refetch, as is a closed conversation's row.
 export function alertingTotal(
   spaces: Space[] | undefined,
   dms: DirectMessage[] | undefined,
@@ -25,12 +25,7 @@ export function alertingTotal(
   for (const space of spaces ?? []) {
     if (!space.muted) total += space.alertCount;
   }
-  for (const dm of dms ?? []) {
-    if (dm.channel && !dm.channel.muted && !dm.closed) {
-      if (dm.channel.unreadCount > 0) total += 1;
-    }
-  }
-  return total;
+  return total + dmUnreadTotal(dms);
 }
 
 // Whether a server has unread messages anywhere the reader follows,
