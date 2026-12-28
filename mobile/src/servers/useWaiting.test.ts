@@ -33,9 +33,9 @@ describe("waitingOn", () => {
     lists.mockReset();
   });
 
-  it("adds the spaces' counts to one per conversation with unread messages", async () => {
+  it("adds the spaces' counts to the conversations' unread messages", async () => {
     answer([{ alertCount: 2 }, { alertCount: 60 }], [{ unreadCount: 7 }, { unreadCount: 1 }, { unreadCount: 0 }]);
-    expect(await waitingOn(SERVER)).toEqual({ state: "ready", count: 64 });
+    expect(await waitingOn(SERVER)).toEqual({ state: "ready", count: 70 });
     expect(lists).toHaveBeenCalledWith(SERVER.origin, "session");
   });
 

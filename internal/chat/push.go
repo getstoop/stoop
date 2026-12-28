@@ -94,8 +94,8 @@ func placeKinds(kinds []int32) []string {
 }
 
 // WaitingTotal is what the apps put on the icon for this server: the
-// alerts over every space (CountAlerts leaves muted places out), plus one
-// per open, unmuted conversation with unread messages. It is web's
+// alerts over every space (CountAlerts leaves muted places out), plus the
+// unread messages in the open, unmuted conversations. It is web's
 // core/alerts alertingTotal, counted on the server.
 func (s *Service) WaitingTotal(ctx context.Context, userID string) (int, error) {
 	alerts, err := s.countAlerts(ctx, userID, nil)
@@ -111,8 +111,8 @@ func (s *Service) WaitingTotal(ctx context.Context, userID string) (int, error) 
 		return 0, fmt.Errorf("list dms: %w", err)
 	}
 	for _, dm := range dms {
-		if !dm.Muted && dm.ClosedAt == nil && dm.UnreadCount > 0 {
-			total++
+		if !dm.Muted && dm.ClosedAt == nil {
+			total += int(dm.UnreadCount)
 		}
 	}
 	return total, nil

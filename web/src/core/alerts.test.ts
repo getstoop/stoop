@@ -7,10 +7,14 @@ import type {
   ReplyRef,
 } from "../gen/stoop/chat/v1/message_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
-import { addressesMe, alertingTotal } from "./alerts";
+import { addressesMe, alertingTotal, hasUnread } from "./alerts";
 
-const space = (id: string, alertCount: number, muted = false): Space =>
-  ({ id, alertCount, muted }) as Space;
+const space = (
+  id: string,
+  alertCount: number,
+  muted = false,
+  unread = false,
+): Space => ({ id, alertCount, muted, hasUnread: unread }) as Space;
 
 const dm = (
   id: string,
@@ -39,6 +43,35 @@ const message = (over: Partial<Message> = {}): Message =>
     ...over,
   }) as Message;
 
+describe("hasUnread", () => {
+  it("is false with nothing loaded", () => {
+    expect(hasUnread(undefined, undefined)).toBe(false);
+  });
+
+  it("is true for a space with unread, alerting or not", () => {
+    expect(hasUnread([space("s1", 0), space("s2", 0, false, true)], [])).toBe(
+      true,
+    );
+  });
+
+  it("leaves a muted space out", () => {
+    expect(hasUnread([space("s1", 0, true, true)], [])).toBe(false);
+  });
+
+  it("is true for an open conversation with unread messages", () => {
+    expect(hasUnread([], [dm("d1", 0), dm("d2", 3)])).toBe(true);
+  });
+
+  it("skips a muted or closed conversation", () => {
+    expect(
+      hasUnread(
+        [],
+        [dm("d1", 2, { muted: true }), dm("d2", 2, { closed: true })],
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("alertingTotal", () => {
   it("is zero with nothing loaded", () => {
     expect(alertingTotal(undefined, undefined)).toBe(0);
@@ -52,8 +85,8 @@ describe("alertingTotal", () => {
     expect(alertingTotal([space("s1", 2), space("s2", 5, true)], [])).toBe(2);
   });
 
-  it("counts a conversation once while it has unread messages", () => {
-    expect(alertingTotal([], [dm("d1", 7), dm("d2", 1), dm("d3", 0)])).toBe(2);
+  it("counts every unread message in the conversations", () => {
+    expect(alertingTotal([], [dm("d1", 7), dm("d2", 1), dm("d3", 0)])).toBe(8);
   });
 
   it("skips a muted or closed conversation", () => {
@@ -66,7 +99,7 @@ describe("alertingTotal", () => {
   });
 
   it("adds spaces and conversations together", () => {
-    expect(alertingTotal([space("s1", 4)], [dm("d1", 2)])).toBe(5);
+    expect(alertingTotal([space("s1", 4)], [dm("d1", 2)])).toBe(6);
   });
 });
 

@@ -8,7 +8,7 @@ import { parseScreenShareMode, type ScreenShareMode } from "./screenShareMode";
 
 // The contract level this app speaks. Bump together with
 // internal/webui/bridge.go whenever StoopBridge changes.
-export const BRIDGE = 2;
+export const BRIDGE = 9;
 
 export type ShortcutName = "pushToTalk";
 
@@ -93,6 +93,10 @@ export interface StoopBridge {
   // answered; "detail" where no picker was shown. Asked once
   // getDisplayMedia resolves (api/voice.ts).
   screenShareMode?(): Promise<ScreenShareMode>;
+  // Bridge 9. Whether this server has unread messages anywhere the person
+  // follows, alerting or not (core/alerts.ts hasUnread). The shell marks a
+  // server with some, and no alerts, with a dot beside its name.
+  setUnread?(unread: boolean): void;
 }
 
 // The shape of a theme, as the shell hands it over: no name, only what
@@ -128,6 +132,10 @@ export function isDesktop(): boolean {
 
 export function setBadge(count: number) {
   bridge()?.setBadge(count);
+}
+
+export function setUnread(unread: boolean) {
+  bridge()?.setUnread?.(unread);
 }
 
 export function onShortcut(

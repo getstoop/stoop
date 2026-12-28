@@ -82,14 +82,14 @@ describe("serverBadges", () => {
     expect(serverBadges(undefined, undefined)).toEqual(NO_BADGES);
   });
 
-  it("counts direct messages' messages on Messages' badge and once each in the total", () => {
-    expect(badges([space(2), space(1)], [dm(7), dm(1), dm(0)])).toEqual({ messages: 8, total: 5 });
+  it("counts direct messages' messages on Messages' badge and in the total", () => {
+    expect(badges([space(2), space(1)], [dm(7), dm(1), dm(0)])).toEqual({ messages: 8, total: 11 });
   });
 
   it("counts nothing muted or closed", () => {
     expect(badges([space(2), space(9, true)], [dm(4), dm(5, { muted: true }), dm(6, { closed: true })])).toEqual({
       messages: 4,
-      total: 3,
+      total: 6,
     });
   });
 });

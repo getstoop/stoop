@@ -28,8 +28,8 @@ func TestPushPortAnswers(t *testing.T) {
 		t.Fatalf("nothing waiting: %d, %v", total, err)
 	}
 
-	// Two mentions in the space count two; a conversation with two
-	// unread messages counts once.
+	// Two mentions in the space count two, and a conversation's two
+	// unread messages two more.
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{Content: mentionOf(fixture.owner) + " one"})
 	fixture.send(fixture.cass, &chatv1.SendMessageRequest{Content: mentionOf(fixture.owner) + " two"})
 	dm, err := fixture.svc.OpenDirectMessage(fixture.bea, connect.NewRequest(&chatv1.OpenDirectMessageRequest{UserIds: []string{ada}}))
@@ -39,8 +39,8 @@ func TestPushPortAnswers(t *testing.T) {
 	dmID := dm.Msg.DirectMessage.Channel.Id
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "hi"})
 	fixture.send(fixture.bea, &chatv1.SendMessageRequest{ChannelId: dmID, Content: "there"})
-	if total, err := fixture.svc.WaitingTotal(ctx, ada); err != nil || total != 3 {
-		t.Errorf("waiting = %d, %v; want 3", total, err)
+	if total, err := fixture.svc.WaitingTotal(ctx, ada); err != nil || total != 4 {
+		t.Errorf("waiting = %d, %v; want 4", total, err)
 	}
 	// A muted conversation counts nothing.
 	if _, err := fixture.svc.SetChannelMuted(fixture.owner, connect.NewRequest(&chatv1.SetChannelMutedRequest{ChannelId: dmID, Muted: true})); err != nil {

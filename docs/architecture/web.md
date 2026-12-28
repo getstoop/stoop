@@ -750,8 +750,8 @@ with web). `scripts/check-core.mjs` refuses any import from outside
   `messagePath`, `threadPath`); what makes them links, and what a
   browser does on one, stays in `api/shareLinks.ts`.
 - `alerts.ts` — `alertingTotal`, what one server's badge adds up to
-  (the spaces' `alertCount` plus one per conversation with unread
-  messages), for the desktop shell's dock and tray and the mobile app's
+  (the spaces' `alertCount` plus the DM pill's `dmUnreadTotal`, so the
+  red badges on screen added up), for the desktop shell's plates, dock and tray and the mobile app's
   icon, switcher and You tab (its Activity tab shows the spaces' part
   alone); and `addressesMe`, whether a
   message counts as an alert for the reader the way the server counts

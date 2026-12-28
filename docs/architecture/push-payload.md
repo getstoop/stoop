@@ -136,7 +136,7 @@ does not know, and refuse a `v` it does not know.
 | `previewCut` | boolean | `true` when the server shortened `preview` further to fit the limit below. |
 | `spaceName` | string | The space's name; `""` for a direct message and for a person report. |
 | `channelName` | string | The channel's name, without `#`; `""` for a direct message and for either report. |
-| `waiting` | integer | The recipient's total on this server, what the app's icon counts for it (`alertingTotal`: alerts over every space plus one per open, unmuted conversation with unread messages), read when the job ran. |
+| `waiting` | integer | The recipient's total on this server, what the app's icon counts for it (`alertingTotal`: alerts over every space plus the unread messages in the open, unmuted conversations), read when the job ran. |
 
 The first nine of these, less `v`, are the app's `NotificationData`
 (`mobile/src/notifications/content.ts`) with the same names and types.

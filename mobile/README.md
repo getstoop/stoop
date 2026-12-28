@@ -2001,9 +2001,8 @@ the system's badge can't be drawn small or neutral). The
 Messages tab's badge is the unread messages in the
 conversations, less the muted and closed ones, as web's DM pill counts
 them (`core/dms` `dmUnreadTotal`). A server's total, for the app's
-icon, is `core/alerts` `alertingTotal`: the spaces' counts plus one
-per conversation with unread messages, so one busy conversation counts
-once there. A store at the root of the app (`src/alerts`) holds the
+icon, is `core/alerts` `alertingTotal`: the spaces' counts plus the
+Messages tab's. A store at the root of the app (`src/alerts`) holds the
 two (`store.ts` `serverBadges`) for
 every saved server, not only the one on screen, one loader per session
 (`loader.ts`): it asks for the two lists on
@@ -2738,8 +2737,8 @@ push (below), in a build with a relay set.
   the server sends its ChannelRead or ThreadRead too.
 - The icon's badge is every saved server's total added up
   (`src/alerts/store.ts` `waitingEverywhere`), each the server's count
-  of the mentions and replies in its spaces still unread plus one per
-  conversation with unread messages (Mark all read on the direct
+  of the mentions and replies in its spaces still unread plus the
+  unread messages in its conversations (Mark all read on the direct
   messages reads those conversations too); a server
   whose sign-in has ended, or that hasn't answered, adds nothing, and forgetting a server takes its count out.
   It is set whenever that sum changes and once more as the app goes to
