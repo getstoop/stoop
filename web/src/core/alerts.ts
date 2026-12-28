@@ -33,6 +33,26 @@ export function alertingTotal(
   return total;
 }
 
+// Whether a server has unread messages anywhere the reader follows,
+// alerting or not, for the desktop shell's dot beside a server whose
+// alert total is zero: a space with unread (Space.hasUnread), or an open
+// conversation with unread messages. A muted space or conversation shows
+// no unread, so it counts for nothing here either.
+export function hasUnread(
+  spaces: Space[] | undefined,
+  dms: DirectMessage[] | undefined,
+): boolean {
+  if ((spaces ?? []).some((space) => !space.muted && space.hasUnread))
+    return true;
+  return (dms ?? []).some(
+    (dm) =>
+      dm.channel !== undefined &&
+      !dm.channel.muted &&
+      !dm.closed &&
+      dm.channel.unreadCount > 0,
+  );
+}
+
 // Whether a message is addressed to the reader the way the server writes
 // the mention and reply items it counts as alerts: it names them (@channel and @here reach everyone
 // there), or it replies to a message of theirs. Their own never is, with

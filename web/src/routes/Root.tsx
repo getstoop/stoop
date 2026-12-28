@@ -3,7 +3,12 @@ import { Outlet } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { captureState, isCapturing, tabTitle } from "../api/capture";
 import { setFavicon } from "../api/favicon";
-import { isDesktop, setBadge, shellOwnsVoiceKeys } from "../api/platform";
+import {
+  isDesktop,
+  setBadge,
+  setUnread,
+  shellOwnsVoiceKeys,
+} from "../api/platform";
 import { usePushToTalkStore } from "../api/pushToTalk";
 import { refreshInstanceStatus, useInstanceStatus } from "../api/queries";
 import { toggleDeafen, toggleMute } from "../api/voice";
@@ -13,7 +18,7 @@ import { DialogHost } from "../components/DialogHost";
 import { EmojiWindowHost } from "../components/EmojiWindowHost";
 import { LinkGate } from "../components/LinkGate";
 import { UserReportHost } from "../components/UserReportHost";
-import { alertingTotal } from "../core/alerts";
+import { alertingTotal, hasUnread } from "../core/alerts";
 import type { DirectMessage } from "../gen/stoop/chat/v1/chat_pb";
 import type { Space } from "../gen/stoop/chat/v1/space_pb";
 import type { GetInstanceStatusResponse } from "../gen/stoop/instance/v1/instance_pb";
@@ -90,16 +95,16 @@ export function Root() {
     };
   }, [queryClient]);
   // The badge the desktop shell shows on the dock and tray, read off the
-  // spaces' alert counts and the conversations the same way, and a no-op
-  // in a browser.
+  // spaces' alert counts and the conversations the same way, and whether
+  // anything is unread at all, for the dot beside the server's name in the
+  // shell's strip. Both are no-ops in a browser.
   useEffect(() => {
-    const apply = () =>
-      setBadge(
-        alertingTotal(
-          queryClient.getQueryData<Space[]>(["spaces"]),
-          queryClient.getQueryData<DirectMessage[]>(["dms"]),
-        ),
-      );
+    const apply = () => {
+      const spaces = queryClient.getQueryData<Space[]>(["spaces"]);
+      const dms = queryClient.getQueryData<DirectMessage[]>(["dms"]);
+      setBadge(alertingTotal(spaces, dms));
+      setUnread(hasUnread(spaces, dms));
+    };
     apply();
     return queryClient.getQueryCache().subscribe((event) => {
       const key = event.query.queryKey[0];
