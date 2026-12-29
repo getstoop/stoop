@@ -766,8 +766,9 @@ import a screen; the screens themselves live in `src/screens`, so
   - **Nothing records in the background.** The app leaving the front
     stops the recording and keeps what it has, and gives up one that
     was still starting; the clip waits in the
-    pill's count. No background mode is added. On iOS the system taking
-    the microphone (a phone call ringing, an alarm) does the same:
+    pill's count. The app's audio background mode is for calls. On iOS
+    the system taking the microphone (a phone call ringing, an alarm)
+    does the same:
     `expo-audio` pauses its recorder at the audio session's
     interruption, and the recorder reading as paused ends the
     recording with its clip kept. That is read from `expo-audio`'s
@@ -1952,8 +1953,10 @@ one on screen, so the person shows online wherever they are signed in
 with the session as a bearer token, so the server announces them as
 online on mobile while that is all they have open, and web draws a
 phone in place of their dot. Going to the background closes every
-socket at once; the server's grace period (`STOOP_PRESENCE_GRACE`)
-keeps a quick trip to another app from showing them offline. A socket
+socket at once, but for the server a voice call is on, whose socket
+stays open until the call ends (Voice, below); the server's grace period
+(`STOOP_PRESENCE_GRACE`) keeps a quick trip to another app from showing
+them offline. A socket
 reopens after a backoff when it drops. The server pings a mobile socket
 every 30 s, so one that has heard nothing for 70 s since it opened is
 redialled at once, which is how a network that died without a close is
@@ -3238,10 +3241,16 @@ change to them needs a native rebuild, not only Metro.
     the camera next comes on, and with the call, and gives way to
     "Reconnecting…" and "Establishing connection…" while the call says
     either. Going to the settings
-    is going to the background, which leaves the call, as it does after
-    a refused microphone. Android's prompt is another activity, under
-    which the app reads as in the background: `CallProvider` knows it
-    is asking and stays in the call.
+    is going to the background: on iOS the call goes on, the line with
+    it, and on Android it is left. Android's prompt is another activity,
+    under which the app reads as in the background: `CallProvider` knows
+    it is asking and stays in the call.
+  - **The background turns it off** on iOS, where the call goes on: the
+    same off as a press, so everyone sees it go. It stays off on coming
+    back, until it is turned on again. One still coming on, or being
+    switched, as the app goes ends off too (`background` in `call.ts`).
+    The app switcher, a system sheet and the first moment of the screen
+    locking (`inactive`) are not the background and leave it on.
   - **On is published and off is unpublished** (`setCamera` in
     `livekit.ts`), where web mutes its camera's track and keeps the
     publication. Unpublishing stops the track, so the phone lets the
@@ -3249,9 +3258,10 @@ change to them needs a native rebuild, not only Metro.
     track from the front camera, whatever the last one was switched to.
     Off stops the camera before it tells the room, so the light does
     not wait for a slow connection. Leaving the call, a drop, a removal
-    and the background all close the connection, which stops the camera
-    first. LiveKit publishes its tracks over again after a connection
-    it had to start afresh, opening the camera as it does, so a camera
+    and Android's background all close the connection, which stops the
+    camera first. LiveKit publishes its tracks over again after a
+    connection it had to start afresh, opening the camera as it does,
+    so a camera
     turned off in the middle of that is taken out of the room again
     when it appears (`dropStrays`), and a closing connection stops the
     camera once more after it has disconnected.
@@ -3338,9 +3348,9 @@ change to them needs a native rebuild, not only Metro.
     screen alone lifts it, from `useTurnsWithPhone.ts`
     (`expo-screen-orientation`): every way but upside down from when
     its modal is shown, upright again as it unmounts, which is every
-    way it closes: Close, Android's back, the share ending, the call
-    ending, and the app going to the background, which leaves the
-    call. On Android that is the activity's requested orientation; on
+    way it closes: Close, Android's back, the share ending and the call
+    ending, as the background ends it on Android. On Android that is the
+    activity's requested orientation; on
     iOS the library answers for the app in place of `Info.plist`, and
     the modal says for itself which ways it is shown
     (`supportedOrientations`). The phone's own rotation lock still
@@ -3357,8 +3367,8 @@ change to them needs a native rebuild, not only Metro.
     - **Seen on the iPhone simulator and the Android emulator only**,
       with a share from web: both ways sideways, opened upright and
       opened already sideways, closed sideways by Close (iOS), back
-      (Android), the share ending (both) and the background (iOS), and
-      a cold start held sideways (both upright, Android's splash
+      (Android) and the share ending (both), and a cold start held
+      sideways (both upright, Android's splash
       included). Not on a phone in the hand.
     - **The library is pinned to 58.0.3**, the version this Expo names:
       `pnpm-workspace.yaml` says why.
@@ -3370,12 +3380,23 @@ change to them needs a native rebuild, not only Metro.
   "left" on leaving, and again after every reconnect, since the server
   forgets with the socket. That report is what makes this account a
   tile, here and for everyone else, through the roster.
-- **Going to the background leaves the call**, silently: the realtime
-  sockets close there, and a call whose presence has gone must not stay
-  connected. Android's permission prompt reads as the background too,
-  so the first Join's prompt is let through. Signing out of the call's
-  server, or its session ending, leaves it as well, and so does that
-  server's email step going up (`src/email/EmailGated.tsx`).
+- **On iOS the call goes on in the background**, with the screen locked
+  or another app in front, for as long as it lasts: the app has the
+  `audio` background mode, and the call's sound and microphone keep it
+  running. A muted call stays muted. The camera goes off (above). The
+  realtime socket of the call's server stays open with it
+  (`useInCallOn` in `RealtimeProvider.tsx`), since the server forgets
+  where a call is with its socket and the room would hear a leave and
+  then a join; every other server's closes. So the person shows online
+  on mobile there for the whole call. A call that ends in the background
+  takes its socket with it.
+- **On Android going to the background leaves the call**, silently, and
+  every socket closes. Its permission prompt reads as the background
+  too, so the prompt of the first Join, or of the camera, is let
+  through. The rule for both platforms is `appStateRule` in `call.ts`.
+- **The end of the session leaves the call**: signing out of the call's
+  server, or its session ending, and so does that server's email step
+  going up (`src/email/EmailGated.tsx`).
 - **The server taking this account out of the room ends the call**,
   whether or not LiveKit was told (it is told best effort,
   `docs/architecture/voice.md` → Leaving, when it isn't your idea): a
@@ -3424,16 +3445,17 @@ change to them needs a native rebuild, not only Metro.
     so the line shows only on that room's screen, there or come to
     later, and goes when Join is pressed, when a voice room's screen is
     left, when any call is joined and when the app goes to the
-    background. Elsewhere the bar and the pill just go, the pill with
+    background; a call lost there has its line on the way back.
+    Elsewhere the bar and the pill just go, the pill with
     its fade. No alert.
   - **LiveKit saying this account was removed ends the call silently**,
     as the same news over the realtime socket does, whichever is heard
     first: the reasons `PARTICIPANT_REMOVED`, `ROOM_DELETED` and
     `DUPLICATE_IDENTITY`, matched against LiveKit's own enum in
     `livekit.ts` (`REMOVED`), which tells `call.ts` only "removed" or
-    "lost". The call's own leave, a switch of rooms and the background
-    close the connection themselves, and what it says after is not
-    heard.
+    "lost". The call's own leave, a switch of rooms and Android's
+    background close the connection themselves, and what it says after
+    is not heard.
   - **Two things follow from leaving the retrying to LiveKit.**
     "Reconnecting…" lasts as long as LiveKit's own retry window, which
     is most of a minute before it gives up. And a removal that lands
@@ -3445,8 +3467,8 @@ change to them needs a native rebuild, not only Metro.
   link that leaves the app, which opens the app's page in
   the system's settings (`Linking.openSettings()`): iOS asks for the
   microphone once only, and Android stops asking after a second
-  refusal. Going there is going to the background, which ends whatever
-  the call holds, the line included; coming back finds Join, which asks
+  refusal. Going there is going to the background, which forgets a
+  failed join, the line included; coming back finds Join, which asks
   again and joins once the microphone is allowed. (iOS restarts the app
   when the permission is changed in Settings.)
 - **Sound comes out of the loudspeaker** as a call starts, unless a
@@ -3676,9 +3698,11 @@ change to them needs a native rebuild, not only Metro.
 - **The native settings are set by hand in `app.json`**, with no WebRTC
   config plugin: bitcode off on iOS, and on Android the network state,
   Bluetooth, audio settings, record audio and wake lock permissions.
-  The app sets no background mode and starts no foreground service: a
-  call does not outlive the app going to the background yet (it is
-  left, above). The LiveKit
+  On iOS it is also the `audio` background mode (`UIBackgroundModes`),
+  the only one the app has, which keeps a call going in the background.
+  On Android the app starts no foreground service, so a call does not
+  outlive the app going to the background yet (it is left, above). The
+  LiveKit
   libraries' own Android manifests still merge in two more permissions
   (`BLUETOOTH_ADMIN`, `FOREGROUND_SERVICE`) and declare a screen-capture
   service that nothing starts.
@@ -3686,10 +3710,10 @@ change to them needs a native rebuild, not only Metro.
   `expo-image-picker` settings in `app.json`, which wins over any other
   place it could be set. It covers voice calls, voice clips and
   recording a video for a message. `expo-audio`'s config plugin is left
-  out, as `expo-video`'s is: it would set a sentence of its own, add the
-  audio background mode and, on Android, a playback service and its
-  permissions, none of which a clip recorded with the app in front
-  needs. The record audio permission it would add is already in
+  out, as `expo-video`'s is: it would set a sentence of its own and, on
+  Android, add a playback service and its permissions, none of which a
+  clip recorded with the app in front needs. The record audio
+  permission it would add is already in
   `app.json`.
 - **The camera sentence iOS shows** is `cameraPermission` beside it, on
   the same terms: it covers video in a voice call and taking a photo or

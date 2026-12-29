@@ -1,10 +1,10 @@
 import { permissions } from "@livekit/react-native-webrtc";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import { useEventSubscription, useInCallOn, useSendClientEvent, useVoiceRoster } from "../realtime/RealtimeProvider";
 import { useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
-import { type Call, type CallHolder, type CallRoom, type Connection, createCall, emailStepLeavesCall, leavesCall } from "./call";
+import { appStateRule, type Call, type CallHolder, type CallRoom, type Connection, createCall, emailStepLeavesCall } from "./call";
 import CallPlaceProvider from "./CallPlaceProvider";
 import { callBarShown, callHasAudio, hereChannelId } from "./callBar";
 import { openConnection } from "./livekit";
@@ -16,12 +16,13 @@ const CallContext = createContext<CallHolder | null>(null);
 // finds it. The call itself is call.ts and its LiveKit side livekit.ts;
 // this hands them the phone. Where the call is goes to its server over
 // the realtime socket, as web reports it (VoiceState), and again after
-// each reconnect, since the server forgets with the socket. Going to the
-// background leaves the call: the sockets close there, and a call whose
-// presence has gone must not stay connected. So does the end of the
-// session the call was joined under, and a server's email step going up
-// over the call's controls (useLeaveCallForEmailStep). The names the call bar shows of
-// the call's room are loaded under it (CallPlaceProvider.tsx).
+// each reconnect, since the server forgets with the socket. In the
+// background the call goes on, on iOS, with its camera off and its
+// server's socket kept open (useInCallOn); on Android it is left. The end
+// of the session the call was joined under leaves it, and so does a
+// server's email step going up over the call's controls
+// (useLeaveCallForEmailStep). The names the call bar shows of the call's
+// room are loaded under it (CallPlaceProvider.tsx).
 export default function CallProvider({ children }: { children: ReactNode }) {
   const { servers } = useServers();
   const send = useSendClientEvent();
@@ -58,14 +59,17 @@ export default function CallProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
-      if (leavesCall(state, asking.current)) void holder.leave();
+      const rule = appStateRule(Platform.OS, state, asking.current);
+      if (rule === "leaves") void holder.leave();
+      else if (rule === "goesOn") void holder.background();
     });
     return () => sub.remove();
   }, [holder]);
 
   const room = call && call.status !== "failed" ? call.room : undefined;
   const serverId = room?.serverId;
-  // A call counts as being here, for that server's active report.
+  // A call counts as being here, for that server's active report, and
+  // keeps that server's socket open in the background.
   useInCallOn(serverId);
   useEffect(() => {
     if (!serverId) return;

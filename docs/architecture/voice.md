@@ -996,6 +996,13 @@ next turn-on starts on the front camera. It reports `camera` in its
 voice state as web does. Its self-view is mirrored while the front
 camera is in use; what it sends never is.
 
+On iOS the phone's call goes on in the background, with the screen
+locked or another app in front. Its camera goes off there, unpublished as
+by a press, and stays off until it is turned on again. The socket to the
+call's server stays open, so the server keeps its voice state and the
+room hears no leave; the sockets to other servers close. On Android going
+to the background leaves the call.
+
 ### Stage layout
 
 With nobody sharing, the tiles *are* the stage. `fitTiles` picks the

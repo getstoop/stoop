@@ -27,7 +27,6 @@ import { closePoll, createPoll, createTimePoll, setPollVote } from "../../api/po
 import type { SavedServer } from "../../servers";
 import { channelEngine, holdEngine } from "./channelEngine";
 
-vi.mock("react-native", () => ({ AppState: { currentState: "active" } }));
 vi.mock("../../api/files", () => ({ uploadAttachment: vi.fn(), cancelUpload: vi.fn() }));
 vi.mock("../../api/servers", () => ({ sessionToken: async () => "t1" }));
 vi.mock("../../api/polls", () => ({

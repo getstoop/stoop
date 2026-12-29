@@ -308,7 +308,10 @@ mobile, spaces, do not disturb}`.
   default). The last connection closing arms a timer; a connection back
   before it fires cancels it, and nobody hears anything. A reload, a
   dropped network or the mobile app going to the background reads as
-  staying online. A socket closed because its session ended (sign-out,
+  staying online. In a voice call on iOS the app keeps the call's
+  server's socket open in the background, so the person stays online
+  there until the call ends. A socket closed because its session ended
+  (sign-out,
   revocation, expiry: close code 4001) skips the wait.
 - **Mobile is a connection's own report**: the app opens `/ws?client=mobile`.
   Someone is *online on mobile* while every connection they hold is

@@ -41,11 +41,10 @@ const CLOSE_EMAIL_REQUIRED = 4002;
 const CHECK_AFTER_DROP_MS = 30_000;
 const CHECK_EVERY_MS = 5 * 60_000;
 
-// A socket can die without a close: while the app is open (in front, or on
-// the app switcher), in a call or not, the network can go silently (a move
-// between Wi-Fi and cellular, a dead spot) and leave it "open" with nothing
-// coming. Going to the background closes every socket anyway
-// (RealtimeProvider), call or not, so this is about a socket the app holds.
+// A socket can die without a close: while the app holds it (in front, on
+// the app switcher, or in the background with a call on its server, see
+// RealtimeProvider), the network can go silently (a move between Wi-Fi and
+// cellular, a dead spot) and leave it "open" with nothing coming.
 // The gateway pings a mobile socket every 30 s, so one that has heard nothing
 // at all for this long since it opened is given up and dialled again. Clock
 // time, read every WATCH_EVERY_MS, so a stretch in which no timer ran still

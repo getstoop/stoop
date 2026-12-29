@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  appStateRule,
   type CallRoom,
   cameraLine,
   type ConnectionEvents,
@@ -7,7 +8,6 @@ import {
   emailStepLeavesCall,
   failureLine,
   footState,
-  leavesCall,
   offersSettings,
   connectionLine,
 } from "./call";
@@ -140,8 +140,8 @@ describe("joining", () => {
     });
     await holder.join(porch);
     expect(offersSettings(holder.get(), porch)).toBe(true);
-    // The way to the settings is the background, which ends what is held.
-    await holder.leave();
+    // The way to the settings is the background, which forgets the refusal.
+    await holder.background();
     expect(holder.get()).toBeNull();
     allowed = true;
     const joining = holder.join(porch);
@@ -340,17 +340,17 @@ describe("leaving", () => {
     expect(holder.get()).toBeNull();
   });
 
-  it("leaves when the app goes to the background, and says nothing of it", async () => {
+  it("is what the background does on Android, and says nothing of it", async () => {
     const { holder, opened, reports } = setup();
     const joining = holder.join(porch);
     await settle();
     opened[0].land();
     await joining;
-    expect(leavesCall("inactive", false)).toBe(false);
-    expect(leavesCall("active", false)).toBe(false);
+    expect(appStateRule("android", "inactive", false)).toBeNull();
+    expect(appStateRule("android", "active", false)).toBeNull();
     // Android's microphone prompt reads as the background.
-    expect(leavesCall("background", true)).toBe(false);
-    expect(leavesCall("background", false)).toBe(true);
+    expect(appStateRule("android", "background", true)).toBeNull();
+    expect(appStateRule("android", "background", false)).toBe("leaves");
     await holder.leave();
     expect(holder.get()).toBeNull();
     expect(opened[0].closed).toBe(1);
@@ -580,7 +580,7 @@ describe("when the connection drops", () => {
     const { holder, opened, reports } = await joined();
     opened[0].events.onDropped("lost");
     await settle();
-    await holder.leave();
+    await holder.background();
     expect(holder.get()).toBeNull();
     expect(reports).toEqual(["home:porch:muted", "home:left:muted"]);
   });
@@ -592,11 +592,11 @@ describe("when the connection drops", () => {
     await settle();
     expect(left.holder.get()).toBeNull();
 
-    // The background leaves the call (CallProvider), also one that was
-    // reconnecting.
+    // Android's background leaves the call (CallProvider), also one that
+    // was reconnecting.
     const hidden = await joined();
     hidden.opened[0].events.onReconnecting();
-    expect(leavesCall("background", false)).toBe(true);
+    expect(appStateRule("android", "background", false)).toBe("leaves");
     await hidden.holder.leave();
     hidden.opened[0].events.onDropped("lost");
     await settle();
@@ -1341,5 +1341,126 @@ describe("the camera", () => {
     await holder.toggleCamera();
     holder.report();
     expect(reports.at(-1)).toBe("home:porch:muted:camera");
+  });
+});
+
+// iOS, where the call goes on there.
+describe("in the background", () => {
+  async function joined(camera: () => boolean | Promise<boolean> = () => true) {
+    const made = setup(true, camera);
+    const joining = made.holder.join(porch);
+    await settle();
+    made.opened[0].land();
+    await joining;
+    return made;
+  }
+
+  it("goes on for the background alone, a prompt in front or not", () => {
+    expect(appStateRule("ios", "background", false)).toBe("goesOn");
+    expect(appStateRule("ios", "background", true)).toBe("goesOn");
+    // The app switcher, a system sheet, the screen locking.
+    expect(appStateRule("ios", "inactive", false)).toBeNull();
+    expect(appStateRule("ios", "active", false)).toBeNull();
+  });
+
+  it("keeps the call as it was, and tells nobody", async () => {
+    const { holder, opened, reports } = await joined();
+    await holder.toggleMute();
+    const before = holder.get();
+    await holder.background();
+    expect(holder.get()).toBe(before);
+    expect(opened[0].closed).toBe(0);
+    expect(opened[0].cameras).toEqual([]);
+    expect(reports).toEqual(["home:porch:muted", "home:porch:open"]);
+  });
+
+  it("lets a join on the way in land", async () => {
+    const { holder, opened } = setup();
+    const joining = holder.join(porch);
+    await settle();
+    await holder.background();
+    opened[0].land();
+    await joining;
+    expect(holder.get()).toMatchObject({ room: porch, status: "connected" });
+  });
+
+  it("turns the camera off and says so, and it comes on again when asked", async () => {
+    const { holder, opened, reports } = await joined();
+    await holder.toggleCamera();
+    await holder.background();
+    expect(holder.get()).toMatchObject({ status: "connected", camera: false });
+    expect(cameraLine(holder.get(), porch)).toBe("");
+    expect(opened[0].cameras).toEqual([true, false]);
+    expect(reports).toEqual(["home:porch:muted", "home:porch:muted:camera", "home:porch:muted"]);
+    await holder.toggleCamera();
+    expect(holder.get()?.camera).toBe(true);
+    expect(opened[0].cameras).toEqual([true, false, true]);
+  });
+
+  it("leaves off a camera that was still coming on", async () => {
+    const { holder, opened, reports } = await joined();
+    let arrive = () => {};
+    opened[0].cameraWait = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    const turning = holder.toggleCamera();
+    await settle();
+    await holder.background();
+    arrive();
+    await turning;
+    expect(holder.get()?.camera).toBe(false);
+    expect(opened[0].cameras).toEqual([true, false]);
+    expect(reports).toEqual(["home:porch:muted"]);
+  });
+
+  it("says nothing of a camera that failed to come on there", async () => {
+    const { holder, opened } = await joined();
+    opened[0].refuseCamera = true;
+    const turning = holder.toggleCamera();
+    await holder.background();
+    await turning;
+    expect(holder.get()).toMatchObject({ status: "connected", camera: false });
+    expect(cameraLine(holder.get(), porch)).toBe("");
+  });
+
+  it("turns no camera on for a prompt answered after it", async () => {
+    let answer = (_allowed: boolean) => {};
+    const asked = new Promise<boolean>((resolve) => {
+      answer = resolve;
+    });
+    const { holder, opened } = await joined(() => asked);
+    const turning = holder.toggleCamera();
+    await settle();
+    await holder.background();
+    answer(true);
+    await turning;
+    expect(holder.get()).toMatchObject({ status: "connected", camera: false });
+    expect(opened[0].cameras).toEqual([]);
+  });
+
+  it("turns the camera off in the middle of a switch, which is no failure", async () => {
+    const { holder, opened, reports } = await joined();
+    await holder.toggleCamera();
+    let fail = () => {};
+    opened[0].flipCamera = () =>
+      new Promise<void>((_resolve, reject) => {
+        fail = () => reject(new Error("no camera"));
+      });
+    const flipping = holder.flipCamera();
+    await holder.background();
+    fail();
+    await flipping;
+    expect(holder.get()).toMatchObject({ status: "connected", camera: false });
+    expect(cameraLine(holder.get(), porch)).toBe("");
+    expect(opened[0].cameras).toEqual([true, false]);
+    expect(reports.at(-1)).toBe("home:porch:muted");
+  });
+
+  it("keeps the line of a call lost there for the way back", async () => {
+    const { holder, opened } = await joined();
+    await holder.background();
+    opened[0].events.onDropped("lost");
+    await settle();
+    expect(failureLine(holder.get(), porch)).toBe("Call ended. Try again.");
   });
 });

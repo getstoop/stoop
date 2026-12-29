@@ -6,8 +6,8 @@ import { AppState } from "react-native";
 const READY_GRACE_MS = 3000;
 
 // Loads on mounting, and on coming back from the background: that
-// reopens the socket, whose Ready loads; should none come soon, it loads
-// anyway. "inactive" is a moment between (the app switcher, a system
+// reopens the socket, whose Ready loads; should none come soon (a call
+// kept the socket open, or the server is out of reach), it loads anyway. "inactive" is a moment between (the app switcher, a system
 // sheet), after which nothing was missed. Hands back what to call when
 // Ready comes, which drops the wait.
 export function useLoadOnReturn(load: () => void): () => void {

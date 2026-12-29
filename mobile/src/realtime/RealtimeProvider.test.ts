@@ -9,7 +9,7 @@ import {
   UserPresenceSchema,
   VoiceParticipantSchema,
 } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
-import { act, createElement, useEffect } from "react";
+import { act, createElement, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedServer } from "../api/servers";
@@ -92,9 +92,14 @@ vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => 
 // react-dom looks for a window as it loads, and for this much of an element
 // to render into. The tree draws nothing, so nothing else is asked of them.
 vi.stubGlobal("window", {});
-const { default: RealtimeProvider, useInCallOn, usePresence, useServerEvents, useVoiceRoster } = await import(
-  "./RealtimeProvider"
-);
+const {
+  default: RealtimeProvider,
+  useInCallOn,
+  usePresence,
+  useSendClientEvent,
+  useServerEvents,
+  useVoiceRoster,
+} = await import("./RealtimeProvider");
 const { REPORT_EVERY_MS } = await import("./activeReport");
 const { SILENT_FOR_MS } = await import("./socket");
 const { sessionKey } = await import("../servers/sessionKey");
@@ -158,10 +163,25 @@ function Sam({ serverId }: { serverId: string }) {
   return null;
 }
 
-// A voice call on a server, while this is drawn.
-const calling: { serverId?: string } = {};
+// A voice call on a server, while this is drawn. Android's, which the
+// background ends, says so to its server as it goes.
+const calling: { serverId?: string; leaveInBackground?: boolean } = {};
 function Call() {
+  const [, redraw] = useState(0);
+  const send = useSendClientEvent();
   useInCallOn(calling.serverId);
+  useEffect(() => {
+    const listener = (state: string) => {
+      if (state !== "background" || !calling.leaveInBackground || !calling.serverId) return;
+      send(calling.serverId, { payload: { case: "voiceState", value: { channelId: "" } } });
+      calling.serverId = undefined;
+      redraw((count) => count + 1);
+    };
+    app.listeners.add(listener);
+    return () => {
+      app.listeners.delete(listener);
+    };
+  }, [send]);
   return null;
 }
 
@@ -200,6 +220,7 @@ describe("RealtimeProvider", () => {
     FakeSocket.opened = [];
     app.state = "active";
     calling.serverId = undefined;
+    calling.leaveInBackground = false;
     root = createRoot(container);
     keep(ALPHA, "one");
     keep(BETA, "two");
@@ -392,7 +413,7 @@ describe("RealtimeProvider", () => {
     expect(dots[ALPHA.id]).toMatchObject({ online: false });
   });
 
-  it("closes every socket and clears every roster in the background, and only there", async () => {
+  it("closes every socket and clears every roster in the background, with no call, and only there", async () => {
     await draw(ALPHA, BETA);
     await speak("one", ready("sam"));
     log.length = 0;
@@ -405,6 +426,59 @@ describe("RealtimeProvider", () => {
     log.length = 0;
     await appGoes("active");
     expect(log).toEqual(["dial Bearer one", "dial Bearer two"]);
+  });
+
+  describe("in a call", () => {
+    const calls = async (server?: SavedServer) => {
+      calling.serverId = server?.id;
+      await draw(ALPHA, BETA);
+    };
+
+    it("touches no socket as the call starts, moves or ends in front", async () => {
+      await draw(ALPHA, BETA);
+      log.length = 0;
+      await calls(ALPHA);
+      await calls(BETA);
+      await calls();
+      expect(log).toEqual([]);
+    });
+
+    it("keeps that server's socket and rosters in the background, and closes the others", async () => {
+      await calls(ALPHA);
+      await speak("one", ready("sam"));
+      await speak("two", ready("sam"));
+      log.length = 0;
+      await appGoes("background");
+      expect(log).toEqual(["close Bearer two"]);
+      expect(voices[ALPHA.id]).toBeDefined();
+      expect(voices[BETA.id]).toBeUndefined();
+      heard.length = 0;
+      await speak("one", offline("sam"));
+      expect(heard).toEqual(["aaaaaa/1 presenceChanged"]);
+      log.length = 0;
+      await appGoes("active");
+      expect(log).toEqual(["dial Bearer two"]);
+    });
+
+    it("closes that socket too when the call ends in the background", async () => {
+      await calls(ALPHA);
+      await appGoes("background");
+      log.length = 0;
+      await calls();
+      expect(log).toEqual(["close Bearer one"]);
+      expect(voices[ALPHA.id]).toBeUndefined();
+    });
+
+    // Android: the call hears of the background and leaves it.
+    it("says the leave, then closes every socket, when the background ends the call", async () => {
+      await calls(ALPHA);
+      await act(async () => on("one")?.open());
+      calling.leaveInBackground = true;
+      log.length = 0;
+      await appGoes("background");
+      expect(on("one")?.sent.at(-1)).toBe("voiceState");
+      expect([...log].sort()).toEqual(["close Bearer one", "close Bearer two"]);
+    });
   });
 
   describe("the active report", () => {

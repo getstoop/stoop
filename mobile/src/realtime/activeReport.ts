@@ -20,8 +20,8 @@ export type ActiveReport = {
 // front with the socket still open, and then once a minute; a report the
 // socket dropped because it was not open is followed by one as soon as it
 // opens, so a reconnect never waits out the minute. Both are read at each
-// report, never held. Nothing here keeps a socket open: the background
-// closes them (RealtimeProvider).
+// report, never held. Nothing here keeps a socket open: which ones the
+// background closes is RealtimeProvider's.
 export function reportActive(send: (event: ClientEventInit) => void, inCall: () => boolean): ActiveReport {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
