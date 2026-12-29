@@ -323,7 +323,7 @@ export function createCall(deps: CallDeps): CallHolder {
 
   const join = async (room: CallRoom) => {
     // Leaving the room it was in comes first. Anything that happened
-    // meanwhile (a leave, the background, another join) overtook this.
+    // meanwhile (a leave, another join) overtook this.
     if (call && call.status !== "failed") {
       if (sameRoom(call.room, room)) return;
       const left = end();

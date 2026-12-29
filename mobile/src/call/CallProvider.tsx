@@ -38,7 +38,7 @@ export default function CallProvider({ children }: { children: ReactNode }) {
   // Whether the system is being asked for the microphone or the camera,
   // with its prompt up unless it has its answer already (inBackground).
   const asking = useRef(false);
-  const [holder] = useState(() => {
+  const [holder] = useState<CallHolder>(() => {
     const askFor = async (name: "microphone" | "camera") => {
       asking.current = true;
       try {
@@ -53,7 +53,8 @@ export default function CallProvider({ children }: { children: ReactNode }) {
       open: (room, events) => {
         const server = phone.current.servers.find((saved) => saved.id === room.serverId);
         if (!server) return noConnection();
-        void callService?.start();
+        // Without the service the call can't go on in the background.
+        callService?.start().catch(() => holder.leave());
         const connection = openConnection(server.origin, room, events);
         return { ...connection, close: () => connection.close().finally(() => callService?.stop()) };
       },

@@ -3425,7 +3425,9 @@ change to them needs a native rebuild, not only Metro.
   - **Swiping the app away ends the call.** The service stops with the
     app's task (`stopWithTask`), and `CallProvider` leaves the call as it
     is taken down, which also covers the system clearing the app's
-    activity by itself. The realtime socket closes with it, and the
+    activity by itself. So changing the font size, the display size or
+    the language in the system's settings during a call ends it: Android
+    makes the activity anew for each. The realtime socket closes with it, and the
     server takes this account off the room's roster as it does.
 - **The end of the session leaves the call**: signing out of the call's
   server, or its session ending, and so does that server's email step

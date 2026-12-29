@@ -9,6 +9,8 @@ type Native = {
   // it opens: now, if the service runs, and else once it does.
   describe(text: string, link: string): Promise<void>;
   // Starts the service, with the app in front and the microphone allowed.
+  // Rejects when it can't be started. Each start is followed by one stop,
+  // also one that rejected.
   start(): Promise<void>;
   stop(): Promise<void>;
 };

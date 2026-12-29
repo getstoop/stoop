@@ -46,7 +46,9 @@ class CallService : Service() {
   override fun onBind(intent: Intent): IBinder? = null
 
   override fun onStartCommand(intent: Intent, flags: Int, startId: Int): Int {
-    if (intent.action == ACTION_LEAVE) onLeave() else hold()
+    // Started again while it runs, it goes on as it is: what it says has
+    // been brought up to date already (describe).
+    if (intent.action == ACTION_LEAVE) onLeave() else if (running == null) hold()
     // The call dies with the process: there is nothing to start again.
     return START_NOT_STICKY
   }

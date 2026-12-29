@@ -11,6 +11,12 @@ import expo.modules.kotlin.modules.ModuleDefinition
 // runs. Everything is done on the main thread, the service's own, so it
 // happens in the order it was asked for.
 class StoopCallServiceModule : Module() {
+  // How many calls have started the service and not yet stopped it. More
+  // than one only when Android makes the app's activity anew in a call: a
+  // call joined there may start before the one left has finished closing,
+  // whose stop must not take the service from it.
+  private var calls = 0
+
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
@@ -27,19 +33,17 @@ class StoopCallServiceModule : Module() {
 
     // A plain start, not startForegroundService: a call is joined with
     // the app in front, where that is allowed, and the system then holds
-    // the service to no deadline for showing its notification. Refused
-    // because the app has gone to the background since, the call can't go
-    // on there, and is left.
+    // the service to no deadline for showing its notification. It rejects
+    // when refused, as it is once the app has gone to the background. The
+    // call is counted either way, since its stop comes either way.
     AsyncFunction("start") {
-      try {
-        context.startService(Intent(context, CallService::class.java))
-      } catch (_: IllegalStateException) {
-        CallService.onLeave()
-      }
+      calls += 1
+      context.startService(Intent(context, CallService::class.java))
     }.runOnQueue(Queues.MAIN)
 
     AsyncFunction("stop") {
-      context.stopService(Intent(context, CallService::class.java))
+      calls -= 1
+      if (calls == 0) context.stopService(Intent(context, CallService::class.java))
     }.runOnQueue(Queues.MAIN)
 
     // The JavaScript is going (a development build reloading), and the

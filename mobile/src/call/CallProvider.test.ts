@@ -21,9 +21,9 @@ const porch: CallRoom = { serverId: HOME.id, spaceId: "space", channelId: "porch
 const { app, phone, lk, service, place } = vi.hoisted(() => ({
   app: { state: "active", listeners: new Set<(state: string) => void>() },
   phone: { OS: "ios", ask: async () => true },
-  lk: { events: undefined as ConnectionEvents | undefined, land: async () => {}, cameras: [] as boolean[], closed: 0 },
+  lk: { events: undefined as ConnectionEvents | undefined, land: async () => {}, cameras: [] as boolean[], closed: 0, close: async () => {} },
   // What the service was told, in order, and its Leave button.
-  service: { log: [] as string[], leave: undefined as (() => void) | undefined },
+  service: { log: [] as string[], start: async () => {}, leave: undefined as (() => void) | undefined },
   // The name of the call's room, as it loads.
   place: { set: (_roomName: string) => {} },
 }));
@@ -55,6 +55,7 @@ vi.mock("./livekit", () => ({
       showOutputPicker: () => {},
       close: async () => {
         lk.closed += 1;
+        await lk.close();
       },
     };
   },
@@ -70,7 +71,10 @@ vi.mock("../../modules/stoop-call-service", () => ({
       };
     },
     describe: async (text: string) => void service.log.push(`describe ${text}`),
-    start: async () => void service.log.push("start"),
+    start: () => {
+      service.log.push("start");
+      return service.start();
+    },
     stop: async () => void service.log.push("stop"),
   },
 }));
@@ -150,6 +154,8 @@ describe("the app going to the background in a call", () => {
     lk.land = async () => {};
     lk.cameras = [];
     lk.closed = 0;
+    lk.close = async () => {};
+    service.start = async () => {};
     service.log = [];
     root = createRoot(container);
     await act(async () =>
@@ -281,6 +287,21 @@ describe("the app going to the background in a call", () => {
       lk.land = () => Promise.reject(new Error("no"));
       await join();
       expect(call).toMatchObject({ status: "failed", failure: "connection" });
+      expect(service.log).toEqual(["describe Home", "start", "stop"]);
+    });
+
+    it("stops when the connection fails to close", async () => {
+      lk.close = () => Promise.reject(new Error("no"));
+      await join();
+      await act(() => actions.leave());
+      expect(service.log).toEqual(["describe Home", "start", "stop"]);
+    });
+
+    it("leaves the call when the service can't be started", async () => {
+      service.start = () => Promise.reject(new Error("no"));
+      await join();
+      expect(call).toBeNull();
+      expect(lk.closed).toBe(1);
       expect(service.log).toEqual(["describe Home", "start", "stop"]);
     });
 
