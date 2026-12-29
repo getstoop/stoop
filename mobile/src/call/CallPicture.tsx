@@ -2,6 +2,7 @@ import { VideoTrack } from "@livekit/react-native";
 import { useEffect } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import { StyleSheet, View } from "react-native";
+import { useInBackground } from "../hooks/useInBackground";
 import type { PictureTrack } from "./livekit";
 import { mirrored, type Picture } from "./video";
 
@@ -16,7 +17,8 @@ import { mirrored, type Picture } from "./video";
 // sends a video track only while one of these is mounted for it
 // (livekit.ts pictureTrack), in the layer its size needs. So whoever
 // draws this draws it only where it can be seen, and unmounts it
-// otherwise.
+// otherwise. In the background, where a call can go on, the view stays
+// mounted and the track is let go until the app is back.
 //
 // This phone's own camera is drawn from the camera itself, with no trip
 // through the room, and as a mirror would show it while it is the front
@@ -33,7 +35,8 @@ export default function CallPicture({
   style?: StyleProp<ViewStyle>;
 }) {
   const track = picture.track as PictureTrack;
-  useEffect(() => track.draw(), [track]);
+  const inBackground = useInBackground();
+  useEffect(() => (inBackground ? undefined : track.draw()), [track, inBackground]);
   return (
     <View style={[styles.box, style]} pointerEvents="none">
       <VideoTrack trackRef={track} style={styles.fill} objectFit={fit} mirror={mirrored(picture)} />

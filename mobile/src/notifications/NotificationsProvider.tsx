@@ -20,7 +20,9 @@ import { present } from "./present";
 import { staysQuiet } from "./quiet";
 import { useNotificationTaps } from "./taps";
 
-// Rings for what happens to the person while the app is in front: a
+// Rings for what happens to the person while a socket is open to hear of
+// it (every server's with the app in front, and in the background the one
+// a voice call keeps open on iOS, whose server sends no push meanwhile): a
 // system notification for each activity item a saved server's socket
 // delivers (a mention, a reply, a thread's reply, a direct message, and
 // for a moderator a report, which names its space and never the

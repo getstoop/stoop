@@ -135,6 +135,10 @@ export type CallHolder = {
   chooseOutput: (kind: OutputKind) => Promise<void>;
   // Opens the system's picker of outputs, where the phone has one (iOS).
   openOutputPicker: () => void;
+  // The app has gone to the background and the call goes on there. The
+  // camera goes off, one still on its way included, and stays off. A
+  // failed join, or a lost call, is forgotten.
+  background: () => Promise<void>;
   // Says where the call is again: the server forgets when its socket
   // drops.
   report: () => void;
@@ -203,10 +207,16 @@ export function connectionLine(call: Call | null): string {
 // the answer takes when all is well, so a join doesn't flash the line.
 const PLACE_MS = 1000;
 
-// Whether a change in the app's state leaves the call: going to the
-// background does, unless it is only the system's prompt for the
-// microphone or the camera in front.
-export const leavesCall = (appState: string, asking: boolean) => appState === "background" && !asking;
+// What a change in the app's state does to the call. Only going to the
+// background does anything: "inactive" is a moment between (the app
+// switcher, a system sheet, the screen locking). On iOS the call goes on
+// there (CallHolder.background). On Android it is left, unless it is only
+// the system's prompt for the microphone or the camera in front.
+export function appStateRule(os: string, appState: string, asking: boolean): "goesOn" | "leaves" | null {
+  if (appState !== "background") return null;
+  if (os === "ios") return "goesOn";
+  return asking ? null : "leaves";
+}
 
 // Whether a server's email step (src/email/EmailGated.tsx) leaves the
 // call: while it shows, a call on that server or a join on the way in.
@@ -410,6 +420,9 @@ export function createCall(deps: CallDeps): CallHolder {
   // The connections whose camera is being turned on or off or switched
   // right now: the next press waits for that to finish by doing nothing.
   const cameraBusy = new WeakSet<Connection>();
+  // Counts the times the background turned the camera off: a turn-on that
+  // finds it moved on must not leave the camera on.
+  let cameraStops = 0;
 
   // The call's own camera stopped, or never came on, for a cause said.
   const cameraFailed = (open: Connection, failure: Call["cameraFailure"]) => {
@@ -419,20 +432,24 @@ export function createCall(deps: CallDeps): CallHolder {
     if (was) report();
   };
 
+  // Said before the room has heard, which a slow connection makes wait:
+  // the camera itself is let go at once, whatever the room makes of it.
+  const cameraOff = async (open: Connection, was: Call) => {
+    set({ ...was, camera: false });
+    report();
+    await open.setCamera(false).catch(() => {});
+  };
+
   const toggleCamera = async () => {
     const open = connection;
     if (!open || call?.status !== "connected" || cameraBusy.has(open)) return;
     cameraBusy.add(open);
     try {
       if (call.camera) {
-        set({ ...call, camera: false });
-        // Said before the room has heard, which a slow connection makes
-        // wait: the camera itself is let go at once, whatever the room
-        // makes of it.
-        report();
-        await open.setCamera(false).catch(() => {});
+        await cameraOff(open, call);
         return;
       }
+      const stops = cameraStops;
       const allowed = await deps.askForCamera().catch(() => false);
       // The call ended under the prompt: its connection is closed, and
       // there is nothing to turn on.
@@ -441,13 +458,18 @@ export function createCall(deps: CallDeps): CallHolder {
         cameraFailed(open, "permission");
         return;
       }
+      if (cameraStops !== stops) return;
       try {
         await open.setCamera(true);
       } catch {
-        cameraFailed(open, "failed");
+        if (cameraStops === stops) cameraFailed(open, "failed");
         return;
       }
       if (connection !== open || call?.status !== "connected") return;
+      if (cameraStops !== stops) {
+        await open.setCamera(false).catch(() => {});
+        return;
+      }
       set({ ...call, camera: true, cameraFailure: undefined });
       report();
     } finally {
@@ -462,10 +484,21 @@ export function createCall(deps: CallDeps): CallHolder {
     try {
       await open.flipCamera();
     } catch {
-      cameraFailed(open, "failed");
+      // Turned off under the switch (the background): nothing failed.
+      if (call?.camera) cameraFailed(open, "failed");
     } finally {
       cameraBusy.delete(open);
     }
+  };
+
+  const dismiss = () => {
+    if (call?.status === "failed") set(null);
+  };
+
+  const background = async () => {
+    dismiss();
+    cameraStops += 1;
+    if (connection && call?.camera) await cameraOff(connection, call);
   };
 
   const chooseOutput = async (kind: OutputKind) => {
@@ -504,6 +537,7 @@ export function createCall(deps: CallDeps): CallHolder {
     flipCamera,
     chooseOutput,
     openOutputPicker,
+    background,
     report: () => {
       if (call?.status === "connected") unplaced(false);
       report();
@@ -526,8 +560,6 @@ export function createCall(deps: CallDeps): CallHolder {
       if (!call || call.status === "failed") return;
       if (call.room.serverId === serverId && call.room.channelId === channelId) void end();
     },
-    dismiss: () => {
-      if (call?.status === "failed") set(null);
-    },
+    dismiss,
   };
 }

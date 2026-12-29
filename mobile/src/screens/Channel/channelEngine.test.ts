@@ -6,17 +6,20 @@ import { channelItems, LOG_CAP, threadItems } from "@stoop/core/channelLog";
 import { CHANNEL, event, id, ids, message, page, rows } from "@stoop/core/channelLog/testing";
 import { NO_CHANNELS } from "@stoop/core/mentions";
 import { ChannelKind, ChannelSchema } from "@stoop/gen/stoop/chat/v1/channel_pb";
+import { ListChangesResponseSchema } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { SpaceSchema } from "@stoop/gen/stoop/chat/v1/space_pb";
-import { CredentialRevokedSchema, type ServerEvent, ServerEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
+import { CredentialRevokedSchema, ReadySchema, type ServerEvent, ServerEventSchema } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   loadAround,
+  loadChanges,
   loadChannel,
   loadHeader,
   loadNewer,
   loadOlder,
   loadOpeningReplies,
+  loadPage,
   loadReplies,
   loadRoot,
   markThreadRead,
@@ -27,7 +30,8 @@ import { closePoll, createPoll, createTimePoll, setPollVote } from "../../api/po
 import type { SavedServer } from "../../servers";
 import { channelEngine, holdEngine } from "./channelEngine";
 
-vi.mock("react-native", () => ({ AppState: { currentState: "active" } }));
+const app = vi.hoisted(() => ({ currentState: "active" }));
+vi.mock("react-native", () => ({ AppState: app }));
 vi.mock("../../api/files", () => ({ uploadAttachment: vi.fn(), cancelUpload: vi.fn() }));
 vi.mock("../../api/servers", () => ({ sessionToken: async () => "t1" }));
 vi.mock("../../api/polls", () => ({
@@ -40,6 +44,7 @@ vi.mock("../../api/messages", () => ({
   ChannelGone: class extends Error {},
   PAGE: 50,
   loadAround: vi.fn(),
+  loadChanges: vi.fn(),
   loadChannel: vi.fn(),
   loadHeader: vi.fn(),
   loadNewer: vi.fn(),
@@ -97,6 +102,7 @@ async function openEngine(rootId?: string, opening?: Partial<Awaited<ReturnType<
 }
 
 beforeEach(() => {
+  app.currentState = "active";
   vi.useFakeTimers();
   vi.clearAllMocks();
 });
@@ -126,6 +132,37 @@ describe("the socket saying the session has ended", () => {
     say(create(ServerEventSchema, { payload: { case: "credentialRevoked", value: create(CredentialRevokedSchema) } }));
     expect(engine.current().outcome).toBe("ended");
     release();
+  });
+});
+
+// The app in the background with a call holding the socket open.
+describe("the socket back while the app is in the background", () => {
+  it("catches up there, since coming back brings no Ready", async () => {
+    vi.mocked(loadChannel).mockResolvedValue({
+      header,
+      page: page(rows(10, 20), { hasOlder: true, channelSeq: 20 }),
+      found: false,
+    });
+    vi.mocked(loadHeader).mockResolvedValue(header);
+    vi.mocked(loadPage).mockResolvedValue(page(rows(10, 21), { hasOlder: true, channelSeq: 21 }));
+    vi.mocked(loadChanges).mockResolvedValue(
+      create(ListChangesResponseSchema, { messages: rows(20, 21), channelSeq: 21n }),
+    );
+    let say: (event: ServerEvent) => void = () => {};
+    const { engine, release } = holdEngine(
+      channelEngine(SERVER, "s1", CHANNEL, (_serverId, listener) => {
+        say = listener;
+        return () => {};
+      }),
+    );
+    releases.push(release);
+    await vi.waitFor(() => expect(engine.current().header).not.toBeNull());
+    app.currentState = "background";
+    say(create(ServerEventSchema, { payload: { case: "ready", value: create(ReadySchema) } }));
+    await flush();
+    expect(asked(loadChanges)).toBe(1);
+    expect(engine.current().log.needsCatchUp).toBe(false);
+    expect(ids(channelItems(engine.current().log))).toContain(id(20));
   });
 });
 

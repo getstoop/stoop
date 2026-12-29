@@ -35,18 +35,19 @@ const SocketsContext = createContext<Sockets>(new Map());
 // The servers saved now, for what asks outside a render whether a
 // session is still its server's (useLocalEvent).
 const SavedNowContext = createContext<{ current: SavedServer[] }>({ current: [] });
-// The servers this account is in a voice call on, which hear that the
-// person is here even while the app is not in front (activeReport.ts).
-type InCall = Set<string>;
-const InCallContext = createContext<InCall>(new Set());
+// Says which server this account is in a voice call on, or none
+// (useInCallOn).
+const InCallContext = createContext<(serverId: string | undefined) => void>(() => {});
 
 // Holds a realtime socket to every server on the phone while the app is
 // in the foreground, so the person shows online, on mobile, everywhere
-// they are signed in, not only on the server on screen. Leaving the
-// foreground closes them all at once; the server keeps the person online
-// for its grace period, so a quick trip to another app doesn't flicker.
-// Who is in each voice room and who is online are kept here; a screen
-// that needs other events listens for them with useServerEvents.
+// they are signed in, not only on the server on screen. Going to the
+// background closes them all at once, but for the server a voice call is
+// on: it forgets where a call is with the socket, so that one stays open
+// until the call ends. A server whose socket closed keeps the person
+// online for its grace period, so a quick trip to another app doesn't
+// flicker. Who is in each voice room and who is online are kept here; a
+// screen that needs other events listens for them with useServerEvents.
 // Each socket also tells its server whether the person is here
 // (activeReport.ts), which only quiets their pushes elsewhere.
 export default function RealtimeProvider({ children }: { children: ReactNode }) {
@@ -65,12 +66,12 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
   }, [servers, voiceBefore]);
   const listeners = useRef<Listeners>(new Map()).current;
   const sockets = useRef<Sockets>(new Map()).current;
-  const inCall = useRef<InCall>(new Set()).current;
+  const [inCall, setInCall] = useState<string>();
   const savedNow = useRef(servers);
   savedNow.current = servers;
 
   // "inactive" is a moment between (the app switcher, a system sheet):
-  // only going to the background closes the sockets.
+  // only going to the background closes sockets.
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") setActive(true);
@@ -83,17 +84,18 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
     <ListenersContext.Provider value={listeners}>
       <SavedNowContext.Provider value={savedNow}>
         <SocketsContext.Provider value={sockets}>
-          <InCallContext.Provider value={inCall}>
+          <InCallContext.Provider value={setInCall}>
             <VoiceContext.Provider value={voice}>
               <PresenceContext.Provider value={presence}>
-                {active &&
-                  servers.map((server) => (
+                {servers
+                  .filter((server) => active || server.id === inCall)
+                  .map((server) => (
                     <ServerSocket
                       key={sessionKey(server)}
                       server={server}
                       listeners={listeners}
                       sockets={sockets}
-                      inCall={inCall}
+                      inCall={server.id === inCall}
                       voice={voice}
                       voiceBefore={voiceBefore}
                       presence={presence}
@@ -128,13 +130,17 @@ function ServerSocket({
   server: SavedServer;
   listeners: Listeners;
   sockets: Sockets;
-  inCall: InCall;
+  inCall: boolean;
   voice: RosterStore<VoiceRoster>;
   voiceBefore: Map<string, VoiceRoster>;
   presence: RosterStore<PresenceRoster>;
 }) {
   const { id, origin } = server;
   const session = sessionKey(server);
+  // Read at each active report, so a call starting or ending leaves the
+  // socket alone.
+  const inCallNow = useRef(inCall);
+  inCallNow.current = inCall;
   useEffect(() => {
     const clear = () => {
       voice.set(id, undefined);
@@ -143,7 +149,7 @@ function ServerSocket({
     // Whether the person is here, told to this server alone. It sends
     // only once the socket below has opened, or on a later change of
     // AppState, so never before that is assigned.
-    const here = reportActive((event) => socket.send(event), () => inCall.has(id));
+    const here = reportActive((event) => socket.send(event), () => inCallNow.current);
     const socket = openRealtime(
       origin,
       () => sessionToken(id),
@@ -168,7 +174,7 @@ function ServerSocket({
       // A closed socket says nothing more, so its rosters are cleared here.
       clear();
     };
-  }, [id, origin, session, listeners, sockets, inCall, voice, voiceBefore, presence]);
+  }, [id, origin, session, listeners, sockets, voice, voiceBefore, presence]);
   return null;
 }
 
@@ -230,17 +236,12 @@ export function useSendClientEvent(): (serverId: string, event: ClientEventInit)
   return useCallback((serverId: string, event: ClientEventInit) => sockets.get(serverId)?.send(event), [sockets]);
 }
 
-// Marks the server a voice call is on, while it is, so its socket says the
-// person is here even while the app is not in front (activeReport.ts).
+// Marks the server a voice call is on, while it is, so its socket stays
+// open in the background and says the person is here even while the app is
+// not in front (activeReport.ts). The app has one call, and one caller.
 export function useInCallOn(serverId: string | undefined) {
-  const inCall = useContext(InCallContext);
-  useEffect(() => {
-    if (!serverId) return;
-    inCall.add(serverId);
-    return () => {
-      inCall.delete(serverId);
-    };
-  }, [inCall, serverId]);
+  const setInCall = useContext(InCallContext);
+  useEffect(() => setInCall(serverId), [setInCall, serverId]);
 }
 
 // Who is in voice on a server, or undefined while that isn't known.

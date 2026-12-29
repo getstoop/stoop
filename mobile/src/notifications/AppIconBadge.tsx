@@ -6,8 +6,9 @@ import { setIconBadge } from "./badge";
 // Keeps the app's icon badge at what waits on every saved server
 // (src/alerts): set whenever that total changes, and once more as the
 // app goes to the background, which catches a badge allowed only after
-// the total last changed. Nothing updates it from there until the app
-// is in front again: there is no push.
+// the total last changed. In the background only the server of a voice
+// call going on there still moves the total; otherwise nothing updates it
+// until the app is in front again: no push carries a count.
 export default function AppIconBadge() {
   const count = useWaitingEverywhere();
   const latest = useRef(count);

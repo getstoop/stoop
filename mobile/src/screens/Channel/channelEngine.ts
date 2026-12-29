@@ -27,7 +27,6 @@ import { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { ListMessagesResponse } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { EventResponse, Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
-import { AppState } from "react-native";
 import { setChannelMuted } from "../../api/channels";
 import * as events from "../../api/events";
 import { cancelUpload, type LocalFile, type UploadOptions, uploadAttachment } from "../../api/files";
@@ -295,11 +294,10 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
   // ListChanges from the log's position, page after page while the server
   // has more, until the log owes nothing: one run at a time. A failure
   // leaves the catch-up owed and asks again after a growing wait, which
-  // the socket's Ready cuts short. In the background the sockets are
-  // closed (RealtimeProvider; "inactive", the app switcher or a system
-  // sheet, keeps them), so the run ends and the Ready on coming back
-  // starts another. A refusal that means the channel is gone or the
-  // sign-in has ended shows as such.
+  // the socket's Ready cuts short. It goes on in the background, where a
+  // call keeps its server's socket open (RealtimeProvider) and coming back
+  // brings no Ready to start another. A refusal that means the channel is
+  // gone or the sign-in has ended shows as such.
   function catchUp(): Promise<void> {
     const mine = life;
     if (!mine.catchingUp) {
@@ -318,7 +316,6 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       const session = await token();
       const { log } = state;
       if (mine.ended || !session || !log.needsCatchUp || !hasPage(log)) return;
-      if (AppState.currentState === "background") return;
       try {
         let since = log.seq;
         for (;;) {

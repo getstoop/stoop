@@ -92,9 +92,13 @@ vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => 
 // react-dom looks for a window as it loads, and for this much of an element
 // to render into. The tree draws nothing, so nothing else is asked of them.
 vi.stubGlobal("window", {});
-const { default: RealtimeProvider, useInCallOn, usePresence, useServerEvents, useVoiceRoster } = await import(
-  "./RealtimeProvider"
-);
+const {
+  default: RealtimeProvider,
+  useInCallOn,
+  usePresence,
+  useServerEvents,
+  useVoiceRoster,
+} = await import("./RealtimeProvider");
 const { REPORT_EVERY_MS } = await import("./activeReport");
 const { SILENT_FOR_MS } = await import("./socket");
 const { sessionKey } = await import("../servers/sessionKey");
@@ -392,7 +396,7 @@ describe("RealtimeProvider", () => {
     expect(dots[ALPHA.id]).toMatchObject({ online: false });
   });
 
-  it("closes every socket and clears every roster in the background, and only there", async () => {
+  it("closes every socket and clears every roster in the background, with no call, and only there", async () => {
     await draw(ALPHA, BETA);
     await speak("one", ready("sam"));
     log.length = 0;
@@ -405,6 +409,48 @@ describe("RealtimeProvider", () => {
     log.length = 0;
     await appGoes("active");
     expect(log).toEqual(["dial Bearer one", "dial Bearer two"]);
+  });
+
+  describe("in a call", () => {
+    const calls = async (server?: SavedServer) => {
+      calling.serverId = server?.id;
+      await draw(ALPHA, BETA);
+    };
+
+    it("touches no socket as the call starts, moves or ends in front", async () => {
+      await draw(ALPHA, BETA);
+      log.length = 0;
+      await calls(ALPHA);
+      await calls(BETA);
+      await calls();
+      expect(log).toEqual([]);
+    });
+
+    it("keeps that server's socket and rosters in the background, and closes the others", async () => {
+      await calls(ALPHA);
+      await speak("one", ready("sam"));
+      await speak("two", ready("sam"));
+      log.length = 0;
+      await appGoes("background");
+      expect(log).toEqual(["close Bearer two"]);
+      expect(voices[ALPHA.id]).toBeDefined();
+      expect(voices[BETA.id]).toBeUndefined();
+      heard.length = 0;
+      await speak("one", offline("sam"));
+      expect(heard).toEqual(["aaaaaa/1 presenceChanged"]);
+      log.length = 0;
+      await appGoes("active");
+      expect(log).toEqual(["dial Bearer two"]);
+    });
+
+    it("closes that socket too when the call ends in the background", async () => {
+      await calls(ALPHA);
+      await appGoes("background");
+      log.length = 0;
+      await calls();
+      expect(log).toEqual(["close Bearer one"]);
+      expect(voices[ALPHA.id]).toBeUndefined();
+    });
   });
 
   describe("the active report", () => {

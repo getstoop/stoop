@@ -37,7 +37,11 @@ and drops one device when:
    it cannot read;
 5. the device's session has a **live socket** now
    (`Gateway.SessionConnected`; a silently dead socket reads as open for
-   up to about 40 seconds, and an item in that window is not pushed);
+   up to about 40 seconds, and an item in that window is not pushed).
+   The app closes its sockets in the background, but on iOS it keeps the
+   one to a voice call's server open there until the call ends: that
+   server sends the device no push meanwhile, and the app raises the
+   notification itself from the socket;
 6. the recipient is **active elsewhere**: another of their sessions has
    a live socket and reported use in the last 5 minutes
    (`Gateway.ActiveElsewhere`, `activeWindow`; the report is
