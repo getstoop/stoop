@@ -2,8 +2,9 @@ import * as Notifications from "expo-notifications";
 import { CHANNEL_ID, channelReady } from "./channel";
 import type { NotificationContent } from "./content";
 
-// Showing a notification through the system while the app is in front:
-// a banner, a place in the notification list and the default sound. The
+// Showing a notification of the app's own through the system, with the
+// app in front or, for a voice call's server, in the background: a
+// banner, a place in the notification list and the default sound. The
 // app's icon badge is not set from here but from what waits
 // (badge.ts): a notification carries no count. The handler is set
 // once, as this file is first imported.

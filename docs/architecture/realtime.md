@@ -360,6 +360,9 @@ the person is away. What counts as use is the client's call: input on
 the page, the app being in front, being in a voice call. The desktop
 app says when the computer is in use, and a page inside it reports that
 instead of its own input ([desktop.md](desktop.md), `onSystemActive`).
+A voice call that goes on in the background on iOS still counts: the
+phone keeps reporting to the call's server for as long as the call lasts,
+so that server pushes nothing to the person's other devices.
 
 The gateway stamps the session with the time the event arrived, and
 `Gateway.ActiveElsewhere(userID, exceptSessionID, within)` says whether

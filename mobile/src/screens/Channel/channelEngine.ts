@@ -296,8 +296,8 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
   // leaves the catch-up owed and asks again after a growing wait, which
   // the socket's Ready cuts short. It goes on in the background, where a
   // call keeps its server's socket open (RealtimeProvider) and coming back
-  // brings no Ready to start another. A refusal that means the channel is gone or the
-  // sign-in has ended shows as such.
+  // brings no Ready to start another. A refusal that means the channel is
+  // gone or the sign-in has ended shows as such.
   function catchUp(): Promise<void> {
     const mine = life;
     if (!mine.catchingUp) {

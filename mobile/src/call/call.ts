@@ -434,8 +434,8 @@ export function createCall(deps: CallDeps): CallHolder {
 
   // Said before the room has heard, which a slow connection makes wait:
   // the camera itself is let go at once, whatever the room makes of it.
-  const cameraOff = async (open: Connection) => {
-    if (call) set({ ...call, camera: false });
+  const cameraOff = async (open: Connection, was: Call) => {
+    set({ ...was, camera: false });
     report();
     await open.setCamera(false).catch(() => {});
   };
@@ -446,7 +446,7 @@ export function createCall(deps: CallDeps): CallHolder {
     cameraBusy.add(open);
     try {
       if (call.camera) {
-        await cameraOff(open);
+        await cameraOff(open, call);
         return;
       }
       const stops = cameraStops;
@@ -498,7 +498,7 @@ export function createCall(deps: CallDeps): CallHolder {
   const background = async () => {
     dismiss();
     cameraStops += 1;
-    if (connection && call?.camera) await cameraOff(connection);
+    if (connection && call?.camera) await cameraOff(connection, call);
   };
 
   const chooseOutput = async (kind: OutputKind) => {

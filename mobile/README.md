@@ -957,9 +957,10 @@ import a screen; the screens themselves live in `src/screens`, so
   reader the picture is one adjustable element ("IMG_2041.jpg, image 2
   of 4, from NAME, 9:31 AM") whose increment and decrement page, and
   the bars stay. A video's page plays it (`expo-video`, a native
-  module, so a build on the phone needs `make mobile-ios` again; its
-  config plugin is left out, so there is no background playback or
-  picture in picture): from `/files` with the session, by Range
+  module, so a build on the phone needs `make mobile-ios` again), with
+  no background playback (the player's `staysActiveInBackground` is left
+  off, so it pauses there) and no picture in picture
+  (`allowsPictureInPicture` is off): from `/files` with the session, by Range
   requests, with sound and the platform's own controls, starting as
   its page comes on screen and pausing as it leaves or as the viewer
   closes; a neighbour fetches nothing until it is paged to, and a page
@@ -2497,8 +2498,8 @@ send the app died during comes back as a draft once it has had its time
 
 ## Notifications
 
-While the app is in front, each activity item a saved server's socket
-delivers (ActivityItemCreated: a mention, a reply, a thread's reply, a
+Each activity item a saved server's socket delivers while the app is in
+front (ActivityItemCreated: a mention, a reply, a thread's reply, a
 direct message, a report for a moderator) is shown as a system notification, a banner with the
 default sound that stays in the notification list
 (`src/notifications`, `expo-notifications`, a native module with a
@@ -2510,7 +2511,10 @@ after a reconnect is history. Tapping one opens its message, and
 reading what one points at takes it out of the list. On iOS the app's
 icon carries one number, what waits on every saved server. In the
 background, or with the app closed, the same notification arrives as a
-push (below), in a build with a relay set.
+push (below), in a build with a relay set. The exception is the server
+of a voice call going on in the background on iOS: its socket is still
+open, so it sends this phone no push and the app raises the notification
+itself, as in front.
 
 - What it says is `content.ts`: the title is who and what ("Priya Shah
   mentioned you", core's `activityVerb`), a direct message's just its
@@ -2748,7 +2752,8 @@ push (below), in a build with a relay set.
   the background (`AppIconBadge.tsx`, `badge.ts`), so a badge allowed
   after the sum last changed still shows; with nothing waiting, or no
   servers, there is none. The icon carries what the app last heard:
-  nothing moves it while the app is in the background or closed, so
+  nothing moves it while the app is in the background or closed, but for
+  the server of a voice call going on there, whose counts still do; so
   messages that arrive then, or are read on another device, show in it
   only once the app is opened again, and a read made in the last moment
   before the app leaves the front (inside the moment's quiet, or with
@@ -3364,12 +3369,6 @@ change to them needs a native rebuild, not only Metro.
       share as it turns upright; on Android the turn goes from the
       share to the upright room. Nothing holds the black until the turn
       is done.
-    - **Seen on the iPhone simulator and the Android emulator only**,
-      with a share from web: both ways sideways, opened upright and
-      opened already sideways, closed sideways by Close (iOS), back
-      (Android) and the share ending (both), and a cold start held
-      sideways (both upright, Android's splash
-      included). Not on a phone in the hand.
     - **The library is pinned to 58.0.3**, the version this Expo names:
       `pnpm-workspace.yaml` says why.
   - **Not tried on a phone:** two shares at once, and the pinch itself
@@ -3393,7 +3392,9 @@ change to them needs a native rebuild, not only Metro.
 - **On Android going to the background leaves the call**, silently, and
   every socket closes. Its permission prompt reads as the background
   too, so the prompt of the first Join, or of the camera, is let
-  through. The rule for both platforms is `appStateRule` in `call.ts`.
+  through: the call goes on under it with its server's socket open, and
+  the other servers' close until the prompt goes. The rule for both
+  platforms is `appStateRule` in `call.ts`.
 - **The end of the session leaves the call**: signing out of the call's
   server, or its session ending, and so does that server's email step
   going up (`src/email/EmailGated.tsx`).

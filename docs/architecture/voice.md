@@ -1001,7 +1001,9 @@ locked or another app in front. Its camera goes off there, unpublished as
 by a press, and stays off until it is turned on again. The socket to the
 call's server stays open, so the server keeps its voice state and the
 room hears no leave; the sockets to other servers close. On Android going
-to the background leaves the call.
+to the background leaves the call and closes every socket. Android's
+permission prompt reads as the background too: the call goes on under it
+and its server's socket stays open, while the others close.
 
 ### Stage layout
 

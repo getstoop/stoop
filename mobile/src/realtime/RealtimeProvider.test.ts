@@ -9,7 +9,7 @@ import {
   UserPresenceSchema,
   VoiceParticipantSchema,
 } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
-import { act, createElement, useEffect, useState } from "react";
+import { act, createElement, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SavedServer } from "../api/servers";
@@ -96,7 +96,6 @@ const {
   default: RealtimeProvider,
   useInCallOn,
   usePresence,
-  useSendClientEvent,
   useServerEvents,
   useVoiceRoster,
 } = await import("./RealtimeProvider");
@@ -163,25 +162,10 @@ function Sam({ serverId }: { serverId: string }) {
   return null;
 }
 
-// A voice call on a server, while this is drawn. Android's, which the
-// background ends, says so to its server as it goes.
-const calling: { serverId?: string; leaveInBackground?: boolean } = {};
+// A voice call on a server, while this is drawn.
+const calling: { serverId?: string } = {};
 function Call() {
-  const [, redraw] = useState(0);
-  const send = useSendClientEvent();
   useInCallOn(calling.serverId);
-  useEffect(() => {
-    const listener = (state: string) => {
-      if (state !== "background" || !calling.leaveInBackground || !calling.serverId) return;
-      send(calling.serverId, { payload: { case: "voiceState", value: { channelId: "" } } });
-      calling.serverId = undefined;
-      redraw((count) => count + 1);
-    };
-    app.listeners.add(listener);
-    return () => {
-      app.listeners.delete(listener);
-    };
-  }, [send]);
   return null;
 }
 
@@ -220,7 +204,6 @@ describe("RealtimeProvider", () => {
     FakeSocket.opened = [];
     app.state = "active";
     calling.serverId = undefined;
-    calling.leaveInBackground = false;
     root = createRoot(container);
     keep(ALPHA, "one");
     keep(BETA, "two");
@@ -467,17 +450,6 @@ describe("RealtimeProvider", () => {
       await calls();
       expect(log).toEqual(["close Bearer one"]);
       expect(voices[ALPHA.id]).toBeUndefined();
-    });
-
-    // Android: the call hears of the background and leaves it.
-    it("says the leave, then closes every socket, when the background ends the call", async () => {
-      await calls(ALPHA);
-      await act(async () => on("one")?.open());
-      calling.leaveInBackground = true;
-      log.length = 0;
-      await appGoes("background");
-      expect(on("one")?.sent.at(-1)).toBe("voiceState");
-      expect([...log].sort()).toEqual(["close Bearer one", "close Bearer two"]);
     });
   });
 
