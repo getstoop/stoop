@@ -207,15 +207,14 @@ export function connectionLine(call: Call | null): string {
 // the answer takes when all is well, so a join doesn't flash the line.
 const PLACE_MS = 1000;
 
-// What a change in the app's state does to the call. Only going to the
-// background does anything: "inactive" is a moment between (the app
-// switcher, a system sheet, the screen locking). On iOS the call goes on
-// there (CallHolder.background). On Android it is left, unless it is only
-// the system's prompt for the microphone or the camera in front.
-export function appStateRule(os: string, appState: string, asking: boolean): "goesOn" | "leaves" | null {
-  if (appState !== "background") return null;
-  if (os === "ios") return "goesOn";
-  return asking ? null : "leaves";
+// Whether the app has gone to the background, as the call counts it
+// (CallHolder.background): "inactive" is a moment between (the app
+// switcher, a system sheet, the screen locking). On Android the system's
+// prompt for the microphone or the camera (`asking`) is another activity,
+// and the app under it says it is in the background: it isn't, or the
+// prompt for the camera would turn off the camera being asked for.
+export function inBackground(os: string, appState: string, asking: boolean): boolean {
+  return appState === "background" && !(os === "android" && asking);
 }
 
 // Whether a server's email step (src/email/EmailGated.tsx) leaves the

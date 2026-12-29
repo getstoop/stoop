@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  appStateRule,
   type CallRoom,
   cameraLine,
   type ConnectionEvents,
@@ -8,6 +7,7 @@ import {
   emailStepLeavesCall,
   failureLine,
   footState,
+  inBackground,
   offersSettings,
   connectionLine,
 } from "./call";
@@ -340,17 +340,12 @@ describe("leaving", () => {
     expect(holder.get()).toBeNull();
   });
 
-  it("is what the background does on Android, and says nothing of it", async () => {
+  it("says nothing of a call left", async () => {
     const { holder, opened, reports } = setup();
     const joining = holder.join(porch);
     await settle();
     opened[0].land();
     await joining;
-    expect(appStateRule("android", "inactive", false)).toBeNull();
-    expect(appStateRule("android", "active", false)).toBeNull();
-    // Android's microphone prompt reads as the background.
-    expect(appStateRule("android", "background", true)).toBeNull();
-    expect(appStateRule("android", "background", false)).toBe("leaves");
     await holder.leave();
     expect(holder.get()).toBeNull();
     expect(opened[0].closed).toBe(1);
@@ -585,23 +580,21 @@ describe("when the connection drops", () => {
     expect(reports).toEqual(["home:porch:muted", "home:left:muted"]);
   });
 
-  it("says nothing after the user's own leave, a switch of rooms or the background", async () => {
+  it("says nothing after the user's own leave or a switch of rooms", async () => {
     const left = await joined();
     await left.holder.leave();
     left.opened[0].events.onDropped("lost");
     await settle();
     expect(left.holder.get()).toBeNull();
 
-    // Android's background leaves the call (CallProvider), also one that
-    // was reconnecting.
-    const hidden = await joined();
-    hidden.opened[0].events.onReconnecting();
-    expect(appStateRule("android", "background", false)).toBe("leaves");
-    await hidden.holder.leave();
-    hidden.opened[0].events.onDropped("lost");
+    // Also one that was reconnecting.
+    const retrying = await joined();
+    retrying.opened[0].events.onReconnecting();
+    await retrying.holder.leave();
+    retrying.opened[0].events.onDropped("lost");
     await settle();
-    expect(hidden.holder.get()).toBeNull();
-    expect(failureLine(hidden.holder.get(), porch)).toBe("");
+    expect(retrying.holder.get()).toBeNull();
+    expect(failureLine(retrying.holder.get(), porch)).toBe("");
 
     const switched = await joined();
     const moving = switched.holder.join(attic);
@@ -1344,7 +1337,6 @@ describe("the camera", () => {
   });
 });
 
-// iOS, where the call goes on there.
 describe("in the background", () => {
   async function joined(camera: () => boolean | Promise<boolean> = () => true) {
     const made = setup(true, camera);
@@ -1355,12 +1347,15 @@ describe("in the background", () => {
     return made;
   }
 
-  it("goes on for the background alone, a prompt in front or not", () => {
-    expect(appStateRule("ios", "background", false)).toBe("goesOn");
-    expect(appStateRule("ios", "background", true)).toBe("goesOn");
-    // The app switcher, a system sheet, the screen locking.
-    expect(appStateRule("ios", "inactive", false)).toBeNull();
-    expect(appStateRule("ios", "active", false)).toBeNull();
+  it("is the background alone, and on Android not the system's prompt over the app", () => {
+    for (const os of ["ios", "android"]) {
+      expect(inBackground(os, "background", false)).toBe(true);
+      // The app switcher, a system sheet, the screen locking.
+      expect(inBackground(os, "inactive", false)).toBe(false);
+      expect(inBackground(os, "active", false)).toBe(false);
+    }
+    expect(inBackground("ios", "background", true)).toBe(true);
+    expect(inBackground("android", "background", true)).toBe(false);
   });
 
   it("keeps the call as it was, and tells nobody", async () => {

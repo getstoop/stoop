@@ -1,0 +1,21 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'org.getstoop'
+version = '0.0.1'
+
+android {
+  namespace "org.getstoop.callservice"
+  defaultConfig {
+    versionCode 1
+    versionName "0.0.1"
+  }
+}
+
+dependencies {
+  // React Native's headless tasks (CallService.kt). The app brings it, at
+  // the version its Gradle plugin sets.
+  compileOnly 'com.facebook.react:react-android'
+}
