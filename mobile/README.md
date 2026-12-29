@@ -3200,8 +3200,12 @@ change to them needs a native rebuild, not only Metro.
     the room's (the search, a thread from its chat) leaves the Stage
     mounted under it, so the room's screen hands the Stage no pictures
     while it is not the one in front (`useIsFocused`), and the tiles are
-    avatars until it is again. A tile scrolled out of sight on a full
-    Stage is still mounted, and still received.
+    avatars until it is again. In the background, where an iPhone's call
+    goes on, no video is received either: `CallPicture` stays mounted and
+    lets its track go until the app is back (`useInBackground`), so a
+    share open full screen is still open. The app switcher or a system
+    sheet over the room stops nothing. A tile scrolled out of sight on a
+    full Stage is still mounted, and still received.
   - **The size is LiveKit's `adaptiveStream`**, which the room runs
     with as web's does, and which LiveKit's React Native view
     (`VideoTrack`, inside `CallPicture`) supports: the view reports how
@@ -3218,8 +3222,9 @@ change to them needs a native rebuild, not only Metro.
     while Chat showed was received and decoded at 320x180 until the
     Stage came back. So each video publication is turned off
     (`setEnabled(false)`) as it is subscribed to, on when its first
-    `CallPicture` mounts and off when its last unmounts (`drawn` in
-    `video.ts`). The same camera, undrawn, then received no frames.
+    `CallPicture` mounts and off when its last unmounts or the app goes
+    to the background (`drawn` in `video.ts`). The same camera,
+    undrawn, then received no frames.
   - **Seen once and not fixed:** someone whose browser was killed and
     who joined again about as the server gave up on the first
     connection kept an avatar here with their camera on, until they
