@@ -36,12 +36,15 @@ class StoopCallServiceModule : Module() {
     // the service to no deadline for showing its notification. It rejects
     // when refused, as it is once the app has gone to the background. The
     // call is counted either way, since its stop comes either way.
-    AsyncFunction("start") {
+    //
+    // Unit, or its result would be startService's: a ComponentName, which
+    // Expo has no JavaScript value for and rejects the promise over.
+    AsyncFunction<Unit>("start") {
       calls += 1
       context.startService(Intent(context, CallService::class.java))
     }.runOnQueue(Queues.MAIN)
 
-    AsyncFunction("stop") {
+    AsyncFunction<Unit>("stop") {
       calls -= 1
       if (calls == 0) context.stopService(Intent(context, CallService::class.java))
     }.runOnQueue(Queues.MAIN)
