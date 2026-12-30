@@ -53,6 +53,18 @@ export function parseInviteLink(input: string): InviteLink | null {
   }
 }
 
+// Said when an account was made but its invite had stopped working by
+// then: the account is kept, the space not joined.
+export const INVITE_STOPPED =
+  "The invite stopped working before your account was made. Ask whoever invited you for a fresh link.";
+
+// What an Invite code field holds, as the code alone: a pasted link
+// gives its code, whichever server it names, and anything else is the
+// code as typed.
+export function inviteCodeOf(input: string): string {
+  return parseInviteLink(input)?.code ?? input.trim();
+}
+
 // Asks the server whether it is one this app can use, then what the
 // invite is for and whether it takes new accounts. Neither call needs a
 // session.

@@ -5,8 +5,8 @@ export type Mode = "sign-in" | "create";
 
 const LABELS: Record<Mode, string> = { "sign-in": "Sign in", create: "Create account" };
 
-// Sign in or create an account, for a server that takes new accounts
-// without an invite. Only shown there.
+// Sign in or create an account, for a server that takes new password
+// accounts. Only shown there.
 export default function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
   const theme = useTheme();
   const styles = makeStyles(theme);

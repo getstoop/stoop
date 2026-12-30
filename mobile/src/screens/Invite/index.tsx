@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { checkInvite, type InviteCheck, parseInviteLink } from "../../api/invites";
+import { checkInvite, type InviteCheck, INVITE_STOPPED, parseInviteLink } from "../../api/invites";
 import { createAccount, signInErrorText } from "../../api/signIn";
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import { useServers } from "../../servers";
@@ -94,10 +94,7 @@ export default function Invite({ initialLink = "" }: { initialLink?: string }) {
       if (!here.current) return;
       // The account is made and kept either way, as sign-in's join.
       if (!joined) {
-        Alert.alert(
-          "Couldn't join the space",
-          "The invite stopped working before your account was made. Ask whoever invited you for a fresh link.",
-        );
+        Alert.alert("Couldn't join the space", INVITE_STOPPED);
       }
       // As sign-in: the start opens the server just saved.
       if (router.canDismiss()) router.dismissAll();

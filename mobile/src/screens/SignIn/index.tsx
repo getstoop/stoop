@@ -6,7 +6,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { instanceClient } from "../../api/clients";
 import { identityOf } from "../../api/identity";
-import { joinWithInvite } from "../../api/invites";
+import { INVITE_STOPPED, inviteCodeOf, joinWithInvite } from "../../api/invites";
 import { resetOffered } from "../../api/passwordReset";
 import { hostOf } from "../../api/probe";
 import {
@@ -27,7 +27,7 @@ import ProviderButtons from "./ProviderButtons";
 import StatusNotice from "./StatusNotice";
 
 // Signing in to a server just added: a password, a login provider, or a
-// new account where the server takes them without an invite. What it
+// new account, made with an invite code where the server needs one. What it
 // offers comes from the server's instance status, as on web's login card
 // (web/src/routes/Login/), and a sign-in is saved for the server here.
 // Over the options the server says which it is: its icon, its name and
@@ -105,11 +105,13 @@ export default function SignIn({ origin, invite, back }: { origin: string; invit
   // asked for, and never when there is no provider to use instead.
   const showForm =
     passwordSignIn === PasswordSignIn.EVERYONE || forcePassword || providers.length === 0;
-  // Only where an account needs no invite: invite-only servers are joined
-  // from an invite link. Come from one, the account is made back there.
+  // Where the server takes new password accounts, with an invite code
+  // typed here when it needs one. Come from an invite link, the account
+  // is made back there.
+  const codeRequired = s.registrationPolicy === RegistrationPolicy.INVITE;
   const canCreate =
     !invite &&
-    s.registrationPolicy === RegistrationPolicy.OPEN &&
+    (s.registrationPolicy === RegistrationPolicy.OPEN || codeRequired) &&
     passwordSignIn === PasswordSignIn.EVERYONE;
   const creating = canCreate && mode === "create";
   // As web's forgotLinkShown: the server can email a link, and password
@@ -141,14 +143,20 @@ export default function SignIn({ origin, invite, back }: { origin: string; invit
     router.replace(landing(back, serverId) as Href, { withAnchor: true });
   };
 
-  const submitPassword = async (username: string, password: string) => {
+  const submitPassword = async (username: string, password: string, typedCode: string) => {
     setBusy("password");
     setError(null);
     try {
-      const token = creating
-        ? (await createAccount(origin, username, password)).token
-        : await signInWithPassword(origin, username, password);
-      await finish(token);
+      if (creating) {
+        const { token, joined } = await createAccount(origin, username, password, inviteCodeOf(typedCode));
+        // A server that needs the code refuses the account when the code
+        // no longer works. One that stopped needing it since this screen
+        // loaded makes the account anyway, kept as Invite's is.
+        if (!joined && here.current) Alert.alert("Couldn't join the space", INVITE_STOPPED);
+        await finish(token);
+        return;
+      }
+      await finish(await signInWithPassword(origin, username, password));
     } catch (err) {
       setError(signInErrorText(err));
       setBusy(null);
@@ -198,6 +206,7 @@ export default function SignIn({ origin, invite, back }: { origin: string; invit
         {showForm && (
           <PasswordForm
             creating={creating}
+            codeRequired={codeRequired}
             pending={busy === "password"}
             locked={busy !== null}
             error={error}

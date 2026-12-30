@@ -1,6 +1,22 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
-import { joinFailure } from "./invites";
+import { inviteCodeOf, joinFailure } from "./invites";
+
+describe("inviteCodeOf", () => {
+  it("keeps a code as typed, less the space around it", () => {
+    expect(inviteCodeOf("  aB3-x_9 ")).toBe("aB3-x_9");
+  });
+
+  it("takes the code from a pasted link, with or without its scheme", () => {
+    expect(inviteCodeOf("https://chat.example.org/join/aB3-x_9?space=Garden")).toBe("aB3-x_9");
+    expect(inviteCodeOf("chat.example.org/join/aB3-x_9/")).toBe("aB3-x_9");
+  });
+
+  it("leaves what is not an invite link for the server to refuse", () => {
+    expect(inviteCodeOf("chat.example.org")).toBe("chat.example.org");
+    expect(inviteCodeOf("https://chat.example.org/join/a%zz")).toBe("https://chat.example.org/join/a%zz");
+  });
+});
 
 describe("joinFailure", () => {
   it("gives the server's words for a refusal", () => {
