@@ -1,14 +1,17 @@
-import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // Username and password, to sign in or, on a server that takes new
 // accounts, to create one, where the password is typed twice so a slip
-// of the thumb doesn't lock someone out of an account they just made. The screen above it does the signing in;
+// of the thumb doesn't lock someone out of an account they just made.
+// Where the server needs an invite code for a new account, that is asked
+// for too. The screen above it does the signing in;
 // `pending` is its password attempt under way, `locked` any attempt
 // (a provider's too), which keeps a second one from starting.
 export default function PasswordForm({
   creating,
+  codeRequired = false,
   pending,
   locked,
   error,
@@ -17,10 +20,13 @@ export default function PasswordForm({
   submitLabel,
 }: {
   creating: boolean;
+  // A new account needs an invite code, which is asked for and handed
+  // to onSubmit as typed.
+  codeRequired?: boolean;
   pending: boolean;
   locked: boolean;
   error: string | null;
-  onSubmit: (username: string, password: string) => void;
+  onSubmit: (username: string, password: string, inviteCode: string) => void;
   // Given where the server can email a reset link; shown beside the
   // password when signing in, never when creating an account.
   onForgot?: () => void;
@@ -33,14 +39,21 @@ export default function PasswordForm({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [focused, setFocused] = useState<"username" | "password" | "confirm" | null>(null);
+  const [code, setCode] = useState("");
+  const [focused, setFocused] = useState<"username" | "password" | "confirm" | "code" | null>(null);
+  const asksCode = creating && codeRequired;
+  // Next goes on to the field below, the keyboard staying up.
+  const passwordInput = useRef<TextInputInstance>(null);
+  const confirmInput = useRef<TextInputInstance>(null);
+  const codeInput = useRef<TextInputInstance>(null);
 
   const matches = !creating || confirm === password;
   // Said once the second password is as long as the first, not while it
   // is still being typed.
   const mismatch = creating && confirm.length >= password.length && confirm !== "" && !matches;
-  const ready = username.trim() !== "" && password !== "" && matches && !locked;
-  const submit = () => ready && onSubmit(username.trim(), password);
+  const ready =
+    username.trim() !== "" && password !== "" && matches && (!asksCode || code.trim() !== "") && !locked;
+  const submit = () => ready && onSubmit(username.trim(), password, code);
 
   return (
     <>
@@ -61,6 +74,8 @@ export default function PasswordForm({
           autoComplete={creating ? "username-new" : "username"}
           textContentType="username"
           returnKeyType="next"
+          onSubmitEditing={() => passwordInput.current?.focus()}
+          submitBehavior="submit"
           style={[styles.input, focused === "username" && styles.inputFocused]}
         />
       </View>
@@ -76,11 +91,13 @@ export default function PasswordForm({
           )}
         </View>
         <TextInput
+          ref={passwordInput}
           value={password}
           onChangeText={setPassword}
           onFocus={() => setFocused("password")}
           onBlur={() => setFocused(null)}
-          onSubmitEditing={creating ? undefined : submit}
+          onSubmitEditing={creating ? () => confirmInput.current?.focus() : submit}
+          submitBehavior={creating ? "submit" : "blurAndSubmit"}
           accessibilityLabel="Password"
           testID="password"
           accessibilityLabelledBy="sign-in-password"
@@ -99,11 +116,13 @@ export default function PasswordForm({
             Confirm password
           </Text>
           <TextInput
+            ref={confirmInput}
             value={confirm}
             onChangeText={setConfirm}
             onFocus={() => setFocused("confirm")}
             onBlur={() => setFocused(null)}
-            onSubmitEditing={submit}
+            onSubmitEditing={asksCode ? () => codeInput.current?.focus() : submit}
+            submitBehavior={asksCode ? "submit" : "blurAndSubmit"}
             accessibilityLabel="Confirm password"
             testID="confirm-password"
             accessibilityLabelledBy="sign-in-confirm"
@@ -112,7 +131,7 @@ export default function PasswordForm({
             autoCorrect={false}
             autoComplete="new-password"
             textContentType="newPassword"
-            returnKeyType="go"
+            returnKeyType={asksCode ? "next" : "go"}
             style={[styles.input, focused === "confirm" && styles.inputFocused]}
           />
           {mismatch && (
@@ -120,6 +139,30 @@ export default function PasswordForm({
               The passwords don't match.
             </Text>
           )}
+        </View>
+      )}
+      {asksCode && (
+        <View style={styles.field}>
+          <Text style={styles.label} nativeID="sign-in-invite-code">
+            Invite code
+          </Text>
+          <TextInput
+            ref={codeInput}
+            value={code}
+            onChangeText={setCode}
+            onFocus={() => setFocused("code")}
+            onBlur={() => setFocused(null)}
+            onSubmitEditing={submit}
+            accessibilityLabel="Invite code"
+            testID="invite-code"
+            accessibilityLabelledBy="sign-in-invite-code"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="off"
+            textContentType="none"
+            returnKeyType="go"
+            style={[styles.input, focused === "code" && styles.inputFocused]}
+          />
         </View>
       )}
       {error && (

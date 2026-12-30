@@ -16,7 +16,7 @@ builds locally; no Expo cloud services are used.
 
 So far it is the welcome screen, Add a server, which checks a typed
 address, and Sign in, by password, a login provider, or a new account
-where the server takes them without an invite, with Forgot password
+(with an invite code typed in where the server needs one), with Forgot password
 asking the server for a reset link, and joining from an invite link,
 pasted or handed over by the web's open-in-app page, which also hands
 over links to a space, a channel, a conversation, a message or a thread. A signed-in server opens
