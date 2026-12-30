@@ -44,7 +44,7 @@ const TAB_BAR_TOP_ROOM = 8;
 
 // The tab bar lets a badge be no wider than the box round its icon, 31,
 // which cuts "99+" to "9…". Messages' box is wider by this much on each
-// side, room for "99+" at the largest font size too; the margin keeps the
+// side, wide enough for "99+" at the largest font size too; the margin keeps the
 // wider box from moving anything, and the badge is set in by as much, so
 // it stays on the icon's corner (-3 is the tab bar's own place for it).
 const BADGE_ROOM = 20;
