@@ -150,7 +150,11 @@ export function NewInviteModal({
               <label className="toggle-row">
                 <Checkbox
                   checked={unlimited}
-                  onChange={(e) => setUnlimited(e.target.checked)}
+                  onChange={(e) => {
+                    // What was said of the number no longer holds.
+                    form.begin();
+                    setUnlimited(e.target.checked);
+                  }}
                 />
                 <span>Unlimited uses</span>
               </label>
@@ -166,10 +170,13 @@ export function NewInviteModal({
             />
           </Field>
         </div>
+        {/* Rendered as it applies, so a screen reader says it. */}
         {caution && (
-          <Banner tone="warn" icon={<AlertIcon />}>
-            {caution}
-          </Banner>
+          <div role="status">
+            <Banner tone="warn" icon={<AlertIcon />}>
+              {caution}
+            </Banner>
+          </div>
         )}
         <p className="hint">
           Anyone with the link joins {space.name} as a member. A one-use invite

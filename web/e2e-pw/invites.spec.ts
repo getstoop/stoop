@@ -110,7 +110,15 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   await expect(uses, "a new invite starts at one use").toHaveValue("1");
   await dialog.getByLabel("Unlimited uses").check();
   await expect(uses, "unlimited puts the number aside").toBeDisabled();
+  await expect(
+    dialog.getByRole("status"),
+    "an invite with no limit on its uses says what it is open to",
+  ).toContainText("Any number of people can join with this link");
   await dialog.getByLabel("Unlimited uses").uncheck();
+  await expect(
+    dialog.getByRole("status"),
+    "an invite that ends both ways carries no caution",
+  ).toHaveCount(0);
   await uses.fill("5");
   await dialog.getByRole("button", { name: "Create invite" }).click();
   await expect(dialog, "creating closes the dialog").toHaveCount(0);

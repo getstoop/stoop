@@ -372,7 +372,7 @@ button.password-reveal:hover {
     color var(--dur-fast) var(--ease);
 }
 
-.stepper button:hover {
+.stepper button:hover:not(:disabled) {
   background: var(--raised);
   color: var(--text);
 }
