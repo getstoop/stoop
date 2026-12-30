@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   channelPath,
+  invitePath,
   messageLinkPath,
   messagePath,
   threadPath,
@@ -18,6 +19,24 @@ describe("channelPath", () => {
 
   it("builds a DM when there is no space", () => {
     expect(channelPath("", DM)).toBe(`/dm/${DM}`);
+  });
+});
+
+describe("invitePath", () => {
+  it("carries the space's name as a hint", () => {
+    expect(invitePath("k3Xq9TzR", "Tea & Cake #1")).toBe(
+      "/join/k3Xq9TzR?space=Tea+%26+Cake+%231",
+    );
+  });
+
+  it("cuts a long name", () => {
+    expect(invitePath("k3Xq9TzR", "a".repeat(120))).toBe(
+      `/join/k3Xq9TzR?space=${"a".repeat(100)}`,
+    );
+  });
+
+  it("is the code alone without a name", () => {
+    expect(invitePath("k3Xq9TzR")).toBe("/join/k3Xq9TzR");
   });
 });
 

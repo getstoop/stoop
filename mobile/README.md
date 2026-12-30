@@ -253,8 +253,10 @@ import a screen; the screens themselves live in `src/screens`, so
   button that searches it (`PaneHeader.tsx`), and under those a row of
   equal buttons, as web's in the space's sidebar header
   (`SpaceActions.tsx`; which it holds is `spaceActionRules.ts`): Invite
-  people for those who may make invites (it does nothing yet: mobile
-  has no way to make one), Copy link (the space's link, a green check
+  people for those who may make invites (the New invite sheet,
+  `Spaces/NewInvite`: web's fields and rules, then the made invite's
+  link to share or copy, which stays up until Done, mobile having no
+  list of invites to find it in again), Copy link (the space's link, a green check
   for a moment), Mute space (a toggle, tinted danger while muted;
   `SetSpaceMuted`, shown once the rail's list has reloaded), Events
   (everyone's: the space's Events screen, described after the event
@@ -4090,7 +4092,8 @@ block list counts as answered), `call/call.ts`, `call/callBar.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,
 `shouldAsk.ts`, `links/sharedLink.ts`, `pendingLink.ts` and
-`pendingInvite.ts`, `api/invites.ts`, `api/admins.ts` (which state
+`pendingInvite.ts`, `api/invites.ts`, `api/shareLinks.ts` (an
+invite's link reading back), `api/admins.ts` (which state
 Server info shows), `api/clients.ts` (the instance client with a
 session and without), `api/signIn.ts` (a closed server's refusal
 reaching the person as sent), `push/keys.ts`, `push/subscriber.ts`
@@ -4099,7 +4102,8 @@ the email step's `email/gateRules.ts` (which of the step, the screens
 and the spinner an answer gives, when it asks again and when it
 retries) and `screens/EmailGate/steps.ts` (which face shows, when Send
 link is offered, when the server switcher row shows),
-Add a space's `pasted.ts` and `landed.ts`, and the terms gate's
+Add a space's `pasted.ts` and `landed.ts`, the New invite sheet's
+`inviteFormRules.ts`, and the terms gate's
 `terms/gateRules.ts` (which of the gate, the screens and the spinner an
 answer gives) and `api/terms.ts` (what an Accept came to)) has unit tests beside it (`*.test.ts`), run by web's Vitest with web's
 own (`make test`, `web/vitest.config.ts`).
@@ -4231,7 +4235,7 @@ which reads the Connect code, with its words kept once in
   dates, the emoji (`core/emoji.ts`: the common row, the names and
   keywords and the search over them, with the Unicode list in
   `core/emojiData.ts` and the `:shortcodes:` in `core/shortcodes.ts`),
-  the paths a message's link carries and the message a pasted link
+  the paths a message's and an invite's link carry and the message a pasted link
   names (`core/shareLinks.ts`), which link previews show and how
   (`core/linkPreviews.ts`), a
   message's one-line preview (`core/messagePreview.ts`), whether do

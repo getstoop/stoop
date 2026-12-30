@@ -80,6 +80,18 @@ export async function checkInvite(link: InviteLink, signal: AbortSignal): Promis
   }
 }
 
+// Makes an invite to a space and answers its code. No expiry or no cap
+// on its uses is undefined, as on the wire.
+export async function createInvite(
+  origin: string,
+  token: string,
+  invite: { spaceId: string; label: string; expiresIn?: { seconds: bigint }; maxUses?: number },
+): Promise<string> {
+  const res = await chatClient(origin, token).createInvite(invite, { timeoutMs: TIMEOUT_MS });
+  if (!res.invite) throw new Error("The server didn't describe the invite.");
+  return res.invite.code;
+}
+
 // Joins the invite's space as an account already signed in.
 export async function joinWithInvite(origin: string, token: string, code: string): Promise<void> {
   await chatClient(origin, token).joinSpace({ code }, { timeoutMs: TIMEOUT_MS });

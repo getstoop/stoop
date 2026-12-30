@@ -32,6 +32,7 @@ import ChannelAbout from "./ChannelAbout";
 import ChannelMenu from "./ChannelMenu";
 import ChannelRow from "./ChannelRow";
 import { type ChannelAction, channelTopic } from "./channelMenuRules";
+import NewInvite from "./NewInvite";
 import PaneHeader from "./PaneHeader";
 import PaneScroll from "./PaneScroll";
 import PaneSkeleton from "./PaneSkeleton";
@@ -207,6 +208,12 @@ export default function Pane({
     setAboutFor(null);
     closed();
   }, [closed]);
+  // The New invite sheet, up whatever the pane shows under it.
+  const [inviting, setInviting] = useState(false);
+  const closeInvite = useCallback(() => {
+    setInviting(false);
+    closed();
+  }, [closed]);
   // The menu goes with the channels: a pane that stops showing them
   // (a retry, the space gone) must not bring a sheet back later.
   const showing = view.state === "ready";
@@ -276,6 +283,10 @@ export default function Pane({
         space={space}
         onReloadSpaces={onReloadSpaces}
         reload={badgeReload}
+        onInvite={() => {
+          opened();
+          setInviting(true);
+        }}
         onEvents={() => router.push(eventsRoute(server.id, spaceId))}
         onReports={() => router.push(reportsRoute(server.id, spaceId))}
         say={say}
@@ -283,15 +294,22 @@ export default function Pane({
     </>
   );
 
+  // Keyed, and beside what each state draws, so the sheet and the link it
+  // may hold stay up as the channels load or fail under it.
+  const invite = inviting && <NewInvite key="invite" server={server} space={space} onClose={closeInvite} />;
+
   if (view.state === "loading") {
     // One pulse for the header's placeholder and the rows'.
     return (
-      <SkeletonPulse>
-        {header}
-        <Skeleton>
-          <PaneSkeleton />
-        </Skeleton>
-      </SkeletonPulse>
+      <>
+        <SkeletonPulse>
+          {header}
+          <Skeleton>
+            <PaneSkeleton />
+          </Skeleton>
+        </SkeletonPulse>
+        {invite}
+      </>
     );
   }
   if (!ready) {
@@ -311,6 +329,7 @@ export default function Pane({
             </View>
           </PaneScroll>
         </Animated.View>
+        {invite}
       </>
     );
   }
@@ -441,6 +460,7 @@ export default function Pane({
           onClose={closeAbout}
         />
       )}
+      {invite}
     </>
   );
 }

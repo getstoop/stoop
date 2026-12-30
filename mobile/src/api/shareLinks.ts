@@ -1,4 +1,4 @@
-import { channelPath, messageLinkPath, threadPath } from "@stoop/core/shareLinks";
+import { channelPath, invitePath, messageLinkPath, threadPath } from "@stoop/core/shareLinks";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 
 // The link to a message, with the path web builds for Copy link
@@ -34,6 +34,11 @@ export function channelLink(origin: string, spaceId: string, channelId: string):
 // A space's link, web's path for Copy link in the space's header.
 export function spaceLink(origin: string, spaceId: string): string {
   return `${origin.replace(/\/+$/, "")}/s/${spaceId}`;
+}
+
+// An invite's link, web's path for one (core/shareLinks invitePath).
+export function inviteLink(origin: string, code: string, spaceName: string): string {
+  return origin.replace(/\/+$/, "") + invitePath(code, spaceName);
 }
 
 // A conversation's: a channel with no space, web's /dm/ path.

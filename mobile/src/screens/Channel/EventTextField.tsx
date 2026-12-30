@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// One text field of the event's form (EventForm): its label, with a
+// One text field of the event's form (EventForm) and the new invite's
+// (Spaces/NewInvite): its label, with a
 // count or "Optional" at its end, the field, a hint under it, and the
 // problem said under it in place of the hint, the field's border marked.
 export default function EventTextField({

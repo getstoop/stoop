@@ -23,7 +23,9 @@ import SheetFrame from "./SheetFrame";
 // dismissed (or a moment, should that never be said), for a caller that
 // presents a system screen once the sheet has gone: one presented while
 // the modal is still going is dismissed with it (AttachSheet does the
-// same).
+// same). While `locked` only the caller's own dismiss closes it: the
+// scrim, a swipe, Android's back and the screen reader's escape do
+// nothing.
 
 // How long iOS gets to say the modal has gone before it is taken as gone.
 const DISMISS_FALLBACK_MS = 1000;
@@ -47,6 +49,7 @@ export default function Sheet({
   card,
   instead,
   afterDismissed = false,
+  locked = false,
   onClose,
   children,
 }: {
@@ -59,6 +62,7 @@ export default function Sheet({
   card?: ReactNode;
   instead?: { render: (shown: SharedValue<number>) => ReactNode; dismiss: () => void };
   afterDismissed?: boolean;
+  locked?: boolean;
   onClose: () => void;
   children: ReactNode | ((sheet: SheetControls) => ReactNode);
 }) {
@@ -88,9 +92,12 @@ export default function Sheet({
     },
     [],
   );
-  const sheet = useSheet(shown, slidOut);
+  const sheet = useSheet(shown, slidOut, locked);
   const { dismiss, closing, hold, fade } = sheet;
-  const close = instead ? instead.dismiss : dismiss;
+  const close = () => {
+    if (instead) instead.dismiss();
+    else if (!locked) dismiss();
+  };
 
   return (
     <Modal
@@ -110,6 +117,7 @@ export default function Sheet({
               style={StyleSheet.absoluteFill}
               accessibilityRole="button"
               accessibilityLabel="Close"
+              disabled={locked}
               onPress={close}
               testID={closeTestID}
             />
@@ -123,7 +131,7 @@ export default function Sheet({
             instead.render(shown)
           ) : (
             <SheetFrame
-              sheet={sheet}
+              sheet={{ ...sheet, dismiss: close }}
               style={styles.sheet}
               accessibilityRole={menu ? "menu" : undefined}
               accessibilityLabel={label}

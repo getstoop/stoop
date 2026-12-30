@@ -54,7 +54,8 @@ const FLING_MS = 120;
 // Back to its place when let go short of closing, without a bounce.
 const SETTLE = { damping: 30, stiffness: 300, overshootClamping: true };
 
-export function useSheet(shown: SharedValue<number>, onClose: () => void) {
+// `locked` keeps the sheet from being swiped away; dismiss still closes it.
+export function useSheet(shown: SharedValue<number>, onClose: () => void, locked = false) {
   const offset = useSharedValue(OFF);
   const drag = useSharedValue(0);
   const height = useRef(0);
@@ -104,6 +105,7 @@ export function useSheet(shown: SharedValue<number>, onClose: () => void) {
   // Downward only: a drag up, or sideways, is not the sheet's; nor is
   // one that starts on what is keeping swipes for itself.
   const gesture = usePanGesture({
+    enabled: !locked,
     hitSlop: heldFrom === null ? undefined : { top: 0, height: REACH + heldFrom },
     maxPointers: 1,
     activeOffsetY: 8,

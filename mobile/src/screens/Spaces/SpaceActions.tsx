@@ -2,20 +2,18 @@ import { badgeCount } from "@stoop/core/unreads";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../api/errors";
 import { sessionToken } from "../../api/servers";
 import { spaceLink } from "../../api/shareLinks";
 import { setSpaceMuted } from "../../api/spaces";
 import { BellIcon, CheckIcon, EventIcon, FlagIcon, LinkIcon, MutedIcon, PersonAddIcon } from "../../components/Icons";
+import { useCopied } from "../../hooks/useCopied";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { useLiveGoing } from "./useLiveGoing";
 import { eventsLabel, reportsLabel, type SpaceAction, spaceActions } from "./spaceActionRules";
-
-// As long as Copy link's check stays up, as web's.
-const COPIED_MS = 900;
 
 // The row of equal buttons under the space's name, as web's in the
 // space's sidebar header (web's SpaceActions): Invite people, Copy
@@ -29,11 +27,12 @@ const COPIED_MS = 900;
 // here so only this row draws again as the count changes; `reload` is
 // the pane's signal to ask again, on a pull and on coming back). Reports opens the space's open reports (screens/Reports),
 // how many on its corner, the count the rail's list's too. Invite
-// people does nothing yet: mobile has no way to make an invite.
+// people opens the New invite sheet (./NewInvite), which the pane holds.
 export default function SpaceActions({
   server,
   space,
   reload,
+  onInvite,
   onReloadSpaces,
   onEvents,
   onReports,
@@ -44,6 +43,7 @@ export default function SpaceActions({
   space: Space;
   // Changes when the pane asks for the events' count again.
   reload: number;
+  onInvite: () => void;
   onReloadSpaces: () => Promise<void>;
   onEvents: () => void;
   onReports: () => void;
@@ -53,12 +53,7 @@ export default function SpaceActions({
   const theme = useTheme();
   const styles = makeStyles(theme);
   const liveGoing = useLiveGoing(server, space.id, reload);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const id = setTimeout(() => setCopied(false), COPIED_MS);
-    return () => clearTimeout(id);
-  }, [copied]);
+  const [copied, showCopied] = useCopied();
 
   // An answer can come after the pane has gone.
   const left = useRef(false);
@@ -73,7 +68,7 @@ export default function SpaceActions({
     Clipboard.setStringAsync(spaceLink(server.origin, space.id)).then(
       () => {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-        if (!left.current) setCopied(true);
+        if (!left.current) showCopied();
       },
       () => say("Couldn't copy the link"),
     );
@@ -106,6 +101,7 @@ export default function SpaceActions({
         accessibilityRole="button"
         accessibilityLabel="Invite people"
         testID="space-invite"
+        onPress={onInvite}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       >
         <PersonAddIcon color={theme.textMuted} size={20} />
