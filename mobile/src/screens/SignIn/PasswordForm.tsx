@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // Username and password, to sign in or, on a server that takes new
@@ -42,7 +42,7 @@ export default function PasswordForm({
   const [code, setCode] = useState("");
   const [focused, setFocused] = useState<"username" | "password" | "confirm" | "code" | null>(null);
   const asksCode = creating && codeRequired;
-  const codeInput = useRef<TextInput>(null);
+  const codeInput = useRef<TextInputInstance>(null);
 
   const matches = !creating || confirm === password;
   // Said once the second password is as long as the first, not while it
