@@ -19,16 +19,18 @@ export const MAX_INVITE_LABEL = 60;
 // Nine digits always fit the request's int32.
 export const MAX_USES_DIGITS = 9;
 
-export type InviteForm = { label: string; expiry: number; maxUses: string };
+// `maxUses` is kept while `unlimited` is ticked, for when it is unticked.
+export type InviteForm = { label: string; expiry: number; maxUses: string; unlimited: boolean };
 
-export const NEW_INVITE: InviteForm = { label: "", expiry: 7 * 24 * 60 * 60, maxUses: "" };
+// An invite for one person, unless more is chosen.
+export const NEW_INVITE: InviteForm = { label: "", expiry: 7 * 24 * 60 * 60, maxUses: "1", unlimited: false };
 
 export type InviteSettings = { label: string; expiresIn?: { seconds: bigint }; maxUses?: number };
 
-// What to ask the server for, or null when Max uses is neither blank nor
-// a whole number of at least 1.
+// What to ask the server for, or null when the uses are limited and Max
+// uses is not a whole number of at least 1.
 export function inviteSettings(form: InviteForm): InviteSettings | null {
-  const maxUses = form.maxUses.trim() === "" ? undefined : Number(form.maxUses);
+  const maxUses = form.unlimited ? undefined : Number(form.maxUses);
   if (maxUses !== undefined && (!Number.isInteger(maxUses) || maxUses < 1)) return null;
   return {
     label: form.label.trim(),

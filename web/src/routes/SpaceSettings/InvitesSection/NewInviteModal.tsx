@@ -3,7 +3,9 @@ import { type FormEvent, useId, useState } from "react";
 import { chatClient } from "../../../api/clients";
 import { inviteLink } from "../../../api/invites";
 import { useInstanceStatus } from "../../../api/queries";
+import { Checkbox } from "../../../components/Checkbox";
 import { Field } from "../../../components/Field";
+import { controlAttrs } from "../../../components/fieldControl";
 import { Input } from "../../../components/Input";
 import { Modal } from "../../../components/Modal";
 import { NumberInput } from "../../../components/NumberInput";
@@ -26,6 +28,8 @@ export const MAX_INVITE_LABEL = 60;
 
 // New invite, from Space settings → Invites. Every field is in view
 // before the invite exists: making one is a choice someone looked at.
+// It starts as an invite for one person; any number of uses is a box to
+// tick, which puts the number aside without losing it.
 // Once made, its link is on the clipboard and in the table.
 export function NewInviteModal({
   space,
@@ -39,19 +43,17 @@ export function NewInviteModal({
   const formId = useId();
   const [label, setLabel] = useState("");
   const [expiry, setExpiry] = useState(DEFAULT_EXPIRY);
-  const [maxUses, setMaxUses] = useState("");
+  const [maxUses, setMaxUses] = useState("1");
+  const [unlimited, setUnlimited] = useState(false);
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["label", "expiresIn", "maxUses"]);
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
     form.begin();
-    const uses = maxUses.trim() === "" ? undefined : Number(maxUses);
+    const uses = unlimited ? undefined : Number(maxUses);
     if (uses !== undefined && (!Number.isInteger(uses) || uses < 1)) {
-      form.set(
-        "maxUses",
-        "A whole number of at least 1, or blank for unlimited.",
-      );
+      form.set("maxUses", "A whole number of at least 1.");
       return;
     }
     setBusy(true);
@@ -138,13 +140,25 @@ export function NewInviteModal({
             </Select>
           </Field>
           <Field label="Max uses" error={form.errors.maxUses}>
-            <NumberInput
-              min={1}
-              step={1}
-              placeholder="Unlimited"
-              value={maxUses}
-              onChange={(e) => setMaxUses(e.target.value)}
-            />
+            {(control) => (
+              <>
+                <NumberInput
+                  {...controlAttrs(control)}
+                  min={1}
+                  step={1}
+                  disabled={unlimited}
+                  value={maxUses}
+                  onChange={(e) => setMaxUses(e.target.value)}
+                />
+                <label className="toggle-row">
+                  <Checkbox
+                    checked={unlimited}
+                    onChange={(e) => setUnlimited(e.target.checked)}
+                  />
+                  <span>Unlimited uses</span>
+                </label>
+              </>
+            )}
           </Field>
         </div>
         <p className="hint">

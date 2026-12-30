@@ -81,3 +81,8 @@
 .invite-fields :where(.select) {
   width: 100%;
 }
+
+/* Max uses set aside by "Unlimited uses": its label goes with its number. */
+.invite-fields .field:has(input[type="number"]:disabled) > .field-label-row {
+  opacity: var(--disabled);
+}

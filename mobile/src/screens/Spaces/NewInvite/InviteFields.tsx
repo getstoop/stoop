@@ -15,6 +15,7 @@ import {
   NEW_INVITE,
 } from "./inviteFormRules";
 import InviteTitle from "./InviteTitle";
+import UnlimitedRow from "./UnlimitedRow";
 
 // What the window keeps for the screen above the sheet and for the
 // sheet's own handle, title and foot.
@@ -116,11 +117,19 @@ export default function InviteFields({
               usesFocused.current = false;
             }}
             locked={creating}
-            placeholder="Unlimited"
-            error={usesInvalid ? "A whole number of at least 1, or blank for unlimited." : null}
+            off={form.unlimited}
+            error={usesInvalid ? "A whole number of at least 1." : null}
             keyboardType="number-pad"
             maxLength={MAX_USES_DIGITS}
             testID="invite-max-uses"
+          />
+          <UnlimitedRow
+            checked={form.unlimited}
+            disabled={creating}
+            onChange={(unlimited) => {
+              setUsesInvalid(false);
+              change({ unlimited });
+            }}
           />
           <Text style={styles.hint}>
             Anyone with the link joins {spaceName} as a member. A one-use invite that expires in a day is the safest way

@@ -106,7 +106,12 @@ test("creating, sharing and revoking an invite", async ({ browser }) => {
   ).toHaveCount(0);
   await dialog.getByLabel("Label (optional)").fill("Book club");
   await dialog.getByLabel("Expires after").selectOption("86400");
-  await dialog.locator('input[type="number"]').fill("5");
+  const uses = dialog.locator('input[type="number"]');
+  await expect(uses, "a new invite starts at one use").toHaveValue("1");
+  await dialog.getByLabel("Unlimited uses").check();
+  await expect(uses, "unlimited puts the number aside").toBeDisabled();
+  await dialog.getByLabel("Unlimited uses").uncheck();
+  await uses.fill("5");
   await dialog.getByRole("button", { name: "Create invite" }).click();
   await expect(dialog, "creating closes the dialog").toHaveCount(0);
 

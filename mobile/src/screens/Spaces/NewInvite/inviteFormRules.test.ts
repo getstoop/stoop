@@ -5,11 +5,11 @@ import { EXPIRY_OPTIONS, inviteRefusal, inviteSettings, NEW_INVITE } from "./inv
 vi.mock("../../../api/servers", () => ({}));
 
 describe("inviteSettings", () => {
-  it("starts at seven days, unlimited, with no label", () => {
+  it("starts at seven days, one use, with no label", () => {
     expect(inviteSettings(NEW_INVITE)).toEqual({
       label: "",
       expiresIn: { seconds: 604800n },
-      maxUses: undefined,
+      maxUses: 1,
     });
     expect(EXPIRY_OPTIONS.find((option) => option.seconds === NEW_INVITE.expiry)?.label).toBe("7 days");
   });
@@ -22,14 +22,19 @@ describe("inviteSettings", () => {
     expect(inviteSettings({ ...NEW_INVITE, label: "  Tuesday book club " })?.label).toBe("Tuesday book club");
   });
 
-  it("takes a whole number of uses, or blank", () => {
-    expect(inviteSettings({ ...NEW_INVITE, maxUses: " 1 " })?.maxUses).toBe(1);
-    expect(inviteSettings({ ...NEW_INVITE, maxUses: "  " })).toMatchObject({ maxUses: undefined });
+  it("takes a whole number of uses", () => {
+    expect(inviteSettings({ ...NEW_INVITE, maxUses: " 5 " })?.maxUses).toBe(5);
   });
 
   it("refuses anything else", () => {
-    for (const maxUses of ["0", "-1", "1.5", "ten"]) {
+    for (const maxUses of ["", "  ", "0", "-1", "1.5", "ten"]) {
       expect(inviteSettings({ ...NEW_INVITE, maxUses })).toBeNull();
+    }
+  });
+
+  it("leaves the uses out when unlimited, whatever the number says", () => {
+    for (const maxUses of ["1", "", "ten"]) {
+      expect(inviteSettings({ ...NEW_INVITE, maxUses, unlimited: true })).toMatchObject({ maxUses: undefined });
     }
   });
 });
