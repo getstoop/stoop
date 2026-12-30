@@ -42,6 +42,9 @@ export default function PasswordForm({
   const [code, setCode] = useState("");
   const [focused, setFocused] = useState<"username" | "password" | "confirm" | "code" | null>(null);
   const asksCode = creating && codeRequired;
+  // Next goes on to the field below, the keyboard staying up.
+  const passwordInput = useRef<TextInputInstance>(null);
+  const confirmInput = useRef<TextInputInstance>(null);
   const codeInput = useRef<TextInputInstance>(null);
 
   const matches = !creating || confirm === password;
@@ -71,6 +74,8 @@ export default function PasswordForm({
           autoComplete={creating ? "username-new" : "username"}
           textContentType="username"
           returnKeyType="next"
+          onSubmitEditing={() => passwordInput.current?.focus()}
+          submitBehavior="submit"
           style={[styles.input, focused === "username" && styles.inputFocused]}
         />
       </View>
@@ -86,11 +91,13 @@ export default function PasswordForm({
           )}
         </View>
         <TextInput
+          ref={passwordInput}
           value={password}
           onChangeText={setPassword}
           onFocus={() => setFocused("password")}
           onBlur={() => setFocused(null)}
-          onSubmitEditing={creating ? undefined : submit}
+          onSubmitEditing={creating ? () => confirmInput.current?.focus() : submit}
+          submitBehavior={creating ? "submit" : "blurAndSubmit"}
           accessibilityLabel="Password"
           testID="password"
           accessibilityLabelledBy="sign-in-password"
@@ -109,11 +116,11 @@ export default function PasswordForm({
             Confirm password
           </Text>
           <TextInput
+            ref={confirmInput}
             value={confirm}
             onChangeText={setConfirm}
             onFocus={() => setFocused("confirm")}
             onBlur={() => setFocused(null)}
-            // Next goes on to the invite code, the keyboard staying up.
             onSubmitEditing={asksCode ? () => codeInput.current?.focus() : submit}
             submitBehavior={asksCode ? "submit" : "blurAndSubmit"}
             accessibilityLabel="Confirm password"
