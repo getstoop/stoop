@@ -82,7 +82,24 @@
   width: 100%;
 }
 
-/* Max uses set aside by "Unlimited uses": its label goes with its number. */
-.invite-fields .field:has(input[type="number"]:disabled) > .field-label-row {
+/* "Unlimited uses" sits at the end of Max uses' label row, level with
+   the label. */
+.invite-fields .field-label-row:has(.toggle-row) {
+  align-items: center;
+}
+
+.invite-fields .field-counter label.toggle-row {
+  align-items: center;
+}
+
+.invite-fields .field-counter input.checkbox {
+  margin: 0;
+}
+
+/* Max uses set aside by it: the label goes with its number. */
+.invite-fields
+  .field:has(input[type="number"]:disabled)
+  > .field-label-row
+  > label {
   opacity: var(--disabled);
 }

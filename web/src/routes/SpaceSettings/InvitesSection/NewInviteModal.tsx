@@ -3,13 +3,15 @@ import { type FormEvent, useId, useState } from "react";
 import { chatClient } from "../../../api/clients";
 import { inviteLink } from "../../../api/invites";
 import { useInstanceStatus } from "../../../api/queries";
+import { Banner } from "../../../components/Banner";
 import { Checkbox } from "../../../components/Checkbox";
 import { Field } from "../../../components/Field";
-import { controlAttrs } from "../../../components/fieldControl";
+import { AlertIcon } from "../../../components/Icons";
 import { Input } from "../../../components/Input";
 import { Modal } from "../../../components/Modal";
 import { NumberInput } from "../../../components/NumberInput";
 import { Select } from "../../../components/Select";
+import { inviteCaution } from "../../../core/inviteCaution";
 import type { Space } from "../../../gen/stoop/chat/v1/space_pb";
 import { useFieldErrors } from "../../../hooks/useFieldErrors";
 
@@ -29,7 +31,9 @@ export const MAX_INVITE_LABEL = 60;
 // New invite, from Space settings → Invites. Every field is in view
 // before the invite exists: making one is a choice someone looked at.
 // It starts as an invite for one person; any number of uses is a box to
-// tick, which puts the number aside without losing it.
+// tick, which puts the number aside without losing it. An invite left
+// open-ended, by that box or by never expiring, says so before it is made
+// (core/inviteCaution).
 // Once made, its link is on the clipboard and in the table.
 export function NewInviteModal({
   space,
@@ -47,6 +51,7 @@ export function NewInviteModal({
   const [unlimited, setUnlimited] = useState(false);
   const [busy, setBusy] = useState(false);
   const form = useFieldErrors(["label", "expiresIn", "maxUses"]);
+  const caution = inviteCaution({ unlimited, never: expiry === 0 });
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -139,28 +144,33 @@ export function NewInviteModal({
               ))}
             </Select>
           </Field>
-          <Field label="Max uses" error={form.errors.maxUses}>
-            {(control) => (
-              <>
-                <NumberInput
-                  {...controlAttrs(control)}
-                  min={1}
-                  step={1}
-                  disabled={unlimited}
-                  value={maxUses}
-                  onChange={(e) => setMaxUses(e.target.value)}
+          <Field
+            label="Max uses"
+            counter={
+              <label className="toggle-row">
+                <Checkbox
+                  checked={unlimited}
+                  onChange={(e) => setUnlimited(e.target.checked)}
                 />
-                <label className="toggle-row">
-                  <Checkbox
-                    checked={unlimited}
-                    onChange={(e) => setUnlimited(e.target.checked)}
-                  />
-                  <span>Unlimited uses</span>
-                </label>
-              </>
-            )}
+                <span>Unlimited uses</span>
+              </label>
+            }
+            error={form.errors.maxUses}
+          >
+            <NumberInput
+              min={1}
+              step={1}
+              disabled={unlimited}
+              value={maxUses}
+              onChange={(e) => setMaxUses(e.target.value)}
+            />
           </Field>
         </div>
+        {caution && (
+          <Banner tone="warn" icon={<AlertIcon />}>
+            {caution}
+          </Banner>
+        )}
         <p className="hint">
           Anyone with the link joins {space.name} as a member. A one-use invite
           that expires in a day is the safest way to let one person in.

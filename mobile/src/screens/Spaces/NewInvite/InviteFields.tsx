@@ -1,3 +1,4 @@
+import { inviteCaution } from "@stoop/core/inviteCaution";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,6 +7,7 @@ import { useKeyboardHeight } from "../../../hooks/useKeyboardHeight";
 import { type Theme, tokens, useTheme } from "../../../theme";
 import EventTextField from "../../Channel/EventTextField";
 import ExpiryChips from "./ExpiryChips";
+import InviteCaution from "./InviteCaution";
 import {
   type InviteForm,
   type InviteSettings,
@@ -25,7 +27,9 @@ const AROUND = 132;
 // locked, Cancel too: the invite may already be made, and its link would
 // go with the sheet. A refusal is said over Create invite, what was typed
 // kept. The sheet reaches down behind the keyboard while a field has it,
-// and what does not fit above scrolls, Max uses brought into view.
+// and what does not fit above scrolls, Max uses brought into view. An
+// invite left open-ended, with no limit on its uses or no expiry, says so
+// over the hint, in web's words (core/inviteCaution).
 export default function InviteFields({
   spaceName,
   creating,
@@ -51,6 +55,7 @@ export default function InviteFields({
   const [usesInvalid, setUsesInvalid] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const usesFocused = useRef(false);
+  const caution = inviteCaution({ unlimited: form.unlimited, never: form.expiry === 0 });
 
   const change = (changed: Partial<InviteForm>) => {
     setForm((now) => ({ ...now, ...changed }));
@@ -131,6 +136,7 @@ export default function InviteFields({
               change({ unlimited });
             }}
           />
+          {caution && <InviteCaution text={caution} />}
           <Text style={styles.hint}>
             Anyone with the link joins {spaceName} as a member. A one-use invite that expires in a day is the safest way
             to let one person in.
