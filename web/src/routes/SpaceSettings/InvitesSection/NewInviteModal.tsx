@@ -3,7 +3,6 @@ import { type FormEvent, useId, useState } from "react";
 import { chatClient } from "../../../api/clients";
 import { inviteLink } from "../../../api/invites";
 import { useInstanceStatus } from "../../../api/queries";
-import { Banner } from "../../../components/Banner";
 import { Checkbox } from "../../../components/Checkbox";
 import { Field } from "../../../components/Field";
 import { AlertIcon } from "../../../components/Icons";
@@ -172,11 +171,10 @@ export function NewInviteModal({
         </div>
         {/* Rendered as it applies, so a screen reader says it. */}
         {caution && (
-          <div role="status">
-            <Banner tone="warn" icon={<AlertIcon />}>
-              {caution}
-            </Banner>
-          </div>
+          <p className="callout warn invite-caution" role="status">
+            <AlertIcon />
+            <span>{caution}</span>
+          </p>
         )}
         <p className="hint">
           Anyone with the link joins {space.name} as a member. A one-use invite

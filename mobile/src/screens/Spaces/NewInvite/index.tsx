@@ -1,7 +1,7 @@
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { useState } from "react";
 import { Keyboard } from "react-native";
-import { createInvite } from "../../../api/invites";
+import { createInvite, inviteOrigin } from "../../../api/invites";
 import { sessionToken } from "../../../api/servers";
 import { inviteLink } from "../../../api/shareLinks";
 import Sheet from "../../../components/Sheet";
@@ -35,8 +35,12 @@ export default function NewInvite({
     try {
       const token = await sessionToken(server.id);
       if (!token) throw new Error("Not signed in");
-      const code = await createInvite(server.origin, token, { spaceId: space.id, ...settings });
-      setLink(inviteLink(server.origin, code, space.name));
+      // Asked alongside, so the link does not wait on it after the invite.
+      const [code, origin] = await Promise.all([
+        createInvite(server.origin, token, { spaceId: space.id, ...settings }),
+        inviteOrigin(server.origin),
+      ]);
+      setLink(inviteLink(origin, code, space.name));
     } catch (err) {
       setFailure(inviteRefusal(err, server));
     } finally {

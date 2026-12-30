@@ -255,7 +255,8 @@ import a screen; the screens themselves live in `src/screens`, so
   (`SpaceActions.tsx`; which it holds is `spaceActionRules.ts`): Invite
   people for those who may make invites (the New invite sheet,
   `Spaces/NewInvite`: web's fields and rules, then the made invite's
-  link to share or copy, which stays up until Done, mobile having no
+  link to share or copy, on the server's public address when it has one
+  (`api/invites.ts` `inviteOrigin`), which stays up until Done, mobile having no
   list of invites to find it in again), Copy link (the space's link, a green check
   for a moment), Mute space (a toggle, tinted danger while muted;
   `SetSpaceMuted`, shown once the rail's list has reloaded), Events
