@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { EXPIRY_OPTIONS } from "@stoop/core/inviteForm";
 import { type Theme, tokens, useTheme } from "../../../theme";
-import { EXPIRY_OPTIONS } from "./inviteFormRules";
 
 // How long a new invite lasts: one of web's list, as do not disturb's
 // durations are picked (NotificationSettings/DurationChips).

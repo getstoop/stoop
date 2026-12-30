@@ -1,3 +1,4 @@
+import type { InviteSettings } from "@stoop/core/inviteForm";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { useState } from "react";
 import { Keyboard } from "react-native";
@@ -7,7 +8,7 @@ import { inviteLink } from "../../../api/shareLinks";
 import Sheet from "../../../components/Sheet";
 import type { SavedServer } from "../../../servers";
 import InviteFields from "./InviteFields";
-import { inviteRefusal, type InviteSettings } from "./inviteFormRules";
+import { inviteRefusal } from "./inviteFormRules";
 import InviteReady from "./InviteReady";
 
 // New invite, from Invite people under a space's name, as web's

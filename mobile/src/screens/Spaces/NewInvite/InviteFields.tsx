@@ -1,4 +1,15 @@
-import { inviteCaution } from "@stoop/core/inviteCaution";
+import {
+  type InviteForm,
+  type InviteSettings,
+  inviteCaution,
+  inviteHint,
+  inviteSettings,
+  LABEL_HINT,
+  LABEL_PLACEHOLDER,
+  MAX_INVITE_LABEL,
+  NEW_INVITE,
+  USES_REFUSAL,
+} from "@stoop/core/inviteForm";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,14 +19,7 @@ import { type Theme, tokens, useTheme } from "../../../theme";
 import EventTextField from "../../Channel/EventTextField";
 import ExpiryChips from "./ExpiryChips";
 import InviteCaution from "./InviteCaution";
-import {
-  type InviteForm,
-  type InviteSettings,
-  inviteSettings,
-  MAX_INVITE_LABEL,
-  MAX_USES_DIGITS,
-  NEW_INVITE,
-} from "./inviteFormRules";
+import { MAX_USES_DIGITS } from "./inviteFormRules";
 import InviteTitle from "./InviteTitle";
 import UnlimitedRow from "./UnlimitedRow";
 
@@ -29,7 +33,7 @@ const AROUND = 132;
 // kept. The sheet reaches down behind the keyboard while a field has it,
 // and what does not fit above scrolls, Max uses brought into view. An
 // invite left open-ended, with no limit on its uses or no expiry, says so
-// over the hint, in web's words (core/inviteCaution).
+// over the hint. Its choices, rules and words are web's (core/inviteForm).
 export default function InviteFields({
   spaceName,
   creating,
@@ -55,7 +59,7 @@ export default function InviteFields({
   const [usesInvalid, setUsesInvalid] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const usesFocused = useRef(false);
-  const caution = inviteCaution({ unlimited: form.unlimited, never: form.expiry === 0 });
+  const caution = inviteCaution(form);
 
   const change = (changed: Partial<InviteForm>) => {
     setForm((now) => ({ ...now, ...changed }));
@@ -99,9 +103,9 @@ export default function InviteFields({
             value={form.label}
             onChangeText={(label) => change({ label })}
             locked={creating}
-            placeholder="What is it for? e.g. Tuesday book club"
+            placeholder={LABEL_PLACEHOLDER}
             counter={`${form.label.length}/${MAX_INVITE_LABEL}`}
-            hint="Only people who see the invites list see it. It helps you tell invites apart later."
+            hint={LABEL_HINT}
             error={null}
             maxLength={MAX_INVITE_LABEL}
             testID="invite-label"
@@ -123,7 +127,7 @@ export default function InviteFields({
             }}
             locked={creating}
             off={form.unlimited}
-            error={usesInvalid ? "A whole number of at least 1." : null}
+            error={usesInvalid ? USES_REFUSAL : null}
             keyboardType="number-pad"
             maxLength={MAX_USES_DIGITS}
             testID="invite-max-uses"
@@ -137,10 +141,7 @@ export default function InviteFields({
             }}
           />
           {caution && <InviteCaution text={caution} />}
-          <Text style={styles.hint}>
-            Anyone with the link joins {spaceName} as a member. A one-use invite that expires in a day is the safest way
-            to let one person in.
-          </Text>
+          <Text style={styles.hint}>{inviteHint(spaceName)}</Text>
         </ScrollView>
         {failure && (
           <Text style={styles.failure} accessibilityRole="alert">
