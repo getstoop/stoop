@@ -2512,7 +2512,7 @@ reading what one points at takes it out of the list. On iOS the app's
 icon carries one number, what waits on every saved server. In the
 background, or with the app closed, the same notification arrives as a
 push (below), in a build with a relay set. The exception is the server
-of a voice call going on in the background on iOS: its socket is still
+of a voice call going on in the background: its socket is still
 open, so it sends this phone no push and the app raises the notification
 itself, as in front.
 
@@ -3200,10 +3200,12 @@ change to them needs a native rebuild, not only Metro.
     the room's (the search, a thread from its chat) leaves the Stage
     mounted under it, so the room's screen hands the Stage no pictures
     while it is not the one in front (`useIsFocused`), and the tiles are
-    avatars until it is again. In the background, where an iPhone's call
+    avatars until it is again. In the background, where the call
     goes on, no video is received either: `CallPicture` stays mounted and
     lets its track go until the app is back (`useInBackground`), so a
-    share open full screen is still open. The app switcher or a system
+    share open full screen is still open. Android's permission prompt
+    counts as the background here: the pictures behind it hold still
+    until it is answered. The app switcher or a system
     sheet over the room stops nothing. A tile scrolled out of sight on a
     full Stage is still mounted, and still received.
   - **The size is LiveKit's `adaptiveStream`**, which the room runs
@@ -3251,14 +3253,17 @@ change to them needs a native rebuild, not only Metro.
     the camera next comes on, and with the call, and gives way to
     "Reconnecting…" and "Establishing connection…" while the call says
     either. Going to the settings
-    is going to the background: on iOS the call goes on, the line with
-    it, and on Android it is left. Android's prompt is another activity,
-    under which the app reads as in the background: `CallProvider` knows
-    it is asking and stays in the call.
-  - **The background turns it off** on iOS, where the call goes on: the
+    is going to the background: the call goes on, the line with it.
+  - **The background turns it off**, the
     same off as a press, so everyone sees it go. It stays off on coming
     back, until it is turned on again. One still coming on, or being
     switched, as the app goes ends off too (`background` in `call.ts`).
+    Android's permission prompt is another activity, under which the app
+    reads as in the background: `CallProvider` knows it is asking and
+    doesn't count it (`inBackground` in `call.ts`), or Allow would find
+    the camera turned off. Any other screen that comes in front of the
+    app on Android (the photo picker, the camera app, the share sheet)
+    does count.
     The app switcher, a system sheet and the first moment of the screen
     locking (`inactive`) are not the background and leave it on.
   - **On is published and off is unpublished** (`setCamera` in
@@ -3267,8 +3272,8 @@ change to them needs a native rebuild, not only Metro.
     camera go (its in-use light with it), and every turn-on is a new
     track from the front camera, whatever the last one was switched to.
     Off stops the camera before it tells the room, so the light does
-    not wait for a slow connection. Leaving the call, a drop, a removal
-    and Android's background all close the connection, which stops the
+    not wait for a slow connection. Leaving the call, a drop and a
+    removal all close the connection, which stops the
     camera first. LiveKit publishes its tracks over again after a
     connection it had to start afresh, opening the camera as it does,
     so a camera
@@ -3359,7 +3364,7 @@ change to them needs a native rebuild, not only Metro.
     (`expo-screen-orientation`): every way but upside down from when
     its modal is shown, upright again as it unmounts, which is every
     way it closes: Close, Android's back, the share ending and the call
-    ending, as the background ends it on Android. On Android that is the
+    ending. On Android that is the
     activity's requested orientation; on
     iOS the library answers for the app in place of `Info.plist`, and
     the modal says for itself which ways it is shown
@@ -3384,22 +3389,46 @@ change to them needs a native rebuild, not only Metro.
   "left" on leaving, and again after every reconnect, since the server
   forgets with the socket. That report is what makes this account a
   tile, here and for everyone else, through the roster.
-- **On iOS the call goes on in the background**, with the screen locked
-  or another app in front, for as long as it lasts: the app has the
+- **The call goes on in the background**, with the screen locked
+  or another app in front, for as long as it lasts. On iOS the app has the
   `audio` background mode, and the call's sound and microphone keep it
-  running. A muted call stays muted. The camera goes off (above). The
+  running; on Android a foreground service does (below). A muted call
+  stays muted. The camera goes off (above). The
   realtime socket of the call's server stays open with it
   (`useInCallOn` in `RealtimeProvider.tsx`), since the server forgets
   where a call is with its socket and the room would hear a leave and
   then a join; every other server's closes. So the person shows online
   on mobile there for the whole call. A call that ends in the background
   takes its socket with it.
-- **On Android going to the background leaves the call**, silently, and
-  every socket closes. Its permission prompt reads as the background
-  too, so the prompt of the first Join, or of the camera, is let
-  through: the call goes on under it with its server's socket open, and
-  the other servers' close until the prompt goes. The rule for both
-  platforms is `appStateRule` in `call.ts`.
+- **On Android a foreground service holds the call**
+  (`modules/stoop-call-service`), of the `microphone` type. It carries
+  none of the call: while it runs the system leaves the app's process
+  running and lets it hear the microphone, the processor stays awake
+  with the screen off, and a headless task that does nothing keeps
+  JavaScript's timers going, which React Native otherwise stops in the
+  background and which LiveKit and the realtime socket both live by.
+  - **It runs from a join's start until its connection has closed**,
+    however the call ends: `CallProvider` starts it as the connection is
+    opened, once the microphone is allowed, and stops it as the
+    connection closes. Android starts a microphone service only for an
+    app in front with that permission. When it refuses (the app was gone
+    by then), the call is left, as it could not go on.
+  - **Its notification says "In a call"**, and under it the room and the
+    server ("Porch · The Stoop"; the server alone until the room's name
+    has loaded), kept in step by `CallNotification.tsx` with the names
+    `CallPlaceProvider` loads. It is ongoing and silent, in a channel of
+    its own, "Calls", with the icon and colour of `app.json`. A tap opens
+    the room as a shared link to it does (`callNotice.ts`). Leave leaves
+    the call as the Stage's Leave does, without bringing the app to the
+    front. With notifications refused the service runs all the same, and
+    nothing shows.
+  - **Swiping the app away ends the call.** The service stops with the
+    app's task (`stopWithTask`), and `CallProvider` leaves the call as it
+    is taken down, which also covers the system clearing the app's
+    activity by itself. So changing the font size, the display size or
+    the language in the system's settings during a call ends it: Android
+    makes the activity anew for each. The realtime socket closes with it, and the
+    server takes this account off the room's roster as it does.
 - **The end of the session leaves the call**: signing out of the call's
   server, or its session ending, and so does that server's email step
   going up (`src/email/EmailGated.tsx`).
@@ -3459,8 +3488,8 @@ change to them needs a native rebuild, not only Metro.
     first: the reasons `PARTICIPANT_REMOVED`, `ROOM_DELETED` and
     `DUPLICATE_IDENTITY`, matched against LiveKit's own enum in
     `livekit.ts` (`REMOVED`), which tells `call.ts` only "removed" or
-    "lost". The call's own leave, a switch of rooms and Android's
-    background close the connection themselves, and what it says after
+    "lost". The call's own leave and a switch of rooms
+    close the connection themselves, and what it says after
     is not heard.
   - **Two things follow from leaving the retrying to LiveKit.**
     "Reconnecting…" lasts as long as LiveKit's own retry window, which
@@ -3706,11 +3735,11 @@ change to them needs a native rebuild, not only Metro.
   Bluetooth, audio settings, record audio and wake lock permissions.
   On iOS it is also the `audio` background mode (`UIBackgroundModes`),
   the only one the app has, which keeps a call going in the background.
-  On Android the app starts no foreground service, so a call does not
-  outlive the app going to the background yet (it is left, above). The
-  LiveKit
-  libraries' own Android manifests still merge in two more permissions
-  (`BLUETOOTH_ADMIN`, `FOREGROUND_SERVICE`) and declare a screen-capture
+  On Android the call's foreground service and its permissions
+  (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`) are in the
+  manifest of `modules/stoop-call-service`. The LiveKit
+  libraries' own Android manifests merge in one more permission
+  (`BLUETOOTH_ADMIN`) and declare a screen-capture
   service that nothing starts.
 - **The microphone sentence iOS shows** is `microphonePermission` in the
   `expo-image-picker` settings in `app.json`, which wins over any other
@@ -3918,6 +3947,10 @@ not iOS's 48: the private key's scalar (32), the auth secret (16), then
 the public key as a 65-byte uncompressed point, which Android has no
 call to work out from the scalar.
 
+`modules/stoop-call-service` is the fourth, for Android alone: the
+foreground service that keeps a voice call going in the background, and
+its notification (Voice, above).
+
 `extensions/notification-service` is not a module but a target of its
 own in the iOS project, the notification service extension
 (Notifications, above): `Extension/` is what only it can compile,
@@ -4053,6 +4086,7 @@ already out not undoing either, a failed load keeping the list, a
 session gone), `blocks/openedRows.ts` (a blocked person's row opened
 and put back, none carried to another channel or thread, and when the
 block list counts as answered), `call/call.ts`, `call/callBar.ts`,
+`call/callNotice.ts`,
 the voice room's `stageRules.ts` and `switchRules.ts`, `dnd/switch.ts`, `dnd/store.ts`,
 `notifications/content.ts`, `quiet.ts`, `places.ts`, `focus.ts`,
 `shouldAsk.ts`, `links/sharedLink.ts`, `pendingLink.ts` and

@@ -1,10 +1,12 @@
 import { permissions } from "@livekit/react-native-webrtc";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AppState, Platform } from "react-native";
+import { callService } from "../../modules/stoop-call-service";
 import { useEventSubscription, useInCallOn, useSendClientEvent, useVoiceRoster } from "../realtime/RealtimeProvider";
 import { useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
-import { appStateRule, type Call, type CallHolder, type CallRoom, type Connection, createCall, emailStepLeavesCall } from "./call";
+import { type Call, type CallHolder, type CallRoom, type Connection, createCall, emailStepLeavesCall, inBackground } from "./call";
+import CallNotification from "./CallNotification";
 import CallPlaceProvider from "./CallPlaceProvider";
 import { callBarShown, callHasAudio, hereChannelId } from "./callBar";
 import { openConnection } from "./livekit";
@@ -17,12 +19,15 @@ const CallContext = createContext<CallHolder | null>(null);
 // this hands them the phone. Where the call is goes to its server over
 // the realtime socket, as web reports it (VoiceState), and again after
 // each reconnect, since the server forgets with the socket. In the
-// background the call goes on, on iOS, with its camera off and its
-// server's socket kept open (useInCallOn); on Android it is left. The end
-// of the session the call was joined under leaves it, and so does a
+// background the call goes on, with its camera off and its server's
+// socket kept open (useInCallOn). Android asks for a foreground service
+// for that (modules/stoop-call-service), which runs from a join's start,
+// the microphone allowed, until its connection has closed. The end of
+// the session the call was joined under leaves it, and so does a
 // server's email step going up over the call's controls
-// (useLeaveCallForEmailStep). The names the call bar shows of the call's
-// room are loaded under it (CallPlaceProvider.tsx).
+// (useLeaveCallForEmailStep). The names the call bar and Android's
+// notification show of the call's room are loaded under it
+// (CallPlaceProvider.tsx).
 export default function CallProvider({ children }: { children: ReactNode }) {
   const { servers } = useServers();
   const send = useSendClientEvent();
@@ -30,11 +35,10 @@ export default function CallProvider({ children }: { children: ReactNode }) {
   const phone = useRef({ servers, send });
   phone.current = { servers, send };
 
-  // Android's permission prompt is another activity, and the app reads
-  // as in the background while it is up: the microphone's as a call is
-  // joined, and the camera's in the middle of one.
+  // Whether the system is being asked for the microphone or the camera,
+  // with its prompt up unless it has its answer already (inBackground).
   const asking = useRef(false);
-  const [holder] = useState(() => {
+  const [holder] = useState<CallHolder>(() => {
     const askFor = async (name: "microphone" | "camera") => {
       asking.current = true;
       try {
@@ -49,7 +53,10 @@ export default function CallProvider({ children }: { children: ReactNode }) {
       open: (room, events) => {
         const server = phone.current.servers.find((saved) => saved.id === room.serverId);
         if (!server) return noConnection();
-        return openConnection(server.origin, room, events);
+        // Without the service the call can't go on in the background.
+        callService?.start().catch(() => holder.leave());
+        const connection = openConnection(server.origin, room, events);
+        return { ...connection, close: () => connection.close().finally(() => callService?.stop()) };
       },
       report: (serverId, { channelId, muted, camera }) =>
         phone.current.send(serverId, { payload: { case: "voiceState", value: { channelId, muted, camera } } }),
@@ -59,11 +66,21 @@ export default function CallProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (state) => {
-      const rule = appStateRule(Platform.OS, state, asking.current);
-      if (rule === "leaves") void holder.leave();
-      else if (rule === "goesOn") void holder.background();
+      if (inBackground(Platform.OS, state, asking.current)) void holder.background();
     });
     return () => sub.remove();
+  }, [holder]);
+
+  // Leave on Android's notification leaves the call. So does the end of
+  // this: swiping an Android app away, or the system clearing its
+  // activity, takes down everything drawn, and the call would go on in
+  // the process with nothing to end it.
+  useEffect(() => {
+    const sub = callService?.addListener("onLeave", () => void holder.leave());
+    return () => {
+      sub?.remove();
+      void holder.leave();
+    };
   }, [holder]);
 
   const room = call && call.status !== "failed" ? call.room : undefined;
@@ -104,7 +121,10 @@ export default function CallProvider({ children }: { children: ReactNode }) {
 
   return (
     <CallContext.Provider value={holder}>
-      <CallPlaceProvider room={room}>{children}</CallPlaceProvider>
+      <CallPlaceProvider room={room}>
+        {room && server && <CallNotification room={room} server={server} />}
+        {children}
+      </CallPlaceProvider>
     </CallContext.Provider>
   );
 }

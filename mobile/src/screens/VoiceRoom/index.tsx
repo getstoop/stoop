@@ -327,7 +327,7 @@ const NO_OUTPUT = { kind: "speaker", name: "" } as const;
 // camera is allowed after a refusal. Going there is going to the
 // background (CallProvider), which forgets a join refused the microphone:
 // coming back finds Join, which asks again. A call refused the camera goes
-// on, on iOS, and is left on Android.
+// on.
 const openSettings = () => void Linking.openSettings().catch(() => {});
 
 const noFade ={ top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" } as const;
