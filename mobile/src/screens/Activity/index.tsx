@@ -266,6 +266,8 @@ export default function Activity({ server }: { server: SavedServer }) {
             // closes, and cards move when a load reorders them.
             itemLayoutAnimation={LinearTransition.duration(tokens.dur)}
             contentContainerStyle={[styles.list, { paddingBottom: LIST_PADDING + chipRoom }]}
+            // Clear of the tab bar at any length, as the You tab is.
+            contentInsetAdjustmentBehavior="always"
             scrollIndicatorInsets={{ bottom: chipRoom }}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.textMuted} />}
           />

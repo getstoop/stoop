@@ -142,6 +142,12 @@ export default function You({ server }: { server: SavedServer }) {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: CONTENT_PADDING + chipRoom }]}
+        // The system's tab bar and the server chip in its slot lie over
+        // the foot of the screen, and the tabs' own setting keeps the
+        // content clear of them only once it is taller than this scroll
+        // view: a page a little shorter ended under them and couldn't
+        // be scrolled out. Always, then.
+        contentInsetAdjustmentBehavior="always"
         scrollIndicatorInsets={{ bottom: chipRoom }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.textMuted} />}
       >
