@@ -15,6 +15,9 @@ export type InviteLink = { origin: string; code: string };
 // answering ends in an error rather than a screen left waiting.
 const TIMEOUT_MS = 10000;
 
+// A made invite's link does not wait this long on the public address.
+const PUBLIC_TIMEOUT_MS = 5000;
+
 export type InviteCheck =
   | {
       kind: "found";
@@ -89,6 +92,31 @@ export async function checkInvite(link: InviteLink, signal: AbortSignal): Promis
   } catch (err) {
     const message = err instanceof ConnectError ? err.rawMessage : String(err);
     return inviteGone(err) ? { kind: "gone", message } : { kind: "failed", message };
+  }
+}
+
+// Makes an invite to a space and answers its code. No expiry or no cap
+// on its uses is undefined, as on the wire.
+export async function createInvite(
+  origin: string,
+  token: string,
+  invite: { spaceId: string; label: string; expiresIn?: { seconds: bigint }; maxUses?: number },
+): Promise<string> {
+  const res = await chatClient(origin, token).createInvite(invite, { timeoutMs: TIMEOUT_MS });
+  if (!res.invite) throw new Error("The server didn't describe the invite.");
+  return res.invite.code;
+}
+
+// The address an invite's link is made on: the server's public one when
+// it has one (GetInstanceStatus publicUrl), as web's is, so an invite made
+// by a phone that reaches its server at a LAN address can be followed from
+// outside it; else, or with no answer in time, the address the phone has.
+export async function inviteOrigin(origin: string): Promise<string> {
+  try {
+    const status = await instanceClient(origin).getInstanceStatus({}, { timeoutMs: PUBLIC_TIMEOUT_MS });
+    return status.publicUrl || origin;
+  } catch {
+    return origin;
   }
 }
 

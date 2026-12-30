@@ -10,7 +10,8 @@ import {
 } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// One text field of the event's form (EventForm): its label, with a
+// One text field of the event's form (EventForm) and the new invite's
+// (Spaces/NewInvite): its label, with a
 // count or "Optional" at its end, the field, a hint under it, and the
 // problem said under it in place of the hint, the field's border marked.
 export default function EventTextField({
@@ -23,6 +24,7 @@ export default function EventTextField({
   onLayout,
   inputRef,
   locked,
+  off = false,
   placeholder,
   counter,
   hint,
@@ -47,6 +49,9 @@ export default function EventTextField({
   onLayout?: (event: LayoutChangeEvent) => void;
   inputRef?: RefObject<TextInputInstance | null>;
   locked: boolean;
+  // Set aside by a choice beside it: dimmed, its label too, and not to be
+  // typed in.
+  off?: boolean;
   placeholder?: string;
   counter?: string;
   hint?: string;
@@ -69,17 +74,26 @@ export default function EventTextField({
     <View style={styles.field} onLayout={onLayout}>
       {labelShown && (
         <View style={styles.head}>
-          <Text style={styles.label}>{label}</Text>
+          <Text style={[styles.label, off && styles.off]}>{label}</Text>
           {counter !== undefined && <Text style={styles.counter}>{counter}</Text>}
         </View>
       )}
-      <View style={[styles.box, multiline && styles.boxTall, focused && styles.focused, !!error && styles.bad]}>
+      <View
+        style={[
+          styles.box,
+          multiline && styles.boxTall,
+          focused && styles.focused,
+          !!error && styles.bad,
+          off && styles.off,
+        ]}
+      >
         {icon}
         <TextInput
           ref={inputRef}
           value={value}
           onChangeText={onChangeText}
-          editable={!locked}
+          editable={!locked && !off}
+          accessibilityState={{ disabled: off }}
           placeholder={placeholder}
           placeholderTextColor={theme.textMuted}
           accessibilityLabel={label}
@@ -128,6 +142,9 @@ function makeStyles(theme: Theme) {
     counter: {
       color: theme.textMuted,
       fontSize: tokens.textSm,
+    },
+    off: {
+      opacity: tokens.disabled,
     },
     box: {
       flexDirection: "row",

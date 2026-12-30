@@ -32,6 +32,7 @@ export function NumberInput({
             <button
               type="button"
               tabIndex={-1}
+              disabled={rest.disabled}
               aria-label="Increase"
               onClick={() => step(true)}
             >
@@ -40,6 +41,7 @@ export function NumberInput({
             <button
               type="button"
               tabIndex={-1}
+              disabled={rest.disabled}
               aria-label="Decrease"
               onClick={() => step(false)}
             >

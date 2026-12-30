@@ -81,3 +81,38 @@
 .invite-fields :where(.select) {
   width: 100%;
 }
+
+/* "Unlimited uses" sits at the end of Max uses' label row, level with
+   the label. */
+.invite-fields .field-label-row:has(.toggle-row) {
+  align-items: center;
+}
+
+.invite-fields .field-counter label.toggle-row {
+  align-items: center;
+}
+
+.invite-fields .field-counter input.checkbox {
+  margin: 0;
+}
+
+/* The form's caution about an open-ended invite: a warn callout with the
+   alert icon leading its line. */
+.invite-caution {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.invite-caution svg {
+  flex: none;
+  color: var(--warn);
+}
+
+/* Max uses set aside by "Unlimited uses": the label goes with its number. */
+.invite-fields
+  .field:has(input[type="number"]:disabled)
+  > .field-label-row
+  > label {
+  opacity: var(--disabled);
+}

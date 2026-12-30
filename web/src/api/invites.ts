@@ -2,6 +2,7 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { invitePath } from "../core/shareLinks";
 import type { Invite } from "../gen/stoop/chat/v1/invite_pb";
 import { serverOrigin } from "./origin";
 
@@ -13,12 +14,6 @@ export function parseInviteCode(input: string): string {
   return (match ? match[1] : trimmed).trim();
 }
 
-// Display-only hint so /join can name the space in its "Joining …" line
-// without waiting on a lookup. It's untrusted and may be absent (older
-// or hand-edited links), so readers must fall back gracefully — the
-// login landing asks the server instead (LookupInvite).
-const MAX_SPACE_HINT = 100;
-
 // origin is the server's configured public address when it has one, so
 // an admin on the LAN doesn't hand out a link that only works on the LAN.
 export function inviteLink(
@@ -26,10 +21,10 @@ export function inviteLink(
   spaceName?: string,
   origin: string = serverOrigin(),
 ): string {
-  const url = new URL(`/join/${code}`, origin || serverOrigin());
-  if (spaceName)
-    url.searchParams.set("space", spaceName.slice(0, MAX_SPACE_HINT));
-  return url.toString();
+  return new URL(
+    invitePath(code, spaceName),
+    origin || serverOrigin(),
+  ).toString();
 }
 
 // Whether a lookup failed because the invite itself is gone (unknown,

@@ -1,4 +1,4 @@
-// The paths a shared link to a channel or a message carries, and the
+// The paths a shared link to a channel, a message or an invite carries, and the
 // message a pasted link leads to, shared with the phone. What makes them
 // links (the server's origin, the clipboard) and what a browser does on
 // landing on one stay in web/src/api/shareLinks.ts.
@@ -44,6 +44,21 @@ export function messageLinkPath(
   if (threadRootId && threadRootId !== messageId && !inChannel)
     return threadPath(spaceId, channelId, threadRootId, messageId);
   return messagePath(spaceId, channelId, messageId);
+}
+
+// Display-only hint so /join can name the space in its "Joining …" line
+// without waiting on a lookup. It's untrusted and may be absent (older
+// or hand-edited links), so readers must fall back gracefully — the
+// login landing asks the server instead (LookupInvite).
+const MAX_SPACE_HINT = 100;
+
+// An invite's path, with the space's name as a hint.
+export function invitePath(code: string, spaceName?: string): string {
+  if (!spaceName) return `/join/${code}`;
+  const query = new URLSearchParams({
+    space: spaceName.slice(0, MAX_SPACE_HINT),
+  });
+  return `/join/${code}?${query}`;
 }
 
 // The message a link leads to.
