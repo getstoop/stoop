@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 
@@ -42,6 +42,7 @@ export default function PasswordForm({
   const [code, setCode] = useState("");
   const [focused, setFocused] = useState<"username" | "password" | "confirm" | "code" | null>(null);
   const asksCode = creating && codeRequired;
+  const codeInput = useRef<TextInput>(null);
 
   const matches = !creating || confirm === password;
   // Said once the second password is as long as the first, not while it
@@ -112,7 +113,9 @@ export default function PasswordForm({
             onChangeText={setConfirm}
             onFocus={() => setFocused("confirm")}
             onBlur={() => setFocused(null)}
-            onSubmitEditing={asksCode ? undefined : submit}
+            // Next goes on to the invite code, the keyboard staying up.
+            onSubmitEditing={asksCode ? () => codeInput.current?.focus() : submit}
+            submitBehavior={asksCode ? "submit" : "blurAndSubmit"}
             accessibilityLabel="Confirm password"
             testID="confirm-password"
             accessibilityLabelledBy="sign-in-confirm"
@@ -137,6 +140,7 @@ export default function PasswordForm({
             Invite code
           </Text>
           <TextInput
+            ref={codeInput}
             value={code}
             onChangeText={setCode}
             onFocus={() => setFocused("code")}
