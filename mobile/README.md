@@ -1600,7 +1600,8 @@ cases are web's alone.
   space when there is none (`useSelectedSpace.ts`). The server tells
   the space `member_removed`, and this device is told the same without
   waiting for it (`spaceLeftEvent`, through `useLocalEvent`), which
-  the rail, the pane, the badges and Activity reload on; the space's
+  the rail, the pane, the badges and Activity (once it has loaded and
+  knows the reader) reload on; the space's
   notifications, in any of its channels and threads, are taken out of
   the system's list (`src/notifications/clear.ts` `goneSpaceId`).
   Neither is done once the server has been signed in to again

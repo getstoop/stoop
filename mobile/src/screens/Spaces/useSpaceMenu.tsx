@@ -35,7 +35,8 @@ const out = new Set<string>();
 // the server answers, and nothing changes before then. Left, the rail's
 // list is reloaded, which takes the space and this pane away, and the
 // leave is told to this device as the server tells it (MemberRemoved,
-// which the rail, the pane, the badges and Activity reload on, twice
+// which the rail, the pane, the badges and, once it knows the reader,
+// Activity reload on, twice
 // without harm when the server's own comes too), and the space's
 // notifications are taken out of the system's list; neither once the
 // server has been signed in to again meanwhile. Refused, or the server
@@ -67,7 +68,7 @@ export function useSpaceMenu({
   const spaceId = space.id;
   const key = leaveKey(server.id, spaceId);
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(() => out.has(key));
+  const [busy, setBusy] = useState(false);
   // What the answer is passed to and told with, as on the latest draw.
   const now = useRef({ say, onReloadSpaces, readerId: "" });
   now.current = { say, onReloadSpaces, readerId: feed.state === "ready" ? feed.reader.id : "" };
@@ -94,8 +95,8 @@ export function useSpaceMenu({
       now.current.say(LEAVE_REFUSED, errorText(err));
       return;
     }
+    // Still busy: the pane goes with the space.
     out.delete(key);
-    if (mounted.current) setBusy(false);
     // Neither for a session replaced meanwhile: the server's ID would
     // be another account's by now.
     if (!tell(server, spaceLeftEvent(spaceId, now.current.readerId))) return;
