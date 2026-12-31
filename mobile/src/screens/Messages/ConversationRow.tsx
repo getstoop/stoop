@@ -141,7 +141,7 @@ function makeStyles(theme: Theme) {
       width: 10,
       height: 10,
       borderRadius: 5,
-      backgroundColor: theme.accent,
+      backgroundColor: theme.danger,
     },
   });
 }

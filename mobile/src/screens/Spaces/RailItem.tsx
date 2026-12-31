@@ -127,7 +127,7 @@ function makeStyles(theme: Theme) {
       borderRadius: tokens.radiusPill,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: theme.accent,
+      backgroundColor: theme.danger,
     },
     badgeText: {
       color: theme.onAccent,

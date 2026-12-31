@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // A line across the list with a label: the day above its first message,
-// or, in the accent colour, where the messages that are new start.
+// or, in the danger colour, where the messages that are new start.
 export default function Divider({ label, fresh }: { label: string; fresh: boolean }) {
   const styles = makeStyles(useTheme(), fresh);
   return (
@@ -20,7 +20,7 @@ export default function Divider({ label, fresh }: { label: string; fresh: boolea
 }
 
 function makeStyles(theme: Theme, fresh: boolean) {
-  const color = fresh ? theme.accent : theme.textMuted;
+  const color = fresh ? theme.danger : theme.textMuted;
   return StyleSheet.create({
     divider: {
       flexDirection: "row",
@@ -32,7 +32,7 @@ function makeStyles(theme: Theme, fresh: boolean) {
     rule: {
       flex: 1,
       height: StyleSheet.hairlineWidth,
-      backgroundColor: fresh ? theme.accent : theme.border,
+      backgroundColor: fresh ? theme.danger : theme.border,
     },
     label: {
       color,
