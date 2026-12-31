@@ -4345,6 +4345,23 @@ already allows that in development, so nothing in `app.json` adds it:
   the main manifest too, so that build reaches the dev server. It stays
   in the generated folder until `make mobile-prebuild`.
 
+Finding Metro on the LAN is a separate matter on iOS. The development
+launcher (`expo-dev-launcher`, which `expo-dev-client` brings in) adds
+two entries to that `Info.plist` at prebuild, its own sentence under `NSLocalNetworkUsageDescription` and
+`_expo._tcp` under `NSBonjourServices`, and a script phase that takes
+both out of the built app in every build but a debug one. A release
+build so carries neither and never asks for the local network; a
+development build keeps both. The script edits the built `Info.plist`,
+which Xcode writes only after the notification service extension has
+been copied into the app, and the launcher places its phase before that
+copy, where it finds no file and does nothing.
+`plugins/withDevLauncherStripPhase.js` moves the phase after the copy
+and names the built `Info.plist` as its input; it can go once the
+launcher places the phase there itself. The launcher does not run in a
+release build on either platform: its iOS pods are linked for debug
+only, and on Android a release build compiles the stand-in the library
+keeps in place of its debug sources (`src/disableInRelease`).
+
 ## Code shared with web
 
 The app keeps no copies of web code, with two small exceptions, both
