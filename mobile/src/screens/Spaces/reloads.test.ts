@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterLoad, awayChanges } from "./reloads";
+import { afterLoad, awayChanges, pullSaysUnreached } from "./reloads";
 
 describe("afterLoad", () => {
   type View = { state: string; spaces?: string[] };
@@ -22,6 +22,21 @@ describe("afterLoad", () => {
 
   it("lets a session that ended take over a good list", () => {
     expect(afterLoad(ready, { state: "ended" })).toEqual({ state: "ended" });
+  });
+});
+
+describe("pullSaysUnreached", () => {
+  it("says a pull failed over the list it kept", () => {
+    expect(pullSaysUnreached({ state: "ready" }, true)).toBe(true);
+  });
+
+  it("says nothing of a pull that loaded", () => {
+    expect(pullSaysUnreached({ state: "ready" }, false)).toBe(false);
+  });
+
+  it("leaves a failure shown in the list's place to say it", () => {
+    expect(pullSaysUnreached({ state: "failed" }, true)).toBe(false);
+    expect(pullSaysUnreached({ state: "loading" }, true)).toBe(false);
   });
 });
 

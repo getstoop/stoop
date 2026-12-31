@@ -41,9 +41,10 @@ import type { ReportSheetHandle } from "./ReportSheet";
 // emoji picker (EmojiPicker) in the sheet's place, under the same scrim
 // and card, once the phone's recent emoji on this server are read so it is drawn
 // final, and a pick there does the same; Copy text puts the message's
-// words on the clipboard, as the row draws them, and closes it; Copy
-// link does the same with the message's link, as the screen built it,
-// and says so (onCopyFailed) when the clipboard refuses; Pin message, or
+// words on the clipboard, as the row draws them, closes it, and says so
+// (onCopyTextFailed) when the clipboard refuses; Copy link does the same
+// with the message's link, as the screen built it (onCopyFailed); Pin
+// message, or
 // Unpin message once it is pinned, hands the message to the screen
 // (onPin), which is given only where the reader may pin, as web decides
 // it (core/permissions canManageChannels, in the channel, not on a
@@ -82,6 +83,7 @@ export default function MessageMenu({
   token,
   link,
   onReact,
+  onCopyTextFailed,
   onCopyFailed,
   onThread,
   onPin,
@@ -103,6 +105,7 @@ export default function MessageMenu({
   // Not where nothing can be written (a one-to-one conversation with a
   // deleted account): then no reactions row, and no picker.
   onReact?: (emoji: string) => void;
+  onCopyTextFailed: () => void;
   onCopyFailed: () => void;
   // Not in a thread, where every message is in it already.
   onThread?: () => void;
@@ -172,16 +175,15 @@ export default function MessageMenu({
   const tap = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   // The words as the row draws them (core/markdown plainLines): a mention
   // as its name, a link as its words or its address, lines kept. A light
-  // tap says it happened.
+  // tap says it happened, only once the clipboard has them; one that
+  // refuses them is said, since nothing else shows whether they were
+  // copied. The sheet closes either way.
   const copy = () => {
     if (closing()) return;
-    Clipboard.setStringAsync(plainLines(message.content)).catch(() => {});
-    tap();
+    Clipboard.setStringAsync(plainLines(message.content)).then(tap, onCopyTextFailed);
     dismiss();
   };
-  // The link the same way, the tap only once the clipboard has it; one
-  // that refuses it is said, since nothing else shows whether it was
-  // copied. The sheet closes either way.
+  // The link the same way.
   const copyLink = () => {
     if (closing()) return;
     Clipboard.setStringAsync(link).then(tap, onCopyFailed);
