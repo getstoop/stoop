@@ -24,7 +24,6 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Keyboard,
-  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -54,6 +53,7 @@ import {
 } from "../../components/Icons";
 import type { LinkDraft } from "../../../modules/stoop-rich-text";
 import { useCustomEmoji } from "../../customEmoji/CustomEmojiProvider";
+import { openSettings } from "../../openSettings";
 import { useCurrentServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { afterKeyboard } from "./afterKeyboard";
@@ -1173,10 +1173,6 @@ const FORMAT_LABELS: Record<Format, string> = {
 };
 
 const fileCount = (count: number) => (count === 1 ? "1 file" : `${count} files`);
-
-// The app's page in the system's settings, where the microphone is
-// allowed after a refusal.
-const openSettings = () => void Linking.openSettings().catch(() => {});
 
 // A 40px round button. One that is `dimmed` looks disabled and still
 // takes its press, to say why (`hint`).

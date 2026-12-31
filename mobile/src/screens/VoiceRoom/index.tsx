@@ -1,7 +1,7 @@
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { useIsFocused, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Keyboard, Linking, Platform, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, Keyboard, Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScrollViewMarker } from "react-native-screens/experimental";
 import { setChannelMuted } from "../../api/channels";
@@ -11,6 +11,7 @@ import { cameraLine, connectionLine, failureLine, footState, offersSettings } fr
 import { offersCameraOff } from "../../call/callBar";
 import { type Picture, pictureOf } from "../../call/video";
 import { usePushOnce } from "../../hooks/usePushOnce";
+import { openSettings } from "../../openSettings";
 import { useVoiceRoster } from "../../realtime/RealtimeProvider";
 import { inRoom } from "../../realtime/voice";
 import type { SavedServer } from "../../servers";
@@ -279,6 +280,10 @@ export default function VoiceRoom({
             // call and would hide it.
             failure={failureLine(call, room) || (notice ? "" : cameraLine(call, room))}
             notice={notice}
+            // Going to the system's settings is going to the background
+            // (CallProvider), which forgets a join refused the microphone:
+            // coming back finds Join, which asks again. A call refused the
+            // camera goes on.
             onOpenSettings={!notice && offersSettings(call, room) ? openSettings : undefined}
             state={foot}
             muted={inCall && !!call?.muted}
@@ -323,13 +328,6 @@ const NO_PICTURES: Picture[] = [];
 const LISTS_OUTPUTS = Platform.OS === "android";
 // What the foot is handed outside a call, where it draws no Output.
 const NO_OUTPUT = { kind: "speaker", name: "" } as const;
-
-// The app's page in the system's settings, where the microphone or the
-// camera is allowed after a refusal. Going there is going to the
-// background (CallProvider), which forgets a join refused the microphone:
-// coming back finds Join, which asks again. A call refused the camera goes
-// on.
-const openSettings = () => void Linking.openSettings().catch(() => {});
 
 const noFade ={ top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" } as const;
 
