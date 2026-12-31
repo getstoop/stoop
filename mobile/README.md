@@ -2480,7 +2480,8 @@ list, and on its own after "No upcoming events." when there are none, a
 note says the list holds events from public channels and the private
 ones the reader is in, and that one is added from a channel's plus
 button. The list is asked for again on a pull (one that can't reach the
-server keeps the list and says "Couldn't reach" its host) and, a moment after a
+server keeps the list and says "Couldn't reach" its host, once the menu
+or the form has gone if one is up: `hooks/useSheetNotice.ts`) and, a moment after a
 burst, on a card posted, answered, edited, cancelled or deleted in the
 space, the space or its channels changed, a member removed and Ready
 (`eventListRules.ts` `eventsStaleAfter`, `useEvents.ts`); one owed while

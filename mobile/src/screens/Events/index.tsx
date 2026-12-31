@@ -5,12 +5,13 @@ import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import * as Haptics from "expo-haptics";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hostOf } from "../../api/probe";
 import { useMinuteClock } from "../../hooks/useMinuteClock";
 import { useOpenPlace } from "../../hooks/useOpenPlace";
 import { usePushOnce } from "../../hooks/usePushOnce";
+import { useSheetNotice } from "../../hooks/useSheetNotice";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
@@ -49,7 +50,8 @@ const WHERE_FROM =
 // that pushes the room, as the card's own Join does. A note under the
 // list says whose events these are and how to add one; with none, it
 // says so first. The list is kept current by useEvents and a pull loads
-// it again, saying so when the server can't be reached. The sign-in ended, the space no longer the reader's, a
+// it again, saying so when the server can't be reached (once the menu or
+// the form, if one is up, has gone). The sign-in ended, the space no longer the reader's, a
 // server without events and the server out of reach are said in the
 // list's place.
 export default function Events({ server, spaceId }: { server: SavedServer; spaceId: string }) {
@@ -119,12 +121,28 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
     eventPermissions({ message: card, myUserId, canModerate: false, canPin: false, now }).edit;
   const editingChannel = editing ? channels.get(editing.channelId) : undefined;
 
+  // What a pull says waits for the menu and the form to go: on iOS an
+  // alert over either goes with it (hooks/useSheetNotice). Read from
+  // what is drawn, so the menu handing over to the form is one sheet,
+  // and a sheet that goes with the list (the sign-in ended, the event's
+  // channel gone) holds nothing back.
+  const { say, opened, closed } = useSheetNotice();
+  const sheetUp = !!(menuFor && data) || !!(editing && ready && editingChannel);
+  useEffect(() => {
+    if (!sheetUp) return;
+    opened();
+    return () => {
+      // Nothing is said once the screen has gone.
+      if (alive.current) closed();
+    };
+  }, [sheetUp, opened, closed]);
+
   const pull = async () => {
     setRefreshing(true);
     const failed = await refresh();
     if (!alive.current) return;
     setRefreshing(false);
-    if (pullSaysUnreached(load, failed)) Alert.alert(`Couldn't reach ${hostOf(server.origin)}.`);
+    if (pullSaysUnreached(load, failed)) say(`Couldn't reach ${hostOf(server.origin)}.`);
   };
 
   let body: ReactNode;
