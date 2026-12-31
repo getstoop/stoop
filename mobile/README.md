@@ -482,10 +482,10 @@ import a screen; the screens themselves live in `src/screens`, so
   stays unread, here and on the reader's other devices, until they tap it
   or scroll back to the newest message, which moves the marker and takes
   the count away. One that arrives while the reader is at the newest
-  message is shown and read at once. Android's
+  message is shown and read at once. The
   list follows a row by itself but stops partway when rows land in quick
   succession or many are drawn at once, as on coming back to the app, so
-  there it is held at that edge while they are drawn (`edgeHold.ts`),
+  it is held at that edge while they are drawn (`edgeHold.ts`),
   unless the reader drags it. Nothing is read while the screen is
   covered or the app is away. A channel opens at its "New" line, in the middle with the
   first new message under it, or lower where the newest message is nearer
@@ -1737,7 +1737,7 @@ cases are web's alone.
   takes them there, and counts the replies that arrive out of view
   meanwhile by the channel's rules (`unseen.ts`), the thread's own read
   marker for the channel's. With the reader at the newest reply,
-  Android's list is held there while replies arrive in quick succession,
+  the list is held there while replies arrive in quick succession,
   as the channel's is (`useEdgeHold.ts`). Opened on a reply the newest
   page holds, it opens on that page and lands on the reply; a tapped
   notification or link for a reply in the thread already open lands on

@@ -1,5 +1,5 @@
-// Holding a list at its newest edge on Android while what has arrived there
-// is drawn. The list follows a row by itself, sliding it in, but only from
+// Holding a list at its newest edge while what has arrived there is
+// drawn. The list follows a row by itself, sliding it in, but only from
 // near the edge, and another row drawn stops the slide under way for good.
 // So rows in quick succession, or a long run of them, which is drawn in
 // several passes, could leave the list partway up rows already read. One

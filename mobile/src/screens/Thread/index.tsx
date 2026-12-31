@@ -229,7 +229,7 @@ export default function Thread({
   });
   if (seenRange !== heldSeen) setSeen(seenRange);
   // As the channel's: the list follows new replies at its newest edge, and
-  // on Android is held there while they are drawn.
+  // is held there while they are drawn.
   const { edgeHold, following } = useEdgeHold({
     list,
     mount,
