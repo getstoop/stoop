@@ -7,7 +7,7 @@ import { reminderPreview } from "@stoop/core/reminders";
 import { eventCardPreview } from "@stoop/core/scheduledEvents";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { memo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { authorName } from "../../api/authors";
 import Avatar from "../../components/Avatar";
 import { BellIcon, EventIcon, PaperclipIcon, PollIcon } from "../../components/Icons";
@@ -19,6 +19,10 @@ import { type Theme, tokens, useTheme } from "../../theme";
 // them there.
 const AVATAR = 36;
 const GAP = 10;
+
+// A link in the words that nothing would open: the screen has no notice
+// of its own, so an alert says it.
+const linkNotOpened = () => Alert.alert("Couldn't open the link");
 
 // One match, as web's ResultRow lays it out: the author's face, their
 // name, "in #channel" and when, then the message's words as the channel
@@ -100,6 +104,7 @@ export default memo(function ResultRow({
             mentionsEntireChannel={message.mentionsEntireChannel}
             mentionsHere={message.mentionsHere}
             place="search"
+            onLinkFailed={linkNotOpened}
           />
         )}
         {files.map((file, index) => (

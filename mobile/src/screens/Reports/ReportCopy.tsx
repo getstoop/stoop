@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import { PaperclipIcon } from "../../components/Icons";
 import MessageBody from "../../components/MessageBody";
 import { type Theme, tokens, useTheme } from "../../theme";
@@ -9,6 +9,10 @@ import { type Theme, tokens, useTheme } from "../../theme";
 export const LIST_PAD = 12;
 export const CARD_PAD = 12;
 export const COPY_PAD = 12;
+
+// A link in a copy that nothing would open: the screen has no notice of
+// its own, so an alert says it.
+const linkNotOpened = () => Alert.alert("Couldn't open the link");
 
 // A case's copy of the message, in a well of its own on the card: its
 // words drawn as the channel draws them, read only (a channel link opens
@@ -44,6 +48,7 @@ export default function ReportCopy({
           mentionsEntireChannel={false}
           mentionsHere={false}
           place="reports"
+          onLinkFailed={linkNotOpened}
         />
       )}
       {files.map((name, index) => (

@@ -114,7 +114,7 @@ export default function Profile({
             onMore={() => setMenuOpen(true)}
           />
         )}
-        {profile.bio !== "" && <Bio bio={profile.bio} />}
+        {profile.bio !== "" && <Bio bio={profile.bio} onLinkFailed={() => show({ text: "Couldn't open the link" })} />}
         <Tenure createdAt={profile.createdAt} bot={bot} by={view.by} />
         {!profile.deleted && (
           <SharedSpaces

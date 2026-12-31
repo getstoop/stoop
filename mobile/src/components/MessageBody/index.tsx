@@ -28,7 +28,8 @@ const NO_LINES: Line[] = [];
 // message of only emoji is drawn large. An edited message says so after
 // its last words, or on a line of its own after a block, as web does. A
 // long press anywhere reaches the row's. `compact` (the message menu's
-// card) taps nothing and reveals nothing.
+// card) taps nothing and reveals nothing. A link that nothing would open
+// is the screen's to say (`onLinkFailed`); without it nothing is said.
 //
 // Each paragraph is drawn by our native view where it is there
 // (Paragraph); `place` names where the message is drawn, for its
@@ -40,6 +41,7 @@ type Props = {
   mentionsEntireChannel: boolean;
   mentionsHere: boolean;
   onLongPress?: () => void;
+  onLinkFailed?: () => void;
   compact?: boolean;
   place: BodyPlace;
   // Whether "(edited)" closes the words: false where the row puts it
@@ -54,6 +56,7 @@ export default function MessageBody({
   mentionsEntireChannel,
   mentionsHere,
   onLongPress,
+  onLinkFailed,
   compact = false,
   place,
   markEdited = true,
@@ -78,8 +81,8 @@ export default function MessageBody({
     [version],
   );
   const body: BodyContext = useMemo(
-    () => ({ myUserId, mentionsEntireChannel, mentionsHere, compact, place, onLongPress, shown, reveal }),
-    [myUserId, mentionsEntireChannel, mentionsHere, compact, place, onLongPress, shown, reveal],
+    () => ({ myUserId, mentionsEntireChannel, mentionsHere, compact, place, onLongPress, onLinkFailed, shown, reveal }),
+    [myUserId, mentionsEntireChannel, mentionsHere, compact, place, onLongPress, onLinkFailed, shown, reveal],
   );
 
   // "(edited)" follows the last words when they are a paragraph's, and
