@@ -230,7 +230,7 @@ export default function Thread({
   if (seenRange !== heldSeen) setSeen(seenRange);
   // As the channel's: the list follows new replies at its newest edge, and
   // is held there while they are drawn.
-  const { edgeHold, following } = useEdgeHold({
+  const { edgeHold, following, atLatest } = useEdgeHold({
     list,
     mount,
     messages: replies,
@@ -562,6 +562,7 @@ export default function Thread({
               onScroll={(event) => {
                 const { contentOffset, layoutMeasurement } = event.nativeEvent;
                 setAwayIn(contentOffset.y > AT_LATEST ? mount : null);
+                if (contentOffset.y <= AT_LATEST) atLatest();
                 newerAsk.scrolled(contentOffset.y, layoutMeasurement.height);
                 landing.onScrolled();
               }}

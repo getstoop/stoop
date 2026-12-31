@@ -31,6 +31,8 @@ export function createEdgeHold(toEdge: () => void, now: () => number = Date.now)
   const holding = () => now() < until || now() - lastArrival < SLIDE_MS;
   return {
     holding,
+    // The reader has a finger on the list.
+    dragging: () => dragging,
     // Rows arrived, one or `several` at once, with the list at its edge or
     // not as it last told.
     arrived(several: boolean, atEdge: boolean) {

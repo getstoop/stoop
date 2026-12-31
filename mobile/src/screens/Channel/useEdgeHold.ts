@@ -1,5 +1,5 @@
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FlatList } from "react-native";
 import { createEdgeHold } from "./edgeHold";
 
@@ -38,11 +38,37 @@ export function useEdgeHold<Row>({
     () => createEdgeHold(() => list.current?.scrollToOffset({ offset: 0, animated: false })),
     [list, mount],
   );
-  // The list follows while the range reaches the newest message, and not
-  // yet in the render that makes it so, whose rows are a page arriving at
-  // that edge and not a message.
+  // The list follows while the range reaches the newest message. Not from
+  // the page that makes it so, though, whose rows arrive at that edge and
+  // are not messages: the reader at the newest of the rows before it would
+  // be taken past the whole page to its end. A render's wait is none, the
+  // list being handed that page and the following together. So after such
+  // a page the list follows once it tells of being at the newest message
+  // (`atLatest`, from its scrolling), which the page's rows put it away
+  // from. Rows too few for that leave it short of the edge by their
+  // height, still counted as there, so it is taken the rest of the way
+  // then, unless the reader's finger is on it. A page that shows nothing
+  // new moves nothing, and a list that takes another's place starts at
+  // its edge: those follow at once.
   const [following, setFollowing] = useState(!hasNewer);
-  useEffect(() => setFollowing(!hasNewer), [hasNewer]);
+  const shownNewest = messages.at(-1)?.id ?? "";
+  const before = useRef({ mount, shownNewest });
+  const short = useRef(hasNewer);
+  short.current = hasNewer;
+  useEffect(() => {
+    if (hasNewer) setFollowing(false);
+    else if (before.current.mount !== mount || before.current.shownNewest === shownNewest) setFollowing(true);
+  }, [hasNewer, mount]);
+  useEffect(() => {
+    before.current = { mount, shownNewest };
+  });
+  const followingNow = useRef(following);
+  followingNow.current = following;
+  const atLatest = useCallback(() => {
+    if (short.current || followingNow.current) return;
+    setFollowing(true);
+    if (!edgeHold.dragging()) list.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [edgeHold, list]);
   const lastHeld = useRef("");
   useEffect(() => {
     const several = (messages.at(-2)?.id ?? "") > lastHeld.current;
@@ -52,5 +78,5 @@ export function useEdgeHold<Row>({
   useEffect(() => {
     if (landing || !active) edgeHold.release();
   }, [edgeHold, landing, active]);
-  return { edgeHold, following };
+  return { edgeHold, following, atLatest };
 }
