@@ -115,11 +115,64 @@ describe("useEdgeHold", () => {
     expect(result.following).toBe(false);
     show({ last: 20, hasNewer: true });
     expect(holds()).toBe(false);
-    // The page that reaches the newest message, then a message.
+    // The page that reaches the newest message: the reader is left at the
+    // newest of the rows before it, and a message then is not followed.
     show({ last: 30 });
     expect(holds()).toBe(false);
+    expect(result.following).toBe(false);
+    show({ last: 31, atEdge: false });
+    expect(result.following).toBe(false);
+    // They scroll to the newest message, a finger on the list, then
+    // several arrive.
+    result.edgeHold.dragStarted();
+    scrollToOffset.mockClear();
+    act(() => result.atLatest());
     expect(result.following).toBe(true);
-    show({ last: 33 });
+    expect(scrollToOffset).not.toHaveBeenCalled();
+    result.edgeHold.dragEnded();
+    show({ last: 34 });
     expect(holds()).toBe(true);
+  });
+
+  it("does not follow for being at the edge of a range that stops short", () => {
+    show({ last: 10, hasNewer: true });
+    act(() => result.atLatest());
+    expect(result.following).toBe(false);
+  });
+
+  // Its rows are shorter than the list counts as away, so the list tells
+  // of being at the newest message while short of it by their height.
+  it("takes the list to its edge after a last page of a row or two", () => {
+    show({ last: 10, hasNewer: true });
+    show({ last: 11 });
+    scrollToOffset.mockClear();
+    act(() => result.atLatest());
+    expect(result.following).toBe(true);
+    expect(scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: true });
+    // Once: it is following from then on.
+    scrollToOffset.mockClear();
+    act(() => result.atLatest());
+    expect(scrollToOffset).not.toHaveBeenCalled();
+  });
+
+  it("follows in a list that takes the place of one still waiting", () => {
+    show({ last: 10, hasNewer: true });
+    show({ last: 30 });
+    expect(result.following).toBe(false);
+    show({ last: 30, mount: "two" });
+    expect(result.following).toBe(true);
+  });
+
+  it("follows at once after a last page that shows nothing new", () => {
+    show({ last: 10, hasNewer: true });
+    show({ last: 10 });
+    expect(result.following).toBe(true);
+  });
+
+  it("follows at once in a list that takes the place of one that stopped short", () => {
+    show({ last: 10, hasNewer: true });
+    // Back to the newest message: the newest page, in a list of its own.
+    show({ last: 60, mount: "two" });
+    expect(result.following).toBe(true);
   });
 });

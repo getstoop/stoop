@@ -486,7 +486,10 @@ import a screen; the screens themselves live in `src/screens`, so
   list follows a row by itself but stops partway when rows land in quick
   succession or many are drawn at once, as on coming back to the app, so
   it is held at that edge while they are drawn (`edgeHold.ts`),
-  unless the reader drags it. Nothing is read while the screen is
+  unless the reader drags it. It does not follow the page that brings a
+  range up to the newest message: the reader stays at the row they were
+  on, and it follows again once they are at the newest message
+  (`useEdgeHold.ts`). Nothing is read while the screen is
   covered or the app is away. A channel opens at its "New" line, in the middle with the
   first new message under it, or lower where the newest message is nearer
   than that; at the newest message when nothing is new. When more is new

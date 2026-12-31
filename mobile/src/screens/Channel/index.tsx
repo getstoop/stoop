@@ -418,7 +418,7 @@ export default function Channel({
   // event there either: the server refuses every write but a delete.
   const gonePartner = header ? readOnlyPartner(header.dm, header.myUserId) : undefined;
   const posting = !gonePartner && canPost(header?.space, header?.channel);
-  const { edgeHold, following } = useEdgeHold({
+  const { edgeHold, following, atLatest } = useEdgeHold({
     list,
     mount,
     messages,
@@ -985,6 +985,7 @@ export default function Channel({
               onScroll={(event) => {
                 const { contentOffset, layoutMeasurement } = event.nativeEvent;
                 setAway(contentOffset.y > AT_LATEST);
+                if (contentOffset.y <= AT_LATEST) atLatest();
                 newerAsk.scrolled(contentOffset.y, layoutMeasurement.height);
                 landing.onScrolled();
               }}
@@ -1007,8 +1008,8 @@ export default function Channel({
               // the newest edge, where the list follows it; not while the range
               // stops short of the newest message, where a newer page landing
               // at that edge would snap to its end and ask for the next. The
-              // last such page too: the list follows only from the render after
-              // the one that brought it (`following`). Nor while a list opening
+              // last such page too: the list follows again once the reader is
+              // at the newest message (`following`). Nor while a list opening
               // on a row is unseen: the composer's height as first measured
               // moves that padding, and Android would then scroll the list to
               // its newest edge over some frames, undoing the landing made
