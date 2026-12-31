@@ -2249,7 +2249,12 @@ reads and writes no calendar itself, so it asks for no calendar
 permission. Prebuild applies `expo-calendar`'s own config whether it is
 listed or not: on Android that declares READ_CALENDAR and
 WRITE_CALENDAR, which `app.json` takes out again (`blockedPermissions`);
-on iOS it adds only the usage strings, which nothing shows. It works
+on iOS it adds only the usage strings for calendars and reminders,
+which nothing shows. Apple's upload check wants them in a build that
+links the calendar code, so they stay, and `app.json` lists the plugin
+to give them our own words in place of the package's ("Allow Stoop to
+access your calendars"); `expo-secure-store`'s Face ID string, which
+nothing shows either, is worded there the same way. It works
 with no prompt on iOS 17 and later and on Android. On iOS 16 it is left
 as is, by the operator's decision: the sheet refuses without the full
 permission, which the app does not ask for, so there it says "Couldn't
