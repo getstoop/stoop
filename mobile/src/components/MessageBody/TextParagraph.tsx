@@ -43,7 +43,7 @@ export default function TextParagraph({
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const links = useContext(ChannelLinksContext);
-  const { compact, shown, reveal } = body;
+  const { compact, shown, reveal, onLinkFailed } = body;
   const isCovered = (path: string) => compact || !shown.has(path);
   const hold = compact ? undefined : body.onLongPress;
 
@@ -126,7 +126,7 @@ export default function TextParagraph({
               key={at}
               style={[styles.link, decoration(true, context.strike)]}
               accessibilityRole={compact ? undefined : hides ? "none" : "link"}
-              onPress={compact ? undefined : () => Linking.openURL(href).catch(() => {})}
+              onPress={compact ? undefined : () => Linking.openURL(href).catch(() => onLinkFailed?.())}
               onLongPress={hold}
             >
               {node.label ? draw(node.label, at, inner) : href}

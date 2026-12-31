@@ -4,7 +4,8 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import ProfileSection from "./ProfileSection";
 
 // What they say about themselves: plain text, its web addresses links.
-export default function Bio({ bio }: { bio: string }) {
+// One that nothing would open is the profile's to say (`onLinkFailed`).
+export default function Bio({ bio, onLinkFailed }: { bio: string; onLinkFailed: () => void }) {
   const styles = makeStyles(useTheme());
   let at = 0;
   return (
@@ -19,7 +20,7 @@ export default function Bio({ bio }: { bio: string }) {
               key={key}
               style={styles.link}
               accessibilityRole="link"
-              onPress={() => Linking.openURL(href).catch(() => {})}
+              onPress={() => Linking.openURL(href).catch(onLinkFailed)}
             >
               {text}
             </Text>
