@@ -1974,7 +1974,16 @@ socket tells its server the person is here (`active`): as it opens, on
 coming back from the app switcher or a system sheet, and once a minute,
 so that server sends no push to their other devices meanwhile. A voice
 call on a server counts too, even while the app is not in front
-(`src/realtime/activeReport.ts`). It stops once its session has ended,
+(`src/realtime/activeReport.ts`). Each server is also told the phone's
+time zone (`AuthService.ReportTimeZone`, the device's IANA name from
+`deviceTimeZone`), for the local time on the person's profile, on the
+rule web follows: every time its socket opens, and again when the app
+comes back to the front in a zone other than the last one sent, which a
+socket that stayed open would not say. A phone with no zone name sends
+nothing, and a report that fails is dropped and tried again on the next
+return or reopen (`src/realtime/timeZoneReport.ts`). Nothing is loaded
+again when a report lands; the person's own profile shows the new time
+the next time it comes to the front. A socket stops once its session has ended,
 which it is told by close code 4001 on a live connection. A refusal at the
 upgrade (HTTP 401) looks to React Native like any other close, so a dial
 that never opened asks the server with GetMe: at once on a socket's first
