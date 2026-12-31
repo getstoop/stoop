@@ -89,7 +89,7 @@ import { createNewerAsk, NEAR } from "./newerAsk";
 import { newestToRead, readShown } from "./readPass";
 import { reveals } from "./reveals";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
-import { newCount, nextSeen, type Seen } from "./unseen";
+import { lastThere, newCount, nextSeen, type Seen } from "./unseen";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
 import { useConversationMenu } from "./useConversationMenu";
@@ -263,7 +263,7 @@ export default function Channel({
   const [away, setAway] = useState(false);
   const followSend = useFollowSend(list);
   // What this screen remembers about the channel shown: the newest
-  // message it marked the channel read for, the channel's last message as
+  // message it marked the channel read for, the newest message there as
   // the screen opened (null before the header), and the message it jumped
   // to on which log. Another channel starts afresh.
   const marked = useRef("");
@@ -352,7 +352,7 @@ export default function Channel({
   const onItsWay = askPending(focusId ? { engine, id: focusId, at: focusAt } : null, jumped.current, settledAsk);
   const lastMessageId = header?.channel.lastMessageId ?? "";
   const readTo = header?.channel.lastReadMessageId ?? "";
-  if (header) lastAtOpening.current ??= lastMessageId;
+  if (header) lastAtOpening.current ??= lastThere(lastMessageId, log.rows);
   useClearedToMarker({ serverId: server.id, channelId }, readTo, focused && active);
   // How far the reader has seen it: what arrives while they are away from
   // the newest message is not seen, so not read, until they are back
