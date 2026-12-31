@@ -138,8 +138,9 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
     };
   }, [sheetUp, opened, closed]);
 
-  // A save can be refused after the screen has gone too: said at once
-  // then, the notice being held for a sheet that will never be closed.
+  // A save can be refused after the screen has gone too (the form
+  // cancelled with the save still out, then the header's back): said at
+  // once then, the notice being held for a sheet that will never be closed.
   const saveRefused = useCallback(
     (title: string, body?: string) => (alive.current ? say(title, body) : Alert.alert(title, body)),
     [say],
