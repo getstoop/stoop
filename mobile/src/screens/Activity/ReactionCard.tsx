@@ -2,7 +2,7 @@ import { reactionCustomEmoji, shownReactions } from "@stoop/core/customEmoji";
 import { personName } from "@stoop/core/dms";
 import { reactionChips, reactorsLine } from "@stoop/core/reactionCards";
 import type { ReactionCard as Card } from "@stoop/gen/stoop/chat/v1/activity_pb";
-import { memo, useRef } from "react";
+import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Avatar from "../../components/Avatar";
 import CustomEmojiImage from "../../customEmoji/CustomEmojiImage";
@@ -12,13 +12,9 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import { reactionName } from "../Channel/reactionWords";
 import KindGlyph from "./KindGlyph";
 import { reactionLabel, reactionPlace, reactionTime } from "./reactionCards";
+import { useTap } from "./useTap";
 
 const AVATAR = 40;
-
-// How far sideways a finger may move and still tap (as the viewer's
-// TAP_SLOP): further is a swipe, which a Pressable otherwise counts as a
-// press when it ends on the card, and here a swipe does nothing.
-const TAP_SLOP = 10;
 
 // A custom emoji's image in a chip, as tall as the emoji in the next one.
 const CUSTOM_SIZE = 14;
@@ -29,8 +25,8 @@ const CUSTOM_SIZE = 14;
 // its count, the six most used and "+N" for the rest; then the message,
 // quoted on two lines. Always drawn as a card under Seen: nothing here
 // is ever new. A custom emoji's chip is drawn and left out as a
-// message's is (Channel/Reactions.tsx). A press opens the message
-// (onPress).
+// message's is (Channel/Reactions.tsx). A tap opens the message
+// (onPress); a swipe across the card does nothing (useTap).
 export default memo(function ReactionCard({
   card,
   channelName,
@@ -54,20 +50,15 @@ export default memo(function ReactionCard({
   const face = card.reactors[0];
   const who = reactorsLine(card.reactors, card.reactorCount);
   const place = reactionPlace(card, channelName, spaceName);
-  // Where the press came down, across the screen.
-  const downX = useRef(0);
+  const tap = useTap(() => onPress(card));
 
   return (
     <Pressable
       accessible
       accessibilityRole="button"
       accessibilityLabel={reactionLabel(card, who.names + who.others, place, shown)}
-      onPressIn={(event) => {
-        downX.current = event.nativeEvent.pageX;
-      }}
-      onPress={(event) => {
-        if (Math.abs(event.nativeEvent.pageX - downX.current) <= TAP_SLOP) onPress(card);
-      }}
+      onPressIn={tap.onPressIn}
+      onPress={tap.onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.avatar}>
