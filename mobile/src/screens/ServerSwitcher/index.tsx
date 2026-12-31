@@ -18,10 +18,9 @@ import ServerRow from "./ServerRow";
 // The most of the window's height the sheet's content takes. The sheet
 // is as tall as its content (app/_layout.tsx) and nothing limits how
 // many servers are saved, so content that would be taller stops here
-// and the servers scroll between the title and Add a server. Short of
-// the whole window: the system adds the bottom inset on iOS and stops a
-// sheet under the status bar, and content taller than the sheet is cut
-// off, not scrolled.
+// and scrolls. Short of the whole window: the system adds the bottom
+// inset on iOS and stops a sheet under the status bar, and content
+// taller than the sheet is cut off, not scrolled.
 const MAX_HEIGHT = 0.75;
 
 // How long Android's sheet takes to slide out (the system's own length
@@ -40,8 +39,7 @@ export default function ServerSwitcher({ current }: { current?: string }) {
   const { waiting } = useWaiting(servers, current);
   const going = useRef(false);
   // Whether there are more servers than fit. Found from the content's
-  // own height, laid out with no limit first, and never taken back: at
-  // its limit the content can't be measured again.
+  // own height, laid out with no limit first.
   const [scrolls, setScrolls] = useState(false);
   const limit = Math.round(height * MAX_HEIGHT);
 
@@ -84,45 +82,43 @@ export default function ServerSwitcher({ current }: { current?: string }) {
     router.push("/add-server");
   };
 
+  // Room under Add a server. iOS adds the bottom inset under a sheet
+  // that fits its content, so little is needed there, until the content
+  // scrolls: then the scroll view is stretched over that inset as well
+  // and its end is cut off by as much, which the padding makes up.
+  const paddingBottom = Platform.OS === "ios" ? (scrolls ? insets.bottom + 8 : 8) : insets.bottom + 16;
+
+  // The whole sheet is the scroll view, title and Add a server with
+  // it: a scroll view anywhere else in an iOS sheet is found by the
+  // sheet and stretched over all of it, over the title and whatever
+  // follows the list. It scrolls only once there are more servers than
+  // fit. Until then it is a sheet with rows in it: Android's sheet gives
+  // every drag that starts on a nested scrolling view to that view, one
+  // with nothing to scroll included, which would hold the sheet still
+  // under a finger. The limit arrives with the two switches, and
+  // Android's sheet finds its scroll view when it is laid out again at
+  // the new height.
   return (
-    <View
-      style={[
-        styles.sheet,
-        { maxHeight: scrolls ? limit : undefined, paddingBottom: Platform.OS === "ios" ? 8 : insets.bottom + 16 },
-      ]}
-      onLayout={(event) => {
-        if (event.nativeEvent.layout.height > limit) setScrolls(true);
-      }}
+    <ScrollView
+      style={[styles.sheet, scrolls && { maxHeight: limit }]}
+      contentContainerStyle={[styles.content, { paddingBottom }]}
+      scrollEnabled={scrolls}
+      nestedScrollEnabled={scrolls}
+      onContentSizeChange={(_, contentHeight) => setScrolls(contentHeight > limit)}
       testID="server-switcher-sheet"
     >
       <Text style={styles.title} accessibilityRole="header">
         Servers
       </Text>
-      {/* A list only once there are more servers than fit. Until then
-          it is rows in the sheet: Android's sheet gives every drag that
-          starts on a nested scrolling view to that view, one with
-          nothing to scroll included, so a short list would hold the
-          sheet still under a finger. The limit arrives with the two
-          switches, and the sheet finds its list when it is laid out
-          again at the new height. The title stays the sheet's first
-          child: iOS stretches a scroll view it finds first to fill the
-          sheet. */}
-      <ScrollView
-        style={styles.list}
-        scrollEnabled={scrolls}
-        nestedScrollEnabled={scrolls}
-        testID="server-switcher-list"
-      >
-        {servers.map((server) => (
-          <ServerRow
-            key={server.id}
-            server={server}
-            current={server.id === current}
-            waiting={waiting[server.id]}
-            onPress={() => open(server)}
-          />
-        ))}
-      </ScrollView>
+      {servers.map((server) => (
+        <ServerRow
+          key={server.id}
+          server={server}
+          current={server.id === current}
+          waiting={waiting[server.id]}
+          onPress={() => open(server)}
+        />
+      ))}
       <View style={styles.divider} />
       <Pressable
         accessibilityRole="button"
@@ -134,20 +130,24 @@ export default function ServerSwitcher({ current }: { current?: string }) {
         </View>
         <Text style={styles.addLabel}>Add a server</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
+    // No taller than its content: a scroll view grows to fill otherwise.
     sheet: {
-      paddingTop: 20,
-      paddingHorizontal: 8,
+      flexGrow: 0,
       // Rounded as the sheet is (app/_layout.tsx), so this fill doesn't
       // square Android's corners off again.
       borderTopLeftRadius: tokens.radiusLg,
       borderTopRightRadius: tokens.radiusLg,
       backgroundColor: theme.panel,
+    },
+    content: {
+      paddingTop: 20,
+      paddingHorizontal: 8,
     },
     title: {
       marginHorizontal: 12,
@@ -155,11 +155,6 @@ function makeStyles(theme: Theme) {
       color: theme.text,
       fontSize: tokens.textLg,
       fontWeight: "700",
-    },
-    // As tall as its rows until the sheet is at its limit, then the one
-    // part of the sheet that gives way.
-    list: {
-      flexGrow: 0,
     },
     divider: {
       height: 1,
