@@ -15,8 +15,7 @@ export type ProfileDraft = {
   username: string;
   pronouns: string;
   bio: string;
-  // Left out by a form without the switch.
-  showLocalTime?: boolean;
+  showLocalTime: boolean;
 };
 
 export type ProfileEdits = {
@@ -43,9 +42,7 @@ export function profileEdits(
   const usernameChanged = username !== me.username;
   const pronounsChanged = draft.pronouns !== me.pronouns;
   const bioChanged = draft.bio !== me.bio;
-  const showLocalTimeChanged =
-    draft.showLocalTime !== undefined &&
-    draft.showLocalTime !== me.showLocalTime;
+  const showLocalTimeChanged = draft.showLocalTime !== me.showLocalTime;
   if (
     displayName === me.displayName.trim() &&
     !usernameChanged &&
