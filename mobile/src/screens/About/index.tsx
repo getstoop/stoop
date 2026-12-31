@@ -1,6 +1,6 @@
 import { CONTACT_LABEL, CONTACT_URL } from "@stoop/core/contact";
 import { useRouter } from "expo-router";
-import { Image, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { APP_VERSION } from "../../appVersion";
 import Section from "../../components/Section";
@@ -45,7 +45,7 @@ export default function About() {
             detail={CONTACT_LABEL}
             leaves
             testID="about-contact"
-            onPress={() => Linking.openURL(CONTACT_URL).catch(() => {})}
+            onPress={() => Linking.openURL(CONTACT_URL).catch(() => Alert.alert("Couldn't open the link"))}
           />
         </Section>
         <Text style={styles.caption}>For the app itself: a fault, the store listing, the terms of use.</Text>

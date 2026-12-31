@@ -4,6 +4,7 @@ const {
   withAndroidManifest,
   withDangerousMod,
 } = require("expo/config-plugins");
+const withDevLauncherStripPhase = require("./plugins/withDevLauncherStripPhase");
 const withNotificationService = require("./plugins/withNotificationService");
 const withPushKeys = require("./plugins/withPushKeys");
 
@@ -88,8 +89,11 @@ module.exports = ({ config }) => {
     }),
   );
   // The notification service extension is named after the bundle ID
-  // too, and shares the app group withPushKeys set up.
-  const built = withNotificationService(next);
+  // too, and shares the app group withPushKeys set up. The launcher's
+  // strip phase is put in its place once the extension is in the
+  // project, which is why it is applied first
+  // (plugins/withDevLauncherStripPhase.js).
+  const built = withNotificationService(withDevLauncherStripPhase(next));
   if (process.env.STOOP_ANDROID_CLEARTEXT !== "1") return built;
   return withAndroidManifest(built, (mod) => {
     mod.modResults.manifest.application[0].$["android:usesCleartextTraffic"] =

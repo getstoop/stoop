@@ -28,7 +28,7 @@ export default function NativeParagraph({
   const theme = useTheme();
   const links = useContext(ChannelLinksContext);
   const window = useWindowDimensions();
-  const { compact, shown, reveal } = body;
+  const { compact, shown, reveal, onLinkFailed } = body;
   const isCovered = useCallback((path: string) => compact || !shown.has(path), [compact, shown]);
   const emoji = useParagraphEmoji(lines, isCovered);
   const [laidOut, setLaidOut] = useState<number | null>(null);
@@ -97,7 +97,7 @@ export default function NativeParagraph({
                 const channel = links?.channels.get(url.slice("channel:".length));
                 if (channel) links?.open(channel);
               } else {
-                Linking.openURL(url).catch(() => {});
+                Linking.openURL(url).catch(() => onLinkFailed?.());
               }
             }
       }

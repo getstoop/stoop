@@ -1327,7 +1327,8 @@ cases are web's alone.
   channel (a lock for a private one: one in the reader's list, or one
   the server gave no way into) and when it was sent; the copy in a well
   (`ReportCopy.tsx`), drawn by `MessageBody` with no channel links, so
-  nothing opens a channel from it, and its files' names; with
+  nothing opens a channel from it (a web link in it that won't open
+  gets an alert, "Couldn't open the link"), and its files' names; with
   `currentText` set, "As reported" and "As it reads now, edited since";
   a copy the retention sweep emptied says "This message is no longer
   kept on this server." and offers only Dismiss; then each reporter with
@@ -1446,7 +1447,9 @@ cases are web's alone.
   the floating header: their avatar, name, handle and pronouns, their
   presence in words and their local time (`GetUserProfile` `time_zone`;
   nothing without one); Message and a button for the rest; their bio
-  with its web addresses as links; how long they have been on the
+  with its web addresses as links, one that nothing on the phone will
+  open saying "Couldn't open the link" in the profile's notice; how
+  long they have been on the
   server; and the spaces shared with the reader, with their role and
   joining date in each (`ListSpaces`, then one `GetMember` per space).
   The words and rules are web's (`core/tenure`, `core/bioLinks`,
@@ -1845,7 +1848,9 @@ cases are web's alone.
   channel; at their right the count, "4+ messages" while older matches
   may still be out there. Rows come newest first: the author's face and
   name, "in #channel", the day (the time today), the words as the
-  channel draws them and a muted line per file; reaching the end asks
+  channel draws them (a link in them that won't open gets an alert,
+  "Couldn't open the link") and a muted line per file;
+  reaching the end asks
   for the page before the last match while the server says there is one
   (`beforeId`), a page that failed is said under the list with a tap to
   ask again, and a new search drops the older pages. A tap pushes the message's channel with `?focus=` naming
@@ -1867,7 +1872,10 @@ cases are web's alone.
   (its origins are the address the phone was given and the instance's
   public one, `src/api/instance.ts`). A tap opens the link in the
   browser, saying "Couldn't open the link" over the composer when
-  nothing on the phone will open it, and a long press is the row's. The author, or whoever
+  nothing on the phone will open it, and a long press is the row's. A
+  link in the message's words that won't open says the same there
+  (`MessageBody` `onLinkFailed`, which the row gives the cards'
+  `openFailed`). The author, or whoever
   moderates the space, gets web's × on each card, which asks first and
   takes it off for everyone (`DismissLinkPreview`); the server's update
   for the message redraws the row. An edited message with files or
@@ -1948,7 +1956,8 @@ cases are web's alone.
   says the app is by getstoop LLC, and that getstoop LLC does not run
   the person's server or see what is on it. "Contact getstoop LLC"
   opens the publisher's contact page in the browser
-  (`Linking.openURL`): the app holds no address to write to, only the
+  (`Linking.openURL`), an alert saying "Couldn't open the link" when
+  nothing on the phone will: the app holds no address to write to, only the
   page's, `CONTACT_URL` in `web/src/core/contact.ts`, shared with web.
   The page is in the website repository and is the Support URL of the
   store listings. A matter on a server is pointed to Server info
@@ -4338,6 +4347,23 @@ already allows that in development, so nothing in `app.json` adds it:
   `STOOP_ANDROID_CLEARTEXT=1`, which has `app.config.js` allow it in
   the main manifest too, so that build reaches the dev server. It stays
   in the generated folder until `make mobile-prebuild`.
+
+Finding Metro on the LAN is a separate matter on iOS. The development
+launcher (`expo-dev-launcher`, which `expo-dev-client` brings in) adds
+two entries to that `Info.plist` at prebuild, its own sentence under `NSLocalNetworkUsageDescription` and
+`_expo._tcp` under `NSBonjourServices`, and a script phase that takes
+both out of the built app in every build but a debug one. A release
+build so carries neither and never asks for the local network; a
+development build keeps both. The script edits the built `Info.plist`,
+which Xcode writes only after the notification service extension has
+been copied into the app, and the launcher places its phase before that
+copy, where it finds no file and does nothing.
+`plugins/withDevLauncherStripPhase.js` moves the phase after the copy
+and names the built `Info.plist` as its input; it can go once the
+launcher places the phase there itself. The launcher does not run in a
+release build on either platform: its iOS pods are linked for debug
+only, and on Android a release build compiles the stand-in the library
+keeps in place of its debug sources (`src/disableInRelease`).
 
 ## Code shared with web
 

@@ -8,9 +8,11 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import { kindWord } from "./cards";
 import ItemText from "./ItemText";
 import KindGlyph from "./KindGlyph";
+import { useTap } from "./useTap";
 
 // One line of an open stack, under its card: the item's kind, its words
-// and when. A press opens the channel at that message (onPress). The
+// and when. A press opens the channel at that message (onPress); a swipe
+// across the line is not a press (useTap). The
 // lines fade in as the stack opens and out as it closes, while the list
 // makes room (the screen's itemLayoutAnimation); the system's Reduce
 // Motion turns both off.
@@ -29,12 +31,14 @@ export default memo(function StackLine({
   const styles = makeStyles(theme);
   const when = item.createdAt ? activityTime(timestampDate(item.createdAt), true) : "";
   const unread = !item.readAt;
+  const tap = useTap(() => onPress(card, item));
   return (
     <Animated.View entering={FadeIn.duration(tokens.dur)} exiting={FadeOut.duration(tokens.dur)}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[kindWord(card, item), item.preview, when].filter(Boolean).join(", ")}
-        onPress={() => onPress(card, item)}
+        onPressIn={tap.onPressIn}
+        onPress={tap.onPress}
         style={({ pressed }) => [styles.line, unread ? styles.unread : styles.read, pressed && styles.pressed]}
       >
         <KindGlyph card={card} item={item} unread={unread} />

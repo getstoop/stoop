@@ -28,7 +28,6 @@ import ActivityCard from "./ActivityCard";
 import {
   cardReadByOpening,
   cardTarget,
-  goToLabel,
   isStack,
   itemTarget,
   placeTarget,
@@ -38,6 +37,7 @@ import {
   swipeRead,
   type Target,
 } from "./cards";
+import GoToLink from "./GoToLink";
 import ReactionList from "./ReactionList";
 import { reactionTarget } from "./reactionCards";
 import SectionHead from "./SectionHead";
@@ -198,6 +198,8 @@ export default function Activity({ server }: { server: SavedServer }) {
     [showTab],
   );
 
+  const openPlace = useCallback((card: Card) => go(placeTarget(card)), [go]);
+
   const openReaction = useCallback((card: ReactionCard) => go(reactionTarget(card)), [go]);
 
   const markAll = useCallback(() => {
@@ -218,15 +220,7 @@ export default function Activity({ server }: { server: SavedServer }) {
       );
     }
     if (row.kind === "goTo") {
-      return (
-        <Pressable
-          accessibilityRole="link"
-          onPress={() => go(placeTarget(row.card))}
-          style={({ pressed }) => [styles.goTo, pressed && styles.goToPressed]}
-        >
-          <Text style={styles.goToText}>{goToLabel(row.card)}</Text>
-        </Pressable>
-      );
+      return <GoToLink card={row.card} onPress={openPlace} />;
     }
     if (row.kind === "caughtUp") return <Text style={styles.empty}>You're all caught up!</Text>;
     if (row.kind === "item") return <StackLine card={row.card} item={row.item} handle={handle} onPress={pressLine} />;
@@ -389,25 +383,6 @@ function makeStyles(theme: Theme) {
     },
     card: {
       marginBottom: 6,
-    },
-    // The link under an open stack: small, the accent's, at the lines'
-    // inset, and the cards' gap under it.
-    goTo: {
-      alignSelf: "flex-start",
-      minHeight: 32,
-      justifyContent: "center",
-      marginLeft: 16,
-      marginBottom: 6,
-      paddingHorizontal: 10,
-      borderRadius: tokens.radiusMd,
-    },
-    goToPressed: {
-      backgroundColor: theme.hover,
-    },
-    goToText: {
-      color: theme.accent,
-      fontSize: tokens.textUi,
-      fontWeight: "600",
     },
     empty: {
       textAlign: "center",

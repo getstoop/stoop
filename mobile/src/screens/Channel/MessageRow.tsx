@@ -152,6 +152,7 @@ export default memo(function MessageRow({
           mentionsEntireChannel={message.mentionsEntireChannel}
           mentionsHere={message.mentionsHere}
           onLongPress={hold}
+          onLinkFailed={previews?.openFailed}
           compact={card}
           place={card ? "menuCard" : "row"}
           markEdited={!editedLast}

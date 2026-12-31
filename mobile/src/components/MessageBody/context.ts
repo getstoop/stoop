@@ -14,6 +14,8 @@ export type BodyContext = {
   compact: boolean;
   place: BodyPlace;
   onLongPress?: () => void;
+  // A link that nothing would open: the screen says so.
+  onLinkFailed?: () => void;
   shown: ReadonlySet<string>;
   reveal: (path: string) => void;
 };

@@ -83,7 +83,14 @@ export default function AttachmentStrip({
             {voiceClip ? (
               <PendingClip file={file} raised={raised} playback={playback} onRetry={onRetry} />
             ) : media ? (
-              <View accessible accessibilityLabel={label} {...progress} style={styles.media}>
+              // The thumbnail and the chip are keyed apart, so a photo
+              // that fails is given a new view for its chip. Without the
+              // keys the thumbnail's view becomes the chip's unlabelled
+              // frame, and Android never clears a label once set
+              // (BaseViewManager updateViewContentDescription), so the
+              // frame went on reading "163.jpg, uploading" over the
+              // reason.
+              <View key="media" accessible accessibilityLabel={label} {...progress} style={styles.media}>
                 {file.kind === "image" ? (
                   <Image source={{ uri: file.uri }} style={styles.image} resizeMode="cover" />
                 ) : (
@@ -94,7 +101,10 @@ export default function AttachmentStrip({
                 )}
               </View>
             ) : (
-              <View style={[styles.fill, raised, file.error ? styles.failed : null, retriable && styles.withRetry]}>
+              <View
+                key="chip"
+                style={[styles.fill, raised, file.error ? styles.failed : null, retriable && styles.withRetry]}
+              >
                 <View
                   accessible
                   accessibilityLabel={label}
