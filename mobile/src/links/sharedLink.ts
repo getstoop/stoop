@@ -22,6 +22,22 @@ export type SharedLink = {
   messageId: string;
 };
 
+// The place a shared link names, less its server.
+export type SharedPlace = Omit<SharedLink, "origin">;
+
+// A place as web's path again, which sharedLink reads back to the same
+// place: how a link is carried through Sign in, in its route
+// (app/sign-in), for a server the phone isn't signed in to yet.
+export function sharedPath({ spaceId, channelId, threadRootId, messageId }: SharedPlace): string {
+  if (!channelId) return `/s/${spaceId}`;
+  const path = spaceId ? `/s/${spaceId}/c/${channelId}` : `/dm/${channelId}`;
+  const query = new URLSearchParams();
+  if (threadRootId) query.set("t", threadRootId);
+  if (messageId) query.set("m", messageId);
+  const asked = query.toString();
+  return asked ? `${path}?${asked}` : path;
+}
+
 // Null for anything else: an invite (pendingInvite.ts holds those),
 // the provider sign-in's hand-back (/login, /profile), a path nobody
 // shares.

@@ -11,12 +11,14 @@ import {
 } from "react";
 import { AppState } from "react-native";
 import { sessionToken } from "../api/servers";
+import { sendTimeZone } from "../api/timeZone";
 import { type SavedServer, useServers } from "../servers";
 import { sessionKey, sessionLives } from "../servers/sessionKey";
 import { reportActive } from "./activeReport";
 import { applyPresenceEvent, type Presence, presenceOf, type PresenceRoster } from "./presence";
 import { type RosterStore, rosterStore } from "./rosterStore";
 import { type ClientEventInit, openRealtime, type Realtime } from "./socket";
+import { reportTimeZone } from "./timeZoneReport";
 import { applyVoiceEvent, type VoiceRoster } from "./voice";
 
 // Who is in voice on each server.
@@ -49,7 +51,8 @@ const InCallContext = createContext<(serverId: string | undefined) => void>(() =
 // flicker. Who is in each voice room and who is online are kept here; a
 // screen that needs other events listens for them with useServerEvents.
 // Each socket also tells its server whether the person is here
-// (activeReport.ts), which only quiets their pushes elsewhere.
+// (activeReport.ts), which only quiets their pushes elsewhere, and which
+// time zone the phone is in (timeZoneReport.ts), over an RPC of its own.
 export default function RealtimeProvider({ children }: { children: ReactNode }) {
   const { servers } = useServers();
   const [active, setActive] = useState(AppState.currentState === "active");
@@ -150,13 +153,17 @@ function ServerSocket({
     // only once the socket below has opened, or on a later change of
     // AppState, so never before that is assigned.
     const here = reportActive((event) => socket.send(event), () => inCallNow.current);
+    const zone = reportTimeZone((timeZone) => sendTimeZone(id, origin, timeZone));
     const socket = openRealtime(
       origin,
       () => sessionToken(id),
       (event) => {
         // The session has ended and this socket has stopped for good, so
         // it has nothing more to report.
-        if (event.payload.case === "credentialRevoked") here.stop();
+        if (event.payload.case === "credentialRevoked") {
+          here.stop();
+          zone.stop();
+        }
         const roster = applyVoiceEvent(voice.get(id), event, voiceBefore.get(session));
         if (roster) voiceBefore.set(session, roster);
         voice.set(id, roster);
@@ -164,12 +171,16 @@ function ServerSocket({
         for (const listener of listeners.get(id) ?? []) listener(event);
       },
       clear,
-      here.opened,
+      () => {
+        here.opened();
+        zone.opened();
+      },
     );
     sockets.set(id, socket);
     return () => {
       if (sockets.get(id) === socket) sockets.delete(id);
       here.stop();
+      zone.stop();
       socket.close();
       // A closed socket says nothing more, so its rosters are cleared here.
       clear();

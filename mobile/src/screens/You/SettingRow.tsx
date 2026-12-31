@@ -4,8 +4,7 @@ import { ChevronRightIcon } from "../../components/Icons";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // A setting on the You tab: its name, its value (none when empty) or a
-// count in a pill (none at zero), and a chevron. With no onPress it only
-// shows, until the screen it opens is built.
+// count in a pill (none at zero), and a chevron.
 export default function SettingRow({
   label,
   value = "",
@@ -24,32 +23,13 @@ export default function SettingRow({
   // The label in the danger colour, for a row that ends something.
   danger?: boolean;
   testID?: string;
-  onPress?: () => void;
+  onPress: () => void;
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
   const shown = count > 0 ? badgeCount(count) : value;
   const read = shown ? `${label}, ${shown}` : label;
-  const content = (
-    <>
-      <Text style={[styles.label, danger && styles.danger]}>{label}</Text>
-      {value !== "" && <Text style={styles.value}>{value}</Text>}
-      {count > 0 && (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{badgeCount(count)}</Text>
-        </View>
-      )}
-      <ChevronRightIcon color={theme.textMuted} />
-    </>
-  );
 
-  if (!onPress) {
-    return (
-      <View accessible accessibilityLabel={read} testID={testID} style={[styles.row, divided && styles.divided]}>
-        {content}
-      </View>
-    );
-  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -58,7 +38,14 @@ export default function SettingRow({
       onPress={onPress}
       style={({ pressed }) => [styles.row, divided && styles.divided, pressed && styles.pressed]}
     >
-      {content}
+      <Text style={[styles.label, danger && styles.danger]}>{label}</Text>
+      {value !== "" && <Text style={styles.value}>{value}</Text>}
+      {count > 0 && (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{badgeCount(count)}</Text>
+        </View>
+      )}
+      <ChevronRightIcon color={theme.textMuted} />
     </Pressable>
   );
 }

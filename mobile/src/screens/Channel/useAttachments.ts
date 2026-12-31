@@ -15,7 +15,10 @@ import { deleteRecording, deleteRecordings, recordingSize } from "./recordingFil
 // of upload slots (api/files), and is sent by the id the upload answers
 // with. One over the server's cap, or empty, fails before uploading; a
 // failure is kept on the item, with the reason, until it is removed by
-// hand, and a send leaves it out. A refused send puts its files back
+// hand, and a send leaves it out. A file whose upload failed can be
+// tried again from the same file, and a send leaves it in the composer
+// (web's rule, recording.ts splitPending); one refused before uploading
+// can't, and goes with the send. A refused send puts its files back
 // ahead of any picked since (core/attachments restoreFiles). The
 // composer is mounted per channel and per thread, so leaving either
 // drops them: its uploads still going are stopped, as is one whose item
@@ -24,21 +27,18 @@ import { deleteRecording, deleteRecordings, recordingSize } from "./recordingFil
 //
 // A voice clip recorded in the composer (useVoiceRecorder) is held the
 // same way, with what marks it a clip (`clip`), which its upload sends
-// along. Its file is the app's own recording, so two things differ: a
-// failed upload can be tried again with the same file, and a send
-// leaves it in the composer (web's rule, recording.ts splitPending);
-// and the file is deleted when its item is removed, when its message
-// is sent, and when the composer goes.
+// along. Its file is the app's own recording, so it is deleted when its
+// item is removed, when its message is sent, and when the composer
+// goes.
 //
 // A file larger than one of the server's parts is sent in parts
 // (api/files uploadAttachment), and its item says so as it goes: how far
 // it is (`progress`), that the connection dropped and the upload is
 // waiting to carry on (`reconnecting`), and the upload the server holds
-// for it (`uploadId`). One that failed (`parts`) can be tried again as a
-// clip can, and stays in the composer through a send as a failed clip
-// does: with the id it carries on from the bytes the server kept, and
-// without one (the request that starts the upload was lost) it starts
-// afresh. Stopping one in
+// for it (`uploadId`). One that failed is tried again with that id, so
+// it carries on from the bytes the server kept; without one (the
+// request that starts the upload was lost) it starts afresh. Stopping
+// one in
 // flight removes it from the server (the loop's own doing); a failed one
 // is removed there when its item goes or the composer does. Nothing here
 // watches the app going to the background: a part cut off by it fails
@@ -47,8 +47,8 @@ import { deleteRecording, deleteRecordings, recordingSize } from "./recordingFil
 // A camera clip (the card's Camera button, `recordCamera`) is a video
 // the system camera took, marked a clip (cameraClip.ts) so its upload
 // says so. Its file is the camera's, not the app's: it is held, sent,
-// dropped on a failure and left on the phone exactly as a picked video
-// is, and drawn as one.
+// tried again after a failure and left on the phone exactly as a picked
+// video is, and drawn as one.
 //
 // It also runs the attach sheet for the composer: Attach puts the
 // keyboard away and raises it (`attaching`, the composer's to draw);
@@ -78,10 +78,9 @@ export type PendingFile = {
   clip?: ClipFields;
   // Failed before any upload (too big, empty): trying again can't help.
   refused?: boolean;
-  // A file sent in parts (`parts`): the upload the server holds for it,
-  // how much of it the server has (0 to 1), and whether it is waiting
-  // out a dropped connection.
-  parts?: boolean;
+  // A file sent in parts: the upload the server holds for it, how much
+  // of it the server has (0 to 1), and whether it is waiting out a
+  // dropped connection.
   uploadId?: string;
   progress?: number;
   reconnecting?: boolean;
@@ -162,7 +161,6 @@ export function useAttachments(
             signal: controller.signal,
             partBytes,
             resumeId,
-            onParts: () => during({ parts: true }),
             onStarted: (uploadId) => during({ uploadId }),
             onProgress: (progress) => during({ progress, reconnecting: false }),
             onReconnecting: () => during({ reconnecting: true }),
@@ -215,8 +213,8 @@ export function useAttachments(
     }
   };
 
-  // A file whose upload failed, uploaded again: a clip from the same
-  // recording, a file in parts from the bytes the server kept.
+  // A file whose upload failed, uploaded again from the same file: one
+  // in parts from the bytes the server kept.
   const retry = (key: string) => {
     const item = latest.current.find((file) => file.key === key);
     if (!item || !canRetry(item) || running.current.has(key)) return;
@@ -285,8 +283,8 @@ export function useAttachments(
     return mounted.current;
   };
 
-  // A send's files, cleared from the composer as it goes (a clip that
-  // failed stays, to try again); restore puts them back when it is
+  // A send's files, cleared from the composer as it goes (one whose
+  // upload failed stays, to try again); restore puts them back when it is
   // refused, and delivered says it went, so its recordings can go.
   const take = () => {
     const { sent, kept } = splitPending(latest.current);

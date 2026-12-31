@@ -40,7 +40,19 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Stoop does not use Face ID."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Stoop adds an event to your calendar when you choose Add to calendar.",
+          "remindersPermission": "Stoop does not read or change your reminders."
+        }
+      ],
       "expo-web-browser",
       [
         "expo-notifications",

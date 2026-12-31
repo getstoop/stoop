@@ -71,7 +71,11 @@ export type Realtime = {
 
 export function openRealtime(
   origin: string,
-  // Read on every attempt rather than held in memory.
+  // Read on every attempt rather than held in memory. Null says no session
+  // is kept, and the socket stops. A read that fails says nothing either
+  // way (the keychain is closed while the phone is locked, which a socket
+  // kept open for a call can meet), so it is tried again as a dial that
+  // dropped is.
   token: () => Promise<string | null>,
   // Every event from the server but a ping, and a CredentialRevoked of
   // this socket's own once it has learned, however it learned, that its
@@ -167,10 +171,25 @@ export function openRealtime(
     else if (standing === "held") held();
   };
 
+  const redial = () => {
+    const backoff = Math.min(1000 * 2 ** attempts, MAX_BACKOFF_MS);
+    attempts += 1;
+    timer = setTimeout(connect, backoff);
+  };
+
   const connect = async () => {
     const mine = dial;
-    const session = await token().catch(() => null);
-    if (closed || waiting || mine !== dial || !session) return;
+    const read = await token().then(
+      (session) => ({ session }),
+      () => null,
+    );
+    if (closed || waiting || mine !== dial) return;
+    if (!read) {
+      redial();
+      return;
+    }
+    const { session } = read;
+    if (!session) return;
     const url = `${origin.replace(/^http/, "ws")}/ws?client=mobile`;
     socket = new NativeWebSocket(url, null, { headers: { Authorization: `Bearer ${session}` } });
     socket.binaryType = "arraybuffer";
@@ -213,9 +232,7 @@ export function openRealtime(
         checkAt = now + CHECK_EVERY_MS;
         void check(session);
       }
-      const backoff = Math.min(1000 * 2 ** attempts, MAX_BACKOFF_MS);
-      attempts += 1;
-      timer = setTimeout(connect, backoff);
+      redial();
     };
   };
 
