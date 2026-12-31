@@ -44,18 +44,22 @@ const TAB_BAR_TOP_ROOM = 8;
 
 // The tab bar lets a badge be no wider than the box round its icon, 31,
 // which cuts "99+" to "9…". Messages' box is wider by this much on each
-// side, wide enough for "99+" at the largest font size too; the margin keeps the
-// wider box from moving anything, and the badge is set in by as much, so
-// it stays on the icon's corner (-3 is the tab bar's own place for it).
+// side, wide enough for "99+" at the largest font size too; the margin
+// keeps the wider box from moving anything. The tab bar pins a badge by
+// its end, 3 past the box, so a wide one grows back across the icon;
+// this one is pinned by its start instead, where a one-digit badge's
+// start falls (a badge is BADGE_SIZE across at its narrowest), and grows
+// away from the icon.
 const BADGE_ROOM = 20;
 const BADGED_ICON = { width: 31 + 2 * BADGE_ROOM, marginHorizontal: -BADGE_ROOM } as const;
-const BADGE_END = BADGE_ROOM - 3;
+const BADGE_SIZE = 25 * 0.75;
+const BADGE_START = BADGE_ROOM + 31 + 3 - BADGE_SIZE;
 
 export default function TabsLayout() {
   const theme = useTheme();
   const alerting = useActivityBadge();
   const { messages: unread } = useAlerts();
-  const badgeStyle = { end: BADGE_END, backgroundColor: theme.danger, color: theme.onAccent };
+  const badgeStyle = { start: BADGE_START, end: undefined, backgroundColor: theme.danger, color: theme.onAccent };
   const row = useTabRow();
   const insets = useSafeAreaInsets();
 
