@@ -224,9 +224,12 @@ class RichEditorView(context: Context, appContext: AppContext) : ExpoView(contex
     post { reportHeight() }
   }
 
+  // The text's height and the field's own padding. Not the EditText's
+  // total padding, which counts the empty room under text shorter than
+  // the field and so never comes to less than the field's present height.
   private fun reportHeight() {
     val layout = input.layout ?: return
-    val px = layout.height + input.totalPaddingTop + input.totalPaddingBottom
+    val px = layout.height + input.compoundPaddingTop + input.compoundPaddingBottom
     val height = ceil(px / density).toInt()
     if (abs(height - lastHeight) >= 1) {
       lastHeight = height
