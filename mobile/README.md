@@ -3,9 +3,8 @@
 > [!CAUTION]
 > **Work in progress. Do not build or install this app.**
 >
-> It is not a finished Stoop client: it reads and writes messages but
-> notifies only while it is open, joins no voice room, is built against a
-> development server over plain HTTP, and is not released, signed for
+> It is not a finished Stoop client: it reads and writes messages,
+> notifies and joins voice rooms, but it is not released, signed for
 > distribution or supported. Use Stoop in the browser. The steps below
 > are only for people developing the app itself.
 
@@ -22,10 +21,15 @@ pasted or handed over by the web's open-in-app page, which also hands
 over links to a space, a channel, a conversation, a message or a thread. A signed-in server opens
 on four tabs: Spaces, one screen with the server's spaces down a rail
 at the left, each with its mention badge, unread mark or mute, and the
-selected space's channels beside it (text channels and voice rooms,
+selected space's channels beside it, under a row of buttons for the
+space (Invite people, for those who may make invites, which makes an
+invite link to share, Copy link, Mute space, Events and, for its
+moderators, Reports), text channels and
+voice rooms,
 each with what is waiting in its chat; voice rooms also with who is in
 them, each opening its room: a tile
-for everyone in it, live, over a Join that does nothing yet; a long
+for everyone in it, live, and Join, which joins its call, muted, with
+Mute, Camera, Output and Leave in its place (Voice, below); a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
 About this channel, which opens the topic in a sheet; a pull of the
 pane, or of a server with no spaces yet, that can't reach the server
@@ -36,9 +40,9 @@ section read by the envelope on its heading) and Threads (one card per
 thread), new above Seen (or "You're all caught up!" with nothing new);
 any card of more than one item a stack that opens in place, with a
 link to its place under it; each tab with a dot, red for something for
-you, the neutral unread dot for a thread's other new replies, and the
-tab bar's Activity the same (on iOS the system's red badge, and the
-bell with a dot for the neutral one), a card
+you, a dot in the accent for a thread's other new replies, and the
+tab bar's Activity with a dot too, red or neutral (on iOS the system's
+red badge, and the bell with a dot for the neutral one), a card
 opening its conversation or channel, or its thread at the first unread
 reply, a swipe reading it, and Mark all read reading the open tab (a
 read that fails says "Couldn't mark as read. Try again."); and
@@ -54,30 +58,37 @@ notes, a button above the people, opens the conversation with nobody
 else in it) and the count of unread messages on its tab; and
 You, which says who you are, opens Edit
 profile (your names, pronouns, bio and avatar; leaving with unsaved edits
-asks first), picks the theme, turns on do not disturb, lists the phone's
+asks first), picks the theme, opens Notifications (do not disturb,
+what alerts this phone and from which servers), lists the phone's
 servers, each with a Server info screen that lists the people who run
-it, each a Message away, lists the people blocked on the current server,
+it, each a Message away, lists for a server admin the reports about
+people, lists the people blocked on the current server,
 each with an Unblock, deletes the account on it, opens About (who publishes the app, how to reach
 them, the terms of use and the version; Welcome opens it too), and signs
 out.
 A channel or a conversation is read and written in: messages with their
-Markdown, reactions, replies, threads, files and pins, a composer that
+Markdown, reactions, replies, threads, files and pins, polls, events
+and reminders, a composer that
 formats, mentions, attaches, records a voice or a camera clip and keeps
 its draft,
-and a search of the space. While the app is in front, a mention, a reply or a direct message
+and a search of the space. A message or a person can be reported, and a
+person's profile opens from a direct message's title menu, the Members
+screen or a report about them. A mention, a reply or a direct message
 on any saved server rings as a system notification, and tapping it
-opens the message, and the app's icon carries what waits on all of
-them (Notifications, below). Not there yet: notifications
-while the app is closed, keeping mobile quiet while Stoop is open on
-another device (STOOPMOBIL-33), joining a voice room, and account
-settings beyond the profile.
+opens the message, and on iOS the app's icon carries what waits on all of
+them (Notifications, below). With the app in the background or closed
+it arrives as a push, in a build with a relay set (and, on Android,
+its Firebase config), and a server sends
+this phone none while the person is using Stoop on another device. Not
+there yet: changing the password or the email address, and the list of
+sessions.
 The screens follow the mobile mockups, one at a time.
 
 ## Screens and routes
 
 Navigation is [Expo Router](https://docs.expo.dev/router/introduction/):
 each file under `src/app` is a route, and `_layout.tsx` files arrange
-them into stacks (and later tabs). Route files are a few lines that
+them into stacks and tabs. Route files are a few lines that
 import a screen; the screens themselves live in `src/screens`, so
 `src/app` stays a map of the app.
 
@@ -258,8 +269,9 @@ import a screen; the screens themselves live in `src/screens`, so
   their chat, a mention count or the muted icon, with the name bold
   while something is unread (unread messages alone have no mark):
   `RowMark.tsx`, rules in `rowMarkRules.ts`),
-  under the space's name, how many are in it and what it is, and a
-  button that searches it (`PaneHeader.tsx`), and under those a row of
+  under the space's name, how many are in it and what it is, a
+  button that searches it and, beside that, three dots that open the
+  space's menu (`PaneHeader.tsx`; Leave space, below), and under those a row of
   equal buttons, as web's in the space's sidebar header
   (`SpaceActions.tsx`; which it holds is `spaceActionRules.ts`): Invite
   people for those who may make invites (the New invite sheet,
@@ -1597,6 +1609,31 @@ cases are web's alone.
   comes off this phone as a sign-out takes it (`useLeaveServer`, drafts
   and all), and the route's guard leaves for the next server or the
   start.
+- Leave space is in the space's menu, a sheet behind the three dots
+  beside the search in the pane's header on the Spaces tab ("Options
+  for NAME" to a screen reader, as web's; `useSpaceMenu.tsx`, what it
+  holds `spaceMenuRules.ts` `spaceMenuItems`). It is the menu's one
+  item, in the danger colour, for everyone but the space's owner, whom
+  the server refuses until ownership is transferred: the owner has no
+  three dots. Picked, the sheet goes and a system alert asks ("Leave
+  NAME?", `leaveConfirm`); confirmed, `LeaveSpace` is called and
+  nothing changes until it answers, the three dots dimmed and taking no
+  press meanwhile and a second leave of the space never sent. Once the
+  server has taken it the space is taken off the rail at once
+  (`reloads.ts` `withoutSpace`) and the rail's list reloaded, so the tab moves to the first space left, or to Add a
+  space when there is none (`useSelectedSpace.ts`). The server tells
+  the space `member_removed`, and this device is told the same without
+  waiting for it (`spaceLeftEvent`, through `useLocalEvent`), which
+  the rail, the pane, the badges and Activity (once it has loaded and
+  knows the reader) reload on; the space's
+  notifications, in any of its channels and threads, are taken out of
+  the system's list (`src/notifications/clear.ts` `goneSpaceId`).
+  Neither is done once the server has been signed in to again
+  meanwhile. A call in one of the space's rooms ends as it does for
+  someone removed: the server takes the account out of the room and
+  the call ends without a notice. Refused, or the server not reached,
+  "Couldn't leave the space" is said with the server's reason while the
+  space's pane is still showing, and nothing has changed.
 - Leave channel, last in a private channel's title menu, is web's
   People panel's: anyone in a private text channel of a space can
   leave it (`leaveRules.ts` `offersLeave`; web offers it in a private
@@ -1838,8 +1875,8 @@ cases are web's alone.
   after its words.
 - On iOS the server's tabs are the system tab bar (`NativeTabs`,
   `src/app/s/[id]/(tabs)/_layout.ios.tsx`): Liquid Glass from iOS 26, SF
-  Symbols for icons. Android keeps the drawn bar in `(tabs)/_layout.tsx` until
-  it has icons of its own. A screen reached by pressing a tab gets none
+  Symbols for icons. Android keeps the drawn bar in `(tabs)/_layout.tsx`,
+  with icons of its own. A screen reached by pressing a tab gets none
   of the layout's route params, so everything under a server reads it
   from `CurrentServer`.
 - With more than one server saved, the server chip sits by the tab bar
@@ -2690,6 +2727,11 @@ itself, as in front.
   to the front (`useRefused.ts`); the screen never asks. The You tab's
   Notifications row reads the same, and "Off" outranks "Do not
   disturb", since nothing rings either way.
+  With notifications not refused, a notice in the same place says
+  "Notifications aren't reaching this phone right now. Stoop will keep
+  trying." while push registration is failing for any server on the
+  phone (`NotReachingNotice.tsx`, the rule in `push/failing.ts`; Push,
+  below, for what counts as failing).
 - A tap opens the message, whether the app was in front, in the
   background or closed: the thread at the reply when the item has a
   thread, else the channel or the conversation at the message, a voice
@@ -3024,6 +3066,18 @@ Android, below). The points here are iOS's unless they say otherwise.
   minute, doubling to six hours, or the relay's Retry-After if longer;
   meanwhile new kinds are still sent to the subscription the server
   has.
+  A server is failing (`failing.ts`, the Notifications screen's notice)
+  from a failed check that left the phone no subscription that still
+  delivers there: no record for the session, an endpoint past its
+  expiry, one issued for another device token or server key, or one the
+  server no longer has. That is so whichever step failed, the device
+  token, the relay or the server, and it lasts through the retries
+  until a check completes, the server is left or its session is over,
+  or notifications are no longer allowed. A failed renewal or update
+  over a subscription that still delivers is not failing, and neither
+  is a first check still under way. Nor is a build with no relay set
+  or without push, or a server without push or with it off: those are
+  not tried again.
   Servers are taken one at a time. A server without the push calls,
   or with push off, is skipped for the day and keeps its in-app
   banners.
@@ -3892,8 +3946,9 @@ where the action was.
 ## Signing for iOS
 
 The committed bundle ID is `org.getstoop.app`. A bundle ID belongs to
-the first Apple team that builds it, so until the project's own team
-is set up, build under your own ID and team by adding two lines to
+the first Apple team that builds it, and the repository names no team,
+so unless you build with the project's own, build under
+your own ID and team by adding two lines to
 `mobile/.env.local` (read by `app.config.js`):
 
 ```sh

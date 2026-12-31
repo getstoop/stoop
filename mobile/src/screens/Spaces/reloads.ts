@@ -9,6 +9,17 @@ export function afterLoad<View extends { state: string }>(shown: View, loaded: V
   return loaded.state === "failed" && shown.state === "ready" ? shown : loaded;
 }
 
+// The rail's list once the reader has left a space: without it, at
+// once, whatever the reload that follows comes to. A reload that
+// failed would otherwise keep the space on the rail (afterLoad), to be
+// picked with nothing behind it.
+export function withoutSpace<View extends { state: string; spaces?: { id: string }[] }>(
+  shown: View,
+  spaceId: string,
+): View {
+  return shown.spaces ? { ...shown, spaces: shown.spaces.filter((space) => space.id !== spaceId) } : shown;
+}
+
 // Whether a pull says the server couldn't be reached: when its load
 // failed for a reason that will pass, over a list that stays on screen.
 // Only a pull, which the person made: a reload in the background (the

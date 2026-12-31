@@ -22,6 +22,12 @@ export async function setSpaceMuted(origin: string, token: string, spaceId: stri
   await chatClient(origin, token).setSpaceMuted({ spaceId, muted }, { timeoutMs: TIMEOUT_MS });
 }
 
+// The caller's own way out of a space; the server refuses its owner.
+// It tells the space the caller has gone (MemberRemoved).
+export async function leaveSpace(origin: string, token: string, spaceId: string) {
+  await chatClient(origin, token).leaveSpace({ spaceId }, { timeoutMs: TIMEOUT_MS });
+}
+
 // "1 mention", "3 mentions": a badge's count as a screen reader says it.
 export function mentionLabel(n: number): string {
   return n === 1 ? "1 mention" : `${n} mentions`;

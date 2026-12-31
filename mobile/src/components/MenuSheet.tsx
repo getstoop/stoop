@@ -12,13 +12,15 @@ import Sheet from "./Sheet";
 // the scrim, a swipe down or Android's back closes it with nothing.
 // It is also the sheet of a choice among a few (a call's outputs): no
 // card, and the item that is the choice now checked and announced as
-// selected.
+// selected. An item that can't be taken back (leaving a space) wears
+// the danger colour, its icon the caller's to match.
 
 export type MenuSheetItem = {
   label: string;
   icon: ReactNode;
   onPress?: () => void;
   disabled?: boolean;
+  danger?: boolean;
   // In a list to choose one of: whether this is the one chosen now.
   selected?: boolean;
   // For the flows.
@@ -79,7 +81,7 @@ export default function MenuSheet({
             style={({ pressed }) => [styles.item, item.disabled && styles.disabled, pressed && styles.pressed]}
           >
             {item.icon}
-            <Text style={styles.label}>{item.label}</Text>
+            <Text style={[styles.label, item.danger && styles.danger]}>{item.label}</Text>
             {item.selected && <CheckIcon color={theme.accent} size={20} />}
           </Pressable>
         ))
@@ -108,6 +110,9 @@ function makeStyles(theme: Theme) {
       flex: 1,
       color: theme.text,
       fontSize: 16,
+    },
+    danger: {
+      color: theme.danger,
     },
   });
 }

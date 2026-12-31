@@ -38,8 +38,9 @@ export default function Invite({ initialLink = "" }: { initialLink?: string }) {
   const [check, setCheck] = useState<Check>({ state: "idle" });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // As sign-in's: an account made after the person left saves, but
-  // moves nobody.
+  // As sign-in's, false once the person has left: an account whose
+  // answer lands after that is not saved on this phone, and one saved
+  // after it moves nobody.
   const here = useRef(true);
   useEffect(() => {
     here.current = true;

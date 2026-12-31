@@ -39,10 +39,12 @@ import PaneSkeleton from "./PaneSkeleton";
 import SpaceActions from "./SpaceActions";
 import { afterLoad, pullSaysUnreached } from "./reloads";
 import { useQuietReload } from "./useQuietReload";
+import { useSpaceMenu } from "./useSpaceMenu";
 import VoiceRoom from "./VoiceRoom";
 
 // The Spaces tab's pane: the selected space's name, how many are in it
-// and what it is, with the search of it and the space's row of buttons
+// and what it is, with the search of it, the three dots that open the
+// space's menu (useSpaceMenu: Leave space) and the space's row of buttons
 // (SpaceActions: invite, copy link, mute, events with how many happening
 // now the reader is going to, a moderator's reports), over
 // its text channels with
@@ -88,6 +90,7 @@ export default function Pane({
   space,
   kept,
   onReloadSpaces,
+  onLeft,
   onSpaceChanged,
   onEnded,
 }: {
@@ -100,6 +103,9 @@ export default function Pane({
   // pane's load says the space is gone, after which the tab moves on to
   // another space. Resolves to whether the server couldn't be reached.
   onReloadSpaces: () => Promise<boolean>;
+  // The reader left the space from its menu: the tab takes it off the
+  // rail, and this pane with it.
+  onLeft: (spaceId: string) => void;
   // Something the pane did changed what the rail shows of the space (a
   // channel muted): the rail's list reloads after a moment's quiet, the
   // reload the socket's event for it asks for too.
@@ -270,6 +276,7 @@ export default function Pane({
     [ready.channels.memberCount === 1 ? "1 member" : `${ready.channels.memberCount} members`, shown.description]
       .filter(Boolean)
       .join(" · ");
+  const menu = useSpaceMenu({ server, space, name: shown.name, say, opened, closed, onLeft });
 
   const header = (
     <>
@@ -280,6 +287,7 @@ export default function Pane({
         onSearch={() =>
           router.push({ pathname: "/s/[id]/space/[spaceId]/search", params: { id: server.id, spaceId } })
         }
+        options={menu.options}
       />
       {/* The rail's list is the one SpaceMuted and ReportsChanged
           reload, so the row reads the space from it, not from the
@@ -315,6 +323,7 @@ export default function Pane({
           </Skeleton>
         </SkeletonPulse>
         {invite}
+        {menu.sheet}
       </>
     );
   }
@@ -336,6 +345,7 @@ export default function Pane({
           </PaneScroll>
         </Animated.View>
         {invite}
+        {menu.sheet}
       </>
     );
   }
@@ -467,6 +477,7 @@ export default function Pane({
         />
       )}
       {invite}
+      {menu.sheet}
     </>
   );
 }

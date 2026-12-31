@@ -16,7 +16,8 @@ const TABS = [
 
 // For you, Threads and Reactions, as three segments under the title,
 // the open one raised; the first two each with a dot: red when
-// something there is for you, the neutral unread dot when Threads has
+// something there is for you, the unread dot, in the accent as a voice
+// room's Chat wears it (VoiceRoom/ViewSwitch.tsx), when Threads has
 // only other new replies (feed.ts forYouMark, threadsMark), nothing
 // otherwise. Reactions never has one. A screen reader hears tabs, a dot
 // as "Unread messages" (markLabel).
@@ -87,12 +88,12 @@ function makeStyles(theme: Theme) {
     nameOn: {
       color: theme.text,
     },
-    // The neutral unread dot.
+    // The unread dot, in the accent.
     dot: {
       width: 8,
       height: 8,
       borderRadius: 4,
-      backgroundColor: theme.text,
+      backgroundColor: theme.accent,
     },
     alert: {
       backgroundColor: theme.danger,
