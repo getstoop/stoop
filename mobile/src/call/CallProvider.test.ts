@@ -18,12 +18,14 @@ const HOME: SavedServer = { id: "home", origin: "https://home.example", name: "H
 const AWAY: SavedServer = { id: "away", origin: "https://away.example", name: "Away", session: 1 };
 const porch: CallRoom = { serverId: HOME.id, spaceId: "space", channelId: "porch" };
 
-const { app, phone, lk, service, place } = vi.hoisted(() => ({
+const { app, phone, lk, service, activity, place } = vi.hoisted(() => ({
   app: { state: "active", listeners: new Set<(state: string) => void>() },
   phone: { OS: "ios", ask: async () => true },
   lk: { events: undefined as ConnectionEvents | undefined, land: async () => {}, cameras: [] as boolean[], closed: 0, close: async () => {} },
   // What the service was told, in order, and its Leave button.
   service: { log: [] as string[], start: async () => {}, leave: undefined as (() => void) | undefined },
+  // Android's activity, started or stopped.
+  activity: { started: true, listeners: new Set<(event: { inFront: boolean }) => void>() },
   // The name of the call's room, as it loads.
   place: { set: (_roomName: string) => {} },
 }));
@@ -60,22 +62,30 @@ vi.mock("./livekit", () => ({
     };
   },
 }));
+const native = {
+  addListener: (event: string, listener: (event?: unknown) => void) => {
+    if (event === "onInFront") {
+      activity.listeners.add(listener);
+      return { remove: () => activity.listeners.delete(listener) };
+    }
+    service.leave = listener;
+    return {
+      remove: () => {
+        service.leave = undefined;
+      },
+    };
+  },
+  isInFront: () => activity.started,
+  describe: async (text: string) => void service.log.push(`describe ${text}`),
+  start: () => {
+    service.log.push("start");
+    return service.start();
+  },
+  stop: async () => void service.log.push("stop"),
+};
 vi.mock("../../modules/stoop-call-service", () => ({
-  callService: {
-    addListener: (_event: string, listener: () => void) => {
-      service.leave = listener;
-      return {
-        remove: () => {
-          service.leave = undefined;
-        },
-      };
-    },
-    describe: async (text: string) => void service.log.push(`describe ${text}`),
-    start: () => {
-      service.log.push("start");
-      return service.start();
-    },
-    stop: async () => void service.log.push("stop"),
+  get callService() {
+    return phone.OS === "android" ? native : null;
   },
 }));
 vi.mock("./CallPlaceProvider", () => ({
@@ -141,15 +151,36 @@ function Screen() {
 
 describe("the app going to the background in a call", () => {
   let root: Root;
-  const appGoes = (state: string) =>
+  // React Native's AppState alone, which Android's says at a pause.
+  const appStateSays = (state: string) =>
     act(async () => {
       app.state = state;
       for (const listener of app.listeners) listener(state);
     });
+  // The app leaving the front or coming back: on Android its activity
+  // stops or starts too.
+  const appGoes = async (state: string) => {
+    await appStateSays(state);
+    const started = state !== "background";
+    if (phone.OS !== "android" || started === activity.started) return;
+    await act(async () => {
+      activity.started = started;
+      for (const listener of activity.listeners) listener({ inFront: started });
+    });
+  };
   const join = () => act(async () => void actions.join(porch));
 
-  beforeEach(async () => {
+  const draw = (os: string) => {
+    phone.OS = os;
+    root = createRoot(container);
+    return act(async () =>
+      root.render(createElement(RealtimeProvider, null, createElement(CallProvider, null, createElement(Screen)))),
+    );
+  };
+
+  beforeEach(() => {
     app.state = "active";
+    activity.started = true;
     phone.ask = async () => true;
     lk.land = async () => {};
     lk.cameras = [];
@@ -157,19 +188,13 @@ describe("the app going to the background in a call", () => {
     lk.close = async () => {};
     service.start = async () => {};
     service.log = [];
-    root = createRoot(container);
-    await act(async () =>
-      root.render(createElement(RealtimeProvider, null, createElement(CallProvider, null, createElement(Screen)))),
-    );
   });
   afterEach(async () => {
     await act(async () => root.unmount());
   });
 
   describe.each(["ios", "android"])("on %s", (os) => {
-    beforeEach(() => {
-      phone.OS = os;
-    });
+    beforeEach(() => draw(os));
 
     it("keeps the call and its server's socket, with the camera off", async () => {
       await join();
@@ -211,10 +236,21 @@ describe("the app going to the background in a call", () => {
     });
   });
 
-  // Android's prompt is another activity, and the app under it says it
-  // is in the background.
+  it("leaves the camera and every socket alone when Android only pauses the app, as a notification's tap does", async () => {
+    await draw("android");
+    await join();
+    await act(() => actions.toggleCamera());
+    log.length = 0;
+    await appStateSays("background");
+    await appStateSays("active");
+    expect(call).toMatchObject({ status: "connected", camera: true });
+    expect(lk.cameras).toEqual([true]);
+    expect(log).toEqual([]);
+  });
+
+  // Android's prompt is another activity over the app.
   it("turns the camera on when Android's prompt for it is answered, and off in the background after", async () => {
-    phone.OS = "android";
+    await draw("android");
     await join();
     let answer = (_allowed: boolean) => {};
     phone.ask = () =>
@@ -235,9 +271,7 @@ describe("the app going to the background in a call", () => {
   });
 
   describe("under Android's service", () => {
-    beforeEach(() => {
-      phone.OS = "android";
-    });
+    beforeEach(() => draw("android"));
 
     it("says what the call is, then starts once the microphone is allowed", async () => {
       let answer = (_allowed: boolean) => {};

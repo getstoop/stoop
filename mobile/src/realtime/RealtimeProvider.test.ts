@@ -23,11 +23,25 @@ import type { SavedServer } from "../api/servers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { keychain, saved, app, sendTimeZone } = vi.hoisted(() => ({
+const { keychain, saved, app, android, sendTimeZone } = vi.hoisted(() => ({
   sendTimeZone: vi.fn(),
   keychain: new Map<string, string>(),
   saved: { list: [] as SavedServer[] },
   app: { state: "active", listeners: new Set<(state: string) => void>() },
+  // The Android app's activity, for the tests that are on Android.
+  android: { on: false, started: true, listeners: new Set<(event: { inFront: boolean }) => void>() },
+}));
+const native = {
+  isInFront: () => android.started,
+  addListener: (_event: string, listener: (event: { inFront: boolean }) => void) => {
+    android.listeners.add(listener);
+    return { remove: () => android.listeners.delete(listener) };
+  },
+};
+vi.mock("../../modules/stoop-call-service", () => ({
+  get callService() {
+    return android.on ? native : null;
+  },
 }));
 vi.mock("react-native", () => ({
   AppState: {
@@ -206,6 +220,7 @@ describe("RealtimeProvider", () => {
     keychain.clear();
     FakeSocket.opened = [];
     app.state = "active";
+    android.on = false;
     calling.serverId = undefined;
     sendTimeZone.mockReset();
     sendTimeZone.mockResolvedValue(undefined);
@@ -414,6 +429,42 @@ describe("RealtimeProvider", () => {
     log.length = 0;
     await appGoes("active");
     expect(log).toEqual(["dial Bearer one", "dial Bearer two"]);
+  });
+
+  describe("on Android", () => {
+    const activity = (started: boolean) =>
+      act(async () => {
+        android.started = started;
+        for (const listener of android.listeners) listener({ inFront: started });
+      });
+    beforeEach(() => {
+      android.on = true;
+      android.started = true;
+    });
+
+    it("closes every socket when the activity stops, and none when it only pauses", async () => {
+      await draw(ALPHA, BETA);
+      log.length = 0;
+      await appGoes("background");
+      await appGoes("active");
+      expect(log).toEqual([]);
+      await appGoes("background");
+      await activity(false);
+      expect(log).toEqual(["close Bearer one", "close Bearer two"]);
+      log.length = 0;
+      await activity(true);
+      expect(log).toEqual(["dial Bearer one", "dial Bearer two"]);
+    });
+
+    it("opens none when it loads with the app not in front, until it is", async () => {
+      app.state = "background";
+      android.started = false;
+      await draw(ALPHA, BETA);
+      expect(FakeSocket.opened).toEqual([]);
+      log.length = 0;
+      await activity(true);
+      expect(log).toEqual(["dial Bearer one", "dial Bearer two"]);
+    });
   });
 
   describe("in a call", () => {

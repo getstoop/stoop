@@ -5,6 +5,10 @@ type Native = {
   // The person pressed Leave on the notification, or the service can't
   // run: the call is to be left.
   addListener(event: "onLeave", listener: () => void): { remove(): void };
+  // The app came to the front or went to the background (AppInFront.kt),
+  // with a call or without. src/inFront.ts reads both for either platform.
+  addListener(event: "onInFront", listener: (event: { inFront: boolean }) => void): { remove(): void };
+  isInFront(): boolean;
   // What the notification says under "In a call", and the link a tap on
   // it opens: now, if the service runs, and else once it does.
   describe(text: string, link: string): Promise<void>;

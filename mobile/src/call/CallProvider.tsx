@@ -1,7 +1,8 @@
 import { permissions } from "@livekit/react-native-webrtc";
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState, Platform } from "react-native";
+import { Platform } from "react-native";
 import { callService } from "../../modules/stoop-call-service";
+import { onInFront } from "../inFront";
 import { useEventSubscription, useInCallOn, useSendClientEvent, useVoiceRoster } from "../realtime/RealtimeProvider";
 import { useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
@@ -65,8 +66,8 @@ export default function CallProvider({ children }: { children: ReactNode }) {
   const call = useSyncExternalStore(holder.subscribe, holder.get);
 
   useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => {
-      if (inBackground(Platform.OS, state, asking.current)) void holder.background();
+    const sub = onInFront((inFront) => {
+      if (inBackground(Platform.OS, inFront, asking.current)) void holder.background();
     });
     return () => sub.remove();
   }, [holder]);
