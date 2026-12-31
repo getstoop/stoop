@@ -471,15 +471,6 @@ describe("uploadAttachment, in parts", () => {
     expect(onStarted).not.toHaveBeenCalled();
   });
 
-  it("says a file is going in parts before anything is sent", async () => {
-    const onParts = vi.fn(() => expect(asked).toHaveLength(0));
-    await uploadAttachment("https://stoop.example", "token", "channel-1", big, { partBytes: PART, onParts });
-    expect(onParts).toHaveBeenCalledTimes(1);
-    onParts.mockClear();
-    await uploadAttachment("https://stoop.example", "token", "channel-1", { ...big, size: PART }, { partBytes: 32, onParts });
-    expect(onParts).not.toHaveBeenCalled();
-  });
-
   it("names a file with spaces and other letters as it is, in the JSON", async () => {
     const name = "Street fair – café 100%.mov";
     await uploadAttachment("https://stoop.example", "token", "channel-1", { ...big, name }, { partBytes: PART });

@@ -135,25 +135,23 @@ export function recordedClip(
 
 // ---- Files held ----
 
-type Held = { uri: string; error?: string; clip?: ClipFields; refused?: boolean; parts?: boolean };
+type Held = { uri: string; error?: string; clip?: ClipFields; refused?: boolean };
 
 // Whether the item is a recording made here, its file the app's own: a
 // voice clip. A camera clip's file is the system camera's, held as any
 // picked file is (cameraClip.ts).
 export const isRecording = (item: Held) => item.clip?.kind === "voice";
 
-// Whether a file that failed can be uploaded again: a clip from its
-// recording, and any file sent in parts (`parts`), which carries on from
-// the bytes the server kept when it holds an upload for it and starts
-// afresh when it does not. Not one refused before any upload (too big,
-// empty), which would only fail the same way.
-export const canRetry = (item: Held) => (isRecording(item) || !!item.parts) && !!item.error && !item.refused;
+// Whether a file that failed can be uploaded again, from the file the
+// item still names (`uri`): any whose upload failed. One sent in parts
+// carries on from the bytes the server kept when it holds an upload for
+// it; every other starts afresh. Not one refused before any upload (too
+// big, empty), which would only fail the same way.
+export const canRetry = (item: Held) => !!item.error && !item.refused;
 
 // What a send takes and what it leaves, by web's rule (core/attachments
-// splitForSend): a failed file goes with the send, to be dropped, but
-// one that can be tried again stays: a clip whose recording is still on
-// the phone, or a file in parts. A camera clip goes as a picked file
-// does, unless it went in parts.
+// splitForSend): a file that can be tried again stays, and one refused
+// before any upload goes with the send, to be dropped.
 export function splitPending<Item extends Held>(items: Item[]): { sent: Item[]; kept: Item[] } {
   const { sent, kept } = splitForSend(
     items.map((item) => ({ item, error: item.error, file: canRetry(item) ? item.uri : undefined })),

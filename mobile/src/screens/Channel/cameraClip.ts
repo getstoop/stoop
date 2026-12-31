@@ -8,7 +8,7 @@ import { micBlocked } from "./recording";
 // what marks it a clip: the upload then says `clip=camera` and the
 // length (core/clips clipFormFields), and the timeline words it "Camera
 // clip, 0:18". Its file is the system camera's, never the app's to
-// delete or to upload again (recording.ts isRecording).
+// delete (recording.ts isRecording).
 
 type Video = { kind: string; duration?: number; clip?: ClipFields };
 

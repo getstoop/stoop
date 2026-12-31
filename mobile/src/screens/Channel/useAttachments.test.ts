@@ -116,7 +116,6 @@ describe("useAttachments, a file sent in parts", () => {
   it("tries a failed one again with the upload the server holds", async () => {
     await hold();
     await act(() => {
-      started[0].options.onParts?.();
       started[0].options.onStarted?.("up-1");
       started[0].options.onProgress?.(0.4);
       started[0].options.onReconnecting?.();
@@ -136,7 +135,6 @@ describe("useAttachments, a file sent in parts", () => {
 
   it("tries again from nothing when the request that starts the upload was lost", async () => {
     await hold();
-    await act(() => started[0].options.onParts?.());
     await act(async () => started[0].fail(new Error("Upload failed")));
     expect(item().uploadId).toBeUndefined();
     await act(async () => hook.retry(item().key));
@@ -145,18 +143,28 @@ describe("useAttachments, a file sent in parts", () => {
     expect(item().error).toBeUndefined();
   });
 
-  it("has no retry for a file that went as the single request", async () => {
+  it("tries a file that went as the single request again, from the same file", async () => {
     await hold();
     await act(async () => started[0].fail(new Error("Upload failed (502)")));
-    await act(async () => hook.retry(item().key));
-    expect(started).toHaveLength(1);
     expect(item().error).toBe("Upload failed (502)");
+    // A send meanwhile leaves it in the composer.
+    let sent: unknown[] = [];
+    await act(() => {
+      sent = hook.take();
+    });
+    expect(sent).toEqual([]);
+    await act(async () => hook.retry(item().key));
+    expect(started).toHaveLength(2);
+    expect(started[1].file).toMatchObject({ uri: video.uri, name: video.name });
+    expect(started[1].options.resumeId).toBeUndefined();
+    expect(item().error).toBeUndefined();
+    await act(async () => started[1].finish({ id: "file-3", name: video.name, contentType: video.type, size: 40 * MB }));
+    expect(item()).toMatchObject({ fileId: "file-3" });
   });
 
   it("stops a retry whose item is removed before it starts, and removes the upload", async () => {
     await hold();
     await act(() => {
-      started[0].options.onParts?.();
       started[0].options.onStarted?.("up-1");
     });
     await act(async () => started[0].fail(new Error("Upload failed")));
@@ -177,7 +185,6 @@ describe("useAttachments, a file sent in parts", () => {
   it("keeps a failed one through a send, to try again", async () => {
     await hold();
     await act(() => {
-      started[0].options.onParts?.();
       started[0].options.onStarted?.("up-1");
     });
     await act(async () => started[0].fail(new Error("upload failed")));
