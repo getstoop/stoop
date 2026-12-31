@@ -552,6 +552,14 @@ describe("openRealtime", () => {
       await wait(60_000);
       expect(token).toHaveBeenCalledTimes(1);
     });
+
+    it("is not read again when closed while the read is still under way", async () => {
+      const token = vi.fn().mockImplementation(locked);
+      const socket = openRealtime("https://a.example", token, () => {}, () => {});
+      socket.close();
+      await wait(60_000);
+      expect(token).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("stops, with nothing dialled or read again, when no session is kept", async () => {
