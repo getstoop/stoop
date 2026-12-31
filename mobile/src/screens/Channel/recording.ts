@@ -135,7 +135,7 @@ export function recordedClip(
 
 // ---- Files held ----
 
-type Held = { uri: string; error?: string; clip?: ClipFields; refused?: boolean };
+type Held = { uri: string; error?: string; clip?: ClipFields; refused?: boolean; uploadId?: string };
 
 // Whether the item is a recording made here, its file the app's own: a
 // voice clip. A camera clip's file is the system camera's, held as any
@@ -149,6 +149,13 @@ export const isRecording = (item: Held) => item.clip?.kind === "voice";
 // (too big, empty), which would only fail the same way; what the server
 // refused is not told apart from a connection lost, and can be tried.
 export const canRetry = (item: Held) => !!item.error && !item.refused;
+
+// What the retry control says it will do, which is what trying again
+// does with the item (useAttachments `retry`): carry on when the item
+// holds an upload the server started for it (`uploadId`, only ever a
+// file sent in parts), and send the whole file again when it holds
+// none.
+export const retryHint = (item: Held) => (item.uploadId ? "Carries on with the upload" : "Uploads the file again");
 
 // What a send takes and what it leaves, by web's rule (core/attachments
 // splitForSend): a file that can be tried again stays, and one refused
