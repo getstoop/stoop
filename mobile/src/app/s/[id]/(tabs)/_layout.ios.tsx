@@ -11,7 +11,7 @@ import { useTheme } from "../../../../theme";
 // On iOS the four tabs are the system's own tab bar (Liquid Glass from
 // iOS 26), with SF Symbols for icons, as the native back button the
 // pushed screens already have. Android keeps the drawn bar in
-// _layout.tsx until it has icons of its own. Activity shows the system's
+// _layout.tsx, with icons of its own. Activity shows the system's
 // empty red badge for something for you, the bell with a dot for a
 // thread's new replies alone (src/activity), and Messages' badge the
 // unread messages in your conversations (src/alerts), each hidden at

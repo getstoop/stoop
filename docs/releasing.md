@@ -154,5 +154,7 @@ these, which have no notice in them:
 - An image built with `make docker` has the root file only if
   `make notices` ran first.
 
-The desktop app and the mobile apps are other programs, built from
-other repositories, with notices of their own to sort out.
+The desktop app and the mobile app are other programs, with notices
+of their own to sort out. The desktop app is built from another
+repository. The mobile app is in this one, under `mobile/`, and has no
+release process yet; no release here contains it.

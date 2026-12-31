@@ -5,7 +5,7 @@ import { type Theme, tokens, useTheme } from "../../theme";
 
 // A setting on the You tab: its name, its value (none when empty) or a
 // count in a pill (none at zero), and a chevron. With no onPress it only
-// shows, until the screen it opens is built.
+// shows.
 export default function SettingRow({
   label,
   value = "",
