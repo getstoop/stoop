@@ -10,8 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { platform } = vi.hoisted(() => ({ platform: { OS: "android" } }));
-vi.mock("react-native", () => ({ Platform: platform }));
 // react-dom looks for a window as it loads, and for this much of an
 // element to render into.
 vi.stubGlobal("window", {});
@@ -56,7 +54,6 @@ function holds() {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  platform.OS = "android";
   root = createRoot(container);
   // Open at the newest of ten, and the hold that opening began over.
   show({ last: 10 });
@@ -124,12 +121,5 @@ describe("useEdgeHold", () => {
     expect(result.following).toBe(true);
     show({ last: 33 });
     expect(holds()).toBe(true);
-  });
-
-  it("leaves iOS to its own following", () => {
-    platform.OS = "ios";
-    show({ last: 13 });
-    expect(result.following).toBe(true);
-    expect(holds()).toBe(false);
   });
 });

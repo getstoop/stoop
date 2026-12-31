@@ -1,11 +1,11 @@
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-import { type FlatList, Platform } from "react-native";
+import type { FlatList } from "react-native";
 import { createEdgeHold } from "./edgeHold";
 
 // A channel's or a thread's list at its newest edge: whether it follows
-// new rows there by itself (`following`), and on Android the hold that
-// keeps it there while what arrives is drawn (edgeHold), which that
+// new rows there by itself (`following`), and the hold that keeps it
+// there while what arrives is drawn (edgeHold), which that
 // following can't be left to. What arrives with the reader at that edge
 // counts as seen, so it has to come into view.
 export function useEdgeHold<Row>({
@@ -47,7 +47,7 @@ export function useEdgeHold<Row>({
   useEffect(() => {
     const several = (messages.at(-2)?.id ?? "") > lastHeld.current;
     lastHeld.current = newestId;
-    if (Platform.OS === "android" && following && !hasNewer) edgeHold.arrived(several, atEdge);
+    if (following && !hasNewer) edgeHold.arrived(several, atEdge);
   }, [newestId]);
   useEffect(() => {
     if (landing || !active) edgeHold.release();
