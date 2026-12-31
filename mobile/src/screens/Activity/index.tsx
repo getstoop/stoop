@@ -1,7 +1,7 @@
 import { type ActivityCard as Card, type ActivityItem, ActivitySection } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { LayoutAnimationConfig, LinearTransition } from "react-native-reanimated";
@@ -51,8 +51,8 @@ import { usePlaces } from "./usePlaces";
 // stack that opens in place, its lines each opening their message, then
 // a link to its place. A new card swipes left to Read the whole place: a
 // conversation's or a thread's marker moves, a mention card is read by
-// its key. A read the server
-// refuses, by a swipe, an envelope or Mark all read, is said. The cards
+// its key. A read that
+// fails, by a swipe, an envelope or Mark all read, is said. The cards
 // and dots are the server's (src/activity), and a pull loads them again.
 export default function Activity({ server }: { server: SavedServer }) {
   const theme = useTheme();
@@ -138,6 +138,22 @@ export default function Activity({ server }: { server: SavedServer }) {
     [opened, go],
   );
 
+  // A read the person asked for that failed, said while the tab is still
+  // there. Not the session over (the server saying so, or no sign-in
+  // left to ask with, which is no ConnectError), which the tab says in
+  // the list's place.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  const notRead = useCallback((err: unknown) => {
+    if (!here.current || !(err instanceof ConnectError) || err.code === Code.Unauthenticated) return;
+    Alert.alert("Couldn't mark as read. Try again.");
+  }, []);
+
   // A swipe's Read. One that fails is said, and the card stays new.
   const read = useCallback(
     (card: Card) => {
@@ -147,7 +163,7 @@ export default function Activity({ server }: { server: SavedServer }) {
       else if ("threadRootId" in what) readThread(what.threadRootId).catch(notRead);
       else markRead(what).catch(notRead);
     },
-    [markRead, readThread, readConversation, token],
+    [markRead, readThread, readConversation, token, notRead],
   );
 
   // The card resting open on Read, closed as another is swiped.
@@ -159,7 +175,7 @@ export default function Activity({ server }: { server: SavedServer }) {
 
   const markAll = useCallback(() => {
     markRead({ tab }).catch(notRead);
-  }, [markRead, tab]);
+  }, [markRead, tab, notRead]);
 
   const renderRow = ({ item: row }: { item: Row }) => {
     if (row.kind === "head") {
@@ -278,13 +294,6 @@ export default function Activity({ server }: { server: SavedServer }) {
       <TabRowOverlay />
     </View>
   );
-}
-
-// A read the person asked for that failed. Not the session ending, which
-// the tab says in the list's place.
-function notRead(err: unknown) {
-  if (err instanceof ConnectError && err.code === Code.Unauthenticated) return;
-  Alert.alert("Couldn't mark as read. Try again.");
 }
 
 // Under the last of the list, before the room the server chip or the

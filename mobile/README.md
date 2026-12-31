@@ -28,8 +28,8 @@ them, each opening its room: a tile
 for everyone in it, live, over a Join that does nothing yet; a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
 About this channel, which opens the topic in a sheet; a pull of the
-pane that can't reach the server keeps what is shown and says
-"Couldn't reach" the server's host); Activity, one
+pane, or of a server with no spaces yet, that can't reach the server
+keeps what is shown and says "Couldn't reach" the server's host); Activity, one
 card per place: For you (Direct messages, one card per conversation,
 then Mentions and replies, one card per person per channel, each
 section read by the envelope on its heading) and Threads (one card per
@@ -41,7 +41,7 @@ tab bar's Activity the same (on iOS the system's red badge, and the
 bell with a dot for the neutral one), a card
 opening its conversation or channel, or its thread at the first unread
 reply, a swipe reading it, and Mark all read reading the open tab (a
-read the server refuses says "Couldn't mark as read. Try again.");
+read that fails says "Couldn't mark as read. Try again.");
 Messages, this account's direct messages and groups, newest first, each
 opening its conversation, with New message picking who to talk to (Your
 notes, a button above the people, opens the conversation with nobody
