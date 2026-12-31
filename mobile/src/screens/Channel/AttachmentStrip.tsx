@@ -5,7 +5,7 @@ import { CloseIcon, FileIcon, PlayIcon, RetryIcon } from "../../components/Icons
 import { type Theme, tokens, useTheme } from "../../theme";
 import { pendingName } from "./cameraClip";
 import PendingClip from "./PendingClip";
-import { canRetry, isRecording } from "./recording";
+import { canRetry, isRecording, retryHint } from "./recording";
 import UploadBar from "./UploadBar";
 import type { PendingFile } from "./useAttachments";
 
@@ -141,7 +141,7 @@ export default function AttachmentStrip({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Retry ${name}`}
-                    accessibilityHint="Carries on with the upload"
+                    accessibilityHint={retryHint(file)}
                     onPress={() => onRetry(file.key)}
                     testID="attachment-retry"
                     style={({ pressed }) => [styles.retry, pressed && styles.down]}

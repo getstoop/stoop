@@ -18,6 +18,7 @@ import {
   recordedClip,
   recordingClock,
   recordingUris,
+  retryHint,
   SAMPLE_MS,
   splitPending,
   TOP_DB,
@@ -192,6 +193,12 @@ describe("the files a send takes", () => {
     expect(canRetry(photo)).toBe(false);
     // Never the app's to delete.
     expect(recordingUris([failedPhoto])).toEqual([]);
+  });
+
+  it("says what trying again does: carry on with an upload the server started, or send the file again", () => {
+    expect(retryHint({ ...failedPhoto, uploadId: "up-1" })).toBe("Carries on with the upload");
+    // A single request, or one in parts whose starting request was lost.
+    expect(retryHint(failedPhoto)).toBe("Uploads the file again");
   });
 
   it("takes a file refused before any upload, which trying again can't mend", () => {
