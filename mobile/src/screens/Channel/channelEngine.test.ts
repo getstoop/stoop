@@ -427,11 +427,56 @@ describe("a thread with replies new to the reader", () => {
     }
   });
 
-  it("opens on the newest page when that holds the reply it is opened on, else as usual", async () => {
+  it("opens on the newest page when that holds the reply it is opened on", async () => {
     expect(range(await open(55, id(85)))).toEqual({ oldestId: id(80), newestId: id(89), hasNewer: false });
     expect(loadOpeningReplies).not.toHaveBeenCalled();
+    expect(asked(loadReplies)).toBe(1);
+  });
+
+  it("opens on the page around the reply it is opened on when the newest page lacks it", async () => {
+    const aroundFocus = page(replyRows(55, 65), { hasOlder: true, hasNewer: true });
+    for (const unreadCount of [55, 0]) {
+      vi.mocked(loadReplies).mockClear();
+      vi.mocked(loadReplies).mockImplementation(async (...args) => (args[4]?.aroundId ? aroundFocus : newest));
+      vi.mocked(loadOpeningReplies).mockResolvedValue(around);
+      vi.mocked(loadRoot).mockResolvedValue(
+        message(ROOT, { seq: 5n, thread: { replyCount: 60, participating: true, unreadCount, lastReadMessageId: id(34) } }),
+      );
+      const { engine } = await openEngine(ROOT, undefined, id(60));
+      expect(vi.mocked(loadReplies).mock.lastCall?.[4]).toEqual({ aroundId: id(60) });
+      expect(range(engine)).toEqual({ oldestId: id(55), newestId: id(64), hasNewer: true });
+      expect(loadOpeningReplies).not.toHaveBeenCalled();
+      // The New line and what counts as new go by the marker and the newest page all the same.
+      expect(engine.current().threads[ROOT].newAfter).toBe(unreadCount ? id(34) : null);
+      expect(engine.current().threads[ROOT].lastAtOpening).toBe(id(89));
+      for (const release of releases.splice(0)) release();
+    }
+  });
+
+  it("opens as usual when the reply it is opened on is gone, and fails when the page around it does", async () => {
+    vi.mocked(loadReplies).mockImplementation(async (...args) => {
+      if (args[4]?.aroundId) throw new ConnectError("no such message", Code.NotFound);
+      return newest;
+    });
+    vi.mocked(loadOpeningReplies).mockResolvedValue(around);
+    const root = message(ROOT, { seq: 5n, thread: { replyCount: 60, participating: true, unreadCount: 55, lastReadMessageId: id(34) } });
+    vi.mocked(loadRoot).mockResolvedValue(root);
+    const gone = (await openEngine(ROOT, undefined, id(3))).engine;
+    expect(range(gone).newestId).toBe(id(39));
     for (const release of releases.splice(0)) release();
-    expect(range(await open(55, id(3))).newestId).toBe(id(39));
+
+    vi.mocked(loadReplies).mockImplementation(async (...args) => {
+      if (args[4]?.aroundId) throw new Error("offline");
+      return newest;
+    });
+    const failed = (await openEngine(ROOT, undefined, id(3))).engine;
+    expect(failed.current().log.threads[ROOT]?.generation ?? 0).toBe(0);
+    expect(failed.current().threads[ROOT].outcome).toBe("failed");
+  });
+
+  it("asks for no page around its own root", async () => {
+    await open(0, ROOT);
+    expect(asked(loadReplies)).toBe(1);
   });
 
   it("loads the page after its newest reply, and waits after one that failed", async () => {

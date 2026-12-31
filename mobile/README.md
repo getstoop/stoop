@@ -1741,8 +1741,10 @@ cases are web's alone.
   meanwhile by the channel's rules (`unseen.ts`), the thread's own read
   marker for the channel's. With the reader at the newest reply,
   the list is held there while replies arrive in quick succession,
-  as the channel's is (`useEdgeHold.ts`). Opened on a reply the newest
-  page holds, it opens on that page and lands on the reply; a tapped
+  as the channel's is (`useEdgeHold.ts`). Opened on a reply, it opens on the
+  page that holds it (the newest, or else the page around the reply) and
+  lands on the reply, saying "Couldn't find that message" and opening as
+  it would with none named when the reply is gone; a tapped
   notification or link for a reply in the thread already open lands on
   it there, loading the page around it when the range doesn't hold it,
   as the channel goes to a message. It marks the thread read
