@@ -506,6 +506,66 @@ describe("openRealtime", () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
+  describe("a token that can't be read", () => {
+    const locked = () => Promise.reject(new Error("User interaction is not allowed."));
+
+    it("is read again after each backoff, and dials once the keychain gives it up", async () => {
+      const token = vi.fn().mockImplementationOnce(locked).mockImplementationOnce(locked).mockResolvedValue("first");
+      const onEvent = vi.fn();
+      const socket = openRealtime("https://a.example", token, onEvent, () => {});
+      await wait(0);
+      expect(FakeSocket.opened).toHaveLength(0);
+      await wait(999);
+      expect(token).toHaveBeenCalledTimes(1);
+      await wait(1);
+      expect(token).toHaveBeenCalledTimes(2);
+      expect(FakeSocket.opened).toHaveLength(0);
+      await wait(2000);
+      expect(FakeSocket.opened.map((s) => s.bearer)).toEqual(["Bearer first"]);
+      expect(onEvent).not.toHaveBeenCalled();
+      socket.close();
+    });
+
+    it("is read again after a drop too, the dials back at the shortest wait once one opens", async () => {
+      const token = vi.fn().mockResolvedValue("first");
+      const socket = openRealtime("https://a.example", token, () => {}, () => {});
+      await wait(0);
+      FakeSocket.opened[0].onopen?.();
+      token.mockImplementationOnce(locked).mockImplementationOnce(locked);
+      FakeSocket.opened[0].onclose?.({ code: 1006 });
+      await wait(1000 + 2000);
+      expect(FakeSocket.opened).toHaveLength(1);
+      await wait(4000);
+      expect(FakeSocket.opened).toHaveLength(2);
+      FakeSocket.opened[1].onopen?.();
+      FakeSocket.opened[1].onclose?.({ code: 1006 });
+      await wait(1000);
+      expect(FakeSocket.opened).toHaveLength(3);
+      socket.close();
+    });
+
+    it("is not read again once closed", async () => {
+      const token = vi.fn().mockImplementation(locked);
+      const socket = openRealtime("https://a.example", token, () => {}, () => {});
+      await wait(0);
+      socket.close();
+      await wait(60_000);
+      expect(token).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("stops, with nothing dialled or read again, when no session is kept", async () => {
+    const token = vi.fn().mockResolvedValue(null);
+    const onEvent = vi.fn();
+    const onClose = vi.fn();
+    openRealtime("https://a.example", token, onEvent, onClose);
+    await wait(60_000);
+    expect(token).toHaveBeenCalledTimes(1);
+    expect(FakeSocket.opened).toHaveLength(0);
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("dials nothing when closed while the token is still being read", async () => {
     const socket = openRealtime("https://a.example", () => Promise.resolve("first"), () => {}, () => {});
     socket.close();

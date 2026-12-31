@@ -1962,7 +1962,11 @@ socket at once, but for the server a voice call is on, whose socket
 stays open until the call ends (Voice, below); the server's grace period
 (`STOOP_PRESENCE_GRACE`) keeps a quick trip to another app from showing
 them offline. A socket
-reopens after a backoff when it drops. The server pings a mobile socket
+reopens after a backoff when it drops. The session is read from the
+keychain at each dial: a read the keychain refuses (it is closed while
+the phone is locked, which the socket kept for a call can meet) is tried
+again on the same backoff, and only a keychain holding no session for
+the server stops the socket. The server pings a mobile socket
 every 30 s, so one that has heard nothing for 70 s since it opened is
 redialled at once, which is how a network that died without a close is
 noticed. While the app is in front, each
