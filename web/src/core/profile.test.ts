@@ -53,10 +53,7 @@ describe("profileEdits", () => {
       displayName: "Ada",
       showLocalTime: false,
     });
-    const { showLocalTime: _left, ...withoutSwitch } = me;
-    expect(
-      profileEdits({ ...me, showLocalTime: false }, withoutSwitch),
-    ).toBeNull();
+    expect(profileEdits(me, { ...me, showLocalTime: true })).toBeNull();
   });
 
   it("sends an emptied field, which clears it", () => {

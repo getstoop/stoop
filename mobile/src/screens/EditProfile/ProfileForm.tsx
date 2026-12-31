@@ -11,12 +11,13 @@ import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import AvatarPicker from "./AvatarPicker";
 import Field from "./Field";
+import LocalTimeSetting from "./LocalTimeSetting";
 import SaveButton from "./SaveButton";
 import { backOptions } from "./backOptions";
 import { confirmDiscard } from "./confirmDiscard";
 import { saveItem } from "./saveItem";
 
-// The form: one Save for all four fields, which wakes when any differs from
+// The form: one Save for the four fields and the local time switch, which wakes when any differs from
 // what the server has, and returns to You once the server has taken them. A
 // refusal goes under the field the server named; anything else, under the
 // fields, each brought into view; if the screen has been left by then, in an
@@ -44,6 +45,7 @@ export default function ProfileForm({ server, token, me }: { server: SavedServer
   const [username, setUsername] = useState(me.username);
   const [pronouns, setPronouns] = useState(me.pronouns);
   const [bio, setBio] = useState(me.bio);
+  const [showLocalTime, setShowLocalTime] = useState(me.showLocalTime);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export default function ProfileForm({ server, token, me }: { server: SavedServer
     [],
   );
 
-  // The bio, the last field and the only one that grows, stays above the
+  // The bio, the last text field and the only one that grows, stays above the
   // keyboard while it is being written: as it opens, and line by line.
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const inBio = useRef(false);
@@ -70,7 +72,7 @@ export default function ProfileForm({ server, token, me }: { server: SavedServer
   };
   useEffect(followBio, [keyboard]);
 
-  const edits = profileEdits(me, { displayName, username, pronouns, bio });
+  const edits = profileEdits(me, { displayName, username, pronouns, bio, showLocalTime });
   const canSave = edits !== null && displayName.trim() !== "" && !saving;
 
   // The keyboard goes as a save starts, so what comes back isn't under it.
@@ -209,6 +211,7 @@ export default function ProfileForm({ server, token, me }: { server: SavedServer
             inBio.current = false;
           }}
         />
+        <LocalTimeSetting value={showLocalTime} onValueChange={setShowLocalTime} />
         {formError && (
           <Text style={styles.formError} accessibilityRole="alert">
             {formError}

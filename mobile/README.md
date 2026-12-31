@@ -57,8 +57,8 @@ opening its conversation, with New message picking who to talk to (Your
 notes, a button above the people, opens the conversation with nobody
 else in it) and the count of unread messages on its tab; and
 You, which says who you are, opens Edit
-profile (your names, pronouns, bio and avatar; leaving with unsaved edits
-asks first), picks the theme, opens Notifications (do not disturb,
+profile (your names, pronouns, bio and avatar, and whether your profile
+shows your local time; leaving with unsaved edits asks first), picks the theme, opens Notifications (do not disturb,
 what alerts this phone and from which servers), lists the phone's
 servers, each with a Server info screen that lists the people who run
 it, each a Message away, lists for a server admin the reports about
