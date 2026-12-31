@@ -3,9 +3,8 @@
 > [!CAUTION]
 > **Work in progress. Do not build or install this app.**
 >
-> It is not a finished Stoop client: it reads and writes messages but
-> notifies only while it is open, joins no voice room, is built against a
-> development server over plain HTTP, and is not released, signed for
+> It is not a finished Stoop client: it reads and writes messages,
+> notifies and joins voice rooms, but it is not released, signed for
 > distribution or supported. Use Stoop in the browser. The steps below
 > are only for people developing the app itself.
 
@@ -22,10 +21,15 @@ pasted or handed over by the web's open-in-app page, which also hands
 over links to a space, a channel, a conversation, a message or a thread. A signed-in server opens
 on four tabs: Spaces, one screen with the server's spaces down a rail
 at the left, each with its mention badge, unread mark or mute, and the
-selected space's channels beside it (text channels and voice rooms,
+selected space's channels beside it, under a row of buttons for the
+space (Invite people, for those who may make invites, which makes an
+invite link to share, Copy link, Mute space, Events and, for its
+moderators, Reports), text channels and
+voice rooms,
 each with what is waiting in its chat; voice rooms also with who is in
 them, each opening its room: a tile
-for everyone in it, live, over a Join that does nothing yet; a long
+for everyone in it, live, and Join, which joins its call, muted, with
+Mute, Camera, Output and Leave in its place (Voice, below); a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
 About this channel, which opens the topic in a sheet; a pull of the
 pane, or of a server with no spaces yet, that can't reach the server
@@ -48,30 +52,37 @@ notes, a button above the people, opens the conversation with nobody
 else in it) and the count of unread messages on its tab; and
 You, which says who you are, opens Edit
 profile (your names, pronouns, bio and avatar; leaving with unsaved edits
-asks first), picks the theme, turns on do not disturb, lists the phone's
+asks first), picks the theme, opens Notifications (do not disturb,
+what alerts this phone and from which servers), lists the phone's
 servers, each with a Server info screen that lists the people who run
-it, each a Message away, lists the people blocked on the current server,
+it, each a Message away, lists for a server admin the reports about
+people, lists the people blocked on the current server,
 each with an Unblock, deletes the account on it, opens About (who publishes the app, how to reach
 them, the terms of use and the version; Welcome opens it too), and signs
 out.
 A channel or a conversation is read and written in: messages with their
-Markdown, reactions, replies, threads, files and pins, a composer that
+Markdown, reactions, replies, threads, files and pins, polls, events
+and reminders, a composer that
 formats, mentions, attaches, records a voice or a camera clip and keeps
 its draft,
-and a search of the space. While the app is in front, a mention, a reply or a direct message
+and a search of the space. A message or a person can be reported, and a
+person's profile opens from a direct message's title menu, the Members
+screen or a report about them. A mention, a reply or a direct message
 on any saved server rings as a system notification, and tapping it
-opens the message, and the app's icon carries what waits on all of
-them (Notifications, below). Not there yet: notifications
-while the app is closed, keeping mobile quiet while Stoop is open on
-another device (STOOPMOBIL-33), joining a voice room, and account
-settings beyond the profile.
+opens the message, and on iOS the app's icon carries what waits on all of
+them (Notifications, below). With the app in the background or closed
+it arrives as a push, in a build with a relay set (and, on Android,
+its Firebase config), and a server sends
+this phone none while the person is using Stoop on another device. Not
+there yet: changing the password or the email address, and the list of
+sessions.
 The screens follow the mobile mockups, one at a time.
 
 ## Screens and routes
 
 Navigation is [Expo Router](https://docs.expo.dev/router/introduction/):
 each file under `src/app` is a route, and `_layout.tsx` files arrange
-them into stacks (and later tabs). Route files are a few lines that
+them into stacks and tabs. Route files are a few lines that
 import a screen; the screens themselves live in `src/screens`, so
 `src/app` stays a map of the app.
 
@@ -1832,8 +1843,8 @@ cases are web's alone.
   after its words.
 - On iOS the server's tabs are the system tab bar (`NativeTabs`,
   `src/app/s/[id]/(tabs)/_layout.ios.tsx`): Liquid Glass from iOS 26, SF
-  Symbols for icons. Android keeps the drawn bar in `(tabs)/_layout.tsx` until
-  it has icons of its own. A screen reached by pressing a tab gets none
+  Symbols for icons. Android keeps the drawn bar in `(tabs)/_layout.tsx`,
+  with icons of its own. A screen reached by pressing a tab gets none
   of the layout's route params, so everything under a server reads it
   from `CurrentServer`.
 - With more than one server saved, the server chip sits by the tab bar
@@ -3892,8 +3903,9 @@ where the action was.
 ## Signing for iOS
 
 The committed bundle ID is `org.getstoop.app`. A bundle ID belongs to
-the first Apple team that builds it, so until the project's own team
-is set up, build under your own ID and team by adding two lines to
+the first Apple team that builds it, and the repository names no team,
+so unless you build with the project's own, build under
+your own ID and team by adding two lines to
 `mobile/.env.local` (read by `app.config.js`):
 
 ```sh
