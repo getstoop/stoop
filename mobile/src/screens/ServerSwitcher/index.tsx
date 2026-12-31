@@ -1,6 +1,6 @@
 import { useNavigation, useRouter } from "expo-router";
-import { useRef } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlusIcon } from "../../components/Icons";
 import { type SavedServer, useServers } from "../../servers";
@@ -15,6 +15,15 @@ import ServerRow from "./ServerRow";
 // what is waiting there or a note that its sign-in has ended. Each is
 // asked once, when the sheet opens.
 
+// The most of the window's height the sheet's content takes. The sheet
+// is as tall as its content (app/_layout.tsx) and nothing limits how
+// many servers are saved, so content that would be taller stops here
+// and the servers scroll between the title and Add a server. Short of
+// the whole window: the system adds the bottom inset on iOS and stops a
+// sheet under the status bar, and content taller than the sheet is cut
+// off, not scrolled.
+const MAX_HEIGHT = 0.75;
+
 // How long Android's sheet takes to slide out (the system's own length
 // for an animation, which the sheet is left at), which a switch of
 // server waits for.
@@ -23,12 +32,18 @@ const ANDROID_SHEET_OUT_MS = 300;
 export default function ServerSwitcher({ current }: { current?: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const styles = makeStyles(theme);
   const router = useRouter();
   const { servers, switchTo } = useServers();
   const navigation = useNavigation<ServerNavigation>();
   const { waiting } = useWaiting(servers, current);
   const going = useRef(false);
+  // Whether there are more servers than fit. Found from the content's
+  // own height, laid out with no limit first, and never taken back: at
+  // its limit the content can't be measured again.
+  const [scrolls, setScrolls] = useState(false);
+  const limit = Math.round(height * MAX_HEIGHT);
 
   // The sheet closes before the app moves on: a screen pushed from inside
   // a sheet would open inside it. On iOS another server replaces the
@@ -71,21 +86,43 @@ export default function ServerSwitcher({ current }: { current?: string }) {
 
   return (
     <View
-      style={[styles.sheet, { paddingBottom: Platform.OS === "ios" ? 8 : insets.bottom + 16 }]}
+      style={[
+        styles.sheet,
+        { maxHeight: scrolls ? limit : undefined, paddingBottom: Platform.OS === "ios" ? 8 : insets.bottom + 16 },
+      ]}
+      onLayout={(event) => {
+        if (event.nativeEvent.layout.height > limit) setScrolls(true);
+      }}
       testID="server-switcher-sheet"
     >
       <Text style={styles.title} accessibilityRole="header">
         Servers
       </Text>
-      {servers.map((server) => (
-        <ServerRow
-          key={server.id}
-          server={server}
-          current={server.id === current}
-          waiting={waiting[server.id]}
-          onPress={() => open(server)}
-        />
-      ))}
+      {/* A list only once there are more servers than fit. Until then
+          it is rows in the sheet: Android's sheet gives every drag that
+          starts on a nested scrolling view to that view, one with
+          nothing to scroll included, so a short list would hold the
+          sheet still under a finger. The limit arrives with the two
+          switches, and the sheet finds its list when it is laid out
+          again at the new height. The title stays the sheet's first
+          child: iOS stretches a scroll view it finds first to fill the
+          sheet. */}
+      <ScrollView
+        style={styles.list}
+        scrollEnabled={scrolls}
+        nestedScrollEnabled={scrolls}
+        testID="server-switcher-list"
+      >
+        {servers.map((server) => (
+          <ServerRow
+            key={server.id}
+            server={server}
+            current={server.id === current}
+            waiting={waiting[server.id]}
+            onPress={() => open(server)}
+          />
+        ))}
+      </ScrollView>
       <View style={styles.divider} />
       <Pressable
         accessibilityRole="button"
@@ -118,6 +155,11 @@ function makeStyles(theme: Theme) {
       color: theme.text,
       fontSize: tokens.textLg,
       fontWeight: "700",
+    },
+    // As tall as its rows until the sheet is at its limit, then the one
+    // part of the sheet that gives way.
+    list: {
+      flexGrow: 0,
     },
     divider: {
       height: 1,

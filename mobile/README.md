@@ -1834,7 +1834,9 @@ cases are web's alone.
   added up (the app icon's number less this server's, `src/alerts`), and
   a chevron up. It opens the server switcher, a sheet that rises from
   the same end of the screen and lists every server on the phone with
-  its badge count or a sign-in that has ended, and Add a server. It is
+  its badge count or a sign-in that has ended, and Add a server. The
+  sheet is as tall as its list up to three quarters of the window; past
+  that the servers scroll between the title and Add a server. It is
   the only way to the switcher: the tabs have no server header. With one
   server there is no chip, the screens take its room, and a second
   server is added from You. Where it is drawn depends on the tab bar
