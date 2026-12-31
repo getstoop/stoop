@@ -11,8 +11,9 @@ const TABS = [
 
 // For you and Threads, as two segments under the title, the open one
 // raised; each with a dot: red when something there is for you, the
-// neutral unread dot when Threads has only other new replies (feed.ts
-// forYouMark, threadsMark), nothing otherwise. A screen reader hears
+// unread dot, in the accent as a voice room's Chat wears it
+// (VoiceRoom/ViewSwitch.tsx), when Threads has only other new replies
+// (feed.ts forYouMark, threadsMark), nothing otherwise. A screen reader hears
 // tabs, a dot as "Unread messages" (markLabel).
 export default function TabSwitch({
   tab,
@@ -80,12 +81,12 @@ function makeStyles(theme: Theme) {
     nameOn: {
       color: theme.text,
     },
-    // The neutral unread dot.
+    // The unread dot, in the accent.
     dot: {
       width: 8,
       height: 8,
       borderRadius: 4,
-      backgroundColor: theme.text,
+      backgroundColor: theme.accent,
     },
     alert: {
       backgroundColor: theme.danger,
