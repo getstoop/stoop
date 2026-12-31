@@ -36,7 +36,6 @@ import {
 import { authorName } from "../../api/authors";
 import type { DraftAddress } from "../../api/drafts";
 import { recentEmoji } from "../../api/emoji";
-import { errorText } from "../../api/errors";
 import type { LocalFile, UploadOptions } from "../../api/files";
 import { useCallHasAudio } from "../../call/CallProvider";
 import type { AudioPlayback } from "../../components/Attachments/audio";
@@ -71,7 +70,7 @@ import LinkDialog from "./LinkDialog";
 import { MIC_REFUSED, micBlocked, NOT_STARTED, TOO_SHORT, TOO_SMALL, UNSAVED, voiceLimitMs } from "./recording";
 import RecordingStrip from "./RecordingStrip";
 import RichField, { type RichFieldHandle } from "./RichField";
-import { sendFailure } from "./sendFailure";
+import { saveFailure, sendFailure } from "./sendFailure";
 import { useAttachments } from "./useAttachments";
 import { useCommandQuery } from "./useCommandQuery";
 import { useEmojiQuery } from "./useEmojiQuery";
@@ -646,7 +645,7 @@ export default forwardRef<
       await edit(message.id, content);
       if (session.current === mine) onEditDone();
     } catch (err) {
-      if (session.current === mine) setError(errorText(err));
+      if (session.current === mine) setError(saveFailure(err));
     } finally {
       sendingRef.current = false;
       setSending(false);

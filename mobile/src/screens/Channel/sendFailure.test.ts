@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
-import { NOT_SENT, sendFailure } from "./sendFailure";
+import { NOT_SAVED, NOT_SENT, saveFailure, sendFailure } from "./sendFailure";
 
 describe("sendFailure", () => {
   it("asks for the connection to be checked when no answer came", () => {
@@ -20,6 +20,27 @@ describe("sendFailure", () => {
     expect(sendFailure(new ConnectError("message is too long", Code.InvalidArgument))).toBe("message is too long");
     expect(
       sendFailure(
+        new ConnectError("the server can't check your sign-in right now; try again in a moment", Code.Unavailable),
+      ),
+    ).toBe("the server can't check your sign-in right now; try again in a moment");
+  });
+});
+
+describe("saveFailure", () => {
+  it("asks for the connection to be checked when no answer came", () => {
+    expect(saveFailure(ConnectError.from(new TypeError("fetch failed: java.io.IOException")))).toBe(NOT_SAVED);
+    expect(saveFailure(new ConnectError("the operation timed out", Code.DeadlineExceeded))).toBe(NOT_SAVED);
+    expect(saveFailure(new ConnectError("HTTP 502", Code.Unavailable))).toBe(NOT_SAVED);
+    expect(saveFailure(new TypeError("Network request failed"))).toBe(NOT_SAVED);
+  });
+
+  it("keeps the server's own words for a refusal", () => {
+    expect(saveFailure(new ConnectError("message is too long", Code.InvalidArgument))).toBe("message is too long");
+    expect(saveFailure(new ConnectError("you can only edit your own messages", Code.PermissionDenied))).toBe(
+      "you can only edit your own messages",
+    );
+    expect(
+      saveFailure(
         new ConnectError("the server can't check your sign-in right now; try again in a moment", Code.Unavailable),
       ),
     ).toBe("the server can't check your sign-in right now; try again in a moment");
