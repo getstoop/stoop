@@ -462,9 +462,22 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
     if (gone && !mine.ended && threadHolders.has(rootId)) dispatch({ type: "threadFailed", rootId, outcome: "gone" });
   }
 
+  // The page around the reply a thread is opened on, or null where the
+  // server has no such reply: the thread then opens as it would with none
+  // named.
+  async function repliesAroundFocus(session: string, rootId: string, focus: string) {
+    try {
+      return await loadReplies(server.origin, session, channelId, rootId, { aroundId: focus });
+    } catch (err) {
+      if (notFound(err)) return null;
+      throw err;
+    }
+  }
+
   // A thread's newest replies, or the page with the first one new to the
-  // reader when that is further back (api/openingPage openingReplies),
-  // unless the newest page holds the reply the thread is opened on. Its
+  // reader when that is further back (api/openingPage openingReplies).
+  // One opened on a reply opens on the page that holds it instead: the
+  // newest if it is there, or else the page around it. Its
   // root is asked for each time: the log may not hold it, or may hold it
   // from an event or an answer, which leaves the reader's half of its
   // summary empty, and an empty marker is only "never read" from the
@@ -503,8 +516,11 @@ function createEngine(key: string, server: SavedServer, spaceId: string, channel
       const newAfter = root ? threadNewAfterId(root) : null;
       const focus = threadFocus.get(rootId);
       const onFocus = newest.messages.some((reply) => reply.id === focus);
-      const res =
-        summary && newAfter !== null && !onFocus
+      const around = focus && focus !== rootId && !onFocus ? await repliesAroundFocus(session, rootId, focus) : null;
+      if (stale()) return;
+      const res = around
+        ? around
+        : summary && newAfter !== null && !onFocus
           ? await loadOpeningReplies(
               server.origin,
               session,

@@ -159,8 +159,7 @@ against it.
 | Never read, you are in it, nothing counted as new | The newest reply |
 | Read before, and you are not in it | The newest reply with no line, even when there are newer replies |
 | You muted it | The newest reply |
-| Opened on one reply, on web | That reply, on the page around it, with the line drawn where it falls |
-| Opened on one reply, on mobile | That reply when the page loaded holds it; otherwise by the rows above. A thread already open loads the page around the reply |
+| Opened on one reply | That reply, on the page that holds it, with the line drawn where it falls |
 
 ### Reading a thread
 
@@ -403,7 +402,6 @@ clients' code.
 | A thread | Opens in the side panel, beside or over the channel | Is a screen pushed over the channel |
 | The channel behind a thread | Read on a wide screen, not read on a narrow one | Never read or treated as on screen while the thread is on top; read on return |
 | The hold on a conversation opened by a thread link | Yes | None: the conversation is covered until you go back to it |
-| A thread opened on one reply | Loads the page around it | Lands on it only when the loaded page holds it |
 | The thread line's sign for a reply addressed to you | The badge turns red, "@ · N new" | Not shown on the line; Activity cards only |
 | An alert after the read | The banner stays until clicked or replaced | The notification is cleared |
 | Alert switches | Browser permission, the desktop app's switch | One per kind and one per server |
@@ -423,8 +421,6 @@ reader.
 - **Web:** reading never closes a desktop banner.
 - **Web:** a reload during the hold on a conversation behind a thread
   link ends the hold.
-- **Mobile:** a thread opened on a reply the loaded page does not hold
-  does not land on it.
 - **Mobile:** the photo viewer and the message menu do not stop the
   channel under them being read, or its arrivals being quiet.
 - **Mobile:** the thread line does not show when a reply is addressed to

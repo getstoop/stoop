@@ -85,7 +85,8 @@ import { useThreadRead } from "./useThreadRead";
 // thread off screen, where one that lands in view rings nothing. Opened
 // on a reply (`focusId`: one also sent to the channel, or one the channel
 // was opened at), it lands on that reply instead, ringed for a moment
-// (useFlash), when it is among the replies loaded. A notification or a
+// (useFlash): the engine opens it on the page that holds the reply, and one
+// not among the replies all the same is gone to as below. A notification or a
 // link tapped for another reply while it is open takes it there, as it
 // takes the channel to a message (focusMove.ts): the page around the
 // reply is loaded first where the range doesn't hold it.
@@ -197,7 +198,13 @@ export default function Thread({
     if (focusId && replies.some((reply) => reply.id === focusId)) {
       setLandOn({ id: focusId });
       setGoneTo(focusId);
-    } else setLandOn(firstNew ? { newLine: true } : null);
+    } else {
+      setLandOn(firstNew ? { newLine: true } : null);
+      // A reply named that isn't here (the thread was open already on
+      // another screen, or the reply is gone) is still to go to: the
+      // page around it is asked for below.
+      if (focusId !== rootId) setGoneTo(undefined);
+    }
   } else if (decided && move.do === "land") {
     setLandOn({ id: move.id });
     setGoneTo(move.id);
