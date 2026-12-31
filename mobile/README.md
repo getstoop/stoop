@@ -672,13 +672,16 @@ import a screen; the screens themselves live in `src/screens`, so
   screen opens), or an empty one, fails before uploading; a failure
   turns the item into a red chip with the reason ("Too big — 500 MB
   max", or the server's words; an upload the loop gave up on reads
-  "Upload failed"), removed by hand. A file in parts that failed also
-  has a round retry button (`recording.ts` `canRetry`): it carries on
+  "Upload failed"), removed by hand. A file whose upload failed also
+  has a round retry button (`recording.ts` `canRetry`), which uploads
+  the file again from where it was picked: one that went as the single
+  request is sent whole once more, and one in parts carries on
   from the bytes the server kept (the item keeps the upload's id, which
   the loop is handed as `resumeId`), or starts afresh when the server
-  holds no upload for it, as when the request that starts one was lost;
-  and a send leaves it in the composer as it does a failed clip. A
-  failed file that went as the single request has no retry. Send
+  holds no upload for it, as when the request that starts one was lost.
+  A send leaves it in the composer, as it does a failed clip, and goes
+  without it. One that failed before uploading has no retry and goes
+  with the send to be dropped. Send
   waits, dimmed and labelled "Send, waiting for uploads", while any
   uploads; failed ones are left out, and a message may be files alone.
   With the keyboard down the pill shows a paperclip and the count before
@@ -827,7 +830,7 @@ import a screen; the screens themselves live in `src/screens`, so
   does, "Too big — 500 MB max". The file is the system camera's, not the
   app's (`recording.ts` `isRecording` is true of a voice clip alone), so
   nothing of a voice clip's applies: it is never deleted by the app, a
-  failed upload has no Try again and goes with the send to be dropped,
+  failed upload has a picked file's retry button, not Try again,
   and it does not play in the strip. What plays is paused as the camera
   is opened. Nothing is recorded in a call, of any kind, so the button
   follows the microphone's rules (`cameraBlocked` is `micBlocked`): in a

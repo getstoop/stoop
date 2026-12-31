@@ -176,38 +176,33 @@ describe("what is kept of a recording", () => {
 describe("the files a send takes", () => {
   const voice: ClipFields = { kind: "voice", durationMs: 1000 };
   const photo = { key: "photo", uri: "file:///photo.jpg", fileId: "1" };
-  const failedPhoto = { key: "failed-photo", uri: "file:///other.jpg", error: "Too big" };
+  const failedPhoto = { key: "failed-photo", uri: "file:///other.jpg", error: "Network request failed" };
+  const bigPhoto = { key: "big-photo", uri: "file:///huge.jpg", error: "Too big", refused: true };
   const clip = { key: "clip", uri: "file:///clip.m4a", fileId: "2", clip: voice };
   const failedClip = { key: "failed-clip", uri: "file:///again.m4a", error: "Network request failed", clip: voice };
 
-  it("takes everything but a clip whose upload failed, which stays to try again", () => {
-    const { sent, kept } = splitPending([photo, failedPhoto, clip, failedClip]);
-    expect(sent.map((item) => item.key)).toEqual(["photo", "failed-photo", "clip"]);
-    expect(kept.map((item) => item.key)).toEqual(["failed-clip"]);
+  it("takes everything but a file whose upload failed, which stays to try again", () => {
+    const { sent, kept } = splitPending([photo, failedPhoto, bigPhoto, clip, failedClip]);
+    expect(sent.map((item) => item.key)).toEqual(["photo", "big-photo", "clip"]);
+    expect(kept.map((item) => item.key)).toEqual(["failed-photo", "failed-clip"]);
   });
 
-  it("takes a clip refused before any upload, which trying again can't mend", () => {
+  it("lets a picked file whose upload failed be tried again, from the file it names", () => {
+    expect(canRetry(failedPhoto)).toBe(true);
+    expect(canRetry(photo)).toBe(false);
+    // Never the app's to delete.
+    expect(recordingUris([failedPhoto])).toEqual([]);
+  });
+
+  it("takes a file refused before any upload, which trying again can't mend", () => {
     const tooBig = { key: "big", uri: "file:///big.m4a", error: "Too big", refused: true, clip: voice };
     expect(canRetry(tooBig)).toBe(false);
+    expect(canRetry(bigPhoto)).toBe(false);
     expect(canRetry(failedClip)).toBe(true);
     expect(canRetry(clip)).toBe(false);
-    expect(canRetry(failedPhoto)).toBe(false);
-    const { sent, kept } = splitPending([tooBig, failedClip]);
-    expect(sent.map((item) => item.key)).toEqual(["big"]);
+    const { sent, kept } = splitPending([tooBig, bigPhoto, failedClip]);
+    expect(sent.map((item) => item.key)).toEqual(["big", "big-photo"]);
     expect(kept.map((item) => item.key)).toEqual(["failed-clip"]);
-  });
-
-  it("keeps a file sent in parts whose upload failed, to try again", () => {
-    const failedParts = { key: "parts", uri: "file:///picker/big.mov", error: "Upload failed", parts: true };
-    const partsDone = { key: "done", uri: "file:///picker/done.mov", fileId: "4", parts: true };
-    expect(canRetry(failedParts)).toBe(true);
-    expect(canRetry(partsDone)).toBe(false);
-    expect(isRecording(failedParts)).toBe(false);
-    const { sent, kept } = splitPending([photo, failedPhoto, failedParts, partsDone]);
-    expect(sent.map((item) => item.key)).toEqual(["photo", "failed-photo", "done"]);
-    expect(kept.map((item) => item.key)).toEqual(["parts"]);
-    // Never the app's to delete.
-    expect(recordingUris([failedParts])).toEqual([]);
   });
 
   it("takes nothing from an empty composer", () => {
@@ -231,11 +226,11 @@ describe("the files a send takes", () => {
     expect(isRecording(photo)).toBe(false);
   });
 
-  it("takes a camera clip whose upload failed, as a picked file's, with no trying again", () => {
-    expect(canRetry(failedCamera)).toBe(false);
+  it("keeps a camera clip whose upload failed, as a picked file's, to try again", () => {
+    expect(canRetry(failedCamera)).toBe(true);
     const { sent, kept } = splitPending([cameraClip, failedCamera, failedClip]);
-    expect(sent.map((item) => item.key)).toEqual(["camera", "failed-camera"]);
-    expect(kept.map((item) => item.key)).toEqual(["failed-clip"]);
+    expect(sent.map((item) => item.key)).toEqual(["camera"]);
+    expect(kept.map((item) => item.key)).toEqual(["failed-camera", "failed-clip"]);
   });
 
   it("never names a camera clip's file for deleting", () => {
