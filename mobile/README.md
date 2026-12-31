@@ -22,13 +22,14 @@ over links to a space, a channel, a conversation, a message or a thread. A signe
 on four tabs: Spaces, one screen with the server's spaces down a rail
 at the left, each with its mention badge, unread mark or mute, and the
 selected space's channels beside it, under a row of buttons for the
-space (Invite people, which makes an invite link to share, Copy link,
-Mute space, Events and, for its moderators, Reports), text channels and
+space (Invite people, for those who may make invites, which makes an
+invite link to share, Copy link, Mute space, Events and, for its
+moderators, Reports), text channels and
 voice rooms,
 each with what is waiting in its chat; voice rooms also with who is in
 them, each opening its room: a tile
-for everyone in it, live, and Join, which joins its call with the
-microphone and the camera (Voice, below); a long
+for everyone in it, live, and Join, which joins its call, muted, with
+Mute, Camera, Output and Leave in its place (Voice, below); a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
 About this channel, which opens the topic in a sheet); Activity, one
 card per place: For you (Direct messages, one card per conversation,
@@ -51,9 +52,9 @@ profile (your names, pronouns, bio and avatar; leaving with unsaved edits
 asks first), picks the theme, opens Notifications (do not disturb,
 what alerts this phone and from which servers), lists the phone's
 servers, each with a Server info screen that lists the people who run
-it, each a Message away, lists the people blocked on the current server,
-each with an Unblock, lists for a server admin the reports about
-people, deletes the account on it, opens About (who publishes the app, how to reach
+it, each a Message away, lists for a server admin the reports about
+people, lists the people blocked on the current server,
+each with an Unblock, deletes the account on it, opens About (who publishes the app, how to reach
 them, the terms of use and the version; Welcome opens it too), and signs
 out.
 A channel or a conversation is read and written in: messages with their
@@ -62,15 +63,16 @@ and reminders, a composer that
 formats, mentions, attaches, records a voice or a camera clip and keeps
 its draft,
 and a search of the space. A message or a person can be reported, and a
-person's profile opens from a conversation's title menu or the Members
-screen. A mention, a reply or a direct message
+person's profile opens from a direct message's title menu, the Members
+screen or a report about them. A mention, a reply or a direct message
 on any saved server rings as a system notification, and tapping it
 opens the message, and on iOS the app's icon carries what waits on all of
 them (Notifications, below). With the app in the background or closed
-it arrives as a push, in a build with a relay set, and a server sends
+it arrives as a push, in a build with a relay set (and, on Android,
+its Firebase config), and a server sends
 this phone none while the person is using Stoop on another device. Not
-there yet: account settings beyond the profile (changing the password
-or the email address, the list of sessions).
+there yet: changing the password or the email address, and the list of
+sessions.
 The screens follow the mobile mockups, one at a time.
 
 ## Screens and routes
@@ -3844,8 +3846,8 @@ where the action was.
 ## Signing for iOS
 
 The committed bundle ID is `org.getstoop.app`. A bundle ID belongs to
-the first Apple team that builds it, and this one is for the project's
-own team, getstoop LLC's. The repository names no team, so build under
+the first Apple team that builds it, and the repository names no team,
+so unless you build with the project's own, build under
 your own ID and team by adding two lines to
 `mobile/.env.local` (read by `app.config.js`):
 
