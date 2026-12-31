@@ -3403,10 +3403,10 @@ change to them needs a native rebuild, not only Metro.
     back, until it is turned on again. One still coming on, or being
     switched, as the app goes ends off too (`background` in `call.ts`).
     On Android the background is the app's activity stopping
-    (`src/inFront.ts`; Realtime, above), so a screen that covers the app
-    (the photo picker, the camera app) counts. What only pauses the app
-    doesn't: a tap on a notification with the app in front, or a screen
-    the app still shows behind. Android's permission prompt is
+    (`src/inFront.ts`; Realtime, above), so another app in front (the
+    camera app) counts. What only pauses the app doesn't: a tap on a
+    notification with the app in front, or a screen the app still shows
+    behind, as the photo picker is. Android's permission prompt is
     another activity over the app and never counts: `CallProvider` knows
     it is asking (`inBackground` in `call.ts`), or Allow could find the
     camera turned off.
