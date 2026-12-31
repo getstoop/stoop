@@ -36,9 +36,9 @@ section read by the envelope on its heading) and Threads (one card per
 thread), new above Seen (or "You're all caught up!" with nothing new);
 any card of more than one item a stack that opens in place, with a
 link to its place under it; each tab with a dot, red for something for
-you, the neutral unread dot for a thread's other new replies, and the
-tab bar's Activity the same (on iOS the system's red badge, and the
-bell with a dot for the neutral one), a card
+you, a dot in the accent for a thread's other new replies, and the
+tab bar's Activity with a dot too, red or neutral (on iOS the system's
+red badge, and the bell with a dot for the neutral one), a card
 opening its conversation or channel, or its thread at the first unread
 reply, a swipe reading it, and Mark all read reading the open tab (a
 read that fails says "Couldn't mark as read. Try again.");
