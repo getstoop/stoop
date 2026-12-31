@@ -71,6 +71,7 @@ import LinkDialog from "./LinkDialog";
 import { MIC_REFUSED, micBlocked, NOT_STARTED, TOO_SHORT, TOO_SMALL, UNSAVED, voiceLimitMs } from "./recording";
 import RecordingStrip from "./RecordingStrip";
 import RichField, { type RichFieldHandle } from "./RichField";
+import { sendFailure } from "./sendFailure";
 import { useAttachments } from "./useAttachments";
 import { useCommandQuery } from "./useCommandQuery";
 import { useEmojiQuery } from "./useEmojiQuery";
@@ -751,10 +752,10 @@ export default forwardRef<
         // An edit has begun meanwhile: the words go into the draft set
         // aside, and the reason waits with them for the edit to end.
         setAside.current = restoreDraft(typed, setAside.current);
-        heldError.current = errorText(err);
+        heldError.current = sendFailure(err);
       } else {
         putDraft((typedSince) => restoreDraft(typed, typedSince));
-        setError(errorText(err));
+        setError(sendFailure(err));
       }
       const quotedNow = replyToRef.current;
       if (quoted && (!quotedNow || quotedNow.id === quoted.id)) onReply(quoted);

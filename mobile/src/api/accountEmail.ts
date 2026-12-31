@@ -1,7 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MyEmail } from "@stoop/gen/stoop/auth/v1/auth_pb";
 import { authClient } from "./clients";
-import { errorText, unreached } from "./errors";
+import { errorText, saidByServer, unreached } from "./errors";
 import { hostOf } from "./probe";
 import { type SavedServer, sessionToken } from "./servers";
 
@@ -57,15 +57,4 @@ async function send(
 // What the step says when the server gave no answer.
 export function unreachedText(server: { origin: string }): string {
   return `Couldn't reach ${hostOf(server.origin)}. Try again.`;
-}
-
-// The server's own Unavailable, with its words (mail is down), rather
-// than one the transport made up for no answer, or a proxy's "HTTP 503".
-function saidByServer(err: unknown): boolean {
-  return (
-    err instanceof ConnectError &&
-    err.code === Code.Unavailable &&
-    err.rawMessage !== "" &&
-    !/^HTTP \d+$/.test(err.rawMessage)
-  );
 }
