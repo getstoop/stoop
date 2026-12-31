@@ -2696,8 +2696,18 @@ itself, as in front.
   stays on the space it had. A link nobody takes within ten seconds
   (the saved servers couldn't be read) is dropped. A server the phone
   isn't signed in to opens Sign in for that address (once the launch has reached the saved server's screen, if
-  there is one), and the link goes no further; one saved under another
-  address (the LAN's) counts as not signed in to.
+  there is one), with the place in the route as web's path again
+  (`/sign-in?server=<origin>&link=<path>`, `sharedPath`). Once a
+  password, a login provider or a new account has signed in there,
+  Sign in keeps the place for the server just saved
+  (`links/linkAfterSignIn.ts`), and that server's layout leaves it as a
+  tap as its screens mount (`links/OpenLinkAfterSignIn.tsx`), so it
+  opens as it would have with the server saved. The layout's screens
+  mount after the terms gate and the email step, so the place is opened
+  once those are passed, however long they take; a newer shared link
+  takes its place, and a sign-in left before the server answered it keeps nothing.
+  A server saved under another address (the LAN's) counts as not signed
+  in to.
 - A notification stays in the list only while what it points at is
   unread (`clear.ts` for which, `dismiss.ts` for the taking out, by the
   data each presented notification carries). A channel's or a

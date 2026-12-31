@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sharedLink } from "./sharedLink";
+import { sharedLink, sharedPath } from "./sharedLink";
 
 const origin = "https://chat.example.com";
 const none = { origin, spaceId: "", channelId: "", threadRootId: "", messageId: "" };
@@ -53,5 +53,31 @@ describe("a shared link", () => {
     expect(sharedLink(origin, "dm/d1")).toBeNull();
     expect(sharedLink(origin, "//evil.example.com/dm/d1")).toBeNull();
     expect(sharedLink(origin, "/\\evil.example.com/dm/d1")).toBeNull();
+  });
+});
+
+describe("a shared link's path", () => {
+  it("reads back to the same place", () => {
+    for (const path of [
+      "/s/books",
+      "/s/books/c/general",
+      "/dm/d1",
+      "/s/books/c/general?m=m1",
+      "/dm/d1?m=m1",
+      "/s/books/c/general?t=root",
+      "/s/books/c/general?t=root&m=m2",
+      "/dm/d1?t=root&m=m2",
+    ]) {
+      const link = sharedLink(origin, path);
+      expect(link).not.toBeNull();
+      if (!link) continue;
+      expect(sharedPath(link)).toBe(path);
+      expect(sharedLink(origin, sharedPath(link))).toEqual(link);
+    }
+  });
+
+  it("keeps an ID that needs escaping in a query", () => {
+    const link = { ...none, channelId: "d1", messageId: "a&t=b c" };
+    expect(sharedLink(origin, sharedPath(link))).toEqual(link);
   });
 });
