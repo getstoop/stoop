@@ -30,6 +30,8 @@ function world(change: Partial<SubscriberDeps> = {}) {
   const lines: string[] = [];
   const timers: { at: number; done: () => void; off: boolean }[] = [];
   const fail = new Map<string, unknown>();
+  // The servers the subscriber says are failing.
+  const failing = new Set<string>();
   const state = {
     deviceToken: "d1",
     serverKey: "key-1",
@@ -100,6 +102,10 @@ function world(change: Partial<SubscriberDeps> = {}) {
       },
     },
     kinds: () => state.kinds,
+    failing: (id, on) => {
+      if (on) failing.add(id);
+      else failing.delete(id);
+    },
     now: () => now,
     wait: (ms, done) => {
       const timer = { at: now + ms, done, off: false };
@@ -125,6 +131,7 @@ function world(change: Partial<SubscriberDeps> = {}) {
     requests,
     lines,
     fail,
+    failing,
     state,
     timers: () => timers.filter((timer) => !timer.off),
     advance: (ms: number) => {
@@ -489,6 +496,176 @@ describe("failures", () => {
     await phone.check();
     expect(phone.lines.at(-1)).toBe("PUSH_SUBSCRIBE aaa111 one.example skipped: signed out");
     expect(phone.timers()).toEqual([]);
+  });
+});
+
+describe("failing", () => {
+  it("is a failed first subscription, through its retries, until one succeeds", async () => {
+    const phone = world();
+    phone.servers.pop();
+    expect(phone.failing.size).toBe(0);
+    phone.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await phone.check();
+    expect([...phone.failing]).toEqual(["aaa111"]);
+    expect(phone.timers()).toHaveLength(1);
+    phone.fail.set("deviceToken", new Error("the platform gave no device token"));
+    phone.advance(60_000);
+    await phone.subscriber.idle();
+    expect([...phone.failing]).toEqual(["aaa111"]);
+    expect(phone.timers()).toHaveLength(1);
+    phone.advance(120_000);
+    await phone.subscriber.idle();
+    expect(phone.failing.size).toBe(0);
+  });
+
+  it("is only the server that failed", async () => {
+    const phone = world();
+    phone.fail.set("register https://two.example", new Error("offline"));
+    await phone.check();
+    expect([...phone.failing]).toEqual(["bbb222"]);
+  });
+
+  it("is not a renewal or an update that failed over a subscription that still delivers", async () => {
+    const phone = world();
+    phone.servers.pop();
+    await phone.check();
+    phone.advance(DAY_MS);
+    phone.fail.set("update https://one.example", new Error("offline"));
+    await phone.check();
+    expect(phone.timers()).toHaveLength(1);
+    expect(phone.failing.size).toBe(0);
+    phone.advance(7 * DAY_MS);
+    phone.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await phone.check();
+    expect(phone.timers()).toHaveLength(1);
+    expect(phone.failing.size).toBe(0);
+  });
+
+  it("is a failed renewal once the subscription no longer delivers", async () => {
+    const expired = world();
+    expired.servers.pop();
+    await expired.check();
+    expired.advance(30 * DAY_MS);
+    expired.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await expired.check();
+    expect([...expired.failing]).toEqual(["aaa111"]);
+
+    const newToken = world();
+    newToken.servers.pop();
+    await newToken.check();
+    newToken.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    newToken.subscriber.tokenSeen("d2");
+    await newToken.subscriber.idle();
+    expect([...newToken.failing]).toEqual(["aaa111"]);
+
+    const newKey = world();
+    newKey.servers.pop();
+    await newKey.check();
+    newKey.advance(DAY_MS);
+    newKey.state.serverKey = "key-2";
+    newKey.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await newKey.check();
+    expect([...newKey.failing]).toEqual(["aaa111"]);
+
+    const forgotten = world();
+    forgotten.servers.pop();
+    await forgotten.check();
+    forgotten.advance(DAY_MS);
+    forgotten.fail.set("update https://one.example", new ConnectError("no row", Code.NotFound));
+    forgotten.fail.set("register https://one.example", new Error("offline"));
+    await forgotten.check();
+    expect([...forgotten.failing]).toEqual(["aaa111"]);
+  });
+
+  it("is a quiet failure whose subscription stops delivering while the retry waits", async () => {
+    const expired = world();
+    expired.servers.pop();
+    await expired.check();
+    expired.advance(29 * DAY_MS);
+    expired.fail.set("relay", new RelayError(429, "relay answered 429", 2 * DAY_MS));
+    await expired.check();
+    expect(expired.failing.size).toBe(0);
+    expired.advance(DAY_MS);
+    await expired.check();
+    expect([...expired.failing]).toEqual(["aaa111"]);
+    expect(expired.timers()).toHaveLength(1);
+    expired.advance(DAY_MS);
+    await expired.subscriber.idle();
+    expect(expired.failing.size).toBe(0);
+
+    const newToken = world();
+    newToken.servers.pop();
+    await newToken.check();
+    newToken.advance(7 * DAY_MS);
+    newToken.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await newToken.check();
+    expect(newToken.failing.size).toBe(0);
+    newToken.subscriber.tokenSeen("d2");
+    await newToken.subscriber.idle();
+    expect([...newToken.failing]).toEqual(["aaa111"]);
+    expect(newToken.timers()).toHaveLength(1);
+  });
+
+  it("ends where nothing is left trying: signed out, left, or notifications no longer allowed", async () => {
+    const over = world();
+    over.servers.pop();
+    over.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await over.check();
+    over.fail.set("getConfig https://one.example", new ConnectError("not logged in", Code.Unauthenticated));
+    over.advance(60_000);
+    await over.subscriber.idle();
+    expect(over.failing.size).toBe(0);
+    expect(over.timers()).toEqual([]);
+
+    const left = world();
+    left.servers.pop();
+    left.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await left.check();
+    await left.subscriber.leave(left.servers[0], "token-one");
+    await left.subscriber.idle();
+    expect(left.failing.size).toBe(0);
+
+    const disallowed = world();
+    disallowed.servers.pop();
+    disallowed.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await disallowed.check();
+    disallowed.state.allowed = false;
+    await disallowed.check();
+    expect(disallowed.failing.size).toBe(0);
+    // Allowed again with the retry still waiting, it is failing as before.
+    disallowed.state.allowed = true;
+    await disallowed.check();
+    expect([...disallowed.failing]).toEqual(["aaa111"]);
+    expect(disallowed.timers()).toHaveLength(1);
+
+    const noToken = world();
+    noToken.servers.pop();
+    noToken.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await noToken.check();
+    noToken.tokens.delete("aaa111");
+    await noToken.check();
+    expect(noToken.failing.size).toBe(0);
+
+    const pushOff = world();
+    pushOff.servers.pop();
+    pushOff.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await pushOff.check();
+    pushOff.fail.set("getConfig https://one.example", new ConnectError("no such method", Code.Unimplemented));
+    pushOff.advance(60_000);
+    await pushOff.subscriber.idle();
+    expect(pushOff.failing.size).toBe(0);
+  });
+
+  it("is never a build or a server without push", async () => {
+    const unsigned = world({ target: async () => ({ platform: "apns", appId: "org.getstoop.dev", environment: null }) });
+    await unsigned.check();
+    const noRelay = world({ relayUrl: null });
+    await noRelay.check();
+    const noPush = world();
+    noPush.fail.set("getConfig https://one.example", new ConnectError("no such method", Code.Unimplemented));
+    noPush.servers.pop();
+    await noPush.check();
+    expect([unsigned.failing.size, noRelay.failing.size, noPush.failing.size]).toEqual([0, 0, 0]);
   });
 });
 
