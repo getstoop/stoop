@@ -1,11 +1,11 @@
 import { reactionCustomEmoji, shownReactions } from "@stoop/core/customEmoji";
-import { mentionText } from "@stoop/core/mentions";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import CustomEmojiImage from "../../customEmoji/CustomEmojiImage";
 import { useCustomEmoji } from "../../customEmoji/CustomEmojiProvider";
 import { useCurrentServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
+import { reactionName, reactionWords } from "./reactionWords";
 
 // A custom emoji's image in a chip, as tall as the emoji in the next one.
 const CUSTOM_SIZE = 16;
@@ -51,8 +51,7 @@ export default function Reactions({
         const count = group.userIds.length;
         const custom = reactionCustomEmoji(group.emoji);
         const image = custom && customEmoji.index?.get(custom.id);
-        const name = custom ? mentionText(custom) : group.emoji;
-        const label = `${name} ${count} ${count === 1 ? "reaction" : "reactions"}`;
+        const label = reactionWords(group.emoji, count);
         return (
           <Pressable
             key={group.emoji}
@@ -68,7 +67,7 @@ export default function Reactions({
             ) : image ? (
               <CustomEmojiImage emoji={image} origin={origin} token={token} size={CUSTOM_SIZE} />
             ) : customEmoji.failed ? (
-              <Text style={styles.name}>{name}</Text>
+              <Text style={styles.name}>{reactionName(group.emoji)}</Text>
             ) : (
               <View style={styles.held} />
             )}

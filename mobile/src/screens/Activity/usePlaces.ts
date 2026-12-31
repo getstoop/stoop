@@ -5,13 +5,17 @@ import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadChannelList, loadDirectMessageList, loadSpaceList } from "../../api/activity";
 
+// What a place is looked up by: an Activity card, or a reaction's, which
+// has no kind and whose conversation is never asked for.
+export type Placed = { spaceId: string; channelId: string; kind?: ActivityCardKind };
+
 export type Places = {
   // A card's channel's name, or undefined while it isn't known.
-  channelName: (card: ActivityCard) => string | undefined;
+  channelName: (card: Placed) => string | undefined;
   // A space's channel's kind, or undefined while it isn't known.
   channelKind: (spaceId: string, channelId: string) => ChannelKind | undefined;
   // A card's space's name, or undefined while it isn't known.
-  spaceName: (card: ActivityCard) => string | undefined;
+  spaceName: (card: Placed) => string | undefined;
   // A conversation's card's conversation, or undefined while not known.
   conversation: (card: ActivityCard) => DirectMessage | undefined;
 };
@@ -22,7 +26,7 @@ export type Places = {
 // for as long as the tab is mounted. A card naming a channel or a space
 // the lists didn't have (made since) asks for its list once more; a
 // failed ask goes again when the cards next change.
-export function usePlaces(origin: string, token: string | null, cards: ActivityCard[]): Places {
+export function usePlaces(origin: string, token: string | null, cards: Placed[]): Places {
   const [spaces, setSpaces] = useState<Space[] | null>(null);
   const [channels, setChannels] = useState<Record<string, Channel[]>>({});
   const [dms, setDms] = useState<DirectMessage[] | null>(null);
@@ -88,7 +92,7 @@ export function usePlaces(origin: string, token: string | null, cards: ActivityC
   }, [cards, spaces, channels, dms, ask]);
 
   const channelName = useCallback(
-    (card: ActivityCard) => channels[card.spaceId]?.find((channel) => channel.id === card.channelId)?.name,
+    (card: Placed) => channels[card.spaceId]?.find((channel) => channel.id === card.channelId)?.name,
     [channels],
   );
   const channelKind = useCallback(
@@ -96,7 +100,7 @@ export function usePlaces(origin: string, token: string | null, cards: ActivityC
     [channels],
   );
   const spaceName = useCallback(
-    (card: ActivityCard) => spaces?.find((space) => space.id === card.spaceId)?.name,
+    (card: Placed) => spaces?.find((space) => space.id === card.spaceId)?.name,
     [spaces],
   );
   const conversation = useCallback(

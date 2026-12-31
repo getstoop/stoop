@@ -1202,7 +1202,9 @@ per message of the reader's that others reacted to, with the six most
 used emoji and a "+N" for the rest, and opens a card as a mention card
 opens. It has no dot, no Mark all read and no sections, and feeds no
 badge; it is fetched when the tab opens and when the window regains
-focus, never on an event.
+focus, never on an event. The phone's Activity has the same tab, by
+the same rules (`core/reactionCards`; `mobile/README.md`), fetched when
+it opens and when it comes back into sight.
 
 **Each message raises at most one activity item per person.** The ordering
 in `SendMessage` enforces it: mentions first, then the reply target unless

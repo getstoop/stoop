@@ -1,4 +1,9 @@
-import { type ActivityCard as Card, type ActivityItem, ActivitySection } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import {
+  type ActivityCard as Card,
+  type ActivityItem,
+  ActivitySection,
+  type ReactionCard,
+} from "@stoop/gen/stoop/chat/v1/activity_pb";
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
@@ -32,10 +37,16 @@ import {
   swipeRead,
   type Target,
 } from "./cards";
+import ReactionList from "./ReactionList";
+import { reactionTarget } from "./reactionCards";
 import SectionHead from "./SectionHead";
 import StackLine from "./StackLine";
-import TabSwitch from "./TabSwitch";
+import TabSwitch, { type ActivityView } from "./TabSwitch";
 import { usePlaces } from "./usePlaces";
+import { useReactionCards } from "./useReactionCards";
+
+// The places of no cards, while Reactions has yet to load.
+const NO_REACTIONS: ReactionCard[] = [];
 
 // The Activity tab: what is addressed to you on this server, as web's
 // Activity sidebar (web/src/routes/Activity), one card per place. Two
@@ -52,6 +63,9 @@ import { usePlaces } from "./usePlaces";
 // conversation's or a thread's marker moves, a mention card is read by
 // its key. The cards
 // and dots are the server's (src/activity), and a pull loads them again.
+// A third tab, Reactions (ReactionList), is no part of that feed: it has
+// no dot and nothing to read, so Mark all read is absent on it, and it
+// is open only until another tab is picked.
 export default function Activity({ server }: { server: SavedServer }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -64,15 +78,18 @@ export default function Activity({ server }: { server: SavedServer }) {
   const [refreshing, setRefreshing] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  // Reactions in place of the feed's open tab, which stays the feed's.
+  const [reactions, setReactions] = useState(false);
 
   const ready = feed.state === "ready" ? feed : null;
   const token = ready?.token ?? null;
   // The open tab's cards, undefined until its first load lands.
   const held = ready?.cards[tab];
   const cards = useMemo(() => held ?? [], [held]);
-  const tabFailed = !!ready && !held && ready.failed === tab;
+  const tabFailed = !!ready && !reactions && !held && ready.failed === tab;
   const rows = useMemo(() => rowsOf(tab, cards, expanded), [tab, cards, expanded]);
-  const places = usePlaces(server.origin, token, cards);
+  const reactionFeed = useReactionCards(server.origin, token, reactions);
+  const places = usePlaces(server.origin, token, reactions ? (reactionFeed.cards ?? NO_REACTIONS) : cards);
   const { channelKind } = places;
   const handle = ready?.reader.username ?? "";
 
@@ -155,6 +172,16 @@ export default function Activity({ server }: { server: SavedServer }) {
     openRow.current = row;
   }, []);
 
+  const pressTab = useCallback(
+    (next: ActivityView) => {
+      setReactions(next === "reactions");
+      if (next !== "reactions") showTab(next);
+    },
+    [showTab],
+  );
+
+  const openReaction = useCallback((card: ReactionCard) => go(reactionTarget(card)), [go]);
+
   const markAll = useCallback(() => {
     markRead({ tab }).catch(() => {});
   }, [markRead, tab]);
@@ -226,7 +253,7 @@ export default function Activity({ server }: { server: SavedServer }) {
         <Text style={styles.title} accessibilityRole="header">
           Activity
         </Text>
-        {ready && (
+        {ready && !reactions && (
           // The chip is drawn small; the press covers 44pt.
           <Pressable accessibilityRole="button" onPress={markAll} style={styles.chipTarget}>
             {({ pressed }) => (
@@ -237,8 +264,8 @@ export default function Activity({ server }: { server: SavedServer }) {
           </Pressable>
         )}
       </View>
-      {ready && <TabSwitch tab={tab} flags={ready.flags} onChange={showTab} />}
-      {(feed.state === "loading" || retrying || (ready && !held && !tabFailed)) && (
+      {ready && <TabSwitch tab={reactions ? "reactions" : tab} flags={ready.flags} onChange={pressTab} />}
+      {(feed.state === "loading" || (!reactions && (retrying || (ready && !held && !tabFailed)))) && (
         <ActivityIndicator style={styles.center} color={theme.textMuted} />
       )}
       {feed.state === "ended" && (
@@ -253,7 +280,16 @@ export default function Activity({ server }: { server: SavedServer }) {
       {(feed.state === "failed" || tabFailed) && !retrying && (
         <TabNotice message={`Couldn't reach ${hostOf(server.origin)}.`} action={{ label: "Try again", onPress: retry }} />
       )}
-      {ready && held && (
+      {ready && reactions && (
+        <ReactionList
+          server={server}
+          token={ready.token}
+          feed={reactionFeed}
+          places={places}
+          onOpen={openReaction}
+        />
+      )}
+      {ready && held && !reactions && (
         // A list per tab: switching swaps it at once, its rows neither
         // leaving nor arriving animated; within a tab, a stack's lines
         // still fade and the cards still move.
@@ -288,9 +324,12 @@ function makeStyles(theme: Theme) {
       flex: 1,
       backgroundColor: theme.surface,
     },
+    // As tall as Mark all read's press, so nothing moves when it is
+    // absent.
     header: {
       flexDirection: "row",
       alignItems: "center",
+      minHeight: 44,
       marginTop: 12,
       marginBottom: 8,
       marginLeft: 20,

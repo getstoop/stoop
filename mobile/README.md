@@ -38,7 +38,13 @@ you, the neutral unread dot for a thread's other new replies, and the
 tab bar's Activity the same (on iOS the system's red badge, and the
 bell with a dot for the neutral one), a card
 opening its conversation or channel, or its thread at the first unread
-reply, a swipe reading it, and Mark all read reading the open tab;
+reply, a swipe reading it, and Mark all read reading the open tab; and
+a third tab, Reactions, one card per message of yours that others
+reacted to in the last 30 days (who reacted, where, a chip per emoji
+with its count, the six most used and "+N" for the rest, then your
+message on two lines), always in Seen's colours, a card opening the
+message, in its thread when it is a reply in one; it has no dot, feeds
+no badge, and has no Mark all read, sections or swipe;
 Messages, this account's direct messages and groups, newest first, each
 opening its conversation, with New message picking who to talk to (Your
 notes, a button above the people, opens the conversation with nobody
@@ -2001,7 +2007,18 @@ tabs, and loaded again a moment after any event that may have changed
 them (`activity/feed.ts` `refetchesActivity`: an item, a read marker
 moving (the reader's own post from the app moves theirs and says so
 first), a deletion, a mute, the reader's role or membership); nothing
-is merged on the phone. The Activity tab's badge
+is merged on the phone. The Reactions tab is no part of that feed
+(`screens/Activity/useReactionCards.ts`): the screen holds what
+ListReactionCards answers, at most 50 cards with no paging, asked for
+when the tab opens and whenever it comes back into sight (the app from
+the background, the screen from under a channel or another tab), on a
+pull, and never on an event; a load that fails keeps what was shown.
+Who a card names and which emoji it shows are web's rules
+(`core/reactionCards`), a reaction whose custom emoji the server no
+longer has is left out as under a message (`core/customEmoji`
+`shownReactions`), and opening a card reads nothing. Picking it leaves
+the feed's open tab as it was; that it is picked is the screen's own to
+hold, and nothing saves it. The Activity tab's badge
 is a dot: red for an alert on either tab, else the unread dot for a
 thread's new replies (`activity/feed.ts` `activityBadge`; on iOS the
 system's empty red badge, and `bell.badge` for the unread dot, since

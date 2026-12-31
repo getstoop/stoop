@@ -10,9 +10,10 @@ import { activityTime } from "../../core/activity";
 import { shownReactions } from "../../core/customEmoji";
 import { fullDateTime } from "../../core/dates";
 import { dmTitle, personName } from "../../core/dms";
+import { reactionChips, reactorsLine } from "../../core/reactionCards";
 import type { ReactionCard as Card } from "../../gen/stoop/chat/v1/activity_pb";
 import { Place } from "./Place";
-import { reactionChips, reactionTarget, reactorsLine } from "./reactions";
+import { reactionTarget } from "./reactions";
 
 // One of the reader's messages that others reacted to: the newest
 // reactor's face, who reacted and when, the place, the emoji with their
