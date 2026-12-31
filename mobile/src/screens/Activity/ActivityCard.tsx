@@ -12,6 +12,7 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import { chipOf, chipWords, kindWord } from "./cards";
 import ItemText from "./ItemText";
 import KindGlyph from "./KindGlyph";
+import { useTap } from "./useTap";
 
 const AVATAR = 40;
 
@@ -23,7 +24,8 @@ const AVATAR = 40;
 // chip; closed, its older items peek beneath as layers, and a press
 // opens it in place, its lines then listed under it (StackLine) and its
 // own line hidden. A card under Seen has a lighter border. A press opens
-// a card that is not a stack (onPress).
+// a card that is not a stack (onPress); a swipe across a card is not a
+// press (useTap).
 export default memo(function ActivityCard({
   card,
   stack,
@@ -73,6 +75,7 @@ export default memo(function ActivityCard({
     (line && !(stack && expanded) ? `: ${line}` : "");
   const ring = card.unread ? theme.panel : theme.surface;
   const layered = stack && !expanded;
+  const tap = useTap(() => onPress(card));
 
   return (
     <View style={layered && styles.layered}>
@@ -89,7 +92,8 @@ export default memo(function ActivityCard({
         accessibilityState={stack ? { expanded } : undefined}
         accessibilityActions={onRead ? [{ name: "read", label: "Read" }] : undefined}
         onAccessibilityAction={() => onRead?.(card)}
-        onPress={() => onPress(card)}
+        onPressIn={tap.onPressIn}
+        onPress={tap.onPress}
         style={({ pressed }) => [
           styles.card,
           card.unread ? styles.unread : styles.read,
