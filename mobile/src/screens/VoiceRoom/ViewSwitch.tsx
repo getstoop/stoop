@@ -19,8 +19,10 @@ export const SWITCH_CLEARANCE = BAR + UNDER;
 // and on the header's surface: the Call | Chat switch, a pill of two
 // sides with the one shown filled. Call wears a green wave while this
 // phone is in the room's call, and Chat a dot while its chat has
-// messages waiting. `mic`, where given (on Chat, in the call), is the
-// call's microphone as a round button beside the pill, and
+// messages waiting, in the accent, or in the badges' red when one of
+// them mentions the reader (`alert`). `mic`, where given (on Chat, in
+// the call), is the call's microphone as a round button beside the
+// pill, and
 // `onCameraOff`, where given (on Chat, while this phone's camera is
 // on), a round camera before it that turns the camera off and goes,
 // since the camera is sent unseen here. Only the pill and the buttons
@@ -30,6 +32,7 @@ export default function ViewSwitch({
   side,
   inCall,
   waiting,
+  alert,
   onSide,
   mic,
   onCameraOff,
@@ -39,6 +42,7 @@ export default function ViewSwitch({
   side: Side;
   inCall: boolean;
   waiting: boolean;
+  alert: boolean;
   onSide: (side: Side) => void;
   mic?: { muted: boolean; onToggle: () => void };
   onCameraOff?: () => void;
@@ -59,7 +63,7 @@ export default function ViewSwitch({
             says={sideLabel("chat", marks)}
             on={side === "chat"}
             onPress={() => onSide("chat")}
-            after={waiting && <View style={styles.dot} />}
+            after={waiting && <View style={[styles.dot, alert && styles.dotAlert]} />}
           />
         </View>
       </Surface>
@@ -184,6 +188,9 @@ function makeStyles(theme: Theme, glass: boolean) {
       height: 9,
       borderRadius: 5,
       backgroundColor: theme.accent,
+    },
+    dotAlert: {
+      backgroundColor: theme.danger,
     },
     round: {
       width: BAR,

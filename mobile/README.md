@@ -1656,9 +1656,10 @@ cases are web's alone.
   turns read-only and back live in place, threads included.
 - A root with replies has a line under it, as the server summarises the
   thread (`message.thread`; nothing is counted on the phone): the two
-  who replied last, "N replies" in the accent, an "N new" badge while
-  the reader has replies unread, and "Last reply" with its time on the
-  right (`src/screens/Channel/ThreadLine.tsx`). The line is one button
+  who replied last, "N replies" in the accent, an "N new" chip while
+  the reader has replies unread (neutral, or red and "@ · N new" when
+  one of them mentions the reader), and "Last reply" with its time on
+  the right (`src/screens/Channel/ThreadLine.tsx`). The line is one button
   ("4 replies, 2 new, open the thread"), and a root deleted while its
   replies live keeps it under its placeholder, as on web. It pushes the
   thread (`s/[id]/space/[spaceId]/channel/[channelId]/thread/[rootId]`,
@@ -3137,7 +3138,9 @@ change to them needs a native rebuild, not only Metro.
   is in this room's call, on both sides. Chat wears a dot while the
   room's chat has messages past the reader's marker and Call is the
   side shown: the room's `unreadCount`, as the room's row reads it on
-  the Spaces tab (none for a muted room or in a muted space),
+  the Spaces tab (none for a muted room or in a muted space), in the
+  accent, or red while one of them mentions the reader
+  (`alertCount`),
   loaded again when a message lands or goes there or the marker moves
   (`touchesChat`). On Chat, while in the call, the call's Mute is a
   round button beside the switch, and while this phone's camera is on

@@ -253,6 +253,7 @@ export default function VoiceRoom({
         side={side}
         inCall={inCall}
         waiting={chatWaiting(view.channel, view.space.muted, side)}
+        alert={view.channel.alertCount > 0}
         onSide={show}
         mic={side === "chat" && inCall ? { muted: !!call?.muted, onToggle: () => void toggleMic() } : undefined}
         onCameraOff={side === "chat" && inCall && offersCameraOff(call) ? () => void toggleCamera() : undefined}

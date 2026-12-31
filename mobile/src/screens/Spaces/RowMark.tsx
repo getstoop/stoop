@@ -5,7 +5,7 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import type { RowMark as Mark } from "./rowMarkRules";
 
 // The end of a channel's row on the Spaces tab (rowMarkRules): the muted
-// icon, the mention count in the accent colour, or the unread dot.
+// icon, the mention count in the danger colour, or the unread dot.
 export default function RowMark({ mark, mentions }: { mark: Mark; mentions: number }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -30,7 +30,7 @@ function makeStyles(theme: Theme) {
       borderRadius: tokens.radiusPill,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: theme.accent,
+      backgroundColor: theme.danger,
     },
     badgeText: {
       color: theme.onAccent,
