@@ -13,7 +13,8 @@ import { cardLayout } from "./layout";
 // (message.link_previews, at most three, in the message's order), less
 // a link to a message on this server (core/linkPreviews shownPreviews).
 // The author, or whoever moderates the space, gets a × on each that
-// takes it off for everyone (LinkPreviewsContext). Drawn by the row, not
+// takes it off for everyone, and a card whose link won't open has the
+// screen say so (LinkPreviewsContext). Drawn by the row, not
 // MessageBody, as on web, so the menu's card shows none.
 export default function LinkPreviews({
   message,
@@ -46,6 +47,7 @@ export default function LinkPreviews({
           origin={origin}
           token={token}
           onLongPress={onLongPress}
+          onOpenFailed={actions?.openFailed}
           onDismiss={dismiss && (() => dismiss(message, preview.url))}
         />
       ))}

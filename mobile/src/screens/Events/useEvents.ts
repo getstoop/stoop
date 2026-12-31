@@ -15,7 +15,8 @@ import { type EventsLoad, eventsFailure, eventsStaleAfter } from "./eventListRul
 // answers), so a moment's quiet goes before one reload; one owed while
 // the screen was covered (a channel opened from it) is made once on
 // coming back (Spaces/useQuietReload). `refresh` asks at once (a pull)
-// and resolves once the answer has landed. The latest request is the one
+// and resolves once the answer has landed, to whether the server
+// couldn't be reached. The latest request is the one
 // that counts. A load that fails keeps the list already shown
 // (Spaces/reloads afterLoad); `retry` starts over from the spinner.
 // CredentialRevoked says the session has ended.
@@ -39,9 +40,10 @@ export function useEvents(server: SavedServer, spaceId: string) {
         next = { state: eventsFailure(err) };
       }
     }
-    if (mine !== latest.current) return;
+    if (mine !== latest.current) return false;
     pending.current = false;
     setLoad((shown) => afterLoad(shown, next));
+    return next.state === "failed";
   }, [serverId, origin, spaceId]);
 
   useEffect(() => {

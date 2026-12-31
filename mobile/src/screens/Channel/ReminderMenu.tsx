@@ -11,8 +11,9 @@ import ReminderRow from "./ReminderRow";
 // A delivered reminder's menu, opened by a long press on its row
 // (ReminderRow): the row drawn once more as a card over a sheet (Sheet)
 // with Copy text, which puts the text on the clipboard as typed, each
-// mention as its @handle or #name (core/mentions tokensAsText),
-// and Delete where the screen gives it (onDelete: the person who set it,
+// mention as its @handle or #name (core/mentions tokensAsText), with a
+// tap once it is there, and says so (onCopyFailed) when the clipboard
+// refuses, and Delete where the screen gives it (onDelete: the person who set it,
 // and a moderator in a space, core/reminders mayDeleteReminder), which
 // asks first, in web's words. Nothing else: a reminder takes no
 // reaction, reply, thread, quote, edit or pin. But Hide message, between
@@ -21,12 +22,14 @@ import ReminderRow from "./ReminderRow";
 export default function ReminderMenu({
   message,
   myUserId,
+  onCopyFailed,
   onDelete,
   onHide,
   onClose,
 }: {
   message: Message;
   myUserId: string;
+  onCopyFailed: () => void;
   onDelete?: () => void;
   onHide?: () => void;
   onClose: () => void;
@@ -49,8 +52,10 @@ export default function ReminderMenu({
             testID="reminder-menu-copy"
             onPress={() => {
               if (closing()) return;
-              Clipboard.setStringAsync(tokensAsText(message.content)).catch(() => {});
-              Haptics.selectionAsync().catch(() => {});
+              Clipboard.setStringAsync(tokensAsText(message.content)).then(
+                () => Haptics.selectionAsync().catch(() => {}),
+                onCopyFailed,
+              );
               dismiss();
             }}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}

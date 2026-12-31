@@ -2,7 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "expo-router";
-import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, LayoutAnimationConfig } from "react-native-reanimated";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { hostOf } from "../../api/probe";
@@ -23,7 +23,7 @@ import PaneScroll from "./PaneScroll";
 import PaneSkeleton from "./PaneSkeleton";
 import Rail from "./Rail";
 import RailSkeleton from "./RailSkeleton";
-import { afterLoad } from "./reloads";
+import { afterLoad, pullSaysUnreached } from "./reloads";
 import { useQuietReload } from "./useQuietReload";
 import { useSelectedSpace } from "./useSelectedSpace";
 
@@ -37,8 +37,9 @@ import { useSelectedSpace } from "./useSelectedSpace";
 // whenever the realtime socket says something in one of them changed,
 // or one came or went; out of sight (under a channel, behind another
 // tab) a change is remembered and reloaded once on return. A reload
-// that fails keeps the list already shown: only the first load and Try
-// again say the server couldn't be reached. The rail's last button, and
+// that fails keeps the list already shown: the first load and Try
+// again say the server couldn't be reached in its place, and a pull
+// says so over it. The rail's last button, and
 // a button in the pane of a server with no spaces yet, open Add a space
 // (../AddSpace), which asks for the space it joins (the store's `ask`).
 
@@ -84,18 +85,19 @@ export default function Spaces({ server }: { server: SavedServer }) {
   // leaving the screen makes none the latest.
   // A load overtaken by a later one is done only when that one is, so
   // whoever waits on it (a linked space, ./useSelectedSpace.ts) reads
-  // the list the latest load left.
+  // the list the latest load left. It resolves to whether that load
+  // couldn't reach the server, which a pull says.
   const latest = useRef(0);
-  const newest = useRef<Promise<void> | null>(null);
+  const newest = useRef<Promise<boolean> | null>(null);
   const refresh = useCallback(() => {
     const mine = ++latest.current;
-    const run: Promise<void> = load().then((next) => {
+    const run: Promise<boolean> = load().then((next) => {
       if (mine === latest.current) {
         setList((shown) => afterLoad(shown, next));
-        return;
+        return next.state === "failed";
       }
       const newer = newest.current;
-      if (newer && newer !== run) return newer;
+      return newer && newer !== run ? newer : false;
     });
     newest.current = run;
     return run;
@@ -131,8 +133,9 @@ export default function Spaces({ server }: { server: SavedServer }) {
 
   const pull = async () => {
     setRefreshing(true);
-    await refresh();
+    const failed = await refresh();
     setRefreshing(false);
+    if (pullSaysUnreached(list, failed)) Alert.alert(`Couldn't reach ${hostOf(server.origin)}.`);
   };
 
   return (

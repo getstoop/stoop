@@ -44,7 +44,7 @@ export default function SpaceActions({
   // Changes when the pane asks for the events' count again.
   reload: number;
   onInvite: () => void;
-  onReloadSpaces: () => Promise<void>;
+  onReloadSpaces: () => Promise<unknown>;
   onEvents: () => void;
   onReports: () => void;
   // Says a refusal (the pane's, which waits for a sheet to go).

@@ -27,7 +27,9 @@ each with what is waiting in its chat; voice rooms also with who is in
 them, each opening its room: a tile
 for everyone in it, live, over a Join that does nothing yet; a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
-About this channel, which opens the topic in a sheet); Activity, one
+About this channel, which opens the topic in a sheet; a pull of the
+pane that can't reach the server keeps what is shown and says
+"Couldn't reach" the server's host); Activity, one
 card per place: For you (Direct messages, one card per conversation,
 then Mentions and replies, one card per person per channel, each
 section read by the envelope on its heading) and Threads (one card per
@@ -38,7 +40,8 @@ you, the neutral unread dot for a thread's other new replies, and the
 tab bar's Activity the same (on iOS the system's red badge, and the
 bell with a dot for the neutral one), a card
 opening its conversation or channel, or its thread at the first unread
-reply, a swipe reading it, and Mark all read reading the open tab;
+reply, a swipe reading it, and Mark all read reading the open tab (a
+read the server refuses says "Couldn't mark as read. Try again.");
 Messages, this account's direct messages and groups, newest first, each
 opening its conversation, with New message picking who to talk to (Your
 notes, a button above the people, opens the conversation with nobody
@@ -1084,7 +1087,8 @@ import a screen; the screens themselves live in `src/screens`, so
   (`expo-clipboard`, a native module, so a build on the phone needs
   `make mobile-ios` again) as the row draws them, a mention as its
   name and a link as its words or address (`core/markdown`
-  `plainLines`). More reactions puts web's emoji picker in the sheet's
+  `plainLines`), and says "Couldn't copy the text" over the composer
+  when the clipboard refuses. More reactions puts web's emoji picker in the sheet's
   place (`src/screens/Channel/EmojiPicker.tsx`, under the same scrim and
   card): a search field over every emoji's name and keywords and the
   server's custom emoji, ranked as web ranks them (`core/customEmoji`
@@ -1816,7 +1820,8 @@ cases are web's alone.
   avatar is. A link to a message on this server gets no card, as on web
   (its origins are the address the phone was given and the instance's
   public one, `src/api/instance.ts`). A tap opens the link in the
-  browser and a long press is the row's. The author, or whoever
+  browser, saying "Couldn't open the link" over the composer when
+  nothing on the phone will open it, and a long press is the row's. The author, or whoever
   moderates the space, gets web's × on each card, which asks first and
   takes it off for everyone (`DismissLinkPreview`); the server's update
   for the message redraws the row. An edited message with files or
@@ -2397,7 +2402,8 @@ link has no shortcut: the card's Open link is a press away). Under the
 list, and on its own after "No upcoming events." when there are none, a
 note says the list holds events from public channels and the private
 ones the reader is in, and that one is added from a channel's plus
-button. The list is asked for again on a pull and, a moment after a
+button. The list is asked for again on a pull (one that can't reach the
+server keeps the list and says "Couldn't reach" its host) and, a moment after a
 burst, on a card posted, answered, edited, cancelled or deleted in the
 space, the space or its channels changed, a member removed and Ready
 (`eventListRules.ts` `eventsStaleAfter`, `useEvents.ts`); one owed while
@@ -2476,7 +2482,8 @@ MessageBody's `Paragraph`): a
 pill, the reader's own filled, `@channel` and `@here` when the row
 carries them, a channel link that opens the channel. A screen reader
 hears each as its words. A long press opens `ReminderMenu.tsx`: the row
-as a card, Copy text (each mention as its `@handle` or `#name`), and
+as a card, Copy text (each mention as its `@handle` or `#name`;
+"Couldn't copy the text" over the composer when the clipboard refuses), and
 Delete for the person who set it and, in a space, a moderator
 (`mayDeleteReminder`), asking first in web's words; nothing else. A
 search result shows one as a bell and "Reminder: " and the text, each

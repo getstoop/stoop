@@ -9,6 +9,16 @@ export function afterLoad<View extends { state: string }>(shown: View, loaded: V
   return loaded.state === "failed" && shown.state === "ready" ? shown : loaded;
 }
 
+// Whether a pull says the server couldn't be reached: when its load
+// failed for a reason that will pass, over a list that stays on screen.
+// Only a pull, which the person made: a reload in the background (the
+// socket's, coming back) is never passed here and stays silent. Over
+// anything but a list, the failure is shown in its place and says so
+// itself.
+export function pullSaysUnreached(shown: { state: string }, failed: boolean): boolean {
+  return failed && shown.state === "ready";
+}
+
 // What happened while the tab was out of sight (under a pushed channel,
 // behind another tab): nothing is reloaded there, since every message
 // in the channel being read would ask for the rail and the pane again.

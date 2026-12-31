@@ -526,7 +526,12 @@ export default function Channel({
   const audio = useAudioPlayback(focused && active && !viewer.viewing);
   // Nor does it go on when the screen shows another channel in place.
   useEffect(() => () => audio.release(), [audio, channelId]);
-  const previews = useLinkPreviewActions(status.origins, header?.space, actions.dismissPreview);
+  const previews = useLinkPreviewActions(
+    status.origins,
+    header?.space,
+    actions.dismissPreview,
+    actions.linkNotOpened,
+  );
   // And Reply in thread pushes the thread then.
   useEffect(() => {
     const rootId = threadAfterMenu.current;
@@ -1130,6 +1135,7 @@ export default function Channel({
           <ReminderMenu
             message={menuMessage}
             myUserId={myUserId}
+            onCopyFailed={actions.textNotCopied}
             onDelete={
               mayDeleteReminder({ message: menuMessage, myUserId, inSpace: !!space, canModerate: moderates })
                 ? () => actions.deleteReminder(menuMessage)
@@ -1153,6 +1159,7 @@ export default function Channel({
             token={token}
             link={messageLink(server.origin, spaceId, menuMessage)}
             onReact={gonePartner ? undefined : (emoji) => actions.reactTo(menuMessage, emoji)}
+            onCopyTextFailed={actions.textNotCopied}
             onCopyFailed={actions.linkNotCopied}
             onThread={
               // As web's: where the reader may start one, and not on a reply
