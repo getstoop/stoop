@@ -288,6 +288,8 @@ export default function Messages({ server }: { server: SavedServer }) {
             </SwipeAction>
           )}
           contentContainerStyle={[styles.list, { paddingBottom: LIST_PADDING + chipRoom }]}
+          // Clear of the tab bar at any length, as the You tab is.
+          contentInsetAdjustmentBehavior="always"
           scrollIndicatorInsets={{ bottom: chipRoom }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={theme.textMuted} />}
           ListEmptyComponent={<Text style={styles.empty}>No conversations yet.</Text>}
