@@ -2713,7 +2713,10 @@ itself, as in front.
   Refused, nothing shows and nothing else changes, except on the
   Notifications screen: a notice at its top says "Notifications are
   off" with a Settings button that opens the app's page in the system's
-  settings (`Linking.openSettings()`), the "Alert this phone about" and
+  settings (`openSettings` in `src/openSettings.ts`, which alerts
+  "Couldn't open Settings." should the phone not open it, here as from
+  the composer's and a call's Open Settings links), the "Alert this
+  phone about" and
   "From these servers" groups are faded and their switches held with
   their values kept, and do not disturb stays live, since other people
   see it. "Refused" is not granted and not a state the app would still
@@ -3617,7 +3620,7 @@ change to them needs a native rebuild, not only Metro.
   cause, and a join refused the microphone "Allow the microphone to
   join." over an Open Settings link, underlined and with the mark of a
   link that leaves the app, which opens the app's page in
-  the system's settings (`Linking.openSettings()`): iOS asks for the
+  the system's settings (`openSettings`): iOS asks for the
   microphone once only, and Android stops asking after a second
   refusal. Going there is going to the background, which forgets a
   failed join, the line included; coming back finds Join, which asks

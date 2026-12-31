@@ -1,4 +1,5 @@
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { openSettings } from "../../openSettings";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // Shown while the system's notification permission is refused: nothing
@@ -17,7 +18,7 @@ export default function RefusedNotice() {
       <Pressable
         accessibilityRole="button"
         testID="notifications-open-settings"
-        onPress={() => void Linking.openSettings().catch(() => {})}
+        onPress={openSettings}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       >
         <Text style={styles.label}>Settings</Text>
