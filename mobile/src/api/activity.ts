@@ -1,4 +1,4 @@
-import type { ActivityCard, ActivitySection, ActivityTab } from "@stoop/gen/stoop/chat/v1/activity_pb";
+import type { ActivityCard, ActivitySection, ActivityTab, ReactionCard } from "@stoop/gen/stoop/chat/v1/activity_pb";
 import type { DirectMessage } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
@@ -29,6 +29,13 @@ const flagsOf = (res: ActivityFlags): ActivityFlags => ({
 export async function loadActivityCards(origin: string, token: string, tab: ActivityTab): Promise<ActivityCards> {
   const res = await chatClient(origin, token).listActivityCards({ tab }, { timeoutMs: TIMEOUT_MS });
   return { cards: res.cards, flags: flagsOf(res) };
+}
+
+// The Reactions tab: the reader's messages that others reacted to in the
+// last 30 days, at most 50, the newest reaction first.
+export async function loadReactionCards(origin: string, token: string): Promise<ReactionCard[]> {
+  const { cards } = await chatClient(origin, token).listReactionCards({}, { timeoutMs: TIMEOUT_MS });
+  return cards;
 }
 
 // What to read: the given items; every unread item of the named cards
