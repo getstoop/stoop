@@ -330,7 +330,12 @@ export default function Thread({
   const audio = useAudioPlayback(focused && active && !viewer.viewing);
   // Nor does it go on when the screen shows another thread in place.
   useEffect(() => () => audio.release(), [audio, rootId]);
-  const previews = useLinkPreviewActions(status.origins, header?.space, actions.dismissPreview);
+  const previews = useLinkPreviewActions(
+    status.origins,
+    header?.space,
+    actions.dismissPreview,
+    actions.linkNotOpened,
+  );
   // A mute asked for: the bell waits for the server's answer, as web's,
   // and a second tap meanwhile does nothing. Each tap turns over what
   // the log holds as it lands, not what the header was drawn with.
@@ -666,6 +671,7 @@ export default function Thread({
             token={token}
             link={threadMessageLink(server.origin, spaceId, menuMessage)}
             onReact={gonePartner ? undefined : (emoji) => actions.reactTo(menuMessage, emoji)}
+            onCopyTextFailed={actions.textNotCopied}
             onCopyFailed={actions.linkNotCopied}
             onQuote={replying ? () => actions.quote(menuMessage) : undefined}
             onEdit={replying ? () => actions.startEdit(menuMessage) : undefined}

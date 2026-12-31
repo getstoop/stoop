@@ -31,7 +31,9 @@ them, each opening its room: a tile
 for everyone in it, live, and Join, which joins its call, muted, with
 Mute, Camera, Output and Leave in its place (Voice, below); a long
 press on either opens its menu, Mute or Unmute, Copy link and, for a channel with a topic,
-About this channel, which opens the topic in a sheet); Activity, one
+About this channel, which opens the topic in a sheet; a pull of the
+pane, or of a server with no spaces yet, that can't reach the server
+keeps what is shown and says "Couldn't reach" the server's host); Activity, one
 card per place: For you (Direct messages, one card per conversation,
 then Mentions and replies, one card per person per channel, each
 section read by the envelope on its heading) and Threads (one card per
@@ -42,7 +44,8 @@ you, the neutral unread dot for a thread's other new replies, and the
 tab bar's Activity the same (on iOS the system's red badge, and the
 bell with a dot for the neutral one), a card
 opening its conversation or channel, or its thread at the first unread
-reply, a swipe reading it, and Mark all read reading the open tab;
+reply, a swipe reading it, and Mark all read reading the open tab (a
+read that fails says "Couldn't mark as read. Try again.");
 Messages, this account's direct messages and groups, newest first, each
 opening its conversation, with New message picking who to talk to (Your
 notes, a button above the people, opens the conversation with nobody
@@ -683,13 +686,16 @@ import a screen; the screens themselves live in `src/screens`, so
   screen opens), or an empty one, fails before uploading; a failure
   turns the item into a red chip with the reason ("Too big — 500 MB
   max", or the server's words; an upload the loop gave up on reads
-  "Upload failed"), removed by hand. A file in parts that failed also
-  has a round retry button (`recording.ts` `canRetry`): it carries on
+  "Upload failed"), removed by hand. A file whose upload failed also
+  has a round retry button (`recording.ts` `canRetry`), which uploads
+  the file again from where it was picked: one that went as the single
+  request is sent whole once more, and one in parts carries on
   from the bytes the server kept (the item keeps the upload's id, which
   the loop is handed as `resumeId`), or starts afresh when the server
-  holds no upload for it, as when the request that starts one was lost;
-  and a send leaves it in the composer as it does a failed clip. A
-  failed file that went as the single request has no retry. Send
+  holds no upload for it, as when the request that starts one was lost.
+  A send leaves it in the composer, as it does a failed clip, and goes
+  without it. One that failed before uploading has no retry and goes
+  with the send to be dropped. Send
   waits, dimmed and labelled "Send, waiting for uploads", while any
   uploads; failed ones are left out, and a message may be files alone.
   With the keyboard down the pill shows a paperclip and the count before
@@ -838,7 +844,7 @@ import a screen; the screens themselves live in `src/screens`, so
   does, "Too big — 500 MB max". The file is the system camera's, not the
   app's (`recording.ts` `isRecording` is true of a voice clip alone), so
   nothing of a voice clip's applies: it is never deleted by the app, a
-  failed upload has no Try again and goes with the send to be dropped,
+  failed upload has a picked file's retry button, not Try again,
   and it does not play in the strip. What plays is paused as the camera
   is opened. Nothing is recorded in a call, of any kind, so the button
   follows the microphone's rules (`cameraBlocked` is `micBlocked`): in a
@@ -1095,7 +1101,8 @@ import a screen; the screens themselves live in `src/screens`, so
   (`expo-clipboard`, a native module, so a build on the phone needs
   `make mobile-ios` again) as the row draws them, a mention as its
   name and a link as its words or address (`core/markdown`
-  `plainLines`). More reactions puts web's emoji picker in the sheet's
+  `plainLines`), and says "Couldn't copy the text" over the composer
+  when the clipboard refuses. More reactions puts web's emoji picker in the sheet's
   place (`src/screens/Channel/EmojiPicker.tsx`, under the same scrim and
   card): a search field over every emoji's name and keywords and the
   server's custom emoji, ranked as web ranks them (`core/customEmoji`
@@ -1827,7 +1834,8 @@ cases are web's alone.
   avatar is. A link to a message on this server gets no card, as on web
   (its origins are the address the phone was given and the instance's
   public one, `src/api/instance.ts`). A tap opens the link in the
-  browser and a long press is the row's. The author, or whoever
+  browser, saying "Couldn't open the link" over the composer when
+  nothing on the phone will open it, and a long press is the row's. The author, or whoever
   moderates the space, gets web's × on each card, which asks first and
   takes it off for everyone (`DismissLinkPreview`); the server's update
   for the message redraws the row. An edited message with files or
@@ -1845,7 +1853,9 @@ cases are web's alone.
   added up (the app icon's number less this server's, `src/alerts`), and
   a chevron up. It opens the server switcher, a sheet that rises from
   the same end of the screen and lists every server on the phone with
-  its badge count or a sign-in that has ended, and Add a server. It is
+  its badge count or a sign-in that has ended, and Add a server. The
+  sheet is as tall as its list up to three quarters of the window; past
+  that it scrolls, title and Add a server with the servers. It is
   the only way to the switcher: the tabs have no server header. With one
   server there is no chip, the screens take its room, and a second
   server is added from You. Where it is drawn depends on the tab bar
@@ -1973,7 +1983,11 @@ socket at once, but for the server a voice call is on, whose socket
 stays open until the call ends (Voice, below); the server's grace period
 (`STOOP_PRESENCE_GRACE`) keeps a quick trip to another app from showing
 them offline. A socket
-reopens after a backoff when it drops. The server pings a mobile socket
+reopens after a backoff when it drops. The session is read from the
+keychain at each dial: a read the keychain refuses (it is closed while
+the phone is locked, which the socket kept for a call can meet) is tried
+again on the same backoff, and of the reads only one that finds no
+session kept for the server stops the socket. The server pings a mobile socket
 every 30 s, so one that has heard nothing for 70 s since it opened is
 redialled at once, which is how a network that died without a close is
 noticed. While the app is in front, each
@@ -1981,7 +1995,16 @@ socket tells its server the person is here (`active`): as it opens, on
 coming back from the app switcher or a system sheet, and once a minute,
 so that server sends no push to their other devices meanwhile. A voice
 call on a server counts too, even while the app is not in front
-(`src/realtime/activeReport.ts`). It stops once its session has ended,
+(`src/realtime/activeReport.ts`). Each server is also told the phone's
+time zone (`AuthService.ReportTimeZone`, the device's IANA name from
+`deviceTimeZone`), for the local time on the person's profile, on the
+rule web follows: every time its socket opens, and again when the app
+comes back to the front in a zone other than the last one sent, which a
+socket that stayed open would not say. A phone with no zone name sends
+nothing, and a report that fails is dropped and tried again on the next
+return or reopen (`src/realtime/timeZoneReport.ts`). Nothing is loaded
+again when a report lands; the person's own profile shows the new time
+the next time it comes to the front. A socket stops once its session has ended,
 which it is told by close code 4001 on a live connection. A refusal at the
 upgrade (HTTP 401) looks to React Native like any other close, so a dial
 that never opened asks the server with GetMe: at once on a socket's first
@@ -2260,7 +2283,12 @@ reads and writes no calendar itself, so it asks for no calendar
 permission. Prebuild applies `expo-calendar`'s own config whether it is
 listed or not: on Android that declares READ_CALENDAR and
 WRITE_CALENDAR, which `app.json` takes out again (`blockedPermissions`);
-on iOS it adds only the usage strings, which nothing shows. It works
+on iOS it adds only the usage strings for calendars and reminders,
+which nothing shows. Apple's upload check wants them in a build that
+links the calendar code, so they stay, and `app.json` lists the plugin
+to give them our own words in place of the package's ("Allow Stoop to
+access your calendars"); `expo-secure-store`'s Face ID string, which
+nothing shows either, is worded there the same way. It works
 with no prompt on iOS 17 and later and on Android. On iOS 16 it is left
 as is, by the operator's decision: the sheet refuses without the full
 permission, which the app does not ask for, so there it says "Couldn't
@@ -2408,7 +2436,8 @@ link has no shortcut: the card's Open link is a press away). Under the
 list, and on its own after "No upcoming events." when there are none, a
 note says the list holds events from public channels and the private
 ones the reader is in, and that one is added from a channel's plus
-button. The list is asked for again on a pull and, a moment after a
+button. The list is asked for again on a pull (one that can't reach the
+server keeps the list and says "Couldn't reach" its host) and, a moment after a
 burst, on a card posted, answered, edited, cancelled or deleted in the
 space, the space or its channels changed, a member removed and Ready
 (`eventListRules.ts` `eventsStaleAfter`, `useEvents.ts`); one owed while
@@ -2487,7 +2516,8 @@ MessageBody's `Paragraph`): a
 pill, the reader's own filled, `@channel` and `@here` when the row
 carries them, a channel link that opens the channel. A screen reader
 hears each as its words. A long press opens `ReminderMenu.tsx`: the row
-as a card, Copy text (each mention as its `@handle` or `#name`), and
+as a card, Copy text (each mention as its `@handle` or `#name`;
+"Couldn't copy the text" over the composer when the clipboard refuses), and
 Delete for the person who set it and, in a space, a moderator
 (`mayDeleteReminder`), asking first in web's words; nothing else. A
 search result shows one as a bell and "Reminder: " and the text, each
@@ -2707,8 +2737,18 @@ itself, as in front.
   stays on the space it had. A link nobody takes within ten seconds
   (the saved servers couldn't be read) is dropped. A server the phone
   isn't signed in to opens Sign in for that address (once the launch has reached the saved server's screen, if
-  there is one), and the link goes no further; one saved under another
-  address (the LAN's) counts as not signed in to.
+  there is one), with the place in the route as web's path again
+  (`/sign-in?server=<origin>&link=<path>`, `sharedPath`). Once a
+  password, a login provider or a new account has signed in there,
+  Sign in keeps the place for the server just saved
+  (`links/linkAfterSignIn.ts`), and that server's layout leaves it as a
+  tap as its screens mount (`links/OpenLinkAfterSignIn.tsx`), so it
+  opens as it would have with the server saved. The layout's screens
+  mount after the terms gate and the email step, so the place is opened
+  once those are passed, however long they take; a newer shared link
+  takes its place, and a sign-in left before the server answered it keeps nothing.
+  A server saved under another address (the LAN's) counts as not signed
+  in to.
 - A notification stays in the list only while what it points at is
   unread (`clear.ts` for which, `dismiss.ts` for the taking out, by the
   data each presented notification carries). A channel's or a

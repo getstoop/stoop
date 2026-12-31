@@ -15,7 +15,8 @@ import type { CardLayout } from "./layout";
 // /files with the session (as an avatar is, through expo-image's cache,
 // which sign-out clears), so nothing reaches the linked site; one that
 // won't load is left out. A tap opens the link in
-// the browser; a long press is the row's. `onDismiss`, for whoever may
+// the browser, and the screen says so (`onOpenFailed`) when nothing
+// would open it; a long press is the row's. `onDismiss`, for whoever may
 // delete the message, puts web's × over the card's corner.
 export default function Card({
   preview,
@@ -23,6 +24,7 @@ export default function Card({
   origin,
   token,
   onLongPress,
+  onOpenFailed,
   onDismiss,
 }: {
   preview: LinkPreview;
@@ -30,6 +32,7 @@ export default function Card({
   origin: string;
   token: string;
   onLongPress?: () => void;
+  onOpenFailed?: () => void;
   onDismiss?: () => void;
 }) {
   const theme = useTheme();
@@ -48,7 +51,7 @@ export default function Card({
         accessibilityLabel={imageOnly ? site || preview.url : words}
         accessibilityHint="Opens in the browser"
         testID="link-preview"
-        onPress={() => Linking.openURL(preview.url).catch(() => {})}
+        onPress={() => Linking.openURL(preview.url).catch(() => onOpenFailed?.())}
         onLongPress={onLongPress}
         style={({ pressed }) => [
           imageOnly ? undefined : styles.card,

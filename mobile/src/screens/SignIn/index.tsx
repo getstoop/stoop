@@ -18,6 +18,8 @@ import {
 import { useKeyboardHeight } from "../../hooks/useKeyboardHeight";
 import ServerPill from "../../components/ServerPill";
 import ServerTile from "../../components/ServerTile";
+import { keepLink } from "../../links/linkAfterSignIn";
+import { sharedLink } from "../../links/sharedLink";
 import { useServers } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
 import ModeToggle, { type Mode } from "./ModeToggle";
@@ -34,14 +36,26 @@ import StatusNotice from "./StatusNotice";
 // its description, when it has one.
 // Reached from Invite, it carries the invite code, and joins its space
 // once signed in. Reached from a screen's Sign in again with a way back,
-// it lands there (landing.ts).
+// it lands there (landing.ts). Reached from a shared link, it carries
+// the link's place as web's path, and leaves it for the server's
+// screens to open (links/linkAfterSignIn.ts).
 
 type Status =
   | { state: "loading" }
   | { state: "failed" }
   | { state: "ready"; status: GetInstanceStatusResponse };
 
-export default function SignIn({ origin, invite, back }: { origin: string; invite?: string; back?: string }) {
+export default function SignIn({
+  origin,
+  invite,
+  back,
+  link,
+}: {
+  origin: string;
+  invite?: string;
+  back?: string;
+  link?: string;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
@@ -123,6 +137,10 @@ export default function SignIn({ origin, invite, back }: { origin: string; invit
   const finish = async (token: string) => {
     if (!here.current) return;
     const serverId = await signedIn(origin, identity, token);
+    // Kept before anything else is waited on, so the server's screens
+    // can't mount for this session ahead of it.
+    const shared = link ? sharedLink(origin, link) : null;
+    if (shared) keepLink(serverId, shared);
     if (invite) {
       // Signed in either way: an invite that fails now (used up since it
       // was checked) is said, and the person still lands on the server.

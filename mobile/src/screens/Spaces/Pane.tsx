@@ -37,7 +37,7 @@ import PaneHeader from "./PaneHeader";
 import PaneScroll from "./PaneScroll";
 import PaneSkeleton from "./PaneSkeleton";
 import SpaceActions from "./SpaceActions";
-import { afterLoad } from "./reloads";
+import { afterLoad, pullSaysUnreached } from "./reloads";
 import { useQuietReload } from "./useQuietReload";
 import VoiceRoom from "./VoiceRoom";
 
@@ -63,8 +63,9 @@ import VoiceRoom from "./VoiceRoom";
 // sight, on coming back to the app and whenever the realtime socket
 // says something in the space changed (out of sight, once on return);
 // who is in voice is live from the socket itself. A reload that fails
-// keeps the channels already shown: only the first load and Try again
-// say the server couldn't be reached. The row of buttons reads the
+// keeps the channels already shown: the first load and Try again say
+// the server couldn't be reached in their place, and a pull says so
+// over them. The row of buttons reads the
 // space from the rail's list: its mute, and a moderator's count of open
 // reports, which the socket's ReportsChanged and MemberRoleChanged
 // reload (api/spaces touchesSpaces).
@@ -97,8 +98,8 @@ export default function Pane({
   kept: KeptPanes;
   // Reloads the rail's list: on a pull, with the pane, and when the
   // pane's load says the space is gone, after which the tab moves on to
-  // another space.
-  onReloadSpaces: () => Promise<void>;
+  // another space. Resolves to whether the server couldn't be reached.
+  onReloadSpaces: () => Promise<boolean>;
   // Something the pane did changed what the rail shows of the space (a
   // channel muted): the rail's list reloads after a moment's quiet, the
   // reload the socket's event for it asks for too.
@@ -143,18 +144,20 @@ export default function Pane({
   // Loads can overlap (opening, a pull, coming back, an event), and an
   // older one finishing last must not undo a newer one: only the latest
   // started is shown, and leaving the pane makes none the latest.
+  // Resolves to whether the load shown couldn't reach the server, which
+  // a pull says.
   const latest = useRef(0);
   const refresh = useCallback(async () => {
     const mine = ++latest.current;
     const answer = await load();
-    if (mine !== latest.current) return;
+    if (mine !== latest.current) return false;
     if (answer === "ended") {
       told.current.onEnded();
-      return;
+      return false;
     }
     if (answer !== "gone") {
       setView((shown) => afterLoad(shown, answer));
-      return;
+      return answer.state === "failed";
     }
     // Gone, so not kept for a space that comes back. The rail's list is
     // asked again, and without the space the tab takes this pane away. Still here after that, the list and the
@@ -163,6 +166,7 @@ export default function Pane({
     kept.delete(spaceId);
     await told.current.onReloadSpaces();
     if (mine === latest.current) setView({ state: "failed" });
+    return false;
   }, [load, kept, spaceId]);
 
   const quiet = useQuietReload(refresh);
@@ -245,8 +249,10 @@ export default function Pane({
   const pull = async () => {
     setRefreshing(true);
     setBadgeReload((count) => count + 1);
-    await Promise.all([refresh(), onReloadSpaces()]);
+    const [pane, rail] = await Promise.all([refresh(), onReloadSpaces()]);
     setRefreshing(false);
+    // Said once, whichever of the two couldn't reach the server.
+    if (!left.current && pullSaysUnreached(view, pane || rail)) say(`Couldn't reach ${hostOf(server.origin)}.`);
   };
 
   const retry = async () => {

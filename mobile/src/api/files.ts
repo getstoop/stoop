@@ -65,9 +65,6 @@ export type UploadOptions = {
   partBytes?: number;
   // An upload that failed earlier, to carry on with.
   resumeId?: string;
-  // The file is going in parts, said before it waits for its slot: one
-  // that fails from here on can be tried again.
-  onParts?: () => void;
   onStarted?: (uploadId: string) => void;
   // How much of the file the server holds, from 0 to 1.
   onProgress?: (fraction: number) => void;
@@ -218,7 +215,6 @@ export async function uploadAttachment(
   const { signal, partBytes = 0 } = options;
   const size = partBytes > 0 ? (measuredSize(file.uri) ?? file.size) : undefined;
   if (size !== undefined && size > partBytes) {
-    options.onParts?.();
     // Bytes read since the engine was last asked to collect.
     let unreleased = 0;
     return withUploadSlot(async () => {
