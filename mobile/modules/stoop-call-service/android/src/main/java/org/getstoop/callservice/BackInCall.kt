@@ -12,8 +12,8 @@ import expo.modules.core.interfaces.ReactActivityLifecycleListener
 // notification, a link), it finishes the activity, which ends the call
 // (CallProvider.tsx).
 //
-// This is the last to be asked. React Native's own callback is added
-// after this one, so it comes before it, and hands Back to JavaScript.
+// This is the last to be asked. React Native is asked first, and hands
+// Back to JavaScript.
 // Only once nothing there has a use for it (a sheet to close, a screen to
 // go back from), or it asks to leave the app (BackHandler.exitApp), does
 // React Native step aside and let Back come here.
