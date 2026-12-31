@@ -243,6 +243,9 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
       // still has is told new kinds (an opt-out must not wait hours); the
       // rest waits for the retry.
       if (waiting) {
+        // The subscription may have stopped delivering during the wait.
+        if (lastToken !== null && record?.deviceToken !== lastToken) working = false;
+        waiting.failing ||= !working;
         deps.failing(serverId, waiting.failing);
         if (!record || sameKinds(record.kinds, kinds)) return line(server, "skipped: waiting to retry");
         try {

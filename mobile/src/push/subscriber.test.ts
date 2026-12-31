@@ -577,6 +577,35 @@ describe("failing", () => {
     expect([...forgotten.failing]).toEqual(["aaa111"]);
   });
 
+  it("is a quiet failure whose subscription stops delivering while the retry waits", async () => {
+    const expired = world();
+    expired.servers.pop();
+    await expired.check();
+    expired.advance(29 * DAY_MS);
+    expired.fail.set("relay", new RelayError(429, "relay answered 429", 2 * DAY_MS));
+    await expired.check();
+    expect(expired.failing.size).toBe(0);
+    expired.advance(DAY_MS);
+    await expired.check();
+    expect([...expired.failing]).toEqual(["aaa111"]);
+    expect(expired.timers()).toHaveLength(1);
+    expired.advance(DAY_MS);
+    await expired.subscriber.idle();
+    expect(expired.failing.size).toBe(0);
+
+    const newToken = world();
+    newToken.servers.pop();
+    await newToken.check();
+    newToken.advance(7 * DAY_MS);
+    newToken.fail.set("relay", new RelayError(503, "relay answered 503", null));
+    await newToken.check();
+    expect(newToken.failing.size).toBe(0);
+    newToken.subscriber.tokenSeen("d2");
+    await newToken.subscriber.idle();
+    expect([...newToken.failing]).toEqual(["aaa111"]);
+    expect(newToken.timers()).toHaveLength(1);
+  });
+
   it("ends where nothing is left trying: signed out, left, or notifications no longer allowed", async () => {
     const over = world();
     over.servers.pop();
