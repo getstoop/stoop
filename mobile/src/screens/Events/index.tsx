@@ -121,7 +121,8 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
     eventPermissions({ message: card, myUserId, canModerate: false, canPin: false, now }).edit;
   const editingChannel = editing ? channels.get(editing.channelId) : undefined;
 
-  // What a pull says waits for the menu and the form to go: on iOS an
+  // What a pull says, and a save refused after its form began to go,
+  // waits for the menu and the form to go: on iOS an
   // alert over either goes with it (hooks/useSheetNotice). Read from
   // what is drawn, so the menu handing over to the form is one sheet,
   // and a sheet that goes with the list (the sign-in ended, the event's
@@ -246,6 +247,7 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
           origin={server.origin}
           token={ready.token}
           onSaved={() => void refresh()}
+          notify={say}
           onClose={() => setEditing(null)}
         />
       )}
