@@ -8,11 +8,11 @@ describe("rowMark", () => {
     expect(rowMark(channel, false)).toBeNull();
   });
 
-  it("shows the unread dot for unread messages", () => {
+  it("marks unread messages as unread", () => {
     expect(rowMark({ ...channel, unreadCount: 4 }, false)).toBe("unread");
   });
 
-  it("shows the mention count over the dot", () => {
+  it("shows the mention count over plain unread", () => {
     expect(rowMark({ ...channel, unreadCount: 4, alertCount: 1 }, false)).toBe("mentions");
   });
 

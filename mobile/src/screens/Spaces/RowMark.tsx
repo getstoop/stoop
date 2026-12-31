@@ -5,7 +5,8 @@ import { type Theme, tokens, useTheme } from "../../theme";
 import type { RowMark as Mark } from "./rowMarkRules";
 
 // The end of a channel's row on the Spaces tab (rowMarkRules): the muted
-// icon, the mention count in the danger colour, or the unread dot.
+// icon or the mention count in the danger colour. Unread messages
+// alone leave it empty: the row's bold name says them.
 export default function RowMark({ mark, mentions }: { mark: Mark; mentions: number }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -17,7 +18,6 @@ export default function RowMark({ mark, mentions }: { mark: Mark; mentions: numb
       </View>
     );
   }
-  if (mark === "unread") return <View style={styles.dot} />;
   return null;
 }
 
@@ -36,13 +36,6 @@ function makeStyles(theme: Theme) {
       color: theme.onAccent,
       fontSize: tokens.textSm,
       fontWeight: "700",
-    },
-    dot: {
-      width: 8,
-      height: 8,
-      marginRight: 7,
-      borderRadius: 4,
-      backgroundColor: theme.text,
     },
   });
 }

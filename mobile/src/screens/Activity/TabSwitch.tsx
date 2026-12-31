@@ -80,7 +80,7 @@ function makeStyles(theme: Theme) {
     nameOn: {
       color: theme.text,
     },
-    // As a channel's unread dot.
+    // The neutral unread dot.
     dot: {
       width: 8,
       height: 8,

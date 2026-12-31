@@ -4,9 +4,10 @@ import { mentionLabel } from "../../api/spaces";
 // What a channel's row on the Spaces tab shows at its end, text channel
 // and voice room alike: the muted icon for a channel the reader muted, a
 // mention count (`alertCount`, docs/architecture/messaging.md → Alert
-// counts), or the unread dot. Nothing is waiting in a muted channel or
-// in a muted space; the server already counts those as 0, so the check
-// here only keeps the row honest.
+// counts), or nothing for unread messages alone, which the bold name
+// says. Nothing is waiting in a muted channel or in a muted space; the
+// server already counts those as 0, so the check here only keeps the
+// row honest.
 export type RowMark = "muted" | "mentions" | "unread" | null;
 
 export function rowMark(
