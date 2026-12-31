@@ -39,10 +39,12 @@ import PaneSkeleton from "./PaneSkeleton";
 import SpaceActions from "./SpaceActions";
 import { afterLoad } from "./reloads";
 import { useQuietReload } from "./useQuietReload";
+import { useSpaceMenu } from "./useSpaceMenu";
 import VoiceRoom from "./VoiceRoom";
 
 // The Spaces tab's pane: the selected space's name, how many are in it
-// and what it is, with the search of it and the space's row of buttons
+// and what it is, with the search of it, the three dots that open the
+// space's menu (useSpaceMenu: Leave space) and the space's row of buttons
 // (SpaceActions: invite, copy link, mute, events with how many happening
 // now the reader is going to, a moderator's reports), over
 // its text channels with
@@ -264,6 +266,7 @@ export default function Pane({
     [ready.channels.memberCount === 1 ? "1 member" : `${ready.channels.memberCount} members`, shown.description]
       .filter(Boolean)
       .join(" · ");
+  const menu = useSpaceMenu({ server, space, name: shown.name, say, opened, closed, onReloadSpaces });
 
   const header = (
     <>
@@ -274,6 +277,7 @@ export default function Pane({
         onSearch={() =>
           router.push({ pathname: "/s/[id]/space/[spaceId]/search", params: { id: server.id, spaceId } })
         }
+        options={menu.options}
       />
       {/* The rail's list is the one SpaceMuted and ReportsChanged
           reload, so the row reads the space from it, not from the
@@ -309,6 +313,7 @@ export default function Pane({
           </Skeleton>
         </SkeletonPulse>
         {invite}
+        {menu.sheet}
       </>
     );
   }
@@ -330,6 +335,7 @@ export default function Pane({
           </PaneScroll>
         </Animated.View>
         {invite}
+        {menu.sheet}
       </>
     );
   }
@@ -461,6 +467,7 @@ export default function Pane({
         />
       )}
       {invite}
+      {menu.sheet}
     </>
   );
 }
