@@ -1602,8 +1602,8 @@ cases are web's alone.
   NAME?", `leaveConfirm`); confirmed, `LeaveSpace` is called and
   nothing changes until it answers, the three dots dimmed and taking no
   press meanwhile and a second leave of the space never sent. Once the
-  server has taken it the rail's list is reloaded, so the space goes
-  from the rail and the tab moves to the first space left, or to Add a
+  server has taken it the space is taken off the rail at once
+  (`reloads.ts` `withoutSpace`) and the rail's list reloaded, so the tab moves to the first space left, or to Add a
   space when there is none (`useSelectedSpace.ts`). The server tells
   the space `member_removed`, and this device is told the same without
   waiting for it (`spaceLeftEvent`, through `useLocalEvent`), which

@@ -32,8 +32,8 @@ const out = new Set<string>();
 //
 // Leave space asks first, in a system alert once the sheet has gone,
 // and is not optimistic: the button is `busy` from the confirm until
-// the server answers, and nothing changes before then. Left, the rail's
-// list is reloaded, which takes the space and this pane away, and the
+// the server answers, and nothing changes before then. Left, the space
+// is taken off the rail (`onLeft`), and this pane with it, and the
 // leave is told to this device as the server tells it (MemberRemoved,
 // which the rail, the pane, the badges and, once it knows the reader,
 // Activity reload on, twice
@@ -49,7 +49,7 @@ export function useSpaceMenu({
   say,
   opened,
   closed,
-  onReloadSpaces,
+  onLeft,
 }: {
   server: SavedServer;
   // The space as the rail's list has it.
@@ -60,7 +60,8 @@ export function useSpaceMenu({
   say: (title: string, body?: string) => void;
   opened: () => void;
   closed: () => void;
-  onReloadSpaces: () => Promise<void>;
+  // Takes the space off the rail.
+  onLeft: (spaceId: string) => void;
 }): { options: { busy: boolean; onPress: () => void } | undefined; sheet: ReactNode } {
   const theme = useTheme();
   const tell = useLocalEvent();
@@ -70,8 +71,8 @@ export function useSpaceMenu({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   // What the answer is passed to and told with, as on the latest draw.
-  const now = useRef({ say, onReloadSpaces, readerId: "" });
-  now.current = { say, onReloadSpaces, readerId: feed.state === "ready" ? feed.reader.id : "" };
+  const now = useRef({ say, onLeft, readerId: "" });
+  now.current = { say, onLeft, readerId: feed.state === "ready" ? feed.reader.id : "" };
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -101,7 +102,7 @@ export function useSpaceMenu({
     // be another account's by now.
     if (!tell(server, spaceLeftEvent(spaceId, now.current.readerId))) return;
     void dismissNotifications({ serverId: server.id, goneSpaceId: spaceId });
-    void now.current.onReloadSpaces();
+    now.current.onLeft(spaceId);
   }, [server, spaceId, key, tell]);
 
   // What was picked in the menu, done once its sheet has gone: on iOS

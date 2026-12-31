@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { afterLoad, awayChanges, pullSaysUnreached } from "./reloads";
+import { afterLoad, awayChanges, pullSaysUnreached, withoutSpace } from "./reloads";
 
 describe("afterLoad", () => {
   type View = { state: string; spaces?: string[] };
@@ -60,5 +60,19 @@ describe("awayChanges", () => {
     expect(away.returned()).toBe(false);
     expect(away.changed(false)).toBe("wait");
     expect(away.returned()).toBe(true);
+  });
+});
+
+describe("withoutSpace", () => {
+  const ready = { state: "ready", token: "t", spaces: [{ id: "books" }, { id: "climbing" }] };
+
+  it("takes the space off a list, keeping the rest in order", () => {
+    expect(withoutSpace(ready, "books")).toEqual({ state: "ready", token: "t", spaces: [{ id: "climbing" }] });
+    expect(withoutSpace(ready, "elsewhere")).toEqual(ready);
+  });
+
+  it("leaves anything but a list as it is", () => {
+    const failed = { state: "failed" };
+    expect(withoutSpace(failed, "books")).toBe(failed);
   });
 });

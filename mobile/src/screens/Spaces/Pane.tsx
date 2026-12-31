@@ -90,6 +90,7 @@ export default function Pane({
   space,
   kept,
   onReloadSpaces,
+  onLeft,
   onSpaceChanged,
   onEnded,
 }: {
@@ -102,6 +103,9 @@ export default function Pane({
   // pane's load says the space is gone, after which the tab moves on to
   // another space. Resolves to whether the server couldn't be reached.
   onReloadSpaces: () => Promise<boolean>;
+  // The reader left the space from its menu: the tab takes it off the
+  // rail, and this pane with it.
+  onLeft: (spaceId: string) => void;
   // Something the pane did changed what the rail shows of the space (a
   // channel muted): the rail's list reloads after a moment's quiet, the
   // reload the socket's event for it asks for too.
@@ -272,7 +276,7 @@ export default function Pane({
     [ready.channels.memberCount === 1 ? "1 member" : `${ready.channels.memberCount} members`, shown.description]
       .filter(Boolean)
       .join(" · ");
-  const menu = useSpaceMenu({ server, space, name: shown.name, say, opened, closed, onReloadSpaces });
+  const menu = useSpaceMenu({ server, space, name: shown.name, say, opened, closed, onLeft });
 
   const header = (
     <>
