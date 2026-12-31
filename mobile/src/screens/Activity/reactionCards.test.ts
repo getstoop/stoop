@@ -50,7 +50,7 @@ describe("reactionPlace", () => {
     expect(reactionPlace(card(), "general", "Book club")).toBe("#general · Book club");
   });
 
-  it("names only the channel for a thread reply too", () => {
+  it("says nothing of the thread for a thread reply", () => {
     expect(reactionPlace(card({ threadRootId: "root" }), "general", "Book club")).toBe("#general · Book club");
   });
 
