@@ -3,6 +3,7 @@ import ActivityProvider from "../../../activity/ActivityProvider";
 import OpenCallRoom from "../../../call/OpenCallRoom";
 import EmailGated from "../../../email/EmailGated";
 import OpenInviteHere from "../../../links/OpenInviteHere";
+import OpenLinkAfterSignIn from "../../../links/OpenLinkAfterSignIn";
 import OpenTappedNotification from "../../../notifications/OpenTappedNotification";
 import { useAskToNotify } from "../../../notifications/permission";
 import { CurrentServer, type SavedServer, useServer } from "../../../servers";
@@ -26,7 +27,9 @@ import { useTheme } from "../../../theme";
 // opened from here, on this stack
 // (src/notifications/OpenTappedNotification.tsx). So is the call's
 // room, when the call bar asked for it from another server
-// (src/call/OpenCallRoom.tsx).
+// (src/call/OpenCallRoom.tsx). A shared link that had to sign in
+// first is handed to that same opening here, once the gates below are
+// passed (src/links/OpenLinkAfterSignIn.tsx).
 //
 // All of that waits behind the terms gate (src/terms/TermsGated.tsx):
 // while this session's account has still to accept the terms of use,
@@ -70,6 +73,7 @@ function ServerStack({ server }: { server: SavedServer }) {
   return (
     <CurrentServer server={server}>
       <ActivityProvider key={sessionKey(server)} server={server}>
+        <OpenLinkAfterSignIn serverId={server.id} />
         <OpenTappedNotification server={server} />
         <OpenInviteHere server={server} />
         <OpenCallRoom serverId={server.id} />

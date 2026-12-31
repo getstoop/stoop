@@ -16,7 +16,8 @@ export function inAppPath(path: string): boolean {
 }
 
 // The route's `back` as given: a parameter repeated in the link arrives
-// as a list, which is no way back.
+// as a list, which is no way back. The route's `link` is read the same
+// way.
 export function backParam(raw: string | string[] | undefined): string | undefined {
   return typeof raw === "string" && raw !== "" ? raw : undefined;
 }

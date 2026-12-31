@@ -21,7 +21,7 @@ import { pickSpace } from "./railRules";
 export function useSelectedSpace(
   serverId: string,
   spaces: readonly Space[] | undefined,
-  refresh: () => Promise<void>,
+  refresh: () => Promise<unknown>,
 ): {
   settled: boolean;
   selected: string | undefined;

@@ -21,8 +21,9 @@ import type { PendingFile } from "./useAttachments";
 // bottom edge (UploadBar); while the connection is down the bar keeps
 // its place and turns muted, and the chip reads "Reconnecting…". One that
 // failed is drawn as a chip in the danger colours with the reason there,
-// until it is removed; a file in parts that failed also has a round
-// retry button, which carries on from the bytes the server kept. A voice
+// until it is removed; one whose upload failed also has a round retry
+// button, which uploads the same file again (one in parts carries on
+// from the bytes the server kept). A voice
 // clip recorded here is a chip of its own, which plays (PendingClip); a camera clip is the video the camera
 // took, drawn as any video and read as "Camera clip, 0:18". Scrolls
 // sideways when the files outrun the card, taps landing without putting
@@ -41,7 +42,7 @@ export default function AttachmentStrip({
   // The screen's audio player, which a recorded clip plays on.
   playback: AudioPlayback;
   onRemove: (key: string) => void;
-  // A clip, or a file in parts, whose upload failed, to upload again.
+  // A file whose upload failed, to upload again.
   onRetry: (key: string) => void;
 }) {
   const theme = useTheme();

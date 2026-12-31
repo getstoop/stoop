@@ -156,6 +156,9 @@ export function useMessageActions({
     [pin, notify],
   );
   const linkNotCopied = useCallback(() => notify("Couldn't copy the link"), [notify]);
+  const textNotCopied = useCallback(() => notify("Couldn't copy the text"), [notify]);
+  // A link card's link that nothing on the phone would open.
+  const linkNotOpened = useCallback(() => notify("Couldn't open the link"), [notify]);
   // A report the server has, said with what became of the block its
   // sheet's box asked for (ReportSheet, reportSentNotice), and a report
   // refused once the sheet had gone, the refusal already in words.
@@ -304,6 +307,8 @@ export function useMessageActions({
     togglePin,
     dismissPreview,
     linkNotCopied,
+    textNotCopied,
+    linkNotOpened,
     reportSent,
     reportFailedLate,
     quote,

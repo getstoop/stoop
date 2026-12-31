@@ -5,7 +5,7 @@ import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import * as Haptics from "expo-haptics";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hostOf } from "../../api/probe";
 import { useMinuteClock } from "../../hooks/useMinuteClock";
@@ -19,6 +19,7 @@ import { chatRoute } from "../Channel/chatRoute";
 import { roomRoute } from "../Channel/routes";
 import ScreenHeader, { useHeaderClearance } from "../Channel/ScreenHeader";
 import Unavailable from "../Channel/Unavailable";
+import { pullSaysUnreached } from "../Spaces/reloads";
 import EventEditForm from "./EventEditForm";
 import EventListRow from "./EventListRow";
 import EventRowMenu from "./EventRowMenu";
@@ -48,7 +49,7 @@ const WHERE_FROM =
 // that pushes the room, as the card's own Join does. A note under the
 // list says whose events these are and how to add one; with none, it
 // says so first. The list is kept current by useEvents and a pull loads
-// it again. The sign-in ended, the space no longer the reader's, a
+// it again, saying so when the server can't be reached. The sign-in ended, the space no longer the reader's, a
 // server without events and the server out of reach are said in the
 // list's place.
 export default function Events({ server, spaceId }: { server: SavedServer; spaceId: string }) {
@@ -120,8 +121,10 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
 
   const pull = async () => {
     setRefreshing(true);
-    await refresh();
-    if (alive.current) setRefreshing(false);
+    const failed = await refresh();
+    if (!alive.current) return;
+    setRefreshing(false);
+    if (pullSaysUnreached(load, failed)) Alert.alert(`Couldn't reach ${hostOf(server.origin)}.`);
   };
 
   let body: ReactNode;

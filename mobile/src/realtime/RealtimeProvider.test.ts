@@ -23,7 +23,8 @@ import type { SavedServer } from "../api/servers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { keychain, saved, app } = vi.hoisted(() => ({
+const { keychain, saved, app, sendTimeZone } = vi.hoisted(() => ({
+  sendTimeZone: vi.fn(),
   keychain: new Map<string, string>(),
   saved: { list: [] as SavedServer[] },
   app: { state: "active", listeners: new Set<(state: string) => void>() },
@@ -41,6 +42,8 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("../api/servers", () => ({ sessionToken: (id: string) => Promise.resolve(keychain.get(id) ?? null) }));
 vi.mock("../servers", () => ({ useServers: () => ({ servers: saved.list }) }));
+vi.mock("../api/timeZone", () => ({ sendTimeZone }));
+vi.mock("@stoop/core/reminderForm", () => ({ deviceTimeZone: () => "Europe/Lisbon" }));
 
 const log: string[] = [];
 
@@ -204,6 +207,8 @@ describe("RealtimeProvider", () => {
     FakeSocket.opened = [];
     app.state = "active";
     calling.serverId = undefined;
+    sendTimeZone.mockReset();
+    sendTimeZone.mockResolvedValue(undefined);
     root = createRoot(container);
     keep(ALPHA, "one");
     keep(BETA, "two");
@@ -513,7 +518,8 @@ describe("RealtimeProvider", () => {
       const listening = app.listeners.size;
       await act(async () => on("one")?.onclose?.({ code: 4001 }));
       expect(vi.getTimerCount()).toBe(0);
-      expect(app.listeners.size).toBe(listening - 1);
+      // Its active report's and its time zone report's.
+      expect(app.listeners.size).toBe(listening - 2);
       await appGoes("inactive");
       await appGoes("active");
       expect(sent("one")).toBe(1);
@@ -537,6 +543,33 @@ describe("RealtimeProvider", () => {
       await act(async () => root.unmount());
       expect(vi.getTimerCount()).toBe(0);
       root = createRoot(container);
+    });
+  });
+
+  describe("the time zone report", () => {
+    const opens = (bearer: string) => act(async () => on(bearer)?.open());
+
+    it("goes to each server as its socket opens, and again on a reopen", async () => {
+      await draw(ALPHA, BETA);
+      expect(sendTimeZone).not.toHaveBeenCalled();
+      await opens("one");
+      expect(sendTimeZone.mock.calls).toEqual([[ALPHA.id, ALPHA.origin, "Europe/Lisbon"]]);
+      await opens("two");
+      expect(sendTimeZone).toHaveBeenLastCalledWith(BETA.id, BETA.origin, "Europe/Lisbon");
+      await appGoes("background");
+      await appGoes("active");
+      await opens("one");
+      expect(sendTimeZone).toHaveBeenCalledTimes(3);
+    });
+
+    it("stops once the session has ended", async () => {
+      sendTimeZone.mockRejectedValue(new Error("offline"));
+      await draw(ALPHA);
+      await opens("one");
+      await act(async () => on("one")?.onclose?.({ code: 4001 }));
+      await appGoes("inactive");
+      await appGoes("active");
+      expect(sendTimeZone).toHaveBeenCalledTimes(1);
     });
   });
 });

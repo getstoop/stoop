@@ -226,7 +226,9 @@ time"), so a reader can tell whether it is a reasonable hour to write.
 The zone is never typed in: each device reports its IANA name with
 `AuthService.ReportTimeZone` when its socket opens, and again when the
 page comes back into view in another zone (the web app in
-`api/timeZoneReport.ts`), and `users.time_zone` keeps the latest report
+`api/timeZoneReport.ts`; the phone app the same for each server it is
+signed in to, in `mobile/src/realtime/timeZoneReport.ts`), and
+`users.time_zone` keeps the latest report
 from any device; a report of the zone already stored writes nothing. The
 name must be a canonical one in the zone database in the binary
 (`internal/zone`, which reminders use too): no paths, no other spelling. Others see it only as
