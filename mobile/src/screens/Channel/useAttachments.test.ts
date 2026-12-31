@@ -49,7 +49,7 @@ type Started = {
   fail: (err: Error) => void;
 };
 
-describe("useAttachments, a file sent in parts", () => {
+describe("useAttachments, a file as it uploads", () => {
   let root: Root;
   let hook: ReturnType<typeof useAttachments>;
   const started: Started[] = [];

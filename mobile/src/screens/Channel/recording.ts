@@ -145,8 +145,9 @@ export const isRecording = (item: Held) => item.clip?.kind === "voice";
 // Whether a file that failed can be uploaded again, from the file the
 // item still names (`uri`): any whose upload failed. One sent in parts
 // carries on from the bytes the server kept when it holds an upload for
-// it; every other starts afresh. Not one refused before any upload (too
-// big, empty), which would only fail the same way.
+// it; every other starts afresh. Not one refused here before any upload
+// (too big, empty), which would only fail the same way; what the server
+// refused is not told apart from a connection lost, and can be tried.
 export const canRetry = (item: Held) => !!item.error && !item.refused;
 
 // What a send takes and what it leaves, by web's rule (core/attachments
