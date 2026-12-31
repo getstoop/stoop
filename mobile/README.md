@@ -2472,7 +2472,10 @@ which opens the card's own form in edit mode once the sheet has gone
 (`EventEditForm.tsx`: the start locked once it has begun, a save that
 changes nothing just closing, the rooms the space's by the channel's
 rules, all from what the screen loaded); a screen reader has Edit
-event as an action on the row. A save asks the list again at once.
+event as an action on the row. A save asks the list again at once; one
+refused after its form began to go is said in an alert once the form,
+and the menu or another form if one is up by then, has gone
+(`hooks/useSheetNotice.ts`).
 Anyone else's row has no long press. A row happening now in a room the reader can join
 has a Join button that pushes the room, as the card's Join does (a live
 link has no shortcut: the card's Open link is a press away). Under the

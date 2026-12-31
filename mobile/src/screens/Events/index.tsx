@@ -5,7 +5,7 @@ import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import * as Haptics from "expo-haptics";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hostOf } from "../../api/probe";
 import { useMinuteClock } from "../../hooks/useMinuteClock";
@@ -121,7 +121,8 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
     eventPermissions({ message: card, myUserId, canModerate: false, canPin: false, now }).edit;
   const editingChannel = editing ? channels.get(editing.channelId) : undefined;
 
-  // What a pull says waits for the menu and the form to go: on iOS an
+  // What a pull says, and a save refused after its form began to go,
+  // waits for the menu and the form to go: on iOS an
   // alert over either goes with it (hooks/useSheetNotice). Read from
   // what is drawn, so the menu handing over to the form is one sheet,
   // and a sheet that goes with the list (the sign-in ended, the event's
@@ -136,6 +137,13 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
       if (alive.current) closed();
     };
   }, [sheetUp, opened, closed]);
+
+  // A save can be refused after the screen has gone too: said at once
+  // then, the notice being held for a sheet that will never be closed.
+  const saveRefused = useCallback(
+    (title: string, body?: string) => (alive.current ? say(title, body) : Alert.alert(title, body)),
+    [say],
+  );
 
   const pull = async () => {
     setRefreshing(true);
@@ -246,6 +254,7 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
           origin={server.origin}
           token={ready.token}
           onSaved={() => void refresh()}
+          notify={saveRefused}
           onClose={() => setEditing(null)}
         />
       )}

@@ -5,7 +5,6 @@ import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
 import { useState } from "react";
-import { Alert } from "react-native";
 import { updateEvent } from "../../api/events";
 import EventForm from "../Channel/EventForm";
 import { lateRefusalText } from "../Channel/eventFormRules";
@@ -19,7 +18,8 @@ const LEAD = "Couldn't save the event";
 // closes, and the rooms it may move to are the space's, by the event's
 // channel's rules, all from what the screen already loaded. A save goes
 // straight to the server (UpdateEvent); once it is in, `onSaved` asks the
-// list again. A refusal after the form has gone is said in an alert.
+// list again. A refusal after the form has started to go is the screen's
+// to say (`notify`), once no sheet of its own is in the way.
 export default function EventEditForm({
   card,
   channel,
@@ -28,6 +28,7 @@ export default function EventEditForm({
   origin,
   token,
   onSaved,
+  notify,
   onClose,
 }: {
   card: Message;
@@ -39,6 +40,7 @@ export default function EventEditForm({
   origin: string;
   token: string;
   onSaved: () => void;
+  notify: (title: string, body?: string) => void;
   onClose: () => void;
 }) {
   // The event as it was when the form opened.
@@ -68,7 +70,7 @@ export default function EventEditForm({
         onSaved();
       }}
       onDone={() => {}}
-      onLateFailure={(err) => Alert.alert(LEAD, lateRefusalText(err))}
+      onLateFailure={(err) => notify(LEAD, lateRefusalText(err))}
       onClose={onClose}
     />
   );
