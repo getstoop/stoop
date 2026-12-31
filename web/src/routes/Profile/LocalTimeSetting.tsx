@@ -25,7 +25,8 @@ export function LocalTimeSetting({
         <span>Show my local time</span>
       </label>
       <p className="muted small" id="show-local-time-hint">
-        Your profile says what time it is for you: {timeInZone(now)} right now.
+        Shows what time it is for you on your profile: {timeInZone(now)} right
+        now.
       </p>
     </section>
   );

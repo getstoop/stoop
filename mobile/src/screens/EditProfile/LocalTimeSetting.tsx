@@ -15,7 +15,7 @@ export default function LocalTimeSetting({
   const theme = useTheme();
   const styles = makeStyles(theme);
   const now = useMinuteClock();
-  const note = `Your profile says what time it is for you: ${timeInZone(now)} right now.`;
+  const note = `Shows what time it is for you on your profile: ${timeInZone(now)} right now.`;
   return (
     <View style={styles.field}>
       <Text style={styles.label}>Local time</Text>
