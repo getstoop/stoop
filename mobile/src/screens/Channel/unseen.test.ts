@@ -4,7 +4,7 @@ import { type ChannelLog, emptyLog, FROM_EVENT, FROM_PAGE, opened, paged, withAr
 import { ListMessagesResponseSchema } from "@stoop/gen/stoop/chat/v1/chat_pb";
 import { type Message, MessageSchema } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { describe, expect, it } from "vitest";
-import { newCount, nextSeen, type Seen } from "./unseen";
+import { lastThere, newCount, nextSeen, type Seen } from "./unseen";
 
 const ME = "me";
 const NOBODY: BlockedIds = new Set();
@@ -165,6 +165,16 @@ describe("a range that stops short of the newest message", () => {
     expect(channel.count()).toBe(0);
   });
 
+  // A thread opened first loads the channel's newest page, and the
+  // channel then opens at an older message with those rows still held.
+  it("does not count unread rows that were there as the screen opened", () => {
+    const channel = screen(["10", "11"], { hasNewer: true, marker: "09", last: "30" });
+    channel.caughtUp(message("28"), message("29"), message("30"));
+    expect(channel.count()).toBe(0);
+    channel.arrive(message("31"));
+    expect(channel.count()).toBe(1);
+  });
+
   it("goes by the marker once a channel never opened gets one", () => {
     const channel = screen(["10", "11"], { hasNewer: true, last: "30" });
     channel.arrive(message("31"), message("32"));
@@ -212,6 +222,24 @@ describe("a thread's replies", () => {
 
   it("does not count what was there as one never read opened, beyond a range that stops short", () => {
     expect(count(held(reply("11"), reply("29"), reply("30"), reply("31")), "11", "30")).toBe(1);
+  });
+});
+
+describe("lastThere", () => {
+  it("is the header's last message over a page of older rows", () => {
+    const log = opened(emptyLog("c"), { generation: 0, res: page(["10", "11"], true) });
+    expect(lastThere("30", log.rows)).toBe("30");
+  });
+
+  // A thread was open first: the header is as old as its load, and the
+  // log took what arrived in the channel since.
+  it("is a row the log holds past the header's last message", () => {
+    const log = withArrivals(opened(emptyLog("c"), { generation: 0, res: page(["29", "30"]) }), [message("31")], FROM_EVENT);
+    expect(lastThere("30", log.rows)).toBe("31");
+  });
+
+  it("is nothing in an empty channel", () => {
+    expect(lastThere("", emptyLog("c").rows)).toBe("");
   });
 });
 
