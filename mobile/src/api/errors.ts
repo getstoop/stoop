@@ -24,3 +24,14 @@ export function unreached(err: unknown): boolean {
   if (!(err instanceof ConnectError)) return true;
   return [Code.Unknown, Code.Unavailable, Code.DeadlineExceeded, Code.Internal].includes(err.code);
 }
+
+// The server's own Unavailable, with its words (mail is down, sign-in can't be checked), rather
+// than one the transport made up for no answer, or a proxy's "HTTP 503".
+export function saidByServer(err: unknown): boolean {
+  return (
+    err instanceof ConnectError &&
+    err.code === Code.Unavailable &&
+    err.rawMessage !== "" &&
+    !/^HTTP \d+$/.test(err.rawMessage)
+  );
+}
