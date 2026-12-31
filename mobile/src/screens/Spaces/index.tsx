@@ -23,7 +23,7 @@ import PaneScroll from "./PaneScroll";
 import PaneSkeleton from "./PaneSkeleton";
 import Rail from "./Rail";
 import RailSkeleton from "./RailSkeleton";
-import { afterLoad, pullSaysUnreached } from "./reloads";
+import { afterLoad, pullSaysUnreached, withoutSpace } from "./reloads";
 import { useQuietReload } from "./useQuietReload";
 import { useSelectedSpace } from "./useSelectedSpace";
 
@@ -102,6 +102,16 @@ export default function Spaces({ server }: { server: SavedServer }) {
     newest.current = run;
     return run;
   }, [load]);
+
+  // The reader left a space from its pane: off the rail at once, then
+  // the list as the server has it.
+  const left = useCallback(
+    (spaceId: string) => {
+      setList((shown) => withoutSpace(shown, spaceId));
+      void refresh();
+    },
+    [refresh],
+  );
 
   const { settled, selected, select } = useSelectedSpace(server.id, spaces, refresh);
   const space = spaces?.find((one) => one.id === selected);
@@ -202,6 +212,7 @@ export default function Spaces({ server }: { server: SavedServer }) {
                     space={space}
                     kept={kept}
                     onReloadSpaces={refresh}
+                    onLeft={left}
                     onSpaceChanged={quiet.soon}
                     onEnded={end}
                   />

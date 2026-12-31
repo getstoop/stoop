@@ -13,7 +13,9 @@ import type { NotificationData } from "./content";
 // tab's or section's (inTab, below); and everything goes when the
 // server is forgotten or its session ends. A channel or a conversation
 // that has gone for the reader (left; closed, or its person blocked:
-// `goneChannelId`) takes everything in it, its threads' replies too; a
+// `goneChannelId`) takes everything in it, its threads' replies too,
+// and a space the reader has left (`goneSpaceId`) everything in any of
+// its channels, and its reports; a
 // conversation read whole from Activity (`conversationId`) all but its
 // threads' replies. A deleted message (`deletedMessageId`) takes the
 // notification raised for it, not one a newer message has replaced,
@@ -30,6 +32,7 @@ export type Read = { serverId: string } & (
   | { activityTab: ActivityTab; section?: ActivitySection }
   | { channelId: string; upTo: string }
   | { goneChannelId: string }
+  | { goneSpaceId: string }
   | { conversationId: string }
   | { deletedMessageId: string; repliesStay: boolean }
   | { threadRootId: string; upTo: string }
@@ -44,6 +47,7 @@ export function clears(read: Read, data: NotificationData): boolean {
     return data.threadRootId === read.threadRootId && data.messageId <= read.upTo;
   }
   if ("goneChannelId" in read) return data.channelId === read.goneChannelId;
+  if ("goneSpaceId" in read) return data.spaceId === read.goneSpaceId;
   if ("conversationId" in read) return data.inChannel && data.channelId === read.conversationId;
   if ("deletedMessageId" in read) {
     if (data.messageId === read.deletedMessageId) return true;

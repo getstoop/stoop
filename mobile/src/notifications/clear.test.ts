@@ -38,6 +38,15 @@ describe("what a read clears", () => {
     expect(clears({ serverId: "a", channelId: "general", upTo: "" }, inChannel)).toBe(false);
   });
 
+  it("is everything in a space the reader has left, in any channel or thread", () => {
+    const read = { serverId: "a", goneSpaceId: "space" };
+    expect(clears(read, inChannel)).toBe(true);
+    expect(clears(read, { ...inThread, channelId: "other" })).toBe(true);
+    expect(clears(read, { ...inChannel, spaceId: "elsewhere" })).toBe(false);
+    expect(clears(read, alsoSent)).toBe(false);
+    expect(clears({ ...read, serverId: "b" }, inChannel)).toBe(false);
+  });
+
   it("is everything in a channel that has gone, its thread replies too", () => {
     const read = { serverId: "a", goneChannelId: "general" };
     expect(clears(read, inChannel)).toBe(true);

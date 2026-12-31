@@ -1,12 +1,15 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SearchIcon } from "../../components/Icons";
+import { MoreIcon, SearchIcon } from "../../components/Icons";
 import Skeleton from "../../components/Skeleton";
 import SkeletonBlock from "../../components/SkeletonBlock";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { searchLabel } from "../Channel/headerActions";
+import { optionsLabel } from "./spaceMenuRules";
 
 // The top of the pane: the space's name over how many are in it and
-// what it is, and the button that searches it. The name is there as
+// what it is, the button that searches it and, when the space's menu
+// holds anything (`options`), the three dots that open it, dimmed and
+// taking no press while a leave is out (`busy`). The name is there as
 // soon as a space is picked; the line under it comes with the space's
 // channels, a placeholder holding its place while they load (`pending`;
 // it pulses with the pane's skeleton, under the same SkeletonPulse).
@@ -16,11 +19,13 @@ export default function PaneHeader({
   about,
   pending,
   onSearch,
+  options,
 }: {
   name: string;
   about: string | undefined;
   pending: boolean;
   onSearch: () => void;
+  options?: { busy: boolean; onPress: () => void };
 }) {
   const theme = useTheme();
   const styles = makeStyles(theme);
@@ -46,15 +51,29 @@ export default function PaneHeader({
           </Skeleton>
         ) : null}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={searchLabel(name)}
-        testID="space-search"
-        onPress={onSearch}
-        style={({ pressed }) => [styles.search, pressed && styles.pressed]}
-      >
-        <SearchIcon color={theme.textMuted} size={22} />
-      </Pressable>
+      <View style={styles.buttons}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={searchLabel(name)}
+          testID="space-search"
+          onPress={onSearch}
+          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        >
+          <SearchIcon color={theme.textMuted} size={22} />
+        </Pressable>
+        {options && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={optionsLabel(name)}
+            testID="space-options"
+            disabled={options.busy}
+            onPress={options.onPress}
+            style={({ pressed }) => [styles.button, options.busy && styles.busy, pressed && styles.pressed]}
+          >
+            <MoreIcon color={theme.textMuted} size={22} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -91,12 +110,19 @@ function makeStyles(theme: Theme) {
       height: aboutHeight,
       justifyContent: "center",
     },
-    search: {
+    // Side by side: each button's 44 leaves room enough around its icon.
+    buttons: {
+      flexDirection: "row",
+    },
+    button: {
       width: 44,
       height: 44,
       borderRadius: tokens.radiusPill,
       alignItems: "center",
       justifyContent: "center",
+    },
+    busy: {
+      opacity: tokens.disabled,
     },
     pressed: {
       backgroundColor: theme.hover,

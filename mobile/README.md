@@ -263,8 +263,9 @@ import a screen; the screens themselves live in `src/screens`, so
   their chat, a mention count or the muted icon, with the name bold
   while something is unread (unread messages alone have no mark):
   `RowMark.tsx`, rules in `rowMarkRules.ts`),
-  under the space's name, how many are in it and what it is, and a
-  button that searches it (`PaneHeader.tsx`), and under those a row of
+  under the space's name, how many are in it and what it is, a
+  button that searches it and, beside that, three dots that open the
+  space's menu (`PaneHeader.tsx`; Leave space, below), and under those a row of
   equal buttons, as web's in the space's sidebar header
   (`SpaceActions.tsx`; which it holds is `spaceActionRules.ts`): Invite
   people for those who may make invites (the New invite sheet,
@@ -1602,6 +1603,31 @@ cases are web's alone.
   comes off this phone as a sign-out takes it (`useLeaveServer`, drafts
   and all), and the route's guard leaves for the next server or the
   start.
+- Leave space is in the space's menu, a sheet behind the three dots
+  beside the search in the pane's header on the Spaces tab ("Options
+  for NAME" to a screen reader, as web's; `useSpaceMenu.tsx`, what it
+  holds `spaceMenuRules.ts` `spaceMenuItems`). It is the menu's one
+  item, in the danger colour, for everyone but the space's owner, whom
+  the server refuses until ownership is transferred: the owner has no
+  three dots. Picked, the sheet goes and a system alert asks ("Leave
+  NAME?", `leaveConfirm`); confirmed, `LeaveSpace` is called and
+  nothing changes until it answers, the three dots dimmed and taking no
+  press meanwhile and a second leave of the space never sent. Once the
+  server has taken it the space is taken off the rail at once
+  (`reloads.ts` `withoutSpace`) and the rail's list reloaded, so the tab moves to the first space left, or to Add a
+  space when there is none (`useSelectedSpace.ts`). The server tells
+  the space `member_removed`, and this device is told the same without
+  waiting for it (`spaceLeftEvent`, through `useLocalEvent`), which
+  the rail, the pane, the badges and Activity (once it has loaded and
+  knows the reader) reload on; the space's
+  notifications, in any of its channels and threads, are taken out of
+  the system's list (`src/notifications/clear.ts` `goneSpaceId`).
+  Neither is done once the server has been signed in to again
+  meanwhile. A call in one of the space's rooms ends as it does for
+  someone removed: the server takes the account out of the room and
+  the call ends without a notice. Refused, or the server not reached,
+  "Couldn't leave the space" is said with the server's reason while the
+  space's pane is still showing, and nothing has changed.
 - Leave channel, last in a private channel's title menu, is web's
   People panel's: anyone in a private text channel of a space can
   leave it (`leaveRules.ts` `offersLeave`; web offers it in a private
