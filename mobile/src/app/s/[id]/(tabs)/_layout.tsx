@@ -36,9 +36,9 @@ export const unstable_settings = { anchor: "(spaces)" };
 // this much more goes above the icons, so the bar reads even.
 const TAB_BAR_HEIGHT = 49;
 
-// Activity's badge, empty, drawn as a dot the size of a channel's unread
-// dot: red for something for you, the unread dot's colour for a thread's
-// new replies alone (the colours are the theme's, below).
+// Activity's badge, empty, drawn as a small dot: red for something for
+// you, the text colour for a thread's new replies alone (the colours
+// are the theme's, below).
 const DOT = { minWidth: 8, height: 8, borderRadius: 4, paddingHorizontal: 0 } as const;
 const TAB_BAR_TOP_ROOM = 8;
 

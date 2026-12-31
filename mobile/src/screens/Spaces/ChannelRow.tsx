@@ -7,8 +7,8 @@ import RowMark from "./RowMark";
 import { rowBold, rowMark, rowMarkLabel } from "./rowMarkRules";
 
 // One text channel: its mark (ChannelMark), its name, bold while it has
-// unread messages, and at its end a mention count or an unread dot
-// (RowMark, rowMarkRules). A muted channel is dimmed and shows neither.
+// unread messages, and at its end a mention count (RowMark,
+// rowMarkRules). A muted channel is dimmed, with the muted icon there.
 // Pressing it opens the channel and a long press its menu (ChannelMenu),
 // whose items a screen reader is given as the row's own actions. Drawn
 // as that menu's card, it takes neither.

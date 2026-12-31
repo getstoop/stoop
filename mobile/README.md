@@ -246,9 +246,9 @@ import a screen; the screens themselves live in `src/screens`, so
   and the selected space's channels in the pane beside it (`Pane.tsx`;
   a text channel's row is `ChannelRow.tsx`, a voice room's
   `VoiceRoom.tsx`, and both end in the same mark for what waits in
-  their chat, a mention count, the unread dot or the muted icon, with
-  the name bold while something is unread: `RowMark.tsx`, rules in
-  `rowMarkRules.ts`),
+  their chat, a mention count or the muted icon, with the name bold
+  while something is unread (unread messages alone have no mark):
+  `RowMark.tsx`, rules in `rowMarkRules.ts`),
   under the space's name, how many are in it and what it is, and a
   button that searches it (`PaneHeader.tsx`), and under those a row of
   equal buttons, as web's in the space's sidebar header

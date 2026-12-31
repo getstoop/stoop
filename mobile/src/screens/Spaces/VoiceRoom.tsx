@@ -17,9 +17,9 @@ const MAX_FACES = 3;
 // says "You're here" where Live was. people is undefined while the realtime socket isn't connected,
 // and the room shows just its name. Its chat is marked at the end of the
 // first line as a text channel is (ChannelRow): the name quiet once
-// read and bold in the full text colour while
-// something is unread, then a mention count or an unread dot (RowMark,
-// rowMarkRules), and a muted room dimmed with the muted icon instead.
+// read and bold in the full text colour while something is unread,
+// then a mention count (RowMark, rowMarkRules), and a muted room dimmed
+// with the muted icon instead.
 // Pressing it opens the room (screens/VoiceRoom)
 // and a long press its menu (ChannelMenu), whose items a screen reader
 // is given as the room's own actions. Drawn as that menu's card, it
