@@ -9,6 +9,7 @@ import { onAskedAndGranted } from "../notifications/permission";
 import { useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
 import { pushKeys } from ".";
+import { setPushFailing } from "./failing";
 import { deviceToken, notificationsAllowed, pushRecords, pushSupported, pushTarget, relayUrl } from "./platform";
 import { wantedKinds } from "./record";
 import { subscribeAtRelay } from "./relay";
@@ -48,6 +49,7 @@ export default function PushProvider({ children }: { children: ReactNode }) {
       subscribe: (relay, request) => subscribeAtRelay(fetchWithoutCookies, relay, request, Date.now),
       records: pushRecords,
       kinds: (serverId) => (prefsLoadedNow() ? wantedKinds(prefsNow(), serverId) : null),
+      failing: setPushFailing,
       now: Date.now,
       wait: (ms, done) => {
         const timer = setTimeout(done, ms);

@@ -2643,6 +2643,11 @@ itself, as in front.
   to the front (`useRefused.ts`); the screen never asks. The You tab's
   Notifications row reads the same, and "Off" outranks "Do not
   disturb", since nothing rings either way.
+  With notifications not refused, a notice in the same place says
+  "Notifications aren't reaching this phone right now. Stoop will keep
+  trying." while push registration is failing for any server on the
+  phone (`NotReachingNotice.tsx`, the rule in `push/failing.ts`; Push,
+  below, for what counts as failing).
 - A tap opens the message, whether the app was in front, in the
   background or closed: the thread at the reply when the item has a
   thread, else the channel or the conversation at the message, a voice
@@ -2967,6 +2972,18 @@ Android, below). The points here are iOS's unless they say otherwise.
   minute, doubling to six hours, or the relay's Retry-After if longer;
   meanwhile new kinds are still sent to the subscription the server
   has.
+  A server is failing (`failing.ts`, the Notifications screen's notice)
+  from a failed check that left the phone no subscription that still
+  delivers there: no record for the session, an endpoint past its
+  expiry, one issued for another device token or server key, or one the
+  server no longer has. That is so whichever step failed, the device
+  token, the relay or the server, and it lasts through the retries
+  until a check completes, the server is left or its session is over,
+  or notifications are no longer allowed. A failed renewal or update
+  over a subscription that still delivers is not failing, and neither
+  is a first check still under way. Nor is a build with no relay set
+  or without push, or a server without push or with it off: those are
+  not tried again.
   Servers are taken one at a time. A server without the push calls,
   or with push off, is skipped for the day and keeps its in-app
   banners.

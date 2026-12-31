@@ -65,6 +65,9 @@ export type SubscriberDeps = {
   };
   // The kinds a server's pushes carry, or null until the saved settings are read.
   kinds: (serverId: string) => ActivityKind[] | null;
+  // Whether the server's last check failed and left this phone no
+  // working subscription there. True only while a retry waits.
+  failing: (serverId: string, failing: boolean) => void;
   now: () => number;
   // Runs done after ms; the returned function calls it off.
   wait: (ms: number, done: () => void) => () => void;
@@ -94,7 +97,8 @@ type Task =
   | { type: "leave"; server: PushServer; told: Promise<string>; again: (() => Promise<void>) | null };
 
 // A retry belongs to the session that failed: a new sign-in starts afresh.
-type Retry = { session: number; failures: number; at: number; cancel: () => void };
+// `failing` is what the screen was told (deps.failing).
+type Retry = { session: number; failures: number; failing: boolean; at: number; cancel: () => void };
 
 // The outcome of a step that failed and why, as the log line says it.
 class Failed extends Error {
@@ -181,15 +185,19 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
   const succeeded = (serverId: string) => {
     retries.get(serverId)?.cancel();
     retries.delete(serverId);
+    deps.failing(serverId, false);
   };
 
-  const failed = (server: PushServer, error: Failed) => {
+  const failed = (server: PushServer, error: Failed, working: boolean) => {
     const before = retries.get(server.id);
     before?.cancel();
     const failures = (before?.session === server.session ? before.failures : 0) + 1;
     const delay = retryDelayMs(failures, error.original instanceof RelayError ? error.original.retryAfterMs : null);
     const cancel = deps.wait(delay, () => enqueueCheck(server.id, true));
-    retries.set(server.id, { session: server.session, failures, at: deps.now() + delay, cancel });
+    // One already failing stays so until a check completes.
+    const failing = !working || (before?.session === server.session && before.failing);
+    retries.set(server.id, { session: server.session, failures, failing, at: deps.now() + delay, cancel });
+    deps.failing(server.id, failing);
     line(server, `failed: ${error.message} (retry in ${Math.round(delay / 1000)} s)`);
   };
 
@@ -204,26 +212,38 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
 
   const checkServer = async (serverId: string, force: boolean) => {
     const server = deps.servers().find((saved) => saved.id === serverId);
-    if (!server) return;
+    if (!server) return succeeded(serverId);
     let retry = retries.get(serverId);
     if (retry && retry.session !== server.session) {
       succeeded(serverId);
       retry = undefined;
     }
-    const waiting = retry !== undefined && deps.now() < retry.at;
-    if (!(await deps.allowed())) return line(server, "skipped: notifications not allowed");
+    const waiting = retry && deps.now() < retry.at ? retry : null;
+    // A skip here may leave nothing trying, so nothing is said to be failing.
+    if (!(await deps.allowed())) {
+      deps.failing(serverId, false);
+      return line(server, "skipped: notifications not allowed");
+    }
     const token = await deps.sessionToken(serverId).catch(() => null);
-    if (!token) return line(server, "skipped: signed out");
+    if (!token) {
+      deps.failing(serverId, false);
+      return line(server, "skipped: signed out");
+    }
     const session = `${serverId}/${server.session}`;
+    // Whether the record's subscription still delivers, as far as the
+    // check got: a failure over one that does is not a phone without push.
+    let working = false;
     try {
       const kinds = deps.kinds(serverId);
       if (!kinds) return line(server, "skipped: notification settings not read yet");
       const stored = await deps.records.get(serverId).catch(() => null);
       const record = stored && stored.session === server.session ? stored : null;
+      working = record !== null && record.expiresAt > deps.now();
       // While a failure waits out its backoff, the subscription the server
       // still has is told new kinds (an opt-out must not wait hours); the
       // rest waits for the retry.
       if (waiting) {
+        deps.failing(serverId, waiting.failing);
         if (!record || sameKinds(record.kinds, kinds)) return line(server, "skipped: waiting to retry");
         try {
           await deps.update(server.origin, token, kinds);
@@ -272,6 +292,7 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
       // A newer token heard while asking wins over the answer.
       if (heard !== tokensHeard && lastToken) deviceToken = lastToken;
       lastToken = deviceToken;
+      if (record?.deviceToken !== deviceToken) working = false;
       if (
         !force &&
         record &&
@@ -295,6 +316,7 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
         doneAt.set(session, deps.now());
         return line(server, "skipped: push is off on the server");
       }
+      if (record?.vapidKey !== config.serverKey) working = false;
       let reason = renewReason(record, deps.now(), deviceToken, config.serverKey);
       if (record && !reason) {
         try {
@@ -302,6 +324,7 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
         } catch (error) {
           if (codeOf(error) !== Code.NotFound) throw new Failed("update", error);
           reason = "the server had no subscription";
+          working = false;
         }
         if (!reason) {
           await step("save record", () => deps.records.set(serverId, { ...record, kinds, checkedAt: deps.now() }));
@@ -350,7 +373,7 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
         succeeded(serverId);
         return line(server, "skipped: signed out");
       }
-      failed(server, failure);
+      failed(server, failure, working);
     }
   };
 
@@ -360,6 +383,7 @@ export function pushSubscriber(deps: SubscriberDeps): PushSubscriber {
     retries.get(server.id)?.cancel();
     retries.delete(server.id);
     for (const key of doneAt.keys()) if (key.startsWith(`${server.id}/`)) doneAt.delete(key);
+    deps.failing(server.id, false);
     if (!deps.supported) return;
     // A check that was running as the server was asked may have
     // registered after it: ask once more, now that it is done.
