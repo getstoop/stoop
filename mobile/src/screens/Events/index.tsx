@@ -5,7 +5,7 @@ import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import * as Haptics from "expo-haptics";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { hostOf } from "../../api/probe";
 import { useMinuteClock } from "../../hooks/useMinuteClock";
@@ -138,14 +138,6 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
     };
   }, [sheetUp, opened, closed]);
 
-  // A save can be refused after the screen has gone too (the form
-  // cancelled with the save still out, then the header's back): said at
-  // once then, the notice being held for a sheet that will never be closed.
-  const saveRefused = useCallback(
-    (title: string, body?: string) => (alive.current ? say(title, body) : Alert.alert(title, body)),
-    [say],
-  );
-
   const pull = async () => {
     setRefreshing(true);
     const failed = await refresh();
@@ -255,7 +247,7 @@ export default function Events({ server, spaceId }: { server: SavedServer; space
           origin={server.origin}
           token={ready.token}
           onSaved={() => void refresh()}
-          notify={saveRefused}
+          notify={say}
           onClose={() => setEditing(null)}
         />
       )}
