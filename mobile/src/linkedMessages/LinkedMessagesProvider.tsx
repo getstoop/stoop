@@ -8,7 +8,7 @@ import { useServerEvents } from "../realtime/RealtimeProvider";
 import { type SavedServer, useServers } from "../servers";
 import { sessionKey } from "../servers/sessionKey";
 import { type Copies, copies } from "./copies";
-import { channelsStale, messageStale } from "./stale";
+import { channelsStale, messageGone, messageStale } from "./stale";
 
 // What the cards under links to messages show, at the root of the app
 // inside the realtime provider: each message linked and the channels of
@@ -75,6 +75,7 @@ function ServerLinkedMessages({ server, store }: { server: SavedServer; store: S
     [server.id, store],
   );
   useServerEvents(server.id, ({ payload }) => {
+    store.messages.drop(server.id, (target) => messageGone(payload, target));
     store.messages.refresh(server.id, (target, held) => messageStale(payload, target, held));
     store.channels.refresh(server.id, (spaceId) => channelsStale(payload, spaceId));
   });

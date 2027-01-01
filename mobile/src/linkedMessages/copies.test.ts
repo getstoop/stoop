@@ -87,6 +87,22 @@ describe("copies", () => {
     expect(store.get("elm", "m1")).toBe("m1 1");
   });
 
+  it("drops what was deleted before asking again, so a request that fails shows nothing", async () => {
+    const { load, store } = setup();
+    const listener = vi.fn();
+    store.watch("elm", "m1", listener);
+    store.watch("elm", "m2", vi.fn());
+    await settle();
+    load.mockRejectedValueOnce(new Error("no network"));
+    store.drop("elm", (ask) => ask === "m1");
+    expect(store.get("elm", "m1")).toBeUndefined();
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenCalledTimes(3);
+    await settle();
+    expect(store.get("elm", "m1")).toBeUndefined();
+    expect(store.get("elm", "m2")).toBe("m2 1");
+  });
+
   it("asks again at the next watch when the first request failed", async () => {
     const { load, store } = setup();
     load.mockRejectedValueOnce(new Error("no network"));

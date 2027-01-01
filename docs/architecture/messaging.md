@@ -3785,8 +3785,9 @@ shows without a hover. What the cards show is held per server at the
 root of the app (`mobile/src/linkedMessages/`), so rows linking the same
 message share a request: each message, and the channels of its space,
 which say whether the reader is in it and whether the channel is
-private. An edit or a deletion of the message, a change to the space's
-channels or members, and a reconnect each ask again.
+private. An edit of the message, a change to the space's settings,
+channels or members, and a reconnect each ask again; a deletion of the
+message, its thread or its channel takes the card away first.
 
 ### The server fetches, never the reader's browser
 

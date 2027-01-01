@@ -6,7 +6,8 @@
 // - An answer is asked for when something first watches it, and kept
 //   after nothing does, for a row scrolled away and back.
 // - One that may be stale is asked for again while watched, the old one
-//   showing meanwhile, and let go of otherwise.
+//   showing meanwhile, and let go of otherwise. One for something that
+//   is gone is never shown again: it is dropped before that.
 // - Only the latest request for an answer counts. One that fails leaves
 //   what was held; with nothing held, the next watcher asks again.
 
@@ -17,6 +18,8 @@ export type Copies<Ask, Value> = {
   get: (serverId: string, ask: Ask) => Value | undefined;
   // The answers that may be stale, by what was asked and what is held.
   refresh: (serverId: string, stale: (ask: Ask, value: Value | undefined) => boolean) => void;
+  // The answers about something deleted.
+  drop: (serverId: string, gone: (ask: Ask) => boolean) => void;
   // A server's session is gone.
   forget: (serverId: string) => void;
 };
@@ -50,6 +53,12 @@ export function copies<Ask, Value>(
     }
   };
 
+  const clear = (copy: Copy<Ask, Value>) => {
+    copy.asking = null;
+    copy.value = undefined;
+    for (const listener of copy.listeners) listener();
+  };
+
   return {
     watch: (serverId, ask, listener) => {
       const held = servers.get(serverId) ?? new Map<string, Copy<Ask, Value>>();
@@ -72,13 +81,20 @@ export function copies<Ask, Value>(
         else held?.delete(key);
       }
     },
+    drop: (serverId, gone) => {
+      const held = servers.get(serverId);
+      for (const [key, copy] of held ?? []) {
+        if (!gone(copy.ask)) continue;
+        clear(copy);
+        if (copy.listeners.size > 0) void request(serverId, copy);
+        else held?.delete(key);
+      }
+    },
     forget: (serverId) => {
       const held = servers.get(serverId);
       for (const [key, copy] of held ?? []) {
-        copy.asking = null;
-        copy.value = undefined;
+        clear(copy);
         if (copy.listeners.size === 0) held?.delete(key);
-        for (const listener of copy.listeners) listener();
       }
     },
   };

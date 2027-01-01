@@ -15,9 +15,10 @@ import {
   ReadySchema,
   type ServerEvent,
   SpaceJoinedSchema,
+  SpaceUpdatedSchema,
 } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
-import { channelsStale, messageStale } from "./stale";
+import { channelsStale, messageGone, messageStale } from "./stale";
 
 const target = { spaceId: "s1", channelId: "c1", messageId: "m1", threadRootId: "root" };
 const ready: ServerEvent["payload"] = { case: "ready", value: create(ReadySchema) };
@@ -30,26 +31,38 @@ const deleted = (messageId: string): ServerEvent["payload"] => ({
   value: create(MessageDeletedSchema, { messageId }),
 });
 
+describe("messageGone", () => {
+  it("counts the message's deletion, and no other's", () => {
+    expect(messageGone(deleted("m1"), target)).toBe(true);
+    expect(messageGone(updated({ deleted: true }), target)).toBe(true);
+    expect(messageGone(deleted("m2"), target)).toBe(false);
+    expect(messageGone(updated({ content: "new words" }), target)).toBe(false);
+  });
+
+  it("counts its whole thread's and its channel's", () => {
+    expect(messageGone(deleted("root"), target)).toBe(true);
+    const gone = (channelId: string): ServerEvent["payload"] => ({
+      case: "channelDeleted",
+      value: create(ChannelDeletedSchema, { channelId }),
+    });
+    expect(messageGone(gone("c1"), target)).toBe(true);
+    expect(messageGone(gone("c2"), target)).toBe(false);
+  });
+});
+
 describe("messageStale", () => {
   it("counts a reconnect", () => {
     expect(messageStale(ready, target, undefined)).toBe(true);
   });
 
-  it("counts an edit or a deletion of the message, and of no other", () => {
+  it("counts an edit of the message, and of no other", () => {
     expect(messageStale(updated({ content: "new words" }), target, null)).toBe(true);
     expect(messageStale(updated({ id: "m2" }), target, null)).toBe(false);
-    expect(messageStale(deleted("m1"), target, null)).toBe(true);
-    expect(messageStale(deleted("m2"), target, null)).toBe(false);
   });
 
-  it("counts the deletion of the whole thread a reply is in", () => {
-    expect(messageStale(deleted("root"), target, null)).toBe(true);
-  });
-
-  it("leaves out a vote, but not the poll's deletion", () => {
+  it("leaves out a vote", () => {
     const event = create(SystemEventSchema, { kind: { case: "poll", value: create(PollSchema) } });
     expect(messageStale(updated({ event }), target, null)).toBe(false);
-    expect(messageStale(updated({ event, deleted: true }), target, null)).toBe(true);
   });
 
   it("leaves out an answer to an event, but not a change of it", () => {
@@ -81,6 +94,12 @@ describe("channelsStale", () => {
     expect(channelsStale({ case: "channelUpdated", value }, "s2")).toBe(false);
     const gone = create(ChannelDeletedSchema, { spaceId: "s1" });
     expect(channelsStale({ case: "channelDeleted", value: gone }, "s1")).toBe(true);
+  });
+
+  it("counts the space's settings, its voice switch among them", () => {
+    const value = create(SpaceUpdatedSchema, { space: create(SpaceSchema, { id: "s1" }) });
+    expect(channelsStale({ case: "spaceUpdated", value }, "s1")).toBe(true);
+    expect(channelsStale({ case: "spaceUpdated", value }, "s2")).toBe(false);
   });
 
   it("counts joining or leaving the space", () => {

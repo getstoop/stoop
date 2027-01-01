@@ -8,13 +8,30 @@ import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 // hold stale. Ready follows a reconnect, after which anything may have
 // been missed.
 
-// Whether the message held for a link may have changed: an edit or its
-// deletion, or its whole thread's. As on web, a vote on a poll and an
+// Whether the message a link names was deleted, or its whole thread or
+// channel was. A root deleted while it has replies arrives as an update.
+export function messageGone(
+  payload: ServerEvent["payload"],
+  { channelId, messageId, threadRootId }: LinkedMessage,
+): boolean {
+  switch (payload.case) {
+    case "messageUpdated":
+      return payload.value.deleted && payload.value.id === messageId;
+    case "messageDeleted":
+      return payload.value.messageId === messageId || payload.value.messageId === threadRootId;
+    case "channelDeleted":
+      return payload.value.channelId === channelId;
+    default:
+      return false;
+  }
+}
+
+// Whether the message held for a link may have changed. As on web, a vote on a poll and an
 // answer to an event are updates that change nothing a card shows; nor
 // does a pin or a reaction.
 export function messageStale(
   payload: ServerEvent["payload"],
-  { messageId, threadRootId }: LinkedMessage,
+  { messageId }: LinkedMessage,
   held: Message | null | undefined,
 ): boolean {
   switch (payload.case) {
@@ -22,18 +39,17 @@ export function messageStale(
       return true;
     case "messageUpdated": {
       const message = payload.value;
-      if (message.id !== messageId) return false;
-      return message.deleted || !(isPollRow(message) || isAnswerOnly(held ?? undefined, message));
+      if (message.id !== messageId || message.deleted) return false;
+      return !(isPollRow(message) || isAnswerOnly(held ?? undefined, message));
     }
-    case "messageDeleted":
-      return payload.value.messageId === messageId || payload.value.messageId === threadRootId;
     default:
       return false;
   }
 }
 
 // Whether the channels held for a space may have changed: one of them,
-// or whether the reader is in the space.
+// the space's settings (its voice rooms are left out while voice is
+// off), or whether the reader is in the space.
 export function channelsStale(payload: ServerEvent["payload"], spaceId: string): boolean {
   switch (payload.case) {
     case "ready":
@@ -45,6 +61,7 @@ export function channelsStale(payload: ServerEvent["payload"], spaceId: string):
     case "spaceDeleted":
       return payload.value.spaceId === spaceId;
     case "spaceJoined":
+    case "spaceUpdated":
       return payload.value.space?.id === spaceId;
     default:
       return false;
