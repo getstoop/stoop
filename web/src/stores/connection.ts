@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { type TypingHints, withoutExpired, withTyping } from "../core/typing";
 import type { UserPresence } from "../gen/stoop/realtime/v1/realtime_pb";
 
 // Ephemeral connection/UI state lives in zustand; server data lives in
@@ -6,14 +7,6 @@ import type { UserPresence } from "../gen/stoop/realtime/v1/realtime_pb";
 
 export type ConnectionStatus =
   "disconnected" | "connecting" | "connected" | "reconnecting";
-
-// How long a typing hint stays visible without a refresh.
-export const TYPING_TTL_MS = 5000;
-
-// Where typing hints are kept: a channel's own composer, or one thread's.
-export function typingKey(channelId: string, threadRootId = ""): string {
-  return threadRootId ? `${channelId}/${threadRootId}` : channelId;
-}
 
 interface ConnectionState {
   status: ConnectionStatus;
@@ -38,8 +31,8 @@ interface ConnectionState {
   // userId → every connection they hold is a mobile app's, for everyone
   // online (the same sources as dnd).
   mobile: Record<string, boolean>;
-  // typingKey → userId → expiry (ms since epoch) for "is typing…" hints.
-  typing: Record<string, Record<string, number>>;
+  // Who is typing where (core/typing.ts).
+  typing: TypingHints;
   // The server has a newer web build than this page (api/webBuild.ts):
   // set by Ready, and only a refresh clears it.
   pageOutdated: boolean;
@@ -104,28 +97,7 @@ export const useConnectionStore = create<ConnectionState>((set) => ({
       return { online: next, dnd, mobile };
     }),
   setTyping: (key, userId) =>
-    set((s) => ({
-      typing: {
-        ...s.typing,
-        [key]: {
-          ...(s.typing[key] ?? {}),
-          [userId]: Date.now() + TYPING_TTL_MS,
-        },
-      },
-    })),
+    set((s) => ({ typing: withTyping(s.typing, key, userId, Date.now()) })),
   expireTyping: () =>
-    set((s) => {
-      const now = Date.now();
-      const typing: Record<string, Record<string, number>> = {};
-      let changed = false;
-      for (const [ch, users] of Object.entries(s.typing)) {
-        const live = Object.fromEntries(
-          Object.entries(users).filter(([, until]) => until > now),
-        );
-        if (Object.keys(live).length !== Object.keys(users).length)
-          changed = true;
-        if (Object.keys(live).length > 0) typing[ch] = live;
-      }
-      return changed ? { typing } : {};
-    }),
+    set((s) => ({ typing: withoutExpired(s.typing, Date.now()) })),
 }));
