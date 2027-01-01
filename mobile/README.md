@@ -3560,6 +3560,10 @@ change to them needs a native rebuild, not only Metro.
     the call as the Stage's Leave does, without bringing the app to the
     front. With notifications refused the service runs all the same, and
     nothing shows.
+  - **Back out of the app keeps the call.** With nothing left to close
+    or go back from, Back during a call puts the app in the background,
+    however it was opened (`BackInCall.kt`). Without a call it is
+    Android's to answer, which may close the app instead.
   - **Swiping the app away ends the call.** The service stops with the
     app's task (`stopWithTask`), and `CallProvider` leaves the call as it
     is taken down, which also covers the system clearing the app's

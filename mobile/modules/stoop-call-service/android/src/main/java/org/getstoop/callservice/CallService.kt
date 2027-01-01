@@ -123,6 +123,7 @@ class CallService : Service() {
     private const val LOOK = "expo.modules.notifications"
 
     private var running: CallService? = null
+    val isRunning get() = running != null
     private var notice = CallNotice("", "")
 
     // The call is to be left: Leave was pressed, or the service can't
