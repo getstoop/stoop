@@ -19,7 +19,7 @@ export type Copies<Ask, Value> = {
   // The answers that may be stale, by what was asked and what is held.
   refresh: (serverId: string, stale: (ask: Ask, value: Value | undefined) => boolean) => void;
   // The answers about something deleted, or no longer the reader's to see.
-  drop: (serverId: string, gone: (ask: Ask) => boolean) => void;
+  drop: (serverId: string, gone: (ask: Ask, value: Value | undefined) => boolean) => void;
   // A server's session is gone.
   forget: (serverId: string) => void;
 };
@@ -84,7 +84,7 @@ export function copies<Ask, Value>(
     drop: (serverId, gone) => {
       const held = servers.get(serverId);
       for (const [key, copy] of held ?? []) {
-        if (!gone(copy.ask)) continue;
+        if (!gone(copy.ask, copy.value)) continue;
         clear(copy);
         if (copy.listeners.size > 0) void request(serverId, copy);
         else held?.delete(key);

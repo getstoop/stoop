@@ -9,16 +9,19 @@ import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 // been missed.
 
 // Whether the message a link names was deleted, or its whole thread or
-// channel was. A root deleted while it has replies arrives as an update.
+// channel was. A root deleted while it has replies arrives as an update;
+// a deleted thread says so of its root alone, and a link to a reply also
+// sent to the channel doesn't name that, so the message held is asked.
 export function messageGone(
   payload: ServerEvent["payload"],
   { channelId, messageId, threadRootId }: LinkedMessage,
+  held: Message | null | undefined,
 ): boolean {
   switch (payload.case) {
     case "messageUpdated":
       return payload.value.deleted && payload.value.id === messageId;
     case "messageDeleted":
-      return payload.value.messageId === messageId || payload.value.messageId === threadRootId;
+      return [messageId, threadRootId, held?.threadRootId].includes(payload.value.messageId);
     case "channelDeleted":
       return payload.value.channelId === channelId;
     default:

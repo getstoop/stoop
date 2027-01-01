@@ -34,20 +34,27 @@ const deleted = (messageId: string): ServerEvent["payload"] => ({
 
 describe("messageGone", () => {
   it("counts the message's deletion, and no other's", () => {
-    expect(messageGone(deleted("m1"), target)).toBe(true);
-    expect(messageGone(updated({ deleted: true }), target)).toBe(true);
-    expect(messageGone(deleted("m2"), target)).toBe(false);
-    expect(messageGone(updated({ content: "new words" }), target)).toBe(false);
+    expect(messageGone(deleted("m1"), target, null)).toBe(true);
+    expect(messageGone(updated({ deleted: true }), target, null)).toBe(true);
+    expect(messageGone(deleted("m2"), target, null)).toBe(false);
+    expect(messageGone(updated({ content: "new words" }), target, null)).toBe(false);
+  });
+
+  it("counts the thread of a reply whose link names no thread, by the message held", () => {
+    const link = { ...target, threadRootId: "" };
+    const held = create(MessageSchema, { id: "m1", threadRootId: "root" });
+    expect(messageGone(deleted("root"), link, held)).toBe(true);
+    expect(messageGone(deleted("other"), link, held)).toBe(false);
   });
 
   it("counts its whole thread's and its channel's", () => {
-    expect(messageGone(deleted("root"), target)).toBe(true);
+    expect(messageGone(deleted("root"), target, null)).toBe(true);
     const gone = (channelId: string): ServerEvent["payload"] => ({
       case: "channelDeleted",
       value: create(ChannelDeletedSchema, { channelId }),
     });
-    expect(messageGone(gone("c1"), target)).toBe(true);
-    expect(messageGone(gone("c2"), target)).toBe(false);
+    expect(messageGone(gone("c1"), target, null)).toBe(true);
+    expect(messageGone(gone("c2"), target, null)).toBe(false);
   });
 });
 

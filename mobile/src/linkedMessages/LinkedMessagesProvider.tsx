@@ -78,7 +78,7 @@ function ServerLinkedMessages({ server, store }: { server: SavedServer; store: S
   const myUserId = useRef<string | undefined>(undefined);
   useServerEvents(server.id, ({ payload }) => {
     if (payload.case === "ready") myUserId.current = payload.value.userId;
-    store.messages.drop(server.id, (target) => messageGone(payload, target));
+    store.messages.drop(server.id, (target, held) => messageGone(payload, target, held));
     store.messages.refresh(server.id, (target, held) => messageStale(payload, target, held));
     store.channels.drop(server.id, (spaceId) => channelsGone(payload, spaceId, myUserId.current));
     store.channels.refresh(server.id, (spaceId) => channelsStale(payload, spaceId));
