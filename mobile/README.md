@@ -41,8 +41,8 @@ thread), new above Seen (or "You're all caught up!" with nothing new);
 any card of more than one item a stack that opens in place, with a
 link to its place under it; each tab with a dot, red for something for
 you, a dot in the accent for a thread's other new replies, and the
-tab bar's Activity with a dot too, red or neutral (on iOS the system's
-red badge, and the bell with a dot for the neutral one), a card
+tab bar's Activity with a dot too, red or in the accent (on iOS part
+of the bell's own icon, on the system's tab bar), a card
 opening its conversation or channel, or its thread at the first unread
 reply, a swipe reading it, and Mark all read reading the open tab (a
 read that fails says "Couldn't mark as read. Try again."); and
@@ -2117,10 +2117,12 @@ longer has is left out as under a message (`core/customEmoji`
 `shownReactions`), and opening a card reads nothing. Picking it leaves
 the feed's open tab as it was; that it is picked is the screen's own to
 hold, and nothing saves it. The Activity tab's badge
-is a dot: red for an alert on either tab, else the unread dot for a
+is a dot: red for an alert on either tab, else the accent colour for a
 thread's new replies (`activity/feed.ts` `activityBadge`; on iOS the
-system's empty red badge, and `bell.badge` for the unread dot, since
-the system's badge can't be drawn small or neutral). The
+dot is drawn into the bell's icon, an image in its own colours
+(`components/DottedBellImage.tsx`), since the system's badge can't be
+drawn small or in a second colour and the bar draws a symbol in one
+tint). The
 Messages tab's badge is the unread messages in the
 conversations, less the muted and closed ones, as web's DM pill counts
 them (`core/dms` `dmUnreadTotal`). A server's total, for the app's

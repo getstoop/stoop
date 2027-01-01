@@ -17,7 +17,7 @@ import { tokens, useTheme } from "../../../../theme";
 // drawn tab bar is Android's; iOS uses the system's own (_layout.ios.tsx).
 // Each tab's screen puts its own heading in its body, so the tabs carry
 // no header. Activity's badge is a dot, red for something for you, the
-// unread dot for a thread's new replies alone (src/activity), and
+// accent colour for a thread's new replies alone (src/activity), and
 // Messages' the unread messages in your conversations (src/alerts), each
 // hidden at none.
 // With more than one server saved the server chip is docked on the bar,
@@ -37,7 +37,7 @@ export const unstable_settings = { anchor: "(spaces)" };
 const TAB_BAR_HEIGHT = 49;
 
 // Activity's badge, empty, drawn as a small dot: red for something for
-// you, the text colour for a thread's new replies alone (the colours
+// you, the accent colour for a thread's new replies alone (the colours
 // are the theme's, below).
 const DOT = { minWidth: 8, height: 8, borderRadius: 4, paddingHorizontal: 0 } as const;
 const TAB_BAR_TOP_ROOM = 8;
@@ -116,7 +116,7 @@ export default function TabsLayout() {
           tabBarBadge: alerting ? "" : undefined,
           // The dot said, as web's rail says it (feed.ts markLabel).
           tabBarAccessibilityLabel: markLabel("Activity", alerting),
-          tabBarBadgeStyle: [DOT, { backgroundColor: alerting === "alert" ? theme.danger : theme.text }],
+          tabBarBadgeStyle: [DOT, { backgroundColor: alerting === "alert" ? theme.danger : theme.accent }],
           tabBarIcon: ({ color }) => <BellIcon color={color} />,
         }}
       />

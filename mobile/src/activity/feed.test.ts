@@ -204,7 +204,7 @@ describe("notificationsRead", () => {
 });
 
 describe("markLabel", () => {
-  it("says Unread messages while a dot shows, red or neutral", () => {
+  it("says Unread messages while a dot shows, red or not", () => {
     expect(markLabel("Activity", "alert")).toBe("Activity, Unread messages");
     expect(markLabel("Threads", "unread")).toBe("Threads, Unread messages");
     expect(markLabel("For you", null)).toBe("For you");

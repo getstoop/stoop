@@ -115,8 +115,8 @@ export function cardsAfterRead(cards: ActivityCard[], tab: ActivityTab, read: Ca
   return changed ? next : cards;
 }
 
-// What a badge shows: a red dot (or the system's red badge) for an
-// alert, a neutral dot for a thread's new replies, or nothing.
+// What a badge shows: a red dot for an alert, a dot in the accent for a
+// thread's new replies, or nothing.
 export type BadgeMark = "alert" | "unread" | null;
 
 const markOf = (alert: boolean, unread: boolean): BadgeMark => (alert ? "alert" : unread ? "unread" : null);
@@ -151,6 +151,6 @@ export function notificationsRead(
 }
 
 // What a screen reader hears for something marked with a dot: its name,
-// and "Unread messages" while the dot shows (red or neutral), as web's
+// and "Unread messages" while the dot shows (red or not), as web's
 // rail says it.
 export const markLabel = (name: string, mark: BadgeMark): string => (mark ? `${name}, Unread messages` : name);
