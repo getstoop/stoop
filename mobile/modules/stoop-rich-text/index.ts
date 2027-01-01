@@ -28,8 +28,10 @@ export type RichRun = {
   fillBorderWidth?: number;
   // A drawn mark in place of the run's words, in the run's colour and at
   // its size: the person or group after a mention's handle, as web's
-  // pill has (messages.css). Its text is a placeholder the views replace.
-  glyph?: "person" | "group";
+  // pill has (messages.css), or the speech bubble before the words of a
+  // link to a message (markdown.css .message-link). Its text is a
+  // placeholder the views replace.
+  glyph?: "person" | "group" | "message";
   // A custom emoji in place of the run's words, its name: a square this
   // many points wide, centred on the run's line, its size known before
   // the image is. `image` is the key of the image drawn in it

@@ -1914,7 +1914,10 @@ cases are web's alone.
   the message (`useOpenLinkedMessage.ts`): on the screen in front when it
   is there, back to the channel under a thread, and otherwise its
   channel, voice room or thread pushed at it. The × is a preview card's,
-  and dismisses every link to that message. The messages are held at the
+  and dismisses every link to that message. A bare link to such a
+  message, past the third too, reads in the words as "Casey Nolan in
+  #general" after a speech bubble and goes where the card does
+  (`MessageBody/useMessageLinks.ts`). The messages are held at the
   root of the app (`src/linkedMessages`;
   `docs/architecture/messaging.md` → Links to messages).
 - On iOS the server's tabs are the system tab bar (`NativeTabs`,
@@ -4172,7 +4175,8 @@ the same names) have unit tests of their own, a few cases per feature,
 and so does where a custom emoji goes in its line (`EmojiBox`; on Android
 how a line lays it out too) and how an animated one plays (`ios/Emoji`:
 the frame for a time, the one clock, the frames kept and when they go,
-reading a GIF), and that a mention's icon stays with its handle (Android):
+reading a GIF), and that a mention's icon stays with its handle and a message link's
+with its first word (Android):
 
 ```sh
 cd mobile/modules/stoop-rich-text && swift test     # iOS, on a Mac, no simulator

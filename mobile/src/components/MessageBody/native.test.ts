@@ -1,10 +1,11 @@
-import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
+import { type Channel, ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import { describe, expect, it } from "vitest";
 import { markdown, themes } from "../../theme/generated";
 import { parse } from "./blocks";
 import type { ChannelLinks } from "./channelLinks";
-import { emojiIn, firstCovered, type Line, mentionWords, spoken, tokenLine } from "./lines";
+import { bareLinksIn, emojiIn, firstCovered, type Line, mentionWords, spoken, tokenLine } from "./lines";
 import { type BuildInput, buildDoc } from "./native";
+import type { MessageLinks } from "./useMessageLinks";
 
 const theme = themes.daylight;
 const ME = "11111111-1111-1111-1111-111111111111";
@@ -41,6 +42,7 @@ const build = (content: string, extra: Partial<BuildInput> & { revealed?: string
     mentionsEntireChannel: false,
     mentionsHere: false,
     links,
+    messageLinks: new Map(),
     emoji: (id) => (id === PARTY ? { image: "party-image" } : null),
     compact: false,
     edited: false,
@@ -426,6 +428,67 @@ describe("buildDoc: the rest", () => {
   });
 });
 
+describe("buildDoc: links to messages", () => {
+  const HREF = "https://elm.example/s/1/c/2?m=3";
+  const WORDS = "Casey Nolan in #general";
+  const messageLinks: MessageLinks = new Map([
+    [
+      HREF,
+      {
+        words: WORDS,
+        target: { spaceId: "1", channelId: "2", messageId: "3", threadRootId: "" },
+        kind: ChannelKind.TEXT,
+      },
+    ],
+  ]);
+
+  it("reads as the message once it is known, a speech bubble before the words", () => {
+    const { doc } = build(`see ${HREF} first`, { messageLinks });
+    expect(doc.runs.map((run) => run.glyph ?? run.text)).toEqual(["see ", "message", WORDS, " first"]);
+    const [, bubble, words] = doc.runs;
+    for (const run of [bubble, words]) {
+      expect(run.color).toBe(theme[markdown.linkColor]);
+      expect(run.underline).toBeUndefined();
+      expect(run.link).toBe(`message:${HREF}`);
+      expect(run.linkId).toBe(words.linkId);
+    }
+    expect(doc.label).toBe(`see ${WORDS} first`);
+  });
+
+  it("is the address, under the same link id, until then", () => {
+    const before = runWith(build(`see ${HREF} first`).doc, HREF);
+    expect(before.link).toBe(HREF);
+    expect(before.underline).toBe(true);
+    expect(before.linkId).toBe(runWith(build(`see ${HREF} first`, { messageLinks }).doc, WORDS).linkId);
+  });
+
+  it("leaves a link its own words and the browser", () => {
+    const { doc } = build(`[this](${HREF}) or ${HREF}`, { messageLinks });
+    expect(runWith(doc, "this").link).toBe(HREF);
+    expect(runWith(doc, WORDS).link).toBe(`message:${HREF}`);
+  });
+
+  it("links nothing in the compact card, in the same words and colour", () => {
+    const { doc } = build(HREF, { messageLinks, compact: true });
+    const words = runWith(doc, WORDS);
+    expect(words.link).toBeUndefined();
+    expect(words.color).toBe(theme[markdown.linkColor]);
+  });
+
+  it("covers the words under a spoiler, and reads them elsewhere in the paragraph", () => {
+    const { doc } = build(`||${HREF}|| and ${HREF}`, { messageLinks });
+    const covered = doc.runs.filter((run) => run.covered);
+    expect(covered.map((run) => run.text)).toEqual([WORDS]);
+    expect(covered[0].link).toBeUndefined();
+    expect(doc.label).toBe(`${COVER} and ${WORDS}`);
+  });
+
+  it("looks for the bare links alone, each once, in marks and spoilers too", () => {
+    const { lines } = paragraph(`[this](https://a.example) **${HREF}** ||https://b.example|| ${HREF}`);
+    expect(bareLinksIn(lines)).toEqual([HREF, "https://b.example"]);
+  });
+});
+
 // A delivered reminder's text (ReminderRow): not Markdown, so only its
 // tokens are anything but words.
 describe("buildDoc: a reminder's text", () => {
@@ -438,6 +501,7 @@ describe("buildDoc: a reminder's text", () => {
       mentionsEntireChannel: false,
       mentionsHere: false,
       links,
+      messageLinks: new Map(),
       emoji: () => ({ image: "party-image" }),
       compact: false,
       edited: false,

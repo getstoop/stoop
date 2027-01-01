@@ -24,12 +24,14 @@ export function mentionWords(ref: MentionRef, channels: MentionChannels | undefi
 
 // A paragraph as a screen reader says it while a spoiler in it is
 // covered: the spoiler's words are not said, `cover` is. Mentions read
-// as `words` gives them, the words drawn.
+// as `words` gives them and bare links as `bareLink` does, the words
+// drawn.
 export function spoken(
   lines: Line[],
   isCovered: (path: string) => boolean,
   cover: string,
   words: (ref: MentionRef) => string = mentionText,
+  bareLink: (href: string) => string = (href) => href,
 ): string {
   const walk = (nodes: Inline[], parent: string): string =>
     nodes
@@ -42,7 +44,7 @@ export function spoken(
           case "mention":
             return words(node.mention);
           case "link":
-            return node.label ? walk(node.label, path) : node.href;
+            return node.label ? walk(node.label, path) : bareLink(node.href);
           case "spoiler":
             return isCovered(path) ? cover : walk(node.children, path);
           default:
@@ -68,6 +70,21 @@ export function emojiIn(lines: Line[], isCovered: (path: string) => boolean = ()
     }
   };
   for (const line of lines) walk(line.nodes, line.path);
+  return [...found];
+}
+
+// The addresses of the links in a paragraph with no words of their own,
+// each once, those under a cover too.
+export function bareLinksIn(lines: Line[]): string[] {
+  const found = new Set<string>();
+  const walk = (nodes: Inline[]) => {
+    for (const node of nodes) {
+      if (node.type === "link") {
+        if (!node.label) found.add(node.href);
+      } else if ("children" in node) walk(node.children);
+    }
+  };
+  for (const line of lines) walk(line.nodes);
   return [...found];
 }
 

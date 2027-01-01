@@ -34,8 +34,9 @@ class RichRun : Record {
   @Field val fillBorder: Color? = null
   @Field val fillBorderWidth: Double? = null
 
-  // A drawn mark in place of the run's words ("person" or "group"), in
-  // the run's colour and at its size: what ends a mention's pill.
+  // A drawn mark in place of the run's words, in the run's colour and at
+  // its size: "person" or "group", which end a mention's pill, or
+  // "message", which comes before the words of a link to a message.
   @Field val glyph: String? = null
 
   // A custom emoji in place of the run's words, which are its name.

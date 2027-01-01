@@ -1,7 +1,17 @@
 import type { LinkedMessage } from "@stoop/core/shareLinks";
 import type { Channel } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { loadLinkedChannels, loadLinkedMessage } from "../api/linkedMessages";
 import { sessionToken } from "../api/servers";
 import { useServerEvents } from "../realtime/RealtimeProvider";
@@ -10,8 +20,8 @@ import { sessionKey } from "../servers/sessionKey";
 import { type Copies, copies } from "./copies";
 import { channelsGone, channelsStale, messageGone, messageStale } from "./stale";
 
-// What the cards under links to messages show, at the root of the app
-// inside the realtime provider: each message linked and the channels of
+// What links to messages and the cards under them show, at the root of
+// the app inside the realtime provider: each message linked and the channels of
 // its space, held per server (copies.ts) and asked for again when an
 // event makes them stale (stale.ts), as web keeps its copies.
 
@@ -86,28 +96,68 @@ function ServerLinkedMessages({ server, store }: { server: SavedServer; store: S
   return null;
 }
 
+export type Linked = { channel: Channel; message: Message };
+
 // The message a link names and its channel, for the link's card, or
 // undefined until both are in, and for a message that gets no card: one
 // that is gone, or in a space or a channel the reader isn't in, or in a
 // private channel. Only a message that may get one is asked for.
-export function useLinkedMessage(
-  serverId: string,
-  target: LinkedMessage,
-): { channel: Channel; message: Message } | undefined {
-  const store = useContext(LinkedMessagesContext);
-  if (!store) throw new Error("A linked message needs a LinkedMessagesProvider above it");
-  const channels = useCopy(store.channels, serverId, target.spaceId);
-  const channel = channels?.find((each) => each.id === target.channelId && !each.private);
-  const message = useCopy(store.messages, serverId, channel ? target : null);
-  return channel && message && !message.deleted ? { channel, message } : undefined;
+export function useLinkedMessage(serverId: string, target: LinkedMessage): Linked | undefined {
+  return useLinkedMessages(
+    serverId,
+    useMemo(() => [target], [target]),
+  )[0];
 }
 
-// One copy, watched while the caller is mounted; none for a null ask.
-// The ask is the same object from one render to the next, or a string.
-function useCopy<Ask, Value>(store: Copies<Ask, Value>, serverId: string, ask: Ask | null): Value | undefined {
-  const watch = useCallback(
-    (listener: () => void) => (ask === null ? () => {} : store.watch(serverId, ask, listener)),
-    [store, serverId, ask],
+// The same for each of several links, in their order. The targets are the
+// same array from one render to the next, and so is the answer until
+// something in it changes.
+export function useLinkedMessages(serverId: string, targets: LinkedMessage[]): (Linked | undefined)[] {
+  const store = useContext(LinkedMessagesContext);
+  if (!store) throw new Error("A linked message needs a LinkedMessagesProvider above it");
+  const spaceIds = useMemo(() => targets.map((target) => target.spaceId), [targets]);
+  const lists = useCopies(store.channels, serverId, spaceIds);
+  const channels = useMemo(
+    () =>
+      targets.map((target, index) =>
+        lists[index]?.find((channel) => channel.id === target.channelId && !channel.private),
+      ),
+    [targets, lists],
   );
-  return useSyncExternalStore(watch, () => (ask === null ? undefined : store.get(serverId, ask)));
+  const asks = useMemo(() => targets.map((target, index) => (channels[index] ? target : null)), [targets, channels]);
+  const messages = useCopies(store.messages, serverId, asks);
+  return useMemo(
+    () =>
+      channels.map((channel, index) => {
+        const message = messages[index];
+        return channel && message && !message.deleted ? { channel, message } : undefined;
+      }),
+    [channels, messages],
+  );
+}
+
+// Copies watched while the caller is mounted; none for a null ask.
+function useCopies<Ask, Value>(
+  store: Copies<Ask, Value>,
+  serverId: string,
+  asks: (Ask | null)[],
+): (Value | undefined)[] {
+  const watch = useCallback(
+    (listener: () => void) => {
+      const stops = asks.map((ask) => ask !== null && store.watch(serverId, ask, listener));
+      return () => {
+        for (const stop of stops) if (stop) stop();
+      };
+    },
+    [store, serverId, asks],
+  );
+  // The array last returned, kept while what it holds is the same, as
+  // useSyncExternalStore asks.
+  const last = useRef<(Value | undefined)[]>([]);
+  return useSyncExternalStore(watch, () => {
+    const now = asks.map((ask) => (ask === null ? undefined : store.get(serverId, ask)));
+    const same = now.length === last.current.length && now.every((value, index) => value === last.current[index]);
+    if (!same) last.current = now;
+    return last.current;
+  });
 }

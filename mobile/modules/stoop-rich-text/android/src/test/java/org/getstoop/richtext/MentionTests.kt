@@ -65,3 +65,43 @@ class MentionLayoutTests {
     assertGlyphsStay(robin, *mention("@casey"), words(" "), *robin, words(" "), *mention("@ada"))
   }
 }
+
+// A link to a message as native.ts builds it: the speech bubble, then the
+// words, in one link.
+private const val MESSAGE_URL = "message:https://elm.example/s/1/c/2?m=3"
+private val messageLink = arrayOf(
+  RichRun().with("text" to "\uFFFC", "glyph" to "message", "link" to MESSAGE_URL, "linkId" to 7),
+  RichRun().with("text" to "Casey Nolan in #general", "link" to MESSAGE_URL, "linkId" to 7),
+)
+
+// A link to a message keeps its bubble with its first word, and is one
+// link, read as its words.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MessageLinkTests {
+  @Test
+  fun bubbleStaysWithTheFirstWord() {
+    val runs = arrayOf(words("as said, "), *messageLink, words(" yesterday"))
+    val widest = laidOut(10_000, *runs).layout.getLineWidth(0).toInt() + 1
+    val narrowest = laidOut(10_000, messageLink[0], words("Casey")).layout.getLineWidth(0).toInt() + 1
+    var carried = 0
+    for (width in narrowest..widest) {
+      val laid = laidOut(width, *runs)
+      val at = laid.text.getSpanStart(laid.text.getSpans(0, laid.text.length, GlyphSpan::class.java).single())
+      val line = laid.layout.getLineForOffset(at)
+      if (line > 0) carried++
+      assertEquals("at width $width", line, laid.layout.getLineForOffset(laid.text.indexOf("Casey") + 4))
+    }
+    assertTrue("some widths carry it to the next line", carried > 0)
+  }
+
+  @Test
+  fun isOneLinkReadAsItsWords() {
+    val laid = laidOut(10_000, words("as said, "), *messageLink)
+    assertEquals(listOf("Casey Nolan in #general"), laid.links.map { it.label.toString() })
+    val bubble = laid.text.indexOf("\uFFFC")
+    assertEquals(bubble, laid.links.single().start)
+    assertEquals(MESSAGE_URL, laid.text.getSpans(bubble, bubble + 1, LinkMark::class.java).single().url)
+  }
+}

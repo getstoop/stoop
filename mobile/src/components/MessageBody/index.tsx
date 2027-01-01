@@ -19,8 +19,10 @@ const NO_LINES: Line[] = [];
 // MessageBody draws them: a column of blocks (lines, quotes with their
 // bar, lists with their markers by depth, code blocks that scroll
 // sideways), and in their words bold, italic, underline, strike, inline
-// code, links that open in the browser, and spoilers covered until
-// tapped, each staying revealed while the row is mounted. Mentions of
+// code, links that open in the browser (a bare one to a message here
+// reads as who said it and where, and goes to it: useMessageLinks), and
+// spoilers covered until tapped, each staying revealed while the row is
+// mounted. Mentions of
 // people and groups are pills, the reader's own filled, as are @channel
 // and @here when the message carried them (core splitEveryone); a
 // channel link is a pill that opens the channel when the screen's
