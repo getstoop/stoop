@@ -1,3 +1,4 @@
+import { type TypingHints, typingKey } from "@stoop/core/typing";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import {
   createContext,
@@ -19,12 +20,15 @@ import { applyPresenceEvent, type Presence, presenceOf, type PresenceRoster } fr
 import { type RosterStore, rosterStore } from "./rosterStore";
 import { type ClientEventInit, openRealtime, type Realtime } from "./socket";
 import { reportTimeZone } from "./timeZoneReport";
+import { typingHints } from "./typingHints";
 import { applyVoiceEvent, type VoiceRoster } from "./voice";
 
 // Who is in voice on each server.
 const VoiceContext = createContext<RosterStore<VoiceRoster>>(rosterStore());
 // Who is online on each server.
 const PresenceContext = createContext<RosterStore<PresenceRoster>>(rosterStore());
+// Who is typing on each server.
+const TypingContext = createContext<RosterStore<TypingHints>>(rosterStore());
 
 type Listener = (event: ServerEvent) => void;
 export type Subscribe = (serverId: string, listener: Listener) => () => void;
@@ -48,8 +52,9 @@ const InCallContext = createContext<(serverId: string | undefined) => void>(() =
 // on: it forgets where a call is with the socket, so that one stays open
 // until the call ends. A server whose socket closed keeps the person
 // online for its grace period, so a quick trip to another app doesn't
-// flicker. Who is in each voice room and who is online are kept here; a
-// screen that needs other events listens for them with useServerEvents.
+// flicker. Who is in each voice room, who is online and who is typing
+// are kept here; a screen that needs other events listens for them with
+// useServerEvents.
 // Each socket also tells its server whether the person is here
 // (activeReport.ts), which only quiets their pushes elsewhere, and which
 // time zone the phone is in (timeZoneReport.ts), over an RPC of its own.
@@ -58,6 +63,7 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
   const [active, setActive] = useState(isInFront);
   const [voice] = useState(() => rosterStore<VoiceRoster>());
   const [presence] = useState(() => rosterStore<PresenceRoster>());
+  const [typing] = useState(() => rosterStore<TypingHints>());
   // Each session's voice roster as it last was, which outlives its
   // socket: the next Ready is put in its order (applyVoiceEvent), so
   // nobody in a room changes place over a reconnect.
@@ -99,9 +105,10 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
                       voice={voice}
                       voiceBefore={voiceBefore}
                       presence={presence}
+                      typing={typing}
                     />
                   ))}
-                {children}
+                <TypingContext.Provider value={typing}>{children}</TypingContext.Provider>
               </PresenceContext.Provider>
             </VoiceContext.Provider>
           </InCallContext.Provider>
@@ -126,6 +133,7 @@ function ServerSocket({
   voice,
   voiceBefore,
   presence,
+  typing,
 }: {
   server: SavedServer;
   listeners: Listeners;
@@ -134,6 +142,7 @@ function ServerSocket({
   voice: RosterStore<VoiceRoster>;
   voiceBefore: Map<string, VoiceRoster>;
   presence: RosterStore<PresenceRoster>;
+  typing: RosterStore<TypingHints>;
 }) {
   const { id, origin } = server;
   const session = sessionKey(server);
@@ -142,9 +151,11 @@ function ServerSocket({
   const inCallNow = useRef(inCall);
   inCallNow.current = inCall;
   useEffect(() => {
+    const hints = typingHints(typing, id);
     const clear = () => {
       voice.set(id, undefined);
       presence.set(id, undefined);
+      hints.clear();
     };
     // Whether the person is here, told to this server alone. It sends
     // only once the socket below has opened, or on a later change of
@@ -165,6 +176,7 @@ function ServerSocket({
         if (roster) voiceBefore.set(session, roster);
         voice.set(id, roster);
         presence.set(id, applyPresenceEvent(presence.get(id), event));
+        hints.heard(event);
         for (const listener of listeners.get(id) ?? []) listener(event);
       },
       clear,
@@ -182,7 +194,7 @@ function ServerSocket({
       // A closed socket says nothing more, so its rosters are cleared here.
       clear();
     };
-  }, [id, origin, session, listeners, sockets, voice, voiceBefore, presence]);
+  }, [id, origin, session, listeners, sockets, voice, voiceBefore, presence, typing]);
   return null;
 }
 
@@ -274,4 +286,13 @@ export function usePresence(serverId: string, userId: string | undefined): Prese
 export function usePresenceRoster(serverId: string): PresenceRoster | undefined {
   const store = useContext(PresenceContext);
   return useSyncExternalStore(store.subscribe, () => store.get(serverId));
+}
+
+// Who is typing in a channel or a conversation, or with threadRootId in
+// that thread alone, by user ID (core/typing.ts), or undefined for
+// nobody. Re-renders the caller only for typing there.
+export function useTyping(serverId: string, channelId: string, threadRootId?: string): TypingHints[string] | undefined {
+  const store = useContext(TypingContext);
+  const key = typingKey(channelId, threadRootId);
+  return useSyncExternalStore(store.subscribe, () => store.get(serverId)?.[key]);
 }

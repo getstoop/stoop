@@ -45,6 +45,7 @@ import { readOnlyPartner } from "../Channel/readOnlyPartner";
 import { newestToRead } from "../Channel/readPass";
 import { reveals } from "../Channel/reveals";
 import { threadMute } from "../Channel/headerActions";
+import TypingLine from "../Channel/TypingLine";
 import { useChannelLinks } from "../Channel/useChannelLinks";
 import Unavailable from "../Channel/Unavailable";
 import { newCount, nextSeen, type Seen } from "../Channel/unseen";
@@ -525,6 +526,7 @@ export default function Thread({
     <Screen title={title}>
       <ComposerDock
         notice={actions.notice}
+        typing={<TypingLine serverId={server.id} header={header} threadRootId={rootId} />}
         list={(clearance) => (
           <MessageContexts links={links} previews={previews} view={viewer.open} audio={audio} cells={landing.cells}>
             <FlatList

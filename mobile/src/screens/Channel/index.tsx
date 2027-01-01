@@ -89,6 +89,7 @@ import { createNewerAsk, NEAR } from "./newerAsk";
 import { newestToRead, readShown } from "./readPass";
 import { reveals } from "./reveals";
 import { membersRoute, pinsRoute, threadRoute } from "./routes";
+import TypingLine from "./TypingLine";
 import { lastThere, newCount, nextSeen, type Seen } from "./unseen";
 import { useChannelLinks } from "./useChannelLinks";
 import { useChannelLog } from "./useChannelLog";
@@ -861,6 +862,7 @@ export default function Channel({
       {top}
       <ComposerDock
         notice={actions.notice}
+        typing={<TypingLine serverId={server.id} header={header} />}
         standing={
           reminderSet && (
             <ReminderNotice

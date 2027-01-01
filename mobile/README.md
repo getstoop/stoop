@@ -587,8 +587,18 @@ import a screen; the screens themselves live in `src/screens`, so
   JavaScript thread (`react-native-keyboard-controller`'s avoiding view
   in `ComposerDock.tsx`, under a `KeyboardProvider` at the app's root;
   a native module, so a build on the phone needs `make mobile-ios`
-  again), and the screen is not drawn again as the keyboard moves. A
-  message being quoted (Quote in reply, below) is the card's first line
+  again), and the screen is not drawn again as the keyboard moves.
+  Under the composer, or the card that stands in its place where
+  nothing can be written, is a line saying who is typing there, in web's
+  words (`TypingLine.tsx`): in a channel or a conversation never a
+  thread's typing, and in a thread only its own. Nobody the reader
+  blocked is named, and nobody at all before the block list has loaded.
+  Its room is kept whether or not anyone types, so nothing moves when
+  someone starts or stops. With the keyboard down it is just over the
+  home indicator, or over Android's buttons, and with it up between the
+  composer and the keys (`composerPlace.ts`). Names too long for the
+  line are cut at its end.
+  A message being quoted (Quote in reply, below) is the card's first line
   under any files (below), the reply strip: a small accent reply arrow,
   "Replying to NAME · " and the first words of the message
   (`core/markdown` `plainText`, as the server previews a reply; a file's
@@ -2081,7 +2091,10 @@ call on a server counts too, even while the app is not in front
 (`src/realtime/activeReport.ts`). While someone writes in a composer, its
 server is told they are typing there, in the channel or the thread, at
 most every 2.5 s, and never for an edit, as web does
-(`src/realtime/typing.ts`). Each server is also told the phone's
+(`src/realtime/typing.ts`). Who else is typing on each server is kept
+with who is online, each hint dropped a few seconds after it last
+arrived (`src/realtime/typingHints.ts`, over `core/typing`), and all of
+them when the socket closes. Each server is also told the phone's
 time zone (`AuthService.ReportTimeZone`, the device's IANA name from
 `deviceTimeZone`), for the local time on the person's profile, on the
 rule web follows: every time its socket opens, and again when the app
@@ -4242,8 +4255,9 @@ size of a request, the deadline, when the engine is asked to collect,
 and a failed upload carried on), `useAttachments.ts` (what a
 file in parts leaves on its item, what a retry asks for, and what is
 stopped and removed as an item or the composer goes), the
-composer's `cardKeyboard.ts` (which of a keyboard's goings close the
-card on Android) and `recording.ts` (a voice clip's level, bars, time and limit,
+composer's `composerPlace.ts` (where it and the typing line stand over
+the screen's foot and the keyboard), `cardKeyboard.ts` (which of a
+keyboard's goings close the card on Android) and `recording.ts` (a voice clip's level, bars, time and limit,
 why the microphone can't record, what is kept of a recording and what a
 send takes of the files held), `cameraClip.ts` (a camera's video marked
 a clip, what its upload says, why the button can't take one and when
