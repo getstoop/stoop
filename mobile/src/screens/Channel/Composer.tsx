@@ -77,6 +77,7 @@ import { useEmojiQuery } from "./useEmojiQuery";
 import type { ComposerMentions } from "./useMentionNames";
 import { useMentionQuery } from "./useMentionQuery";
 import { restoredDraft, useSavedDraft } from "./useSavedDraft";
+import { useTypingSignal } from "./useTypingSignal";
 import { type RecorderProblem, useVoiceRecorder } from "./useVoiceRecorder";
 
 // Where a message is written: one control in two states. At rest it is a
@@ -258,6 +259,8 @@ export default forwardRef<
     // Whose draft this is, and where: the server, the account, the
     // channel and the root (api/drafts).
     draftAddress: DraftAddress;
+    // The channel's space, empty for a conversation.
+    spaceId: string;
     // A restored draft's quote, for the screen to set if the message is
     // loaded; none takes back one still waiting.
     onRestoreQuote: (messageId: string | undefined) => void;
@@ -296,6 +299,7 @@ export default forwardRef<
     textChannel = false,
     onCommand,
     draftAddress,
+    spaceId,
     onRestoreQuote,
     send,
     upload,
@@ -320,6 +324,7 @@ export default forwardRef<
   // first state.
   const [restored] = useState(() => restoredDraft(draftAddress));
   const [draft, setDraft] = useState(restored?.text ?? "");
+  const signalTyping = useTypingSignal(spaceId, draftAddress);
   // Counts the drafts put in the field from outside, so it loads each
   // (RichField loadKey), even one whose Markdown is what it already holds.
   const [loads, setLoads] = useState(0);
@@ -1036,7 +1041,11 @@ export default forwardRef<
           autoFocus
           value={draft}
           loadKey={loads}
-          onChange={setDraft}
+          onChange={(text) => {
+            setDraft(text);
+            // Not while editing, as on web.
+            if (!editing) signalTyping(draft, text);
+          }}
           onTyped={(line, caret) => {
             const typed = typedMentionEnding(line, mentionNames);
             if (typed) {

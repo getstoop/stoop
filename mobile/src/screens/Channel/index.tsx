@@ -1073,6 +1073,7 @@ export default function Channel({
               origin={server.origin}
               token={token}
               draftAddress={{ serverId: server.id, accountId: myUserId, channelId }}
+              spaceId={spaceId}
               onRestoreQuote={actions.restoreQuote}
               send={sendHere}
               upload={engine.upload}
