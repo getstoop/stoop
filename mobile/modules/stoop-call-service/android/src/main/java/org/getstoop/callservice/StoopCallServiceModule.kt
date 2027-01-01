@@ -8,8 +8,9 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 // The app's hold on CallService: what its notification says, and when it
-// runs. Everything is done on the main thread, the service's own, so it
-// happens in the order it was asked for.
+// runs. All of that is done on the main thread, the service's own, so it
+// happens in the order it was asked for. It also passes on whether the
+// app is in front (AppInFront).
 class StoopCallServiceModule : Module() {
   // How many calls have started the service and not yet stopped it. More
   // than one only when Android makes the app's activity anew in a call: a
@@ -23,9 +24,14 @@ class StoopCallServiceModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("StoopCallService")
 
-    Events("onLeave")
+    Events("onLeave", "onInFront")
 
-    OnCreate { CallService.onLeave = { sendEvent("onLeave", emptyMap<String, Any>()) } }
+    OnCreate {
+      CallService.onLeave = { sendEvent("onLeave", emptyMap<String, Any>()) }
+      AppInFront.onChange = { inFront -> sendEvent("onInFront", mapOf("inFront" to inFront)) }
+    }
+
+    Function("isInFront") { AppInFront.inFront }
 
     AsyncFunction("describe") { text: String, link: String ->
       CallService.describe(CallNotice(text, link))

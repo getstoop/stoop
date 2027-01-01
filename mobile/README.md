@@ -2028,7 +2028,13 @@ phone in place of their dot. Going to the background closes every
 socket at once, but for the server a voice call is on, whose socket
 stays open until the call ends (Voice, below); the server's grace period
 (`STOOP_PRESENCE_GRACE`) keeps a quick trip to another app from showing
-them offline. A socket
+them offline. For the sockets and a call's camera, `src/inFront.ts` says
+what the background is: on iOS AppState's `background`, and on Android
+the app's activity having stopped (`AppInFront.kt` in
+`modules/stoop-call-service`). Android's AppState says `background` at
+every pause, and a tap on a notification with the app in front is one:
+the activity pauses for a moment, never stops, and nothing is closed. A
+socket
 reopens after a backoff when it drops. The session is read from the
 keychain at each dial: a read the keychain refuses (it is closed while
 the phone is locked, which the socket kept for a call can meet) is tried
@@ -3396,14 +3402,16 @@ change to them needs a native rebuild, not only Metro.
     same off as a press, so everyone sees it go. It stays off on coming
     back, until it is turned on again. One still coming on, or being
     switched, as the app goes ends off too (`background` in `call.ts`).
-    Android's permission prompt is another activity, under which the app
-    reads as in the background: `CallProvider` knows it is asking and
-    doesn't count it (`inBackground` in `call.ts`), or Allow would find
-    the camera turned off. Any other screen that comes in front of the
-    app on Android (the photo picker, the camera app, the share sheet)
-    does count.
-    The app switcher, a system sheet and the first moment of the screen
-    locking (`inactive`) are not the background and leave it on.
+    On Android the background is the app's activity stopping
+    (`src/inFront.ts`; Realtime, above), so another app in front (the
+    camera app) counts. What only pauses the app doesn't: a tap on a
+    notification with the app in front, or a screen the app still shows
+    behind, as the photo picker is. Android's permission prompt is
+    another activity over the app and never counts: `CallProvider` knows
+    it is asking (`inBackground` in `call.ts`), or Allow could find the
+    camera turned off.
+    On iOS the app switcher, a system sheet and the first moment of the
+    screen locking (`inactive`) are not the background and leave it on.
   - **On is published and off is unpublished** (`setCamera` in
     `livekit.ts`), where web mutes its camera's track and keeps the
     publication. Unpublishing stops the track, so the phone lets the
@@ -4092,7 +4100,8 @@ call to work out from the scalar.
 
 `modules/stoop-call-service` is the fourth, for Android alone: the
 foreground service that keeps a voice call going in the background, and
-its notification (Voice, above).
+its notification (Voice, above). It also says whether the app is in
+front, with a call or without (Realtime, above).
 
 `extensions/notification-service` is not a module but a target of its
 own in the iOS project, the notification service extension

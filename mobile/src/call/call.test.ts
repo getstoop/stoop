@@ -1347,15 +1347,13 @@ describe("in the background", () => {
     return made;
   }
 
-  it("is the background alone, and on Android not the system's prompt over the app", () => {
+  it("is the app not in front, and on Android not under the system's prompt", () => {
     for (const os of ["ios", "android"]) {
-      expect(inBackground(os, "background", false)).toBe(true);
-      // The app switcher, a system sheet, the screen locking.
-      expect(inBackground(os, "inactive", false)).toBe(false);
-      expect(inBackground(os, "active", false)).toBe(false);
+      expect(inBackground(os, false, false)).toBe(true);
+      expect(inBackground(os, true, false)).toBe(false);
     }
-    expect(inBackground("ios", "background", true)).toBe(true);
-    expect(inBackground("android", "background", true)).toBe(false);
+    expect(inBackground("ios", false, true)).toBe(true);
+    expect(inBackground("android", false, true)).toBe(false);
   });
 
   it("keeps the call as it was, and tells nobody", async () => {

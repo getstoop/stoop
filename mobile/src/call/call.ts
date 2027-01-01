@@ -208,13 +208,12 @@ export function connectionLine(call: Call | null): string {
 const PLACE_MS = 1000;
 
 // Whether the app has gone to the background, as the call counts it
-// (CallHolder.background): "inactive" is a moment between (the app
-// switcher, a system sheet, the screen locking). On Android the system's
-// prompt for the microphone or the camera (`asking`) is another activity,
-// and the app under it says it is in the background: it isn't, or the
-// prompt for the camera would turn off the camera being asked for.
-export function inBackground(os: string, appState: string, asking: boolean): boolean {
-  return appState === "background" && !(os === "android" && asking);
+// (CallHolder.background), from whether it is in front (inFront.ts). On
+// Android the system's prompt for the microphone or the camera (`asking`)
+// is another activity over the app, which doesn't count, or the prompt
+// for the camera would turn off the camera being asked for.
+export function inBackground(os: string, inFront: boolean, asking: boolean): boolean {
+  return !inFront && !(os === "android" && asking);
 }
 
 // Whether a server's email step (src/email/EmailGated.tsx) leaves the

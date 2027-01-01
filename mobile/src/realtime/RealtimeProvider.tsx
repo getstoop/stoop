@@ -9,9 +9,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { AppState } from "react-native";
 import { sessionToken } from "../api/servers";
 import { sendTimeZone } from "../api/timeZone";
+import { isInFront, onInFront } from "../inFront";
 import { type SavedServer, useServers } from "../servers";
 import { sessionKey, sessionLives } from "../servers/sessionKey";
 import { reportActive } from "./activeReport";
@@ -55,7 +55,7 @@ const InCallContext = createContext<(serverId: string | undefined) => void>(() =
 // time zone the phone is in (timeZoneReport.ts), over an RPC of its own.
 export default function RealtimeProvider({ children }: { children: ReactNode }) {
   const { servers } = useServers();
-  const [active, setActive] = useState(AppState.currentState === "active");
+  const [active, setActive] = useState(isInFront);
   const [voice] = useState(() => rosterStore<VoiceRoster>());
   const [presence] = useState(() => rosterStore<PresenceRoster>());
   // Each session's voice roster as it last was, which outlives its
@@ -73,13 +73,10 @@ export default function RealtimeProvider({ children }: { children: ReactNode }) 
   const savedNow = useRef(servers);
   savedNow.current = servers;
 
-  // "inactive" is a moment between (the app switcher, a system sheet):
-  // only going to the background closes sockets.
   useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") setActive(true);
-      else if (state === "background") setActive(false);
-    });
+    const sub = onInFront(setActive);
+    // A change since the first render was not heard.
+    setActive(isInFront());
     return () => sub.remove();
   }, []);
 

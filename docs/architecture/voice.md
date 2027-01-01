@@ -1002,10 +1002,10 @@ Android under a foreground service with an ongoing notification, which
 also has a Leave. Its camera goes off there, unpublished as
 by a press, and stays off until it is turned on again. The socket to the
 call's server stays open, so the server keeps its voice state and the
-room hears no leave; the sockets to other servers close. Android's
-permission prompt reads as the background too, and closes those sockets
-until it is answered, but turns no camera off. Swiping the app away on
-Android ends the call.
+room hears no leave; the sockets to other servers close. On Android the
+background is the app's activity stopping: what only pauses it (a tap on
+a notification, a permission prompt, the photo picker) turns no camera
+off and closes no socket. Swiping the app away on Android ends the call.
 
 ### Stage layout
 
