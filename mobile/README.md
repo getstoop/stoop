@@ -1891,9 +1891,8 @@ cases are web's alone.
   lines of description beside the accent bar, a squarish image as a
   thumbnail beside them and a wide one under them, or an image alone.
   The image is the server's copy from `/files` with the session, as an
-  avatar is. A link to a message on this server gets no card, as on web
-  (its origins are the address the phone was given and the instance's
-  public one, `src/api/instance.ts`). A tap opens the link in the
+  avatar is. A link to a message on this server gets that message's card
+  instead, over these (below). A tap opens the link in the
   browser, saying "Couldn't open the link" over the composer when
   nothing on the phone will open it, and a long press is the row's. A
   link in the message's words that won't open says the same there
@@ -1904,6 +1903,20 @@ cases are web's alone.
   for the message redraws the row. An edited message with files or
   cards says "(edited)" after them, as web's row does, rather than
   after its words.
+- The first three messages on this server a message links to are shown
+  as cards, as web's are (`src/components/LinkedMessages`, which ones by
+  `core/linkedMessages`; the server's origins are the address the phone
+  was given and the instance's public one, `src/api/instance.ts`): the
+  author's face and name and the time, "Posted in #channel", the words
+  on up to two lines and up to four images as small squares. There is
+  none for a private channel, a space the reader isn't in, a direct
+  message or a message that is gone. A tap anywhere on the card goes to
+  the message (`useOpenLinkedMessage.ts`): on the screen in front when it
+  is there, back to the channel under a thread, and otherwise its
+  channel, voice room or thread pushed at it. The × is a preview card's,
+  and dismisses every link to that message. The messages are held at the
+  root of the app (`src/linkedMessages`;
+  `docs/architecture/messaging.md` → Links to messages).
 - On iOS the server's tabs are the system tab bar (`NativeTabs`,
   `src/app/s/[id]/(tabs)/_layout.ios.tsx`): Liquid Glass from iOS 26, SF
   Symbols for icons. Android keeps the drawn bar in `(tabs)/_layout.tsx`,
@@ -4425,7 +4438,8 @@ which reads the Connect code, with its words kept once in
   `core/emojiData.ts` and the `:shortcodes:` in `core/shortcodes.ts`),
   the paths a message's and an invite's link carry and the message a pasted link
   names (`core/shareLinks.ts`), which link previews show and how
-  (`core/linkPreviews.ts`), a
+  (`core/linkPreviews.ts`), which linked messages get a card
+  (`core/linkedMessages.ts`), a
   message's one-line preview (`core/messagePreview.ts`), whether do
   not disturb is on and how long it is turned on for
   (`core/doNotDisturb.ts`), badge

@@ -55,6 +55,7 @@ import { useFollowSend } from "../Channel/useFollowSend";
 import { useLanding } from "../Channel/useLanding";
 import { useMentionNames } from "../Channel/useMentionNames";
 import { useMessageActions } from "../Channel/useMessageActions";
+import { useOpenLinkedMessage } from "../Channel/useOpenLinkedMessage";
 import { useScrollRetry } from "../Channel/useScrollRetry";
 import { countAndNewLabel, newUnderHead } from "./countLine";
 import { logWhileDeleting, mayDeleteThread, rootStands } from "./deleteThread";
@@ -337,12 +338,24 @@ export default function Thread({
   const audio = useAudioPlayback(focused && active && !viewer.viewing);
   // Nor does it go on when the screen shows another thread in place.
   useEffect(() => () => audio.release(), [audio, rootId]);
-  const previews = useLinkPreviewActions(
-    status.origins,
-    header?.space,
-    actions.dismissPreview,
-    actions.linkNotOpened,
+  // A linked reply of this thread is gone to as one its route names, and
+  // again when it is the one named already.
+  const goToReply = useCallback(
+    (replyId: string) => {
+      if (replyId === focusId) setGoneTo(undefined);
+      else router.setParams({ focus: replyId });
+    },
+    [focusId, router],
   );
+  const openLinked = useOpenLinkedMessage(server, channelId, goToReply, rootId);
+  const previews = useLinkPreviewActions({
+    serverId: server.id,
+    origins: status.origins,
+    space: header?.space,
+    dismiss: actions.dismissPreview,
+    openMessage: openLinked,
+    openFailed: actions.linkNotOpened,
+  });
   // A mute asked for: the bell waits for the server's answer, as web's,
   // and a second tap meanwhile does nothing. Each tap turns over what
   // the log holds as it lands, not what the header was drawn with.

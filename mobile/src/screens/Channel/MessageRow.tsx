@@ -1,13 +1,15 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { BlockedIds } from "@stoop/core/blocks";
+import { linkedMessageCards } from "@stoop/core/linkedMessages";
 import { shownPreviews } from "@stoop/core/linkPreviews";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
-import { memo, useContext } from "react";
+import { memo, useContext, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { authorName } from "../../api/authors";
 import Attachments from "../../components/Attachments";
 import Avatar from "../../components/Avatar";
 import { PinIcon } from "../../components/Icons";
+import LinkedMessages from "../../components/LinkedMessages";
 import LinkPreviews from "../../components/LinkPreviews";
 import { LinkPreviewsContext } from "../../components/LinkPreviews/context";
 import MessageBody from "../../components/MessageBody";
@@ -45,8 +47,9 @@ const GAP = 10;
 // (`alsoSentTo`). Its reactions are chips under its words and files,
 // over the thread's line (Reactions), each toggling the reader's own
 // (onReact; with none they only show); not on the card, nor on a
-// placeholder. Its links' preview
-// cards come after its files (LinkPreviews), as on web; not on the card,
+// placeholder. The messages its links lead to, as cards
+// (LinkedMessages), and its other links' preview cards (LinkPreviews)
+// come after its files, as on web; not on the card,
 // as web's pins, search and linked-message cards draw none. An edited
 // message's "(edited)" closes its words, unless it has files or cards:
 // then it comes after them, before "Also sent to" and the reactions,
@@ -100,6 +103,11 @@ export default memo(function MessageRow({
   const theme = useTheme();
   const styles = makeStyles(theme);
   const previews = useContext(LinkPreviewsContext);
+  const origins = previews?.origins ?? NO_ORIGINS;
+  const linked = useMemo(
+    () => (card ? [] : linkedMessageCards(message.content, origins, message.dismissedLinkUrls)),
+    [card, message.content, message.dismissedLinkUrls, origins],
+  );
   const thread =
     !card && onOpenThread && message.thread && message.thread.replyCount > 0 ? (
       <ThreadLine
@@ -134,7 +142,8 @@ export default memo(function MessageRow({
   const answeredName = answered?.author ? authorName(answered.author) : "";
   const editedLast =
     message.attachments.length > 0 ||
-    (!card && shownPreviews(message.linkPreviews, previews?.origins ?? []).length > 0);
+    linked.length > 0 ||
+    (!card && shownPreviews(message.linkPreviews, origins).length > 0);
   const pinnedMark =
     !card && message.pinned ? (
       <View style={styles.pinned}>
@@ -163,6 +172,14 @@ export default memo(function MessageRow({
         origin={origin}
         token={token}
         compact={card}
+        onLongPress={hold}
+      />
+      <LinkedMessages
+        message={message}
+        cards={linked}
+        myUserId={myUserId}
+        origin={origin}
+        token={token}
         onLongPress={hold}
       />
       {!card && (
@@ -247,6 +264,8 @@ export default memo(function MessageRow({
     </Pressable>
   );
 });
+
+const NO_ORIGINS: string[] = [];
 
 // What the ring means, for a screen reader.
 const TARGET_LABELS = {

@@ -102,6 +102,7 @@ import { useLanding } from "./useLanding";
 import { useLeaveChannel } from "./useLeaveChannel";
 import { useMentionNames } from "./useMentionNames";
 import { useMessageActions } from "./useMessageActions";
+import { useOpenLinkedMessage } from "./useOpenLinkedMessage";
 import { usePollActions } from "./usePollActions";
 import { useScrollRetry } from "./useScrollRetry";
 
@@ -526,12 +527,15 @@ export default function Channel({
   const audio = useAudioPlayback(focused && active && !viewer.viewing);
   // Nor does it go on when the screen shows another channel in place.
   useEffect(() => () => audio.release(), [audio, channelId]);
-  const previews = useLinkPreviewActions(
-    status.origins,
-    header?.space,
-    actions.dismissPreview,
-    actions.linkNotOpened,
-  );
+  const openLinked = useOpenLinkedMessage(server, channelId, jumpToMessage);
+  const previews = useLinkPreviewActions({
+    serverId: server.id,
+    origins: status.origins,
+    space: header?.space,
+    dismiss: actions.dismissPreview,
+    openMessage: openLinked,
+    openFailed: actions.linkNotOpened,
+  });
   // And Reply in thread pushes the thread then.
   useEffect(() => {
     const rootId = threadAfterMenu.current;

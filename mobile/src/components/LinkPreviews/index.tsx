@@ -11,7 +11,8 @@ import { cardLayout } from "./layout";
 // The cards for a message's links, under its words and files, as web's
 // LinkPreviews draws them in a row: the previews the server fetched
 // (message.link_previews, at most three, in the message's order), less
-// a link to a message on this server (core/linkPreviews shownPreviews).
+// a link to a message on this server (core/linkPreviews shownPreviews),
+// which gets a card of its own (LinkedMessages).
 // The author, or whoever moderates the space, gets a × on each that
 // takes it off for everyone, and a card whose link won't open has the
 // screen say so (LinkPreviewsContext). Drawn by the row, not
@@ -48,7 +49,7 @@ export default function LinkPreviews({
           token={token}
           onLongPress={onLongPress}
           onOpenFailed={actions?.openFailed}
-          onDismiss={dismiss && (() => dismiss(message, preview.url))}
+          onDismiss={dismiss && (() => dismiss(message, [preview.url]))}
         />
       ))}
     </View>
