@@ -5,7 +5,8 @@ import { useState } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { fileSource } from "../../api/files";
 import { markdown, type Theme, tokens, useTheme } from "../../theme";
-import { CloseIcon } from "../Icons";
+import { cardShell } from "./cardShell";
+import DismissButton from "./DismissButton";
 import type { CardLayout } from "./layout";
 
 // One link's card, as web's LinkPreviewCard draws it: the site's name,
@@ -79,25 +80,10 @@ export default function Card({
           />
         )}
       </Pressable>
-      {onDismiss && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Remove preview"
-          onPress={onDismiss}
-          onLongPress={onLongPress}
-          hitSlop={8}
-          style={({ pressed }) => [styles.dismiss, pressed && styles.down]}
-        >
-          <CloseIcon color={theme.textMuted} size={DISMISS_ICON} />
-        </Pressable>
-      )}
+      {onDismiss && <DismissButton onPress={onDismiss} onLongPress={onLongPress} />}
     </View>
   );
 }
-
-// Web's .icon-button: its 18 icon in 4 of padding.
-const DISMISS_ICON = 18;
-const DISMISS_PAD = 4;
 
 function makeStyles(theme: Theme) {
   const leading = (size: number) => size * tokens.leadingBody;
@@ -110,14 +96,9 @@ function makeStyles(theme: Theme) {
       alignSelf: "flex-start",
     },
     card: {
+      ...cardShell(theme),
       flexDirection: "row",
       gap: markdown.previewGap,
-      paddingVertical: markdown.previewPadY,
-      paddingHorizontal: markdown.previewPadX,
-      borderLeftWidth: markdown.previewBarWidth,
-      borderLeftColor: theme[markdown.previewBarColor],
-      borderRadius: tokens.radius,
-      backgroundColor: theme[markdown.previewBg],
     },
     column: {
       flexDirection: "column",
@@ -150,14 +131,6 @@ function makeStyles(theme: Theme) {
     image: {
       borderRadius: tokens.radiusSm,
       backgroundColor: theme.raised,
-    },
-    dismiss: {
-      position: "absolute",
-      top: markdown.previewDismissInset,
-      right: markdown.previewDismissInset,
-      padding: DISMISS_PAD,
-      borderRadius: tokens.radius,
-      backgroundColor: theme[markdown.previewDismissBg],
     },
   });
 }

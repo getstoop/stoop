@@ -1,5 +1,5 @@
 // Which links in a message get a card showing the message they lead to:
-// web's LinkedMessages. docs/architecture/messaging.md → Links to messages.
+// LinkedMessages, on web and the phone. docs/architecture/messaging.md → Links to messages.
 import { linksIn } from "./markdown";
 import { type LinkedMessage, linkedMessage } from "./shareLinks";
 

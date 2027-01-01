@@ -3771,9 +3771,24 @@ who said it and where — "Casey Nolan in #general" behind a speech bubble
 (`components/MessageLink.tsx`), with the address on hover. It follows
 the card's rule, so until the message loads, and wherever no card would
 show, the address shows as written. A link given words in Markdown keeps
-them. The phone draws no card for such a link and shows the address as
-written, opening in the browser; reading it as who said it and where
-waits on the channel screen landing on a message (STOOP-520).
+them. On the phone a bare link still reads as the address, and a tap on
+it opens the browser; only the card under it goes to the message.
+
+The phone draws the same cards by the same rules
+(`mobile/src/components/LinkedMessages/`), over the message's preview
+cards, in the channel and the thread and not on the menu's card. The
+words are plain text there, a spoiler's covered, where web draws them as
+the channel does, and a poll, an event or a reminder is its one-line
+preview. The whole card is one link element: a tap goes to the message,
+or opens the thread at a reply, and a long press is the row's. The ×
+shows without a hover. What the cards show is held per server at the
+root of the app (`mobile/src/linkedMessages/`), so rows linking the same
+message share a request: each message, and the channels of its space,
+which say whether the reader is in it and whether the channel is
+private. An edit of the message, a change to the space's settings or
+channels, joining the space and a reconnect each ask again. A deletion of
+the message, its thread, its channel or its space, and the reader leaving
+the space or being removed from it, take the card away at once.
 
 ### The server fetches, never the reader's browser
 

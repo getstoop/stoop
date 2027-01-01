@@ -27,8 +27,8 @@ import type { ComposerHandle } from "./Composer";
 // once the log has its first page (`opened`) if the message is held
 // there, as web's useRestoredQuote does. A change of `scope` (another
 // channel, another thread) lets it all go.
-// A link preview's × asks first, as web's does, and takes the card off
-// for everyone.
+// A link card's × asks first, as web's does, and takes the card off for
+// everyone: every link to its message, for a linked message's card.
 
 // How long a refusal's line stays.
 const NOTICE_MS = 4000;
@@ -165,14 +165,18 @@ export function useMessageActions({
   const reportSent = useCallback((text: string) => show({ title: text, done: true }), [show]);
   const reportFailedLate = useCallback((text: string) => notify(text), [notify]);
   const dismissPreview = useCallback(
-    (message: Message, url: string) =>
+    (message: Message, urls: string[]) =>
       Alert.alert("Remove this preview?", "It's removed for everyone.", [
         { text: "Cancel", style: "cancel" },
         {
           text: "Remove",
           style: "destructive",
-          onPress: () => {
-            dismissCard(message, url).catch((err) => notify("Couldn't remove the preview", errorText(err)));
+          onPress: async () => {
+            try {
+              for (const url of urls) await dismissCard(message, url);
+            } catch (err) {
+              notify("Couldn't remove the preview", errorText(err));
+            }
           },
         },
       ]),
