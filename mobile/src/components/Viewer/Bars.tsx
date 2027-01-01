@@ -15,11 +15,13 @@ export type BarHeights = { top: number; bottom: number };
 // message's), Save and Share; at the foot its name (a clip's kind and
 // length) and size and "2 of 4". While Save or Share works a spinner
 // takes its place, and how a save ended, or that a share's download
-// failed, is said in the size's place (words.ts). The two don't run
-// together: while either works, on this page or another (`busy`), the
-// one that isn't is dimmed and does nothing. `passThrough` (over a
-// playing video) lets every touch but Close's, Save's and Share's
-// through to the pager under the bars, so a swipe on them pages.
+// failed, is said in the size's place (words.ts), on one line but for a
+// refusal to add to the library, which takes a second where it needs it
+// and the bar grows by it. The two don't run together: while either
+// works, on this page or another (`busy`), the one that isn't is dimmed
+// and does nothing. `passThrough` (over a playing video) lets every
+// touch but Close's, Save's and Share's through to the pager under the
+// bars, so a swipe on them pages.
 // onHeights reports how tall the two are, for the video's box between.
 export default function Bars({
   item,
@@ -118,7 +120,7 @@ export default function Bars({
           <Text style={styles.name} numberOfLines={1}>
             {attachmentLabel(item.attachment)}
           </Text>
-          <Text style={styles.muted} numberOfLines={1}>
+          <Text style={styles.muted} numberOfLines={saving === "refused" ? 2 : 1}>
             {footLine(item.attachment.size, sharing, saving)}
           </Text>
         </View>

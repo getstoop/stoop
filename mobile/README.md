@@ -989,7 +989,8 @@ import a screen; the screens themselves live in `src/screens`, so
   a config plugin, so a build on the phone needs `make mobile-prebuild`
   and `make mobile-ios` or `make mobile-android` again), and the foot
   says "Saved" for two seconds, "Couldn't save", or that Stoop isn't
-  allowed to, in the size's place (`Viewer/words.ts`). Save and Share
+  allowed to (on two lines where one is too narrow, the bar growing by
+  the second), in the size's place (`Viewer/words.ts`). Save and Share
   work one at a time; the other is dimmed meanwhile. The app only adds to
   the library and never reads it: iOS asks the first time, for adding
   alone; Android 11 and later ask nothing, and 10 and earlier ask for
