@@ -650,6 +650,7 @@ export default function Thread({
               token={token}
               inThread
               draftAddress={{ serverId: server.id, accountId: myUserId, channelId, threadRootId: rootId }}
+              spaceId={spaceId}
               onRestoreQuote={actions.restoreQuote}
               send={sendHere}
               upload={engine.upload}

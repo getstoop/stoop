@@ -2065,7 +2065,10 @@ socket tells its server the person is here (`active`): as it opens, on
 coming back from the app switcher or a system sheet, and once a minute,
 so that server sends no push to their other devices meanwhile. A voice
 call on a server counts too, even while the app is not in front
-(`src/realtime/activeReport.ts`). Each server is also told the phone's
+(`src/realtime/activeReport.ts`). While someone writes in a composer, its
+server is told they are typing there, in the channel or the thread, at
+most every 2.5 s, and never for an edit, as web does
+(`src/realtime/typing.ts`). Each server is also told the phone's
 time zone (`AuthService.ReportTimeZone`, the device's IANA name from
 `deviceTimeZone`), for the local time on the person's profile, on the
 rule web follows: every time its socket opens, and again when the app
