@@ -4198,7 +4198,8 @@ The app's pure logic that needs no React Native (`MessageBody/native.ts`,
 `Attachments/layout.ts`, `Attachments/words.ts` (a file's and a clip's
 words), `Attachments/bars.ts` (the bars a phone draws of a clip's 64),
 `Attachments/clipSpeed.ts` (the speed voice clips play at),
-`Viewer/items.ts`, `Viewer/words.ts`, `api/fileNames.ts`, `api/emojiImages.ts` (one load
+`Viewer/items.ts`, `Viewer/words.ts`, `api/fileNames.ts`, `api/photoLibrary.ts` (a file added
+once however many ask, its copy deleted after), `api/emojiImages.ts` (one load
 however many ask, a failed one tried again, nothing kept past sign-out),
 `api/movingEmoji.ts` (a GIF after its still, three at a time, a failed one
 tried again, nothing kept past sign-out),

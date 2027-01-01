@@ -22,8 +22,20 @@ export async function mayAddPhotos(): Promise<boolean> {
 // The downloaded file at `uri` put into the library as it is, under its
 // own name where the library can take it (api/fileNames libraryName).
 // Where it can't, a copy under one it can is made beside the download,
-// and goes once it is in.
-export async function addToPhotos(uri: string, contentType: string): Promise<void> {
+// and goes once it is in. A file already on its way in isn't added again:
+// a save asked for twice while one download ran (the viewer closed and
+// opened again) is one save, and the two don't meet over the copy.
+export function addToPhotos(uri: string, contentType: string): Promise<void> {
+  const going = inFlight.get(uri);
+  if (going) return going;
+  const adding = add(uri, contentType).finally(() => inFlight.delete(uri));
+  inFlight.set(uri, adding);
+  return adding;
+}
+
+const inFlight = new Map<string, Promise<void>>();
+
+async function add(uri: string, contentType: string): Promise<void> {
   const file = new File(uri);
   const name = libraryName(file.name, contentType);
   if (name === file.name) {
