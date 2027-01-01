@@ -248,7 +248,9 @@ test("a search starts nothing for what it hides", async ({ browser }) => {
   ).toHaveAttribute("src", `/files/${wanted.fileId}`);
   // A not-happened check: it keeps its sleep.
   await page.waitForTimeout(1000);
-  expect(askedAnimated()).toEqual([wanted.fileId]);
+  // Which files, not how often: a route here turns the browser's cache
+  // off, and the loaded file put in the page may then be asked for again.
+  expect([...new Set(askedAnimated())]).toEqual([wanted.fileId]);
 });
 
 test("a still scrolled past does not hold up those on screen", async ({

@@ -10,21 +10,12 @@ import { clock } from "../core/clips";
 // are opening. recording, then stopping while the last samples arrive.
 // review: the test is in memory and can be played.
 export type CheckStage =
-  | "ready"
-  | "starting"
-  | "recording"
-  | "stopping"
-  | "review";
+  "ready" | "starting" | "recording" | "stopping" | "review";
 
 // What can happen to a test. "failed" is anything that ends it without
 // a recording: a device that would not open, a lost microphone.
 export type CheckEvent =
-  | "record"
-  | "started"
-  | "stop"
-  | "recorded"
-  | "discard"
-  | "failed";
+  "record" | "started" | "stop" | "recorded" | "discard" | "failed";
 
 // The stage after an event; an event that means nothing at a stage
 // leaves it as it is.

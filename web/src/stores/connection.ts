@@ -5,10 +5,7 @@ import type { UserPresence } from "../gen/stoop/realtime/v1/realtime_pb";
 // TanStack Query caches.
 
 export type ConnectionStatus =
-  | "disconnected"
-  | "connecting"
-  | "connected"
-  | "reconnecting";
+  "disconnected" | "connecting" | "connected" | "reconnecting";
 
 // How long a typing hint stays visible without a refresh.
 export const TYPING_TTL_MS = 5000;
