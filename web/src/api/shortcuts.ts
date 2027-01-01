@@ -3,11 +3,7 @@
 // while it has focus stay with the field.
 
 export type ShortcutId =
-  | "toggleMute"
-  | "toggleDeafen"
-  | "volumeUp"
-  | "volumeDown"
-  | "stageFullscreen";
+  "toggleMute" | "toggleDeafen" | "volumeUp" | "volumeDown" | "stageFullscreen";
 
 export interface Binding {
   // KeyboardEvent.key, lower case.

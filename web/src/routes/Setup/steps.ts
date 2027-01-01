@@ -2,13 +2,7 @@
 // screen in index.tsx; the indicator, Back, and resume read this list.
 
 export type StepId =
-  | "account"
-  | "space"
-  | "remote"
-  | "address"
-  | "voice"
-  | "email"
-  | "invite";
+  "account" | "space" | "remote" | "address" | "voice" | "email" | "invite";
 
 // What the server knows that decides which steps apply.
 export type StepContext = { voiceAvailable: boolean };

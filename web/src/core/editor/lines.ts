@@ -10,12 +10,7 @@ import type { JSONContent } from "./markdown";
 // (docs/architecture/messaging.md → The phone's field).
 
 export type EditorMark =
-  | "bold"
-  | "italic"
-  | "underline"
-  | "strike"
-  | "code"
-  | "spoiler";
+  "bold" | "italic" | "underline" | "strike" | "code" | "spoiler";
 
 // A mention is never linked: in a link's words the format reads a token
 // as its @handle, as text. A custom emoji there, which the format does

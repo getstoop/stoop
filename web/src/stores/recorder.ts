@@ -33,11 +33,7 @@ export function sameOrigin(a: RecordingOrigin, b: RecordingOrigin): boolean {
 // the finished clip waiting to be added or thrown away. A screen
 // recording has review and no preview.
 export type RecordingState =
-  | "starting"
-  | "preview"
-  | "recording"
-  | "stopping"
-  | "review";
+  "starting" | "preview" | "recording" | "stopping" | "review";
 
 // How many recent levels the strip draws.
 export const LEVEL_BARS = 32;

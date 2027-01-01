@@ -5,13 +5,7 @@ import type { VoiceReport } from "./platform";
 // the rail and header pills, the tab and the desktop strip.
 
 export type CaptureKind =
-  | "none"
-  | "joining"
-  | "error"
-  | "muted"
-  | "mic"
-  | "camera"
-  | "screen";
+  "none" | "joining" | "error" | "muted" | "mic" | "camera" | "screen";
 
 export interface Capture {
   kind: CaptureKind;

@@ -84,14 +84,7 @@ export const withEnd = (form: EventForm, hasEnd: boolean): EventForm => ({
 // The fields a problem can be said under. room is the voice room's
 // select, place the choice of kind.
 export type EventField =
-  | "title"
-  | "start"
-  | "end"
-  | "place"
-  | "room"
-  | "address"
-  | "link"
-  | "details";
+  "title" | "start" | "end" | "place" | "room" | "address" | "link" | "details";
 
 export type EventProblem =
   | PollTextProblem

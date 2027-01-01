@@ -24,13 +24,7 @@ export type ShownReminder = SetReminder & { where?: string };
 // Then removed, posted (not found on the first try), or gone (not found
 // after a failed try, which may have taken it back itself).
 type Phase =
-  | "set"
-  | "undoing"
-  | "failed"
-  | "retrying"
-  | "removed"
-  | "posted"
-  | "gone";
+  "set" | "undoing" | "failed" | "retrying" | "removed" | "posted" | "gone";
 
 // The notice after a reminder is set (docs/architecture/web.md →
 // Reminders): the time as the server stored it and Undo. Undo takes the

@@ -20,9 +20,7 @@ export function desktopNotificationsSupported(): boolean {
 }
 
 export type DesktopPermission =
-  | NotificationPermission
-  | "unsupported"
-  | "insecure";
+  NotificationPermission | "unsupported" | "insecure";
 
 // Browsers only expose the Notification API on HTTPS or localhost; over
 // plain HTTP (e.g. a LAN IP) the request silently fails, so say so. The
