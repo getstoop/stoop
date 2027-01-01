@@ -10,6 +10,7 @@ import Bars, { type BarHeights } from "./Bars";
 import { isVideo, itemKey, pageLabel, type ViewerItem } from "./items";
 import Page from "./Page";
 import Pager from "./Pager";
+import { useSaveFile } from "./useSaveFile";
 import VideoPage from "./VideoPage";
 
 // The full-screen viewer, the phone's counterpart of web's MediaPreview,
@@ -25,7 +26,9 @@ import VideoPage from "./VideoPage";
 // it.
 // Share hands the original, never the thumbnail, to the system's sheet:
 // the copy expo-image already holds when there is one, else a download
-// (api/downloads). The status bar hides while it is open.
+// (api/downloads). Save adds the same original to the phone's photo
+// library (useSaveFile). One of the two works at a time, and the foot
+// speaks for the last one asked. The status bar hides while it is open.
 
 export default function Viewer({
   items,
@@ -52,6 +55,9 @@ export default function Viewer({
   const [zoomed, setZoomed] = useState(false);
   const [reader, setReader] = useState(false);
   const { sharing, share: shareFile } = useShareFile(origin, token);
+  const { saving, save: saveFile, forget: forgetSave } = useSaveFile(origin, token);
+  const [asked, setAsked] = useState<"share" | "save">("share");
+  const busy = sharing.state === "going" || saving.state === "going";
   // How tall the bars are, for a video's box between them, and whether
   // the page on screen is a video's player, which takes every touch over
   // it (the pager then pages from the bars).
@@ -108,11 +114,15 @@ export default function Viewer({
     return () => sub.remove();
   }, [ready, close]);
 
-  const paged = useCallback((next: number) => {
-    setIndex(next);
-    setZoomed(false);
-    setPlayerUp(false);
-  }, []);
+  const paged = useCallback(
+    (next: number) => {
+      setIndex(next);
+      setZoomed(false);
+      setPlayerUp(false);
+      forgetSave();
+    },
+    [forgetSave],
+  );
 
   // Where a screen reader's focus goes next: the page it opened on, then
   // the page each increment or decrement reaches. Each request is taken
@@ -135,7 +145,17 @@ export default function Viewer({
   };
 
   const item = items[index];
-  const share = () => shareFile(item.attachment);
+  const here = item?.attachment.fileId;
+  const share = () => {
+    if (busy) return;
+    setAsked("share");
+    shareFile(item.attachment);
+  };
+  const save = () => {
+    if (busy) return;
+    setAsked("save");
+    void saveFile(item.attachment);
+  };
 
   // The black fades as the picture is dragged down, and the picture
   // shrinks a little as it follows the finger.
@@ -225,9 +245,12 @@ export default function Viewer({
                   item={item}
                   index={index}
                   count={items.length}
-                  sharing={sharing.fileId === item.attachment.fileId ? sharing.state : "idle"}
+                  sharing={asked === "share" && sharing.fileId === here ? sharing.state : "idle"}
+                  saving={asked === "save" && saving.fileId === here ? saving.state : "idle"}
+                  busy={busy}
                   passThrough={playerUp}
                   onClose={close}
+                  onSave={save}
                   onShare={share}
                   onHeights={setBarHeights}
                 />

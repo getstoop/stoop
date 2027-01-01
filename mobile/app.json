@@ -32,7 +32,8 @@
       ],
       "blockedPermissions": [
         "android.permission.READ_CALENDAR",
-        "android.permission.WRITE_CALENDAR"
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
       ]
     },
     "web": {
@@ -68,6 +69,13 @@
           "photosPermission": "Stoop lets you pick photos and videos to send in a message.",
           "cameraPermission": "Stoop uses the camera for video in voice calls and for photos and videos you send.",
           "microphonePermission": "Stoop uses the microphone for voice calls, voice clips and the sound in videos you send."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Stoop saves a photo or video to your library when you choose Save.",
+          "granularPermissions": []
         }
       ],
       "@livekit/react-native-expo-plugin"

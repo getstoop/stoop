@@ -21,6 +21,11 @@ minimumReleaseAgeStrict: true
 # 58.0.19 (its view controller extends ExpoRootViewController, which
 # neither has). It moves with the Expo upgrade.
 
+# expo-media-library is pinned to an exact version too: 58.0.9, the one
+# this Expo names. ~58.0.9 picks a later one, and from 58.0.11 on its
+# precompiled iOS build is made for an expo-modules-core newer than the
+# 58.0.19 this Expo brings. It moves with the Expo upgrade.
+
 # Our own changes to a package, as pnpm patch writes them (patches/):
 #   - expo-video-thumbnails reads a video tile's first frame (api/posters)
 #     on a queue of its own on iOS, not the one every module's async

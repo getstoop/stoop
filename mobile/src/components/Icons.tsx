@@ -779,9 +779,9 @@ export function SearchIcon({ color, size = 20 }: IconProps) {
   );
 }
 
-// The viewer's: Android's back arrow, which closes it there, and each
+// The viewer's: Android's back arrow, which closes it there, each
 // platform's own share glyph (a box with an arrow up out of it on iOS,
-// three joined nodes on Android).
+// three joined nodes on Android), and Save's arrow down into a tray.
 export function BackIcon({ color, size = 24 }: IconProps) {
   return (
     <Stroke color={color} size={size}>
@@ -804,6 +804,16 @@ export function ShareIcon({ color, size = 24, android = false }: IconProps & { a
       <Path d="M12 3v12" />
       <Path d="M8 7l4-4 4 4" />
       <Path d="M8 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2" />
+    </Stroke>
+  );
+}
+
+export function SaveIcon({ color, size = 24 }: IconProps) {
+  return (
+    <Stroke color={color} size={size}>
+      <Path d="M12 3v12" />
+      <Path d="M7 10l5 5 5-5" />
+      <Path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
     </Stroke>
   );
 }
