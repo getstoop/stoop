@@ -26,12 +26,13 @@ export function messageGone(
   }
 }
 
-// Whether the message held for a link may have changed. As on web, a vote on a poll and an
-// answer to an event are updates that change nothing a card shows; nor
-// does a pin or a reaction.
+// Whether the message held for a link may have changed. Joining its
+// space counts: what happened there before was not heard. As on web, a
+// vote on a poll and an answer to an event are updates that change
+// nothing a card shows; nor does a pin or a reaction.
 export function messageStale(
   payload: ServerEvent["payload"],
-  { messageId }: LinkedMessage,
+  { spaceId, messageId }: LinkedMessage,
   held: Message | null | undefined,
 ): boolean {
   switch (payload.case) {
@@ -42,6 +43,25 @@ export function messageStale(
       if (message.id !== messageId || message.deleted) return false;
       return !(isPollRow(message) || isAnswerOnly(held ?? undefined, message));
     }
+    case "spaceJoined":
+      return payload.value.space?.id === spaceId;
+    default:
+      return false;
+  }
+}
+
+// Whether a space's channels are no longer the reader's to see: it was
+// deleted, or they left it or were removed.
+export function channelsGone(
+  payload: ServerEvent["payload"],
+  spaceId: string,
+  myUserId: string | undefined,
+): boolean {
+  switch (payload.case) {
+    case "spaceDeleted":
+      return payload.value.spaceId === spaceId;
+    case "memberRemoved":
+      return payload.value.spaceId === spaceId && payload.value.userId === myUserId;
     default:
       return false;
   }
@@ -49,7 +69,7 @@ export function messageStale(
 
 // Whether the channels held for a space may have changed: one of them,
 // the space's settings (its voice rooms are left out while voice is
-// off), or whether the reader is in the space.
+// off), or the reader joining it.
 export function channelsStale(payload: ServerEvent["payload"], spaceId: string): boolean {
   switch (payload.case) {
     case "ready":
@@ -57,8 +77,6 @@ export function channelsStale(payload: ServerEvent["payload"], spaceId: string):
     case "channelCreated":
     case "channelUpdated":
     case "channelDeleted":
-    case "memberRemoved":
-    case "spaceDeleted":
       return payload.value.spaceId === spaceId;
     case "spaceJoined":
     case "spaceUpdated":

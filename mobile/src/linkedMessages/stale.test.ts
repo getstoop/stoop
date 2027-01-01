@@ -14,11 +14,12 @@ import {
   MessagePinnedSchema,
   ReadySchema,
   type ServerEvent,
+  SpaceDeletedSchema,
   SpaceJoinedSchema,
   SpaceUpdatedSchema,
 } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { describe, expect, it } from "vitest";
-import { channelsStale, messageGone, messageStale } from "./stale";
+import { channelsGone, channelsStale, messageGone, messageStale } from "./stale";
 
 const target = { spaceId: "s1", channelId: "c1", messageId: "m1", threadRootId: "root" };
 const ready: ServerEvent["payload"] = { case: "ready", value: create(ReadySchema) };
@@ -60,6 +61,15 @@ describe("messageStale", () => {
     expect(messageStale(updated({ id: "m2" }), target, null)).toBe(false);
   });
 
+  it("counts joining its space, where edits and deletions went unheard", () => {
+    const joined = (id: string): ServerEvent["payload"] => ({
+      case: "spaceJoined",
+      value: create(SpaceJoinedSchema, { space: create(SpaceSchema, { id }) }),
+    });
+    expect(messageStale(joined("s1"), target, null)).toBe(true);
+    expect(messageStale(joined("s2"), target, null)).toBe(false);
+  });
+
   it("leaves out a vote", () => {
     const event = create(SystemEventSchema, { kind: { case: "poll", value: create(PollSchema) } });
     expect(messageStale(updated({ event }), target, null)).toBe(false);
@@ -79,6 +89,25 @@ describe("messageStale", () => {
   it("leaves out a pin, which the card doesn't show", () => {
     const value = create(MessagePinnedSchema, { messageId: "m1", pinned: true });
     expect(messageStale({ case: "messagePinned", value }, target, null)).toBe(false);
+  });
+});
+
+describe("channelsGone", () => {
+  const removed = (spaceId: string, userId: string): ServerEvent["payload"] => ({
+    case: "memberRemoved",
+    value: create(MemberRemovedSchema, { spaceId, userId }),
+  });
+
+  it("counts the reader leaving the space, and nobody else", () => {
+    expect(channelsGone(removed("s1", "me"), "s1", "me")).toBe(true);
+    expect(channelsGone(removed("s1", "june"), "s1", "me")).toBe(false);
+    expect(channelsGone(removed("s2", "me"), "s1", "me")).toBe(false);
+  });
+
+  it("counts the space's deletion", () => {
+    const value = create(SpaceDeletedSchema, { spaceId: "s1" });
+    expect(channelsGone({ case: "spaceDeleted", value }, "s1", "me")).toBe(true);
+    expect(channelsGone({ case: "spaceDeleted", value }, "s2", "me")).toBe(false);
   });
 });
 
@@ -102,10 +131,8 @@ describe("channelsStale", () => {
     expect(channelsStale({ case: "spaceUpdated", value }, "s2")).toBe(false);
   });
 
-  it("counts joining or leaving the space", () => {
+  it("counts joining the space", () => {
     const joined = create(SpaceJoinedSchema, { space: create(SpaceSchema, { id: "s1" }) });
     expect(channelsStale({ case: "spaceJoined", value: joined }, "s1")).toBe(true);
-    const removed = create(MemberRemovedSchema, { spaceId: "s1", userId: "june" });
-    expect(channelsStale({ case: "memberRemoved", value: removed }, "s1")).toBe(true);
   });
 });

@@ -18,7 +18,7 @@ export type Copies<Ask, Value> = {
   get: (serverId: string, ask: Ask) => Value | undefined;
   // The answers that may be stale, by what was asked and what is held.
   refresh: (serverId: string, stale: (ask: Ask, value: Value | undefined) => boolean) => void;
-  // The answers about something deleted.
+  // The answers about something deleted, or no longer the reader's to see.
   drop: (serverId: string, gone: (ask: Ask) => boolean) => void;
   // A server's session is gone.
   forget: (serverId: string) => void;
