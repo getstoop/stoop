@@ -14,8 +14,9 @@ export type TypingPlace = {
 // Tells the server the person is typing in one composer
 // (docs/architecture/realtime.md → Typing), called with the draft before
 // and after each change the field reports. Nothing is sent for an empty
-// draft, nor for a report that changed no words: the field also reports
-// when the custom emoji it draws load, with nobody typing.
+// draft, nor for a report that changed no words: with nobody typing, the
+// field also reports after every draft put in it (one restored, an edit
+// ending, a failed send's words coming back) and as its custom emoji load.
 export function typingSignal(send: (event: ClientEventInit) => void, place: TypingPlace) {
   let sentAt = 0;
   return (before: string, after: string) => {
