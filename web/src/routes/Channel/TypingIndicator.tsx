@@ -1,6 +1,7 @@
 import { useBlockedIds, useBlockedLoaded } from "../../api/blocks";
 import { usePeople } from "../../api/dms";
-import { typingKey, useConnectionStore } from "../../stores/connection";
+import { typingKey, typingLine, typingNames } from "../../core/typing";
+import { useConnectionStore } from "../../stores/connection";
 
 // "bea is typing…" under the composer, so it never covers the newest
 // rows — names resolved from the members list. Nobody the reader blocked
@@ -21,19 +22,9 @@ export function TypingIndicator({
   const blocked = useBlockedIds();
   // Nobody is named before the block list has had its answer.
   const loaded = useBlockedLoaded();
-  const names = Object.keys((loaded && typing) || {})
-    .filter((id) => !blocked.has(id))
-    .map((id) => members?.find((m) => m.userId === id))
-    .filter((m): m is NonNullable<typeof m> => !!m)
-    .map((m) => m.displayName || m.username);
-  const label =
-    names.length === 0
-      ? ""
-      : names.length === 1
-        ? `${names[0]} is typing…`
-        : names.length === 2
-          ? `${names[0]} and ${names[1]} are typing…`
-          : "Several people are typing…";
+  const label = typingLine(
+    typingNames(typing, members, loaded ? blocked : undefined),
+  );
   return (
     <div className="typing-indicator" aria-live="polite">
       {label && <span>{label}</span>}

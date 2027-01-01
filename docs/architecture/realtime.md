@@ -404,7 +404,8 @@ counted from the last relay the sender was allowed. Every client frame,
 voice reports included, also passes a per-connection limit of five a
 second in bursts of twenty; frames over it are dropped.
 Clients also drop a typing indicator after a few seconds unless it is
-refreshed, so a client that vanishes mid-keystroke doesn't leave a ghost.
+refreshed, so a client that vanishes mid-keystroke doesn't leave a ghost
+(`core/typing.ts`, which also words the line).
 
 ### Voice state
 

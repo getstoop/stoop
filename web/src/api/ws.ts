@@ -4,6 +4,7 @@ import { activityPath } from "../core/activity";
 import { addressesMe } from "../core/alerts";
 import { isPollRow } from "../core/polls";
 import { isAnswerOnly, isEventCard } from "../core/scheduledEvents";
+import { typingKey } from "../core/typing";
 import { channelReadPatch, withArrival } from "../core/unreads";
 import { ActivityKind } from "../gen/stoop/chat/v1/activity_pb";
 import type { Channel } from "../gen/stoop/chat/v1/channel_pb";
@@ -17,7 +18,7 @@ import {
   type ServerEvent,
   ServerEventSchema,
 } from "../gen/stoop/realtime/v1/realtime_pb";
-import { typingKey, useConnectionStore } from "../stores/connection";
+import { useConnectionStore } from "../stores/connection";
 import { useVoiceStore } from "../stores/voice";
 import { startActiveReport } from "./activeReport";
 import {
