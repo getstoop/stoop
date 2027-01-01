@@ -55,7 +55,7 @@ export default function Viewer({
   const [zoomed, setZoomed] = useState(false);
   const [reader, setReader] = useState(false);
   const { sharing, share: shareFile } = useShareFile(origin, token);
-  const { saving, save: saveFile, forget: forgetSave } = useSaveFile(origin, token);
+  const { saving, save: saveFile, clearSaved } = useSaveFile(origin, token);
   const [asked, setAsked] = useState<"share" | "save">("share");
   const busy = sharing.state === "going" || saving.state === "going";
   // How tall the bars are, for a video's box between them, and whether
@@ -119,9 +119,9 @@ export default function Viewer({
       setIndex(next);
       setZoomed(false);
       setPlayerUp(false);
-      forgetSave();
+      clearSaved();
     },
-    [forgetSave],
+    [clearSaved],
   );
 
   // Where a screen reader's focus goes next: the page it opened on, then

@@ -11,9 +11,10 @@ const SAVED_MS = 2000;
 // A picture or video added to the phone's photo library: leave to add is
 // asked first, so a refusal doesn't wait on a download, then the
 // original is downloaded as Share's is (api/downloads) and added. One at
-// a time. How it ended is said aloud to a screen reader, and stays until
-// the next save or until `forget`; "Saved" goes on its own. A save goes
-// on when the caller has gone, and says nothing then.
+// a time. How it ended is said aloud to a screen reader. "Saved" goes on
+// its own, or at once with `clearSaved`; a failure stays until the next
+// save, as Share's does. A save goes on when the caller has gone, and
+// says nothing then.
 export function useSaveFile(origin: string, token: string) {
   const [saving, setSaving] = useState<{ fileId: string; state: SaveState }>({ fileId: "", state: "idle" });
   const mounted = useRef(true);
@@ -24,15 +25,15 @@ export function useSaveFile(origin: string, token: string) {
     [],
   );
 
-  const forget = useCallback(
-    () => setSaving((was) => (was.state === "going" || was.state === "idle" ? was : { fileId: "", state: "idle" })),
+  const clearSaved = useCallback(
+    () => setSaving((was) => (was.state === "saved" ? { fileId: "", state: "idle" } : was)),
     [],
   );
   useEffect(() => {
     if (saving.state !== "saved") return;
-    const timer = setTimeout(forget, SAVED_MS);
+    const timer = setTimeout(clearSaved, SAVED_MS);
     return () => clearTimeout(timer);
-  }, [saving, forget]);
+  }, [saving, clearSaved]);
 
   const save = async (attachment: Attachment) => {
     if (saving.state === "going") return;
@@ -43,7 +44,7 @@ export function useSaveFile(origin: string, token: string) {
     setSaving({ fileId, state });
     AccessibilityInfo.announceForAccessibility(SAVE_ENDED[state]);
   };
-  return { saving, save, forget };
+  return { saving, save, clearSaved };
 }
 
 async function saveFile(
@@ -53,7 +54,8 @@ async function saveFile(
 ): Promise<"saved" | "failed" | "refused"> {
   try {
     if (!(await mayAddPhotos())) return "refused";
-    await addToPhotos(await downloadAttachment(origin, token, attachment, () => {}));
+    const uri = await downloadAttachment(origin, token, attachment, () => {});
+    await addToPhotos(uri, attachment.contentType);
     return "saved";
   } catch {
     return "failed";

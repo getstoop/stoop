@@ -993,7 +993,11 @@ import a screen; the screens themselves live in `src/screens`, so
   work one at a time; the other is dimmed meanwhile. The app only adds to
   the library and never reads it: iOS asks the first time, for adding
   alone; Android 11 and later ask nothing, and 10 and earlier ask for
-  storage. The package's own manifest declares
+  storage. The library goes by a file's extension, so a name without one
+  is given its type's, and punctuation Android can't read a name past
+  (an apostrophe, an ampersand) becomes "_" (`api/fileNames.ts`
+  `libraryName`): "John's dog.jpg" is saved as "John_s dog.jpg",
+  "IMG_2041" as "IMG_2041.jpg". The package's own manifest declares
   READ_MEDIA_VISUAL_USER_SELECTED and its plugin the other READ_MEDIA
   permissions, which `app.json` keeps out (`blockedPermissions`, and an
   empty `granularPermissions`); saving needs none of them. For a screen

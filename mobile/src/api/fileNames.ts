@@ -31,3 +31,26 @@ export function localName(name: string): string {
   }
   return stem + extension;
 }
+
+// The extension a picture or video is given when its name has none the
+// phone knows, by the type the server read from the file: the types the
+// viewer shows.
+const LIBRARY_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+  "video/mp4": ".mp4",
+  "video/quicktime": ".mov",
+  "video/webm": ".webm",
+};
+const KNOWN_EXTENSION = /\.(jpe?g|png|gif|webp|heic|mp4|m4v|mov|webm)$/i;
+
+// The name a downloaded file goes into the phone's photo library under.
+// The library goes by the extension alone, and Android's finds none in a
+// name with punctuation such as an apostrophe or an ampersand in it, so
+// those become "_".
+export function libraryName(name: string, contentType: string): string {
+  const plain = name.replace(/[!"#$&'*+,:;<=>?@[\\\]^`{|}~]/g, "_");
+  return KNOWN_EXTENSION.test(plain) ? plain : plain + (LIBRARY_EXTENSIONS[contentType] ?? "");
+}

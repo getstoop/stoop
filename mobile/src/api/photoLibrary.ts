@@ -1,5 +1,7 @@
+import { File } from "expo-file-system";
 import { Asset, requestPermissionsAsync } from "expo-media-library";
 import { Platform } from "react-native";
+import { libraryName } from "./fileNames";
 
 // The phone's photo library, which the app only ever adds to: it never
 // reads what is there. iOS asks the first time, for adding alone.
@@ -17,7 +19,23 @@ export async function mayAddPhotos(): Promise<boolean> {
   return granted;
 }
 
-// The file at `uri` copied into the library as it is, under its own name.
-export async function addToPhotos(uri: string): Promise<void> {
-  await Asset.create(uri);
+// The downloaded file at `uri` put into the library as it is, under its
+// own name where the library can take it (api/fileNames libraryName).
+// Where it can't, a copy under one it can is made beside the download,
+// and goes once it is in.
+export async function addToPhotos(uri: string, contentType: string): Promise<void> {
+  const file = new File(uri);
+  const name = libraryName(file.name, contentType);
+  if (name === file.name) {
+    await Asset.create(uri);
+    return;
+  }
+  const copy = new File(file.parentDirectory, name);
+  if (copy.exists) copy.delete();
+  try {
+    await file.copy(copy);
+    await Asset.create(copy.uri);
+  } finally {
+    if (copy.exists) copy.delete();
+  }
 }
