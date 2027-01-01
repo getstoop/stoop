@@ -4257,12 +4257,12 @@ file in parts leaves on its item, what a retry asks for, and what is
 stopped and removed as an item or the composer goes), the
 composer's `composerPlace.ts` (where it and the typing line stand over
 the screen's foot and the keyboard), `cardKeyboard.ts` (which of a
-keyboard's goings close the card on Android) and `recording.ts` (a voice clip's level, bars, time and limit,
-why the microphone can't record, what is kept of a recording and what a
-send takes of the files held), `cameraClip.ts` (a camera's video marked
-a clip, what its upload says, why the button can't take one and when
-it and the microphone are off) and
-`useVoiceRecorder.ts` (over a recorder
+keyboard's goings close the card on Android) and `recording.ts` (a voice
+clip's level, bars, time and limit, why the microphone can't record,
+what is kept of a recording and what a send takes of the files held),
+`cameraClip.ts` (a camera's video marked a clip, what its upload says,
+why the button can't take one and when it and the microphone are off)
+and `useVoiceRecorder.ts` (over a recorder
 faked in memory: Stop, Discard, the limit, a call joined, a covered
 screen, the background, a refusal, one recording at a time, a recording
 too short or with no file, a recorder that fails),

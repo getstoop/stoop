@@ -15,23 +15,22 @@ import type { Notice } from "./useMessageActions";
 
 // A list of messages with the composer floating over its foot, riding
 // up with the keyboard, the typing line under it, and a refusal's line
-// over the composer, or what
-// the composer shows over itself (ComposerAbove), and a standing notice
-// of the screen's (`standing`: the reminder just set, with Undo) over
-// the composer under both, a refusal's line rising above it: the
-// channel's layout,
-// and a thread's. The list is drawn by the screen, given how far its
-// newest row must stay clear of the composer. The header floats over
-// the list's head the same way (ScreenHeader); on iOS 26 the
-// system would fade a list under a bar, which on this upside-down list
-// dims it whole, so the list is marked to have no such fade, and gets
-// its own at both ends: under the status bar, and under the home
-// indicator up past the composer. Where iOS has Liquid Glass the ends
-// blur (EdgeBlur), as the system's own bars do; elsewhere they fade
-// (EdgeFade). The ride up is the avoiding view's
-// (react-native-keyboard-controller): it pads its bottom frame by
-// frame with the keyboard, a dragged one too, off the JavaScript
-// thread, and nothing here is drawn again for it but the foot's edge.
+// over the composer, or what the composer shows over itself
+// (ComposerAbove), and a standing notice of the screen's (`standing`:
+// the reminder just set, with Undo) over the composer under both, a
+// refusal's line rising above it: the channel's layout, and a thread's.
+// The list is drawn by the screen, given how far its newest row must
+// stay clear of the composer. The header floats over the list's head
+// the same way (ScreenHeader); on iOS 26 the system would fade a list
+// under a bar, which on this upside-down list dims it whole, so the
+// list is marked to have no such fade, and gets its own at both ends:
+// under the status bar, and under the home indicator up past the
+// composer. Where iOS has Liquid Glass the ends blur (EdgeBlur), as the
+// system's own bars do; elsewhere they fade (EdgeFade). The ride up is
+// the avoiding view's (react-native-keyboard-controller): it pads its
+// bottom frame by frame with the keyboard, a dragged one too, off the
+// JavaScript thread, and nothing here is drawn again for it but the
+// foot's edge.
 export default function ComposerDock({
   list,
   composer,
