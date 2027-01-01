@@ -21,9 +21,9 @@ import { type Copies, copies } from "./copies";
 import { channelsGone, channelsStale, messageGone, messageStale } from "./stale";
 
 // What links to messages and the cards under them show, at the root of
-// the app inside the realtime provider: each message linked and the channels of
-// its space, held per server (copies.ts) and asked for again when an
-// event makes them stale (stale.ts), as web keeps its copies.
+// the app inside the realtime provider: each message linked and the
+// channels of its space, held per server (copies.ts) and asked for again
+// when an event makes them stale (stale.ts), as web keeps its copies.
 
 type Store = {
   messages: Copies<LinkedMessage, Message | null>;

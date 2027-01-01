@@ -18,8 +18,9 @@ class RichRun : Record {
   @Field val strike: Boolean? = null
   @Field val color: Color? = null
 
-  // A tappable link: a URL, or "channel:<id>" for a channel pill. Runs of
-  // one link share linkId. A hidden link takes taps but is no link element
+  // A tappable link: a URL, "channel:<id>" for a channel pill, or
+  // "message:<address>" for a link that reads as the message it leads to.
+  // Runs of one link share linkId. A hidden link takes taps but is no link element
   // (its words hide a covered spoiler).
   @Field val link: String? = null
   @Field val linkId: Int? = null

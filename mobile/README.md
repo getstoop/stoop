@@ -4175,8 +4175,8 @@ the same names) have unit tests of their own, a few cases per feature,
 and so does where a custom emoji goes in its line (`EmojiBox`; on Android
 how a line lays it out too) and how an animated one plays (`ios/Emoji`:
 the frame for a time, the one clock, the frames kept and when they go,
-reading a GIF), and that a mention's icon stays with its handle and a message link's
-with its first word (Android):
+reading a GIF), and that a mention's icon stays with its handle and a
+message link's with its first word (Android):
 
 ```sh
 cd mobile/modules/stoop-rich-text && swift test     # iOS, on a Mac, no simulator

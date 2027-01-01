@@ -12,8 +12,9 @@ struct RichRun: Record {
   @Field var underline: Bool = false
   @Field var strike: Bool = false
   @Field var color: UIColor?
-  // A tappable link: a URL, or "channel:<id>" for a channel pill. Runs of
-  // one link share linkId. A hidden link takes taps but is no link element
+  // A tappable link: a URL, "channel:<id>" for a channel pill, or
+  // "message:<address>" for a link that reads as the message it leads to.
+  // Runs of one link share linkId. A hidden link takes taps but is no link element
   // (its words hide a covered spoiler).
   @Field var link: String?
   @Field var linkId: Int?

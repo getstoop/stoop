@@ -18,20 +18,20 @@ const NO_LINES: Line[] = [];
 // A message's words, drawn from web's parser (core/markdown) as web's
 // MessageBody draws them: a column of blocks (lines, quotes with their
 // bar, lists with their markers by depth, code blocks that scroll
-// sideways), and in their words bold, italic, underline, strike, inline
-// code, links that open in the browser (a bare one to a message here
-// reads as who said it and where, and goes to it: useMessageLinks), and
-// spoilers covered until tapped, each staying revealed while the row is
-// mounted. Mentions of
-// people and groups are pills, the reader's own filled, as are @channel
-// and @here when the message carried them (core splitEveryone); a
-// channel link is a pill that opens the channel when the screen's
-// ChannelLinks has it, and its saved #name as words when it doesn't. A
-// message of only emoji is drawn large. An edited message says so after
-// its last words, or on a line of its own after a block, as web does. A
-// long press anywhere reaches the row's. `compact` (the message menu's
-// card) taps nothing and reveals nothing. A link that nothing would open
-// is the screen's to say (`onLinkFailed`); without it nothing is said.
+// sideways), and in their words bold, italic, underline, strike,
+// inline code, links that open in the browser (a bare one to a message
+// here reads as who said it and where, and goes to it:
+// useMessageLinks), and spoilers covered until tapped, each staying
+// revealed while the row is mounted. Mentions of people and groups are
+// pills, the reader's own filled, as are @channel and @here when the
+// message carried them (core splitEveryone); a channel link is a pill
+// that opens the channel when the screen's ChannelLinks has it, and
+// its saved #name as words when it doesn't. A message of only emoji is
+// drawn large. An edited message says so after its last words, or on a
+// line of its own after a block, as web does. A long press anywhere
+// reaches the row's. `compact` (the message menu's card) taps nothing
+// and reveals nothing. A link that nothing would open is the screen's
+// to say (`onLinkFailed`); without it nothing is said.
 //
 // Each paragraph is drawn by our native view where it is there
 // (Paragraph); `place` names where the message is drawn, for its
