@@ -980,10 +980,28 @@ import a screen; the screens themselves live in `src/screens`, so
   and a drag pans while zoomed; a drag down follows the finger as the
   black fades and closes it once far or fast enough, or springs back.
   A single tap hides and shows the bars: Close (×, or ← on Android,
-  whose back closes it too), who sent it and when, and Share at the
+  whose back closes it too), who sent it and when, Save and Share at the
   top; its name, size and "2 of 4" at the foot. Share hands the
   original to the system's sheet, from `expo-image`'s cache when it is
-  there and otherwise downloaded as a card's file is. For a screen
+  there and otherwise downloaded as a card's file is. Save adds the same
+  original, as it is, to the phone's photo library
+  (`src/api/photoLibrary.ts`, `expo-media-library`, a native module with
+  a config plugin, so a build on the phone needs `make mobile-prebuild`
+  and `make mobile-ios` or `make mobile-android` again), and the foot
+  says "Saved" for two seconds, "Couldn't save", or that Stoop isn't
+  allowed to (on two lines where one is too narrow, the bar growing by
+  the second), in the size's place (`Viewer/words.ts`). Save and Share
+  work one at a time; the other is dimmed meanwhile. The app only adds to
+  the library and never reads it: iOS asks the first time, for adding
+  alone; Android 11 and later ask nothing, and 10 and earlier ask for
+  storage. The library goes by a file's extension, so a name without one
+  is given its type's, and punctuation Android can't read a name past
+  (an apostrophe, an ampersand) becomes "_" (`api/fileNames.ts`
+  `libraryName`): "John's dog.jpg" is saved as "John_s dog.jpg",
+  "IMG_2041" as "IMG_2041.jpg". The package's own manifest declares
+  READ_MEDIA_VISUAL_USER_SELECTED and its plugin the other READ_MEDIA
+  permissions, which `app.json` keeps out (`blockedPermissions`, and an
+  empty `granularPermissions`); saving needs none of them. For a screen
   reader the picture is one adjustable element ("IMG_2041.jpg, image 2
   of 4, from NAME, 9:31 AM") whose increment and decrement page, and
   the bars stay. A video's page plays it (`expo-video`, a native
@@ -999,7 +1017,7 @@ import a screen; the screens themselves live in `src/screens`, so
   cover none of its controls. Every touch on the video is its
   controls': a gesture over it keeps them from showing, so while it
   plays the pager pages only from swipes on the bars (everything on
-  them but Close and Share lets the touch through to the pager's strips
+  them but Close, Save and Share lets the touch through to the pager's strips
   under them), and there is no drag down to close. For a screen reader
   the page is adjustable as a picture's is ("…, video 5 of 5, …"), and
   activating it plays or pauses. When the player gives up before the
@@ -4194,7 +4212,8 @@ The app's pure logic that needs no React Native (`MessageBody/native.ts`,
 `Attachments/layout.ts`, `Attachments/words.ts` (a file's and a clip's
 words), `Attachments/bars.ts` (the bars a phone draws of a clip's 64),
 `Attachments/clipSpeed.ts` (the speed voice clips play at),
-`Viewer/items.ts`, `api/fileNames.ts`, `api/emojiImages.ts` (one load
+`Viewer/items.ts`, `Viewer/words.ts`, `api/fileNames.ts`, `api/photoLibrary.ts` (a file added
+once however many ask, its copy deleted after), `api/emojiImages.ts` (one load
 however many ask, a failed one tried again, nothing kept past sign-out),
 `api/movingEmoji.ts` (a GIF after its still, three at a time, a failed one
 tried again, nothing kept past sign-out),

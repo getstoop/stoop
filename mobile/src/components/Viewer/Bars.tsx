@@ -1,40 +1,50 @@
-import { attachmentLabel, formatBytes } from "@stoop/core/attachments";
+import { attachmentLabel } from "@stoop/core/attachments";
 import { useRef } from "react";
 import { ActivityIndicator, type LayoutChangeEvent, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { tokens } from "../../theme";
-import { BackIcon, CloseIcon, ShareIcon } from "../Icons";
+import { BackIcon, CloseIcon, SaveIcon, ShareIcon } from "../Icons";
 import { positionText, senderName, sentAt, type ViewerItem } from "./items";
-
-export type Sharing = "idle" | "going" | "failed";
+import { footLine, type SaveState, type ShareState, saveLabel, shareLabel } from "./words";
 
 export type BarHeights = { top: number; bottom: number };
 
 // The viewer's bars over the picture, as "8d · Viewer, photo" draws
 // them: at the top Close (iOS ×, Android's ← as its back), who sent the
 // picture and when (they change as the reader pages into another
-// message's), and Share; at the foot its name (a clip's kind and length) and size and "2 of 4".
-// While Share fetches the original a spinner takes its place, and a
-// failure says "Couldn't download" in the size's place until the next.
-// `passThrough` (over a playing video) lets every touch but Close's and
-// Share's through to the pager under the bars, so a swipe on them pages.
+// message's), Save and Share; at the foot its name (a clip's kind and
+// length) and size and "2 of 4". While Save or Share works a spinner
+// takes its place, and how a save ended, or that a share's download
+// failed, is said in the size's place (words.ts), on one line but for a
+// refusal to add to the library, which takes a second where it needs it
+// and the bar grows by it. The two don't run together: while either
+// works, on this page or another (`busy`), the one that isn't is dimmed
+// and does nothing. `passThrough` (over a playing video) lets every
+// touch but Close's, Save's and Share's through to the pager under the
+// bars, so a swipe on them pages.
 // onHeights reports how tall the two are, for the video's box between.
 export default function Bars({
   item,
   index,
   count,
   sharing,
+  saving,
+  busy,
   passThrough = false,
   onClose,
+  onSave,
   onShare,
   onHeights,
 }: {
   item: ViewerItem;
   index: number;
   count: number;
-  sharing: Sharing;
+  sharing: ShareState;
+  saving: SaveState;
+  busy: boolean;
   passThrough?: boolean;
   onClose: () => void;
+  onSave: () => void;
   onShare: () => void;
   onHeights?: (heights: BarHeights) => void;
 }) {
@@ -49,7 +59,6 @@ export default function Bars({
   const words = passThrough ? "none" : "auto";
   const insets = useSafeAreaInsets();
   const android = Platform.OS === "android";
-  const size = sharing === "failed" ? "Couldn't download" : formatBytes(item.attachment.size);
   return (
     <>
       <View
@@ -75,17 +84,32 @@ export default function Bars({
             {sentAt(item)}
           </Text>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={sharing === "going" ? "Share, downloading" : "Share"}
-          accessibilityState={{ busy: sharing === "going" }}
-          onPress={onShare}
-          hitSlop={8}
-          style={styles.button}
-          testID="viewer-share"
-        >
-          {sharing === "going" ? <ActivityIndicator color={WHITE} /> : <ShareIcon color={WHITE} android={android} />}
-        </Pressable>
+        <View style={styles.actions} pointerEvents="box-none">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={saveLabel(saving)}
+            accessibilityState={{ busy: saving === "going", disabled: busy }}
+            onPress={onSave}
+            disabled={busy}
+            hitSlop={SAVE_SLOP}
+            style={[styles.button, busy && saving !== "going" && styles.waiting]}
+            testID="viewer-save"
+          >
+            {saving === "going" ? <ActivityIndicator color={WHITE} /> : <SaveIcon color={WHITE} />}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={shareLabel(sharing)}
+            accessibilityState={{ busy: sharing === "going", disabled: busy }}
+            onPress={onShare}
+            disabled={busy}
+            hitSlop={SHARE_SLOP}
+            style={[styles.button, busy && sharing !== "going" && styles.waiting]}
+            testID="viewer-share"
+          >
+            {sharing === "going" ? <ActivityIndicator color={WHITE} /> : <ShareIcon color={WHITE} android={android} />}
+          </Pressable>
+        </View>
       </View>
       <View
         style={[styles.bar, styles.bottom, { paddingBottom: insets.bottom + 8 }]}
@@ -96,8 +120,8 @@ export default function Bars({
           <Text style={styles.name} numberOfLines={1}>
             {attachmentLabel(item.attachment)}
           </Text>
-          <Text style={styles.muted} numberOfLines={1}>
-            {size}
+          <Text style={styles.muted} numberOfLines={saving === "refused" ? 2 : 1}>
+            {footLine(item.attachment.size, sharing, saving)}
           </Text>
         </View>
         <View pointerEvents={words}>
@@ -113,6 +137,10 @@ export default function Bars({
 const WHITE = "#ffffff";
 const MUTED = "rgba(255, 255, 255, 0.7)";
 const VEIL = "rgba(0, 0, 0, 0.55)";
+
+// Save and Share stand side by side, so neither reaches into the other.
+const SAVE_SLOP = { top: 8, bottom: 8, left: 8 };
+const SHARE_SLOP = { top: 8, bottom: 8, right: 8 };
 
 const styles = StyleSheet.create({
   bar: {
@@ -139,6 +167,12 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: "center",
     justifyContent: "center",
+  },
+  actions: {
+    flexDirection: "row",
+  },
+  waiting: {
+    opacity: 0.4,
   },
   who: {
     flex: 1,
