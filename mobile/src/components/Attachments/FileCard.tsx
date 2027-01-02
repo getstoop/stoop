@@ -1,4 +1,4 @@
-import { attachmentKind, attachmentLabel, formatBytes } from "@stoop/core/attachments";
+import { attachmentLabel, formatBytes } from "@stoop/core/attachments";
 import { clipLabel } from "@stoop/core/clips";
 import type { Attachment } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { Platform, Pressable, StyleSheet } from "react-native";
@@ -6,17 +6,19 @@ import { markdown, useTheme } from "../../theme";
 import { FileIcon, ShareIcon } from "../Icons";
 import { shareLabel } from "../Viewer/words";
 import Card from "./Card";
+import { opensOnTap } from "./opening";
 import { useShareFile } from "./useShareFile";
 import { CANT_PLAY_CLIP, cardLabel, downloadedText, unplayedClipLabel } from "./words";
 
 // A file drawn as web's card. A tap downloads it into the app's cache,
 // counting what has arrived in the size's slot over a line along the
-// card's foot, then opens the system share sheet on it (useShareFile).
-// A second tap while it downloads does nothing; a failure says so in
-// the size's slot until the next tap. A clip is named by its kind and
-// length ("Voice clip, 1:04"), and one here because the phone can't
-// play it (`cantPlay`) says so under that. A video or audio file's card
-// has no button.
+// card's foot, then opens it for looking at (useShareFile), and the
+// Share button at its right edge opens the share sheet on it instead.
+// One a tap can't open (./opening) is shared by the tap and has no
+// button. A second tap while it downloads does nothing; a failure says
+// so in the size's slot until the next tap. A clip is named by its kind
+// and length ("Voice clip, 1:04"), and one here because the phone can't
+// play it (`cantPlay`) says so under that.
 export default function FileCard({
   attachment,
   origin,
@@ -31,7 +33,8 @@ export default function FileCard({
   onLongPress?: () => void;
 }) {
   const theme = useTheme();
-  const { sharing: download, share } = useShareFile(origin, token, true);
+  const { sharing: download, share, open } = useShareFile(origin, token, true);
+  const opens = opensOnTap(attachment, Platform.OS);
 
   const size = Number(attachment.size);
   const name = attachmentLabel(attachment);
@@ -55,10 +58,10 @@ export default function FileCard({
             ? unplayedClipLabel(attachment)
             : cardLabel(attachment)
       }
-      hint="Opens the share sheet"
+      hint={opens ? "Opens the file" : "Opens the share sheet"}
       progress={download.state === "going" && size > 0 ? Math.min(1, download.written / size) : undefined}
       action={
-        attachmentKind(attachment) === "file" && (
+        opens && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={shareLabel(download.state)}
@@ -72,7 +75,7 @@ export default function FileCard({
           </Pressable>
         )
       }
-      onPress={() => share(attachment)}
+      onPress={() => (opens ? open(attachment) : share(attachment))}
       onLongPress={onLongPress}
       testID="attachment-card"
     />
