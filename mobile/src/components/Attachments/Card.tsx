@@ -9,7 +9,9 @@ import { markdown, type Theme, tokens, useTheme } from "../../theme";
 // clip that can't be played has.
 // `progress` (0 to 1) draws a thin accent line along its foot while it
 // downloads. Without `onPress` it is words only, as the expired
-// placeholder is (`dashed`, in the muted colour).
+// placeholder is (`dashed`, in the muted colour). `action` is a button
+// of its own at the card's right edge, beside what the tap covers, so a
+// screen reader reaches both.
 export default function Card({
   icon,
   name,
@@ -19,6 +21,7 @@ export default function Card({
   hint,
   progress,
   dashed = false,
+  action,
   onPress,
   onLongPress,
   testID,
@@ -31,6 +34,7 @@ export default function Card({
   hint?: string;
   progress?: number;
   dashed?: boolean;
+  action?: ReactNode;
   onPress?: () => void;
   onLongPress?: () => void;
   testID?: string;
@@ -55,15 +59,35 @@ export default function Card({
       <Text style={dashed ? styles.expired : styles.meta} numberOfLines={1}>
         {meta}
       </Text>
-      {progress !== undefined && (
-        <View style={[styles.progress, { width: `${Math.round(progress * 100)}%` }]} pointerEvents="none" />
-      )}
     </>
+  );
+  const line = progress !== undefined && (
+    <View style={[styles.progress, { width: `${Math.round(progress * 100)}%` }]} pointerEvents="none" />
   );
   if (!onPress) {
     return (
       <View accessible accessibilityLabel={label} testID={testID} style={[styles.card, dashed && styles.dashed]}>
         {content}
+        {line}
+      </View>
+    );
+  }
+  if (action) {
+    return (
+      <View style={[styles.card, styles.split]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={hint}
+          testID={testID}
+          onPress={onPress}
+          onLongPress={onLongPress}
+          style={({ pressed }) => [styles.main, pressed && styles.down]}
+        >
+          {content}
+        </Pressable>
+        {action}
+        {line}
       </View>
     );
   }
@@ -78,6 +102,7 @@ export default function Card({
       style={({ pressed }) => [styles.card, pressed && styles.down]}
     >
       {content}
+      {line}
     </Pressable>
   );
 }
@@ -102,6 +127,22 @@ function makeStyles(theme: Theme) {
       borderColor: theme.border,
       backgroundColor: theme.panel,
       overflow: "hidden",
+    },
+    // The frame alone: the padding is the tap's part's, so the action
+    // reaches the card's edge.
+    split: {
+      gap: 0,
+      paddingVertical: 0,
+      paddingHorizontal: 0,
+    },
+    main: {
+      flexShrink: 1,
+      alignSelf: "stretch",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingVertical: markdown.attachmentCardPadY,
+      paddingLeft: markdown.attachmentCardPadX,
     },
     dashed: {
       borderStyle: "dashed",
