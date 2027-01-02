@@ -5,6 +5,7 @@ import { shareAsync } from "expo-sharing";
 import { clearEmojiImages } from "./emojiImages";
 import { fileHeaders, fileUrl } from "./files";
 import { isFileId, localName } from "./fileNames";
+import { viewType } from "./fileTypes";
 import { clearPosters } from "./posters";
 
 // A received file handed to the system: GET /files/<id> with the
@@ -110,14 +111,14 @@ export function shareDownloaded(uri: string, attachment: Attachment): Promise<vo
   return shareAsync(uri, { mimeType: attachment.contentType, dialogTitle: attachment.name });
 }
 
-// The file opened for looking at: the system's preview on an iPhone, the
-// app that opens its type on Android, which both go by the name's
-// extension (the server's type is what it read from the bytes, and an
-// office document reads as a zip). One the phone can't show goes to the
+// The file opened for looking at: the system's preview on an iPhone,
+// which goes by the name's extension, or on Android the app that opens
+// its type (./fileTypes). One the phone can't show goes to the
 // share sheet instead.
 export async function openDownloaded(uri: string, attachment: Attachment): Promise<void> {
   const file = new File(uri);
-  if (await file.canPreview()) await file.preview({ title: attachment.name });
+  const mimeType = viewType(attachment);
+  if (await file.canPreview({ mimeType })) await file.preview({ title: attachment.name, mimeType });
   else await shareDownloaded(uri, attachment);
 }
 

@@ -25,8 +25,9 @@ describe("opensOnTap", () => {
     expect(opensOnTap(file("report.docx", "application/zip"), "android")).toBe(true);
   });
 
-  it("shares an app package on Android, by its name", () => {
+  it("shares an app package on Android, by its name or its type", () => {
     expect(opensOnTap(file("App.APK", "application/zip"), "android")).toBe(false);
+    expect(opensOnTap(file("notes.pdf", "Application/Vnd.Android.Package-Archive; x=1"), "android")).toBe(false);
     expect(opensOnTap(file("app.apk", "application/zip"), "ios")).toBe(true);
   });
 });

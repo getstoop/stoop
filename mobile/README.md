@@ -957,7 +957,7 @@ import a screen; the screens themselves live in `src/screens`, so
   its type on Android (`File.preview` of `expo-file-system`, in
   `src/api/downloads.ts`). A file the phone has nothing to show with
   gets the system share sheet instead (`expo-sharing`), and so does the
-  card of a video or audio file, and a file named `.apk` on Android
+  card of a video or audio file the app plays, and an app package on Android
   (`Attachments/opening.ts`). A Share button at the card's right edge
   opens the share sheet on a file the tap opens, and is a button of its
   own for a screen reader. The server's file id must be a UUID and the
