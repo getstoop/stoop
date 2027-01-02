@@ -15,9 +15,11 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useServerStatus } from "../../api/instance";
 import { hostOf } from "../../api/probe";
 import { loadSearchScope, type SearchScope } from "../../api/search";
 import { sessionToken } from "../../api/servers";
+import { MessageLinksContext } from "../../components/MessageBody/messageLinks";
 import { useOpenPlace } from "../../hooks/useOpenPlace";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import { useSignInAgain } from "../../hooks/useSignInAgain";
@@ -88,6 +90,8 @@ export default function Search({
   const insets = useSafeAreaInsets();
   const pushOnce = usePushOnce();
   const openPlace = useOpenPlace();
+  const { origins } = useServerStatus(server.origin);
+  const messageLinks = useMemo(() => ({ serverId: server.id, origins }), [server.id, origins]);
   const [view, setView] = useState<ScopeState>({ state: "loading" });
   // The header's height as drawn, for the list to clear.
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -264,7 +268,9 @@ export default function Search({
   // with it.
   return (
     <View style={styles.screen}>
-      <View style={[styles.fill, view.state === "ready" ? undefined : { paddingTop: headerHeight }]}>{body}</View>
+      <View style={[styles.fill, view.state === "ready" ? undefined : { paddingTop: headerHeight }]}>
+        <MessageLinksContext.Provider value={messageLinks}>{body}</MessageLinksContext.Provider>
+      </View>
       <EdgeFade edge="top" height={insets.top + 20} />
       <SearchHeader
         spaceName={spaceName}

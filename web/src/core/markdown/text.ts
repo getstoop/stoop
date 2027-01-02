@@ -23,9 +23,15 @@ export function plainText(content: string): string {
 
 // The same with a spoiler's words covered: "spoiler" stands where they
 // would be, for a label read aloud over a row that draws them covered
-// (the phone's search result), which plainText would give away.
-export function previewText(content: string): string {
-  return oneLine(textLines(content, (line) => line, true));
+// (the phone's search result), which plainText would give away. A link
+// with no words of its own reads as bareLink gives it.
+export function previewText(
+  content: string,
+  bareLink?: (href: string) => string,
+): string {
+  return oneLine(
+    textLines(content, (line) => line, true, mentionText, bareLink),
+  );
 }
 
 // plainText with each mention kept as its token rather than its words,
@@ -48,11 +54,14 @@ function textLines(
   quoted: (line: string) => string,
   covered = false,
   mention: (ref: MentionRef) => string = mentionText,
+  bareLink: (href: string) => string = (href) => href,
 ): string {
   return parseMarkdown(content)
     .map((b) => {
       if (b.type === "codeblock") return b.text;
-      const lines = lineRuns(b).map((run) => inlineText(run, covered, mention));
+      const lines = lineRuns(b).map((run) =>
+        inlineText(run, covered, mention, bareLink),
+      );
       return (b.type === "quote" ? lines.map(quoted) : lines).join("\n");
     })
     .join("\n");
@@ -89,8 +98,9 @@ function lineRuns(b: Exclude<Block, { type: "codeblock" }>): Inline[][] {
 
 function inlineText(
   nodes: Inline[],
-  covered = false,
-  mention: (ref: MentionRef) => string = mentionText,
+  covered: boolean,
+  mention: (ref: MentionRef) => string,
+  bareLink: (href: string) => string,
 ): string {
   return nodes
     .map((n) => {
@@ -99,13 +109,17 @@ function inlineText(
         case "code":
           return n.text;
         case "link":
-          return n.label ? inlineText(n.label, covered, mention) : n.href;
+          return n.label
+            ? inlineText(n.label, covered, mention, bareLink)
+            : bareLink(n.href);
         case "mention":
           return mention(n.mention);
         case "spoiler":
-          return covered ? "spoiler" : inlineText(n.children, false, mention);
+          return covered
+            ? "spoiler"
+            : inlineText(n.children, false, mention, bareLink);
         default:
-          return inlineText(n.children, covered, mention);
+          return inlineText(n.children, covered, mention, bareLink);
       }
     })
     .join("");

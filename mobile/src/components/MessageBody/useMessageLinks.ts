@@ -3,8 +3,8 @@ import type { ChannelKind } from "@stoop/gen/stoop/chat/v1/channel_pb";
 import { useContext, useMemo } from "react";
 import { authorName } from "../../api/authors";
 import { useLinkedMessages } from "../../linkedMessages/LinkedMessagesProvider";
-import { LinkPreviewsContext } from "../LinkPreviews/context";
 import { bareLinksIn, type Line } from "./lines";
+import { MessageLinksContext } from "./messageLinks";
 
 // A bare link to a message on this server: who said it and where, as the
 // link reads, and what opens it.
@@ -21,8 +21,8 @@ const NO_ORIGINS: string[] = [];
 // loaded, from the copies the cards show (useLinkedMessages), a dismissed
 // card's too. Any other reads as its address.
 export function useMessageLinks(lines: Line[]): MessageLinks {
-  const actions = useContext(LinkPreviewsContext);
-  const origins = actions?.origins ?? NO_ORIGINS;
+  const source = useContext(MessageLinksContext);
+  const origins = source?.origins ?? NO_ORIGINS;
   const links = useMemo(
     () =>
       bareLinksIn(lines).flatMap((href) => {
@@ -32,7 +32,7 @@ export function useMessageLinks(lines: Line[]): MessageLinks {
     [lines, origins],
   );
   const targets = useMemo(() => links.map((link) => link.target), [links]);
-  const linked = useLinkedMessages(actions?.serverId ?? "", targets);
+  const linked = useLinkedMessages(source?.serverId ?? "", targets);
   return useMemo(() => {
     const found = links.flatMap(({ href, target }, index): [string, MessageLink][] => {
       const each = linked[index];

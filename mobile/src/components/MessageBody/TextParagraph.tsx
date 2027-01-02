@@ -4,10 +4,10 @@ import { type MentionRef, mentionText, splitEveryone } from "@stoop/core/mention
 import { Fragment, type ReactNode, useContext, useMemo } from "react";
 import { Linking, Text } from "react-native";
 import { useTheme } from "../../theme";
-import { LinkPreviewsContext } from "../LinkPreviews/context";
 import { ChannelLinksContext } from "./channelLinks";
 import { COVER, type ParagraphProps } from "./context";
 import { anyCovered, coveredIn, firstCovered, mentionWords, nodePath, spoken } from "./lines";
+import { MessageLinksContext } from "./messageLinks";
 import Spoiler from "./Spoiler";
 import { decoration, makeStyles } from "./styles";
 import { useMessageLinks } from "./useMessageLinks";
@@ -46,7 +46,7 @@ export default function TextParagraph({
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const links = useContext(ChannelLinksContext);
-  const openMessage = useContext(LinkPreviewsContext)?.openMessage;
+  const openMessage = useContext(MessageLinksContext)?.openMessage;
   const messageLinks = useMessageLinks(lines);
   const bareLink = (href: string) => messageLinks.get(href)?.words ?? href;
   const { compact, shown, reveal, onLinkFailed } = body;
@@ -124,13 +124,14 @@ export default function TextParagraph({
           }
           const message = node.label ? undefined : messageLinks.get(node.href);
           if (message) {
+            const tappable = !!openMessage && !compact;
             return (
               <Text
                 key={at}
                 style={styles.link}
-                accessibilityRole={compact ? undefined : "link"}
-                onPress={compact ? undefined : () => openMessage?.(message.target, message.kind)}
-                onLongPress={hold}
+                accessibilityRole={tappable ? "link" : undefined}
+                onPress={tappable ? () => openMessage(message.target, message.kind) : undefined}
+                onLongPress={tappable ? hold : undefined}
               >
                 {message.words}
               </Text>

@@ -43,6 +43,7 @@ const build = (content: string, extra: Partial<BuildInput> & { revealed?: string
     mentionsHere: false,
     links,
     messageLinks: new Map(),
+    opensMessages: true,
     emoji: (id) => (id === PARTY ? { image: "party-image" } : null),
     compact: false,
     edited: false,
@@ -475,6 +476,15 @@ describe("buildDoc: links to messages", () => {
     expect(words.color).toBe(theme[markdown.linkColor]);
   });
 
+  it("links nothing where no message opens, in the same words and colour, and leaves other links be", () => {
+    const { doc } = build(`${HREF} https://b.example`, { messageLinks, opensMessages: false });
+    const words = runWith(doc, WORDS);
+    expect(words.link).toBeUndefined();
+    expect(words.linkId).toBeUndefined();
+    expect(words.color).toBe(theme[markdown.linkColor]);
+    expect(runWith(doc, "https://b.example").link).toBe("https://b.example");
+  });
+
   it("covers the words under a spoiler, and reads them elsewhere in the paragraph", () => {
     const { doc } = build(`||${HREF}|| and ${HREF}`, { messageLinks });
     const covered = doc.runs.filter((run) => run.covered);
@@ -502,6 +512,7 @@ describe("buildDoc: a reminder's text", () => {
       mentionsHere: false,
       links,
       messageLinks: new Map(),
+      opensMessages: true,
       emoji: () => ({ image: "party-image" }),
       compact: false,
       edited: false,

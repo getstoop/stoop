@@ -1884,7 +1884,8 @@ cases are web's alone.
   may still be out there. Rows come newest first: the author's face and
   name, "in #channel", the day (the time today), the words as the
   channel draws them (a link in them that won't open gets an alert,
-  "Couldn't open the link") and a muted line per file;
+  "Couldn't open the link"; one that reads as a message here is part
+  of the row) and a muted line per file;
   reaching the end asks
   for the page before the last match while the server says there is one
   (`beforeId`), a page that failed is said under the list with a tap to
@@ -1929,8 +1930,9 @@ cases are web's alone.
   and dismisses every link to that message. A bare link to such a
   message, past the third too, reads in the words as "Casey Nolan in
   #general" after a speech bubble and goes where the card does
-  (`MessageBody/useMessageLinks.ts`). The messages are held at the
-  root of the app (`src/linkedMessages`;
+  (`MessageBody/useMessageLinks.ts`); a search result and a pin read it
+  so too, with no card, and a tap on it there is the row's. The messages
+  are held at the root of the app (`src/linkedMessages`;
   `docs/architecture/messaging.md` → Links to messages).
 - On iOS the server's tabs are the system tab bar (`NativeTabs`,
   `src/app/s/[id]/(tabs)/_layout.ios.tsx`): Liquid Glass from iOS 26, SF

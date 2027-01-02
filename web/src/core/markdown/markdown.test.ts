@@ -540,6 +540,14 @@ describe("previewText", () => {
     expect(previewText("- ||a||\n- b")).toBe("spoiler b");
   });
 
+  it("reads a bare link as it is told to, and one with words as its words", () => {
+    const content = "**https://a.example** and [this](https://a.example)";
+    expect(previewText(content)).toBe("https://a.example and this");
+    expect(previewText(content, () => "Casey in #general")).toBe(
+      "Casey in #general and this",
+    );
+  });
+
   it("keeps a spoiler's words in plainText", () => {
     expect(plainText("the ||secret|| words")).toBe("the secret words");
   });

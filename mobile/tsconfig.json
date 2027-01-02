@@ -19,8 +19,9 @@
       // so its types come from web's install (`make mobile-typecheck`
       // installs it first).
       "vitest": ["../web/node_modules/vitest"],
-      // What RealtimeProvider's test renders with, from the same install.
-      "react-dom/client": ["../web/node_modules/@types/react-dom/client"]
+      // What the hooks' tests render with, from the same install.
+      "react-dom/client": ["../web/node_modules/@types/react-dom/client"],
+      "react-dom/server": ["../web/node_modules/@types/react-dom/server"]
     }
   },
   // All of web/src/core, not only what the app imports so far, so lint

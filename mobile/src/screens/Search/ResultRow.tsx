@@ -1,7 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { attachmentLabel } from "@stoop/core/attachments";
 import { sameDay } from "@stoop/core/dates";
-import { previewText } from "@stoop/core/markdown/text";
 import { pollPreview } from "@stoop/core/polls";
 import { reminderPreview } from "@stoop/core/reminders";
 import { eventCardPreview } from "@stoop/core/scheduledEvents";
@@ -12,6 +11,7 @@ import { authorName } from "../../api/authors";
 import Avatar from "../../components/Avatar";
 import { BellIcon, EventIcon, PaperclipIcon, PollIcon } from "../../components/Icons";
 import MessageBody from "../../components/MessageBody";
+import { useSpokenPreview } from "../../components/MessageBody/useSpokenPreview";
 import { type Theme, tokens, useTheme } from "../../theme";
 
 // The row's widths around the words are repeated in BODY_INSETS
@@ -27,7 +27,8 @@ const linkNotOpened = () => Alert.alert("Couldn't open the link");
 // One match, as web's ResultRow lays it out: the author's face, their
 // name, "in #channel" and when, then the message's words as the channel
 // draws them, and one muted line per file. The row is one button that
-// opens the channel on the message. The matched words are not marked:
+// opens the channel on the message, a link to a message in its words
+// included, as on web. The matched words are not marked:
 // mobile's MessageBody has no highlight yet. A poll is found by its
 // question and shown as its preview line ("Poll: " and the question, as
 // typed, never as Markdown), after the poll's glyph, as web's row shows
@@ -63,7 +64,10 @@ export default memo(function ResultRow({
   const reminder = reminderPreview(message);
   const event = eventCardPreview(message);
   const brief = poll ?? event ?? reminder;
-  const words = brief ?? previewText(message.content);
+  // A poll, event or reminder is read as its own line, so its words are
+  // not looked up.
+  const spoken = useSpokenPreview(brief === null ? message.content : "");
+  const words = brief ?? spoken;
   const said = words && files.length > 0 ? `${words}, files: ${files.join(", ")}` : words || files.join(", ");
   return (
     <Pressable

@@ -1,7 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { attachmentLabel } from "@stoop/core/attachments";
 import { shortDateTime } from "@stoop/core/dates";
-import { previewText } from "@stoop/core/markdown/text";
 import { pinnedByName } from "@stoop/core/pins";
 import { pollPreview } from "@stoop/core/polls";
 import { reminderPreview } from "@stoop/core/reminders";
@@ -14,6 +13,7 @@ import type { Pin } from "../../api/pins";
 import Avatar from "../../components/Avatar";
 import { BellIcon, EventIcon, PaperclipIcon, PinIcon, PollIcon } from "../../components/Icons";
 import MessageBody from "../../components/MessageBody";
+import { useSpokenPreview } from "../../components/MessageBody/useSpokenPreview";
 import { type Theme, tokens, useTheme } from "../../theme";
 import EdgeFade from "../Channel/EdgeFade";
 import { LINES, pinRowLabel, wordsCut } from "./pinRules";
@@ -64,7 +64,10 @@ export default memo(function PinRow({
   const brief = poll ?? event ?? reminder;
   // Read aloud: the words with a spoiler covered, as the body draws it,
   // then the files' names, or those alone when there are no words.
-  const words = brief ?? previewText(message.content);
+  // A poll, event or reminder is read as its own line, so its words are
+  // not looked up.
+  const spoken = useSpokenPreview(brief === null ? message.content : "");
+  const words = brief ?? spoken;
   const said = words && files.length > 0 ? `${words}, files: ${files.join(", ")}` : words || files.join(", ");
   // The words' three lines, at the system's text size.
   const line = tokens.textBody * tokens.leadingBody * useWindowDimensions().fontScale;
