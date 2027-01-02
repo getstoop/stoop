@@ -1,7 +1,10 @@
+import type { Permission } from "@stoop/gen/stoop/access/v1/access_pb";
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
+import type { SpaceCreationPolicy } from "@stoop/gen/stoop/instance/v1/instance_pb";
 import type { ServerEvent } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { eventSpaceId } from "./channels";
-import { chatClient } from "./clients";
+import { authClient, chatClient, instanceClient } from "./clients";
+import { joinFailure } from "./invites";
 
 // The Spaces tab's rail: the spaces the signed-in account is in, in the
 // order it joined them (as web's rail), each carrying what is waiting in
@@ -14,6 +17,39 @@ const TIMEOUT_MS = 10000;
 export async function loadSpaces(origin: string, token: string, signal?: AbortSignal): Promise<Space[]> {
   const { spaces } = await chatClient(origin, token).listSpaces({}, { signal, timeoutMs: TIMEOUT_MS });
   return spaces;
+}
+
+// What says whether the account may create a space on its server
+// (core/permissions canCreateSpace): its permissions there, whom the
+// server lets create one, and the spaces it is in.
+export type SpaceCreation = { permissions: Permission[]; policy: SpaceCreationPolicy; spaces: Space[] };
+
+export async function loadSpaceCreation(origin: string, token: string, signal: AbortSignal): Promise<SpaceCreation> {
+  const options = { signal, timeoutMs: TIMEOUT_MS };
+  const [me, status, spaces] = await Promise.all([
+    authClient(origin, token).getMe({}, options),
+    instanceClient(origin).getInstanceStatus({}, options),
+    loadSpaces(origin, token, signal),
+  ]);
+  return { permissions: me.permissions, policy: status.spaceCreation, spaces };
+}
+
+// How creating a space went, told apart as a join is (api/invites.ts
+// joinFailure). Unreachable doesn't mean it wasn't made: the answer may
+// be all that was lost.
+export type CreateOutcome =
+  | { kind: "created"; spaceId: string }
+  | { kind: "refused"; message: string }
+  | { kind: "unreachable" }
+  | { kind: "ended" };
+
+export async function createSpace(origin: string, token: string, name: string): Promise<CreateOutcome> {
+  try {
+    const { space } = await chatClient(origin, token).createSpace({ name }, { timeoutMs: TIMEOUT_MS });
+    return space ? { kind: "created", spaceId: space.id } : { kind: "unreachable" };
+  } catch (err) {
+    return joinFailure(err);
+  }
 }
 
 // The caller's own mute of a space, which mutes every channel in it.
