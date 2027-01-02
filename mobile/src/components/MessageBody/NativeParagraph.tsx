@@ -2,10 +2,12 @@ import { useCallback, useContext, useMemo, useState } from "react";
 import { Linking, useWindowDimensions } from "react-native";
 import type { richText } from "../../../modules/stoop-rich-text";
 import { useTheme } from "../../theme";
+import { LinkPreviewsContext } from "../LinkPreviews/context";
 import { ChannelLinksContext } from "./channelLinks";
 import { COVER, type ParagraphProps } from "./context";
 import { paragraphWidth } from "./insets";
-import { buildDoc } from "./native";
+import { buildDoc, MESSAGE_LINK } from "./native";
+import { useMessageLinks } from "./useMessageLinks";
 import { useParagraphEmoji } from "./useParagraphEmoji";
 
 // A paragraph drawn by our native view (modules/stoop-rich-text: TextKit
@@ -27,10 +29,12 @@ export default function NativeParagraph({
 }: ParagraphProps & { native: NonNullable<typeof richText> }) {
   const theme = useTheme();
   const links = useContext(ChannelLinksContext);
+  const openMessage = useContext(LinkPreviewsContext)?.openMessage;
   const window = useWindowDimensions();
   const { compact, shown, reveal, onLinkFailed } = body;
   const isCovered = useCallback((path: string) => compact || !shown.has(path), [compact, shown]);
   const emoji = useParagraphEmoji(lines, isCovered);
+  const messageLinks = useMessageLinks(lines);
   const [laidOut, setLaidOut] = useState<number | null>(null);
   const width = laidOut ?? paragraphWidth(window.width, body.place, indent);
 
@@ -46,6 +50,7 @@ export default function NativeParagraph({
         mentionsEntireChannel: body.mentionsEntireChannel,
         mentionsHere: body.mentionsHere,
         links,
+        messageLinks,
         emoji,
         compact,
         edited,
@@ -63,6 +68,7 @@ export default function NativeParagraph({
       body.mentionsEntireChannel,
       body.mentionsHere,
       links,
+      messageLinks,
       emoji,
       compact,
       edited,
@@ -96,6 +102,9 @@ export default function NativeParagraph({
               if (url.startsWith("channel:")) {
                 const channel = links?.channels.get(url.slice("channel:".length));
                 if (channel) links?.open(channel);
+              } else if (url.startsWith(MESSAGE_LINK)) {
+                const message = messageLinks.get(url.slice(MESSAGE_LINK.length));
+                if (message) openMessage?.(message.target, message.kind);
               } else {
                 Linking.openURL(url).catch(() => onLinkFailed?.());
               }

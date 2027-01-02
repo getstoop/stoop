@@ -38,25 +38,33 @@ internal class RunStyle(
   }
 }
 
-// The mark that ends a mention's pill, as web's (messages.css
-// .mention::after, drawn from Icons.tsx): 0.85 of the text's size, 3dp
-// after the handle, sitting a little under the baseline, stroked in the
-// pill's colour. It leaves the line's metrics alone (FixedLineHeight
-// sets them).
+// The marks drawn among words, from web's Icons.tsx, each sitting a
+// little under the baseline and stroked in its run's colour. One ends a
+// mention's pill (messages.css .mention::after): 0.85 of the text's size,
+// 3dp after the handle. The speech bubble starts a link to a message
+// (markdown.css .message-link): the text's size, 4dp before the words. It
+// leaves the line's metrics alone (FixedLineHeight sets them).
 internal class GlyphSpan(
   kind: String,
   sizePx: Float,
   private val color: Int,
-  private val gapPx: Float,
+  density: Float,
 ) : ReplacementSpan() {
-  private val side = sizePx * 0.85f
-  private val drop = sizePx * 0.08f
-  private val path = if (kind == "group") group else person
+  // Whether it comes before its words, not after them.
+  val leads = kind == "message"
+  private val side = if (leads) sizePx else sizePx * 0.85f
+  private val drop = sizePx * if (leads) 2f / 15f else 0.08f
+  private val gapPx = (if (leads) 4f else 3f) * density
+  private val path = when (kind) {
+    "message" -> message
+    "group" -> group
+    else -> person
+  }
   private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     style = Paint.Style.STROKE
     strokeCap = Paint.Cap.ROUND
     strokeJoin = Paint.Join.ROUND
-    strokeWidth = 2.5f
+    strokeWidth = if (leads) 2f else 2.5f
   }
 
   override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int =
@@ -75,7 +83,7 @@ internal class GlyphSpan(
   ) {
     stroke.color = color
     canvas.save()
-    canvas.translate(x + gapPx, y + drop - side)
+    canvas.translate(if (leads) x else x + gapPx, y + drop - side)
     canvas.scale(side / 24f, side / 24f)
     canvas.drawPath(path, stroke)
     canvas.restore()
@@ -105,6 +113,18 @@ internal class GlyphSpan(
       arcTo(14f, 15f, 22f, 23f, 0f, -75.5f, false)
       moveTo(16f, 3.13f)
       arcTo(11f, 3f, 19f, 11f, -75.5f, 151f, false)
+    }
+    val message = Path().apply {
+      moveTo(8f, 3f)
+      lineTo(16f, 3f)
+      arcTo(11f, 3f, 21f, 13f, 270f, 90f, false)
+      lineTo(21f, 12f)
+      arcTo(11f, 7f, 21f, 17f, 0f, 90f, false)
+      lineTo(7f, 17f)
+      lineTo(3f, 21f)
+      lineTo(3f, 8f)
+      arcTo(3f, 3f, 13f, 13f, 180f, 90f, false)
+      close()
     }
   }
 }

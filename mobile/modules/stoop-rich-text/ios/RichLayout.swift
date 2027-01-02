@@ -12,8 +12,9 @@ struct RichRun: Record {
   @Field var underline: Bool = false
   @Field var strike: Bool = false
   @Field var color: UIColor?
-  // A tappable link: a URL, or "channel:<id>" for a channel pill. Runs of
-  // one link share linkId. A hidden link takes taps but is no link element
+  // A tappable link: a URL, "channel:<id>" for a channel pill, or
+  // "message:<address>" for a link that reads as the message it leads to.
+  // Runs of one link share linkId. A hidden link takes taps but is no link element
   // (its words hide a covered spoiler).
   @Field var link: String?
   @Field var linkId: Int?
@@ -26,8 +27,9 @@ struct RichRun: Record {
   // A ring inside the fill's edge, fillBorderWidth points wide.
   @Field var fillBorder: UIColor?
   @Field var fillBorderWidth: Double = 1
-  // A drawn mark in place of the run's words ("person" or "group"), in
-  // the run's colour and at its size: what ends a mention's pill.
+  // A drawn mark in place of the run's words, in the run's colour and at
+  // its size: "person" or "group", which end a mention's pill, or
+  // "message", which comes before the words of a link to a message.
   @Field var glyph: String?
   // A custom emoji in place of the run's words, which are its name.
   @Field var emoji: RichEmoji?
@@ -64,19 +66,28 @@ struct RichDoc: Record {
   @Field var revealable: Bool = true
 }
 
-// The mark that ends a mention's pill, as web's (messages.css
-// .mention::after, drawn from Icons.tsx): 0.85 of the text's size, 3pt
-// after the handle, sitting a little under the baseline, stroked in the
-// pill's colour.
-enum MentionGlyph {
+// The marks drawn among words, from web's Icons.tsx, each sitting a
+// little under the baseline and stroked in its run's colour. One ends a
+// mention's pill (messages.css .mention::after): 0.85 of the text's size,
+// 3pt after the handle. The speech bubble starts a link to a message
+// (markdown.css .message-link): the text's size, 4pt before the words.
+enum RunGlyph {
   private static let images = NSCache<NSString, UIImage>()
 
+  // A word joiner between a glyph and its words, so the two never wrap
+  // apart.
+  static let joiner = "\u{2060}"
+
+  // Whether it comes before its words, not after them.
+  static func leads(_ kind: String) -> Bool { kind == "message" }
+
   static func attachment(_ kind: String, size: CGFloat, color: UIColor) -> NSTextAttachment {
-    let side = size * 0.85
-    let gap: CGFloat = 3
+    let leads = leads(kind)
+    let side = leads ? size : size * 0.85
+    let gap: CGFloat = leads ? 4 : 3
     let attachment = NSTextAttachment()
     attachment.image = image(kind, side: side, gap: gap, color: color)
-    attachment.bounds = CGRect(x: 0, y: -size * 0.08, width: gap + side, height: side)
+    attachment.bounds = CGRect(x: 0, y: -size * (leads ? 2 / 15 : 0.08), width: gap + side, height: side)
     return attachment
   }
 
@@ -87,10 +98,10 @@ enum MentionGlyph {
     if let held = images.object(forKey: key) { return held }
     let made = UIGraphicsImageRenderer(size: CGSize(width: gap + side, height: side)).image { context in
       let canvas = context.cgContext
-      canvas.translateBy(x: gap, y: 0)
+      if !leads(kind) { canvas.translateBy(x: gap, y: 0) }
       canvas.scaleBy(x: side / 24, y: side / 24)
-      let path = kind == "group" ? group() : person()
-      path.lineWidth = 2.5
+      let path = kind == "message" ? message() : kind == "group" ? group() : person()
+      path.lineWidth = kind == "message" ? 2 : 2.5
       path.lineCapStyle = .round
       path.lineJoinStyle = .round
       color.setStroke()
@@ -127,6 +138,21 @@ enum MentionGlyph {
     path.addArc(withCenter: CGPoint(x: 18, y: 19), radius: 4, startAngle: 0, endAngle: -lean, clockwise: false)
     path.move(to: CGPoint(x: 16, y: 3.13))
     path.addArc(withCenter: CGPoint(x: 15, y: 7), radius: 4, startAngle: -lean, endAngle: lean, clockwise: true)
+    return path
+  }
+
+  private static func message() -> UIBezierPath {
+    let path = UIBezierPath()
+    path.move(to: CGPoint(x: 8, y: 3))
+    path.addLine(to: CGPoint(x: 16, y: 3))
+    path.addArc(withCenter: CGPoint(x: 16, y: 8), radius: 5, startAngle: 1.5 * .pi, endAngle: 2 * .pi, clockwise: true)
+    path.addLine(to: CGPoint(x: 21, y: 12))
+    path.addArc(withCenter: CGPoint(x: 16, y: 12), radius: 5, startAngle: 0, endAngle: 0.5 * .pi, clockwise: true)
+    path.addLine(to: CGPoint(x: 7, y: 17))
+    path.addLine(to: CGPoint(x: 3, y: 21))
+    path.addLine(to: CGPoint(x: 3, y: 8))
+    path.addArc(withCenter: CGPoint(x: 8, y: 8), radius: 5, startAngle: .pi, endAngle: 1.5 * .pi, clockwise: true)
+    path.close()
     return path
   }
 }
@@ -230,9 +256,9 @@ class RichLayoutManager: NSLayoutManager {
       let font = storage.attribute(.font, at: charIndex, effectiveRange: nil) as? UIFont ?? UIFont.systemFont(ofSize: 15)
       // location(forGlyphAt:) already carries the baseline offset.
       var baseline = fragment.minY + self.location(forGlyphAt: part.location).y
-      // An emoji's location is its bottom edge instead.
-      if let emoji = storage.attribute(.attachment, at: charIndex, effectiveRange: nil) as? EmojiAttachment {
-        baseline += emoji.bottom
+      // An emoji's or a glyph's location is its bottom edge instead.
+      if let mark = storage.attribute(.attachment, at: charIndex, effectiveRange: nil) as? NSTextAttachment {
+        baseline += (mark as? EmojiAttachment)?.bottom ?? mark.bounds.minY
       }
       // The box starts pad before its first glyph when it starts on this
       // line; its last character's kerning is already inside the bounds.
@@ -374,15 +400,16 @@ final class RichLayout {
     return squares
   }
 
-  // A range's words as a screen reader says them: an emoji by its name.
+  // A range's words as a screen reader says them: an emoji by its name,
+  // and no glyph nor the joiner beside it.
   func words(_ range: NSRange) -> String {
     let words = NSMutableAttributedString(attributedString: storage.attributedSubstring(from: range))
     let whole = NSRange(location: 0, length: words.length)
     words.enumerateAttribute(.attachment, in: whole, options: .reverse) { value, at, _ in
-      guard let emoji = value as? EmojiAttachment else { return }
-      words.replaceCharacters(in: at, with: emoji.name)
+      guard let mark = value as? NSTextAttachment else { return }
+      words.replaceCharacters(in: at, with: (mark as? EmojiAttachment)?.name ?? "")
     }
-    return words.string
+    return words.string.replacingOccurrences(of: RunGlyph.joiner, with: "")
   }
 
   static func font(_ run: RichRun) -> UIFont {
@@ -439,12 +466,12 @@ final class RichLayout {
         attrs[.stoopLink] = LinkBox(id: id, url: link, hidden: run.linkHidden)
       }
       if let kind = run.glyph {
-        // A word joiner first, so the mark never wraps away from the
-        // handle it follows.
-        out.append(NSAttributedString(string: "\u{2060}", attributes: attrs))
+        let joiner = NSAttributedString(string: RunGlyph.joiner, attributes: attrs)
+        let leads = RunGlyph.leads(kind)
         let color = (attrs[.foregroundColor] as? UIColor) ?? .label
-        let mark = NSMutableAttributedString(attachment: MentionGlyph.attachment(kind, size: CGFloat(run.size), color: color))
+        let mark = NSMutableAttributedString(attachment: RunGlyph.attachment(kind, size: CGFloat(run.size), color: color))
         mark.addAttributes(attrs, range: NSRange(location: 0, length: mark.length))
+        mark.insert(joiner, at: leads ? mark.length : 0)
         out.append(mark)
         continue
       }

@@ -4,11 +4,13 @@ import { type MentionRef, mentionText, splitEveryone } from "@stoop/core/mention
 import { Fragment, type ReactNode, useContext, useMemo } from "react";
 import { Linking, Text } from "react-native";
 import { useTheme } from "../../theme";
+import { LinkPreviewsContext } from "../LinkPreviews/context";
 import { ChannelLinksContext } from "./channelLinks";
 import { COVER, type ParagraphProps } from "./context";
 import { anyCovered, coveredIn, firstCovered, mentionWords, nodePath, spoken } from "./lines";
 import Spoiler from "./Spoiler";
 import { decoration, makeStyles } from "./styles";
+import { useMessageLinks } from "./useMessageLinks";
 
 const ACTIVATE = [{ name: "activate" }];
 const EM_SPACE = "\u2003";
@@ -29,7 +31,8 @@ const coverText = (text: string) =>
 
 // A paragraph drawn with React Native's nested Text, for anything without
 // our native view (NativeParagraph): the same marks by the same rules,
-// its pills flat, since nested text takes no padding or rounded corners.
+// its pills flat, since nested text takes no padding or rounded corners,
+// and no glyph on a mention or a link to a message.
 // A long press on anything tappable reaches the row's, since a touch
 // there never reaches the row.
 export default function TextParagraph({
@@ -43,6 +46,9 @@ export default function TextParagraph({
   const theme = useTheme();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const links = useContext(ChannelLinksContext);
+  const openMessage = useContext(LinkPreviewsContext)?.openMessage;
+  const messageLinks = useMessageLinks(lines);
+  const bareLink = (href: string) => messageLinks.get(href)?.words ?? href;
   const { compact, shown, reveal, onLinkFailed } = body;
   const isCovered = (path: string) => compact || !shown.has(path);
   const hold = compact ? undefined : body.onLongPress;
@@ -114,7 +120,21 @@ export default function TextParagraph({
           );
         case "link": {
           if (context.covered) {
-            return <Fragment key={at}>{node.label ? draw(node.label, at, context) : coverText(node.href)}</Fragment>;
+            return <Fragment key={at}>{node.label ? draw(node.label, at, context) : coverText(bareLink(node.href))}</Fragment>;
+          }
+          const message = node.label ? undefined : messageLinks.get(node.href);
+          if (message) {
+            return (
+              <Text
+                key={at}
+                style={styles.link}
+                accessibilityRole={compact ? undefined : "link"}
+                onPress={compact ? undefined : () => openMessage?.(message.target, message.kind)}
+                onLongPress={hold}
+              >
+                {message.words}
+              </Text>
+            );
           }
           const inner = { ...context, inLink: true, underline: true };
           const href = node.href;
@@ -181,7 +201,7 @@ export default function TextParagraph({
   // marker; the words alone otherwise.
   const covers = anyCovered(lines, isCovered);
   const said = (cover: string) =>
-    `${spoken(lines, isCovered, cover, (ref) => mentionWords(ref, links?.channels))}${edited ? " (edited)" : ""}`;
+    `${spoken(lines, isCovered, cover, (ref) => mentionWords(ref, links?.channels), bareLink)}${edited ? " (edited)" : ""}`;
   // Set when the drawn words would read wrong: a cover, a marker, or
   // "(edited)" on a line of its own with its leading space.
   const label =

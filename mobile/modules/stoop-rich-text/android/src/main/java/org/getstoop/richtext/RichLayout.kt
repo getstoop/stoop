@@ -84,6 +84,23 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
       spoiler = null
     }
 
+    // The run's words, from start to the text's end, marked as its link's.
+    fun markLink(run: RichRun, start: Int): LinkInfo? {
+      val url = run.link ?: return null
+      val linkId = run.linkId ?: return null
+      text.setSpan(LinkMark(linkId, url), start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      // Runs of one link share its id and URL. Two links whose hashed
+      // ids collide (native.ts linkId) stay two links: keyed by both,
+      // and the later one's node takes the next free id.
+      val link = linksById.getOrPut(linkId to url) {
+        var nodeId: Int = linkId
+        while (links.any { it.id == nodeId }) nodeId = (nodeId + 1) and 0x3fffffff
+        LinkInfo(nodeId, url, run.linkHidden == true, start).also { links.add(it) }
+      }
+      link.end = text.length
+      return link
+    }
+
     for (run in doc.runs) {
       if (run.text.isEmpty()) continue
       // Runs of one box share its key; a new key ends the box before it.
@@ -121,18 +138,19 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
       val covered = run.covered == true
       val color = if (covered) Color.TRANSPARENT else run.color?.let { ColorCompat.toArgb(it) } ?: textColor
       if (run.glyph != null) {
-        // A word joiner first, so the mark stays on its handle's line. It
-        // is outside the span: Android breaks lines as if every character
-        // under a ReplacementSpan were U+FFFC, which hides a joiner there.
-        text.append('\u2060')
+        // A word joiner between the mark and its words, so they stay on
+        // one line. It is outside the span: Android breaks lines as if
+        // every character under a ReplacementSpan were U+FFFC, which hides
+        // a joiner there.
+        val glyph = GlyphSpan(run.glyph, run.size.toFloat() * density, color, density)
+        val start = text.length
+        if (!glyph.leads) text.append('\u2060')
         val at = text.length
         text.append('\uFFFC')
-        text.setSpan(
-          GlyphSpan(run.glyph, run.size.toFloat() * density, color, 3f * density),
-          at,
-          text.length,
-          Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-        )
+        text.setSpan(glyph, at, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (glyph.leads) text.append('\u2060')
+        // Part of its link, for a tap, and no part of what it is read as.
+        markLink(run, start)
         continue
       }
       val start = text.length
@@ -153,21 +171,7 @@ internal class RichLayout(val doc: RichDoc, val width: Int, private val density:
       if (covered && run.spoiler != null) {
         text.setSpan(CoveredMark(run.spoiler), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       }
-      val url = run.link
-      val linkId = run.linkId
-      if (url != null && linkId != null) {
-        text.setSpan(LinkMark(linkId, url), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        // Runs of one link share its id and URL. Two links whose hashed
-        // ids collide (native.ts linkId) stay two links: keyed by both,
-        // and the later one's node takes the next free id.
-        val link = linksById.getOrPut(linkId to url) {
-          var nodeId: Int = linkId
-          while (links.any { it.id == nodeId }) nodeId = (nodeId + 1) and 0x3fffffff
-          LinkInfo(nodeId, url, run.linkHidden == true, start).also { links.add(it) }
-        }
-        link.end = end
-        link.label.append(run.text)
-      }
+      markLink(run, start)?.label?.append(run.text)
     }
     closeSpoiler()
     slop = (widestPad.toFloat() + 2) * density

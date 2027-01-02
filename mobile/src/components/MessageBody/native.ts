@@ -8,6 +8,7 @@ import type { Theme } from "../../theme";
 import { markdown, tokens } from "../../theme/generated";
 import type { ChannelLinks } from "./channelLinks";
 import { anyCovered, coveredIn, type Line, mentionWords, nodePath, spoken } from "./lines";
+import type { MessageLinks } from "./useMessageLinks";
 
 // A paragraph of a message (its lines, a quote's, a list row's) as the
 // styled runs our native view draws (NativeParagraph,
@@ -26,6 +27,11 @@ const coverText = (text: string) =>
 // A glyph run's text: the object replacement character, which the views
 // swap for the drawing.
 const GLYPH = "\uFFFC";
+
+// What a link that reads as its message hands back when tapped, before
+// its address: another link to the same address, with words of its own,
+// opens in the browser.
+export const MESSAGE_LINK = "message:";
 
 // A link's id, from its node's path in the parse rather than a count, so
 // it stays the same when a reveal or the channel list arriving changes
@@ -69,6 +75,7 @@ export type BuildInput = {
   mentionsEntireChannel: boolean;
   mentionsHere: boolean;
   links: ChannelLinks | null;
+  messageLinks: MessageLinks;
   emoji: EmojiLookup;
   compact: boolean;
   edited: boolean;
@@ -79,7 +86,8 @@ export type BuildInput = {
 
 // The doc, and each spoiler's path by its id, for a reveal.
 export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] } {
-  const { lines, theme, myUserId, links, compact, isCovered, fontScale } = input;
+  const { lines, theme, myUserId, links, messageLinks, compact, isCovered, fontScale } = input;
+  const bareLink = (href: string) => messageLinks.get(href)?.words ?? href;
   const body = tokens.textBody * fontScale;
   const size = input.emojiOnly ? body * markdown.emojiOnlyScale : body;
   const lineHeight = input.emojiOnly ? size * tokens.leadingTight : body * tokens.leadingBody;
@@ -189,7 +197,17 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
         case "link": {
           if (context.covered) {
             if (node.label) return draw(node.label, at, context);
-            return push(coverText(node.href), context);
+            return push(coverText(bareLink(node.href)), context);
+          }
+          const message = node.label ? undefined : messageLinks.get(node.href);
+          if (message) {
+            const inner: Context = {
+              ...context,
+              link: compact ? undefined : { id: linkId(at), url: `${MESSAGE_LINK}${node.href}`, hidden: false },
+            };
+            const color = theme[markdown.linkColor];
+            push(GLYPH, inner, { color, glyph: "message" });
+            return push(message.words, inner, { color });
           }
           const hides = !!node.label && coveredIn(node.label, at, isCovered);
           const inner: Context = {
@@ -240,7 +258,7 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
   }
 
   const words = anyCovered(lines, isCovered)
-    ? `${spoken(lines, isCovered, input.cover, (ref) => mentionWords(ref, links?.channels))}${input.edited ? " (edited)" : ""}`
+    ? `${spoken(lines, isCovered, input.cover, (ref) => mentionWords(ref, links?.channels), bareLink)}${input.edited ? " (edited)" : ""}`
     : runs.map((run) => (run.glyph ? "" : run.text)).join("");
 
   return {

@@ -38,8 +38,8 @@ if (__DEV__) void logPushKeysCheck();
 // last showed (src/lastSpace), and who the account has blocked on each
 // server (src/blocks), each server's custom emoji
 // (src/customEmoji), and the messages that links in others lead to, for
-// their cards (src/linkedMessages). Each server's name, icon and description
-// are asked for again as its socket connects
+// their words and cards (src/linkedMessages). Each server's name, icon
+// and description are asked for again as its socket connects
 // (src/servers/RefreshIdentities.tsx). The voice call is held here too (src/call),
 // so it outlives the room's screen. The keyboard's place is followed frame by
 // frame under KeyboardProvider (react-native-keyboard-controller), for

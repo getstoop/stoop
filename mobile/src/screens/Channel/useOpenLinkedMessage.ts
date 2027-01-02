@@ -9,11 +9,12 @@ import { chatRoute } from "./chatRoute";
 import { linkedPlace } from "./linkedPlace";
 import { channelRoute, threadRoute } from "./routes";
 
-// Goes to the message a card shows (LinkedMessages), from a channel's or
-// (`rootId`) a thread's screen: one this screen holds is gone to on it
-// (`goTo`); one in the channel under a thread goes back to the channel,
-// as a pin does; any other has its thread, or its channel or voice room,
-// opened at it over this one, as a search result's is.
+// Goes to the message a link leads to, from its card (LinkedMessages) or
+// its words (MessageBody), on a channel's or (`rootId`) a thread's
+// screen: one this screen holds is gone to on it (`goTo`); one in the
+// channel under a thread goes back to the channel, as a pin does; any
+// other has its thread, or its channel or voice room, opened at it over
+// this one, as a search result's is.
 export function useOpenLinkedMessage(
   server: SavedServer,
   channelId: string,

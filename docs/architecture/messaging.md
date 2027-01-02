@@ -188,7 +188,9 @@ tapped, an emoji-only message at twice the size.
   no padding or corners). A person's or a group's mention ends with
   web's glyph for it, a run of its own that the view draws in the pill's
   colour (a bot's has the person's for now: the row has no member list
-  to tell them apart by). A covered spoiler is drawn clear on its fill
+  to tell them apart by). A link that reads as the message it leads to
+  starts with web's speech bubble, drawn the same way ([links to
+  messages](#links-to-messages)). A covered spoiler is drawn clear on its fill
   and never reaches a screen reader. Anything without the module draws
   nested `Text` with the pills flat and no glyph.
 - **A custom emoji is a run of its own** (`emoji` in `native.ts`): a
@@ -281,9 +283,8 @@ tapped, an emoji-only message at twice the size.
   platform's, so lines break in different places and a long message can
   come out a pixel apart.
 - **Not yet**: a tap on a person or group (the member card) and mention
-  glyphs; a message link read as who said it and where (STOOP-520; the
-  address shows as a link, with no card); right-to-left text (the view
-  lays out left to right, so a box's pad can land on its wrong side);
+  glyphs; right-to-left text (the view lays out left to right, so a
+  box's pad can land on its wrong side);
   measuring in a Fabric shadow node, which would do away with the
   insets.
 
@@ -3771,8 +3772,15 @@ who said it and where — "Casey Nolan in #general" behind a speech bubble
 (`components/MessageLink.tsx`), with the address on hover. It follows
 the card's rule, so until the message loads, and wherever no card would
 show, the address shows as written. A link given words in Markdown keeps
-them. On the phone a bare link still reads as the address, and a tap on
-it opens the browser; only the card under it goes to the message.
+them. A removed card leaves the words as they are.
+
+The phone reads a bare link the same way in the channel, the thread and
+the message menu's card (`MessageBody/useMessageLinks.ts`), from the
+copies its cards show, so a link and its card ask for the message once.
+A tap on the words goes where a tap on the card does, and a screen
+reader finds them as a link; the speech bubble is not read. The row is
+measured again when the words replace the address, as its card arrives.
+Search and pins show the address.
 
 The phone draws the same cards by the same rules
 (`mobile/src/components/LinkedMessages/`), over the message's preview
