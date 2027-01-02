@@ -7,38 +7,43 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Theme, tokens, useTheme } from "../../theme";
 import { GAP, PILL } from "./Composer";
 import { ComposerAbove, ComposerOverlay } from "./composerAbove";
+import { COMPOSER_OVER_KEYS, composerPlace } from "./composerPlace";
 import EdgeBlur from "./EdgeBlur";
 import EdgeFade from "./EdgeFade";
 import KeyboardDown from "./KeyboardDown";
+import TypingBacking from "./TypingBacking";
 import type { Notice } from "./useMessageActions";
 
 // A list of messages with the composer floating over its foot, riding
-// up with the keyboard, and a refusal's line over the composer, or what
-// the composer shows over itself (ComposerAbove), and a standing notice
-// of the screen's (`standing`: the reminder just set, with Undo) over
-// the composer under both, a refusal's line rising above it: the
-// channel's layout,
-// and a thread's. The list is drawn by the screen, given how far its
-// newest row must stay clear of the composer. The header floats over
-// the list's head the same way (ScreenHeader); on iOS 26 the
-// system would fade a list under a bar, which on this upside-down list
-// dims it whole, so the list is marked to have no such fade, and gets
-// its own at both ends: under the status bar, and under the home
-// indicator up past the composer. Where iOS has Liquid Glass the ends
-// blur (EdgeBlur), as the system's own bars do; elsewhere they fade
-// (EdgeFade). The ride up is the avoiding view's
-// (react-native-keyboard-controller): it pads its bottom frame by
-// frame with the keyboard, a dragged one too, off the JavaScript
-// thread, and nothing here is drawn again for it but the foot's edge.
+// up with the keyboard, the typing line under it, and a refusal's line
+// over the composer, or what the composer shows over itself
+// (ComposerAbove), and a standing notice of the screen's (`standing`:
+// the reminder just set, with Undo) over the composer under both, a
+// refusal's line rising above it: the channel's layout, and a thread's.
+// The list is drawn by the screen, given how far its newest row must
+// stay clear of the composer. The header floats over the list's head
+// the same way (ScreenHeader); on iOS 26 the system would fade a list
+// under a bar, which on this upside-down list dims it whole, so the
+// list is marked to have no such fade, and gets its own at both ends:
+// under the status bar, and under the home indicator up past the
+// composer. Where iOS has Liquid Glass the ends blur (EdgeBlur), as the
+// system's own bars do; elsewhere they fade (EdgeFade). The ride up is
+// the avoiding view's (react-native-keyboard-controller): it pads its
+// bottom frame by frame with the keyboard, a dragged one too, off the
+// JavaScript thread, and nothing here is drawn again for it but the
+// foot's edge and the typing line's backing.
 export default function ComposerDock({
   list,
   composer,
+  typing,
   notice,
   standing,
   corner,
 }: {
   list: (clearance: number) => ReactElement;
   composer: ReactNode;
+  // Who is typing (TypingLine), in the room kept for it under the composer.
+  typing: ReactNode;
   notice: Notice | null;
   // Drawn over the composer, under its lists and a refusal's line.
   standing?: ReactNode;
@@ -57,15 +62,16 @@ export default function ComposerDock({
   // The standing notice's height as drawn, for a refusal's line to rise
   // over it.
   const [standingHeight, setStandingHeight] = useState(0);
-  // The composer sits FOOT above the home indicator (GAP above the edge
-  // of a screen without one), always: the avoiding view pads by that
-  // much less than the keyboard's height, which leaves the composer GAP
-  // above the keyboard once that is up, and the list as clear of the
+  // The composer and the typing line under it stay where composerPlace
+  // puts them: the avoiding view pads by less than the keyboard's height,
+  // which leaves the composer COMPOSER_OVER_KEYS above the keyboard once
+  // that is up, the line between them, and the list as clear of the
   // composer as it was.
-  const composerBottom = Math.max(insets.bottom + FOOT, GAP);
+  const { line: lineBottom, composer: composerBottom } = composerPlace(insets.bottom);
   // The foot's edge is for the home indicator, which the keyboard covers:
   // over the keyboard its solid end met the keys as a line, so it goes
-  // while they are up. It is never resized (the glass does not survive
+  // while they are up, and the typing line has a backing of its own
+  // (TypingBacking). It is never resized (the glass does not survive
   // that), only shown or not.
   const footEdge = composerBottom + PILL + FADE_IN;
 
@@ -73,7 +79,11 @@ export default function ComposerDock({
     <View style={styles.fill}>
       {/* The dock starts at the window's top (the screen's header floats
           over it), so the avoiding view needs no offset for that. */}
-      <KeyboardAvoidingView style={styles.fill} behavior="padding" keyboardVerticalOffset={GAP - composerBottom}>
+      <KeyboardAvoidingView
+        style={styles.fill}
+        behavior="padding"
+        keyboardVerticalOffset={COMPOSER_OVER_KEYS - composerBottom}
+      >
         {/* The avoiding view pads its bottom for the keyboard; the composer
             is placed from this view's bottom, which that padding moves. */}
         {/* Under an overlay (the link dialog on Android, which is no window
@@ -91,6 +101,7 @@ export default function ComposerDock({
           <KeyboardDown>
             <Edge edge="bottom" height={footEdge} />
           </KeyboardDown>
+          <TypingBacking composerBottom={composerBottom} />
           <View
             style={[styles.composer, { bottom: composerBottom }]}
             onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
@@ -98,6 +109,9 @@ export default function ComposerDock({
             <ComposerAbove.Provider value={setAbove}>
               <ComposerOverlay.Provider value={setOverlay}>{composer}</ComposerOverlay.Provider>
             </ComposerAbove.Provider>
+          </View>
+          <View style={[styles.typing, { bottom: lineBottom }]} pointerEvents="none">
+            {typing}
           </View>
           {corner && (
             <View style={[styles.corner, { bottom: composerBottom + composerHeight + GAP }]}>{corner}</View>
@@ -140,10 +154,6 @@ export default function ComposerDock({
 
 const noFade = { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" } as const;
 
-// The composer's clearance over the home indicator: less than GAP, since
-// the indicator already keeps its distance from the screen's edge.
-const FOOT = 4;
-
 // How far past the status bar, and past the composer's head, a fade
 // reaches before it is gone. The bottom one runs the composer's whole
 // height and on, so the rows behind the pill dim by degrees instead of
@@ -156,6 +166,11 @@ function makeStyles(theme: Theme) {
       flex: 1,
     },
     composer: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+    },
+    typing: {
       position: "absolute",
       left: 0,
       right: 0,

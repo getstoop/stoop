@@ -7,6 +7,7 @@ import {
   type ServerEvent,
   ServerEventSchema,
   UserPresenceSchema,
+  UserTypingSchema,
   VoiceParticipantSchema,
 } from "@stoop/gen/stoop/realtime/v1/realtime_pb";
 import { act, createElement, useEffect } from "react";
@@ -114,6 +115,7 @@ const {
   useInCallOn,
   usePresence,
   useServerEvents,
+  useTyping,
   useVoiceRoster,
 } = await import("./RealtimeProvider");
 const { REPORT_EVERY_MS } = await import("./activeReport");
@@ -153,6 +155,10 @@ const offline = (userId: string): ServerEvent =>
   create(ServerEventSchema, {
     payload: { case: "presenceChanged", value: create(PresenceChangedSchema, { userId, online: false }) },
   });
+const types = (userId: string, channelId: string, threadRootId = ""): ServerEvent =>
+  create(ServerEventSchema, {
+    payload: { case: "userTyping", value: create(UserTypingSchema, { userId, channelId, threadRootId }) },
+  });
 
 // What the first server's stack hears, marked with the session it is on.
 const heard: string[] = [];
@@ -171,10 +177,16 @@ function Session({ server }: { server: SavedServer }) {
 // What one screen on each server reads about sam, and how often it has drawn.
 const dots: Record<string, { online: boolean } | undefined> = {};
 const voices: Record<string, object | undefined> = {};
+// Who is typing in the channel "general" on each server, and in its thread "root".
+const typists: Record<string, { channel: string[]; thread: string[] }> = {};
 const draws: Record<string, number> = {};
 function Sam({ serverId }: { serverId: string }) {
   dots[serverId] = usePresence(serverId, "sam");
   voices[serverId] = useVoiceRoster(serverId);
+  typists[serverId] = {
+    channel: Object.keys(useTyping(serverId, "general") ?? {}),
+    thread: Object.keys(useTyping(serverId, "general", "root") ?? {}),
+  };
   draws[serverId] = (draws[serverId] ?? 0) + 1;
   return null;
 }
@@ -414,6 +426,17 @@ describe("RealtimeProvider", () => {
     await speak("one", offline("sam"));
     expect(draws[ALPHA.id]).toBe(drawn + 1);
     expect(dots[ALPHA.id]).toMatchObject({ online: false });
+  });
+
+  it("says who is typing on the server and in the place asked about, until its socket drops", async () => {
+    await draw(ALPHA, BETA);
+    await speak("one", types("sam", "general"));
+    await speak("one", types("june", "general", "root"));
+    await speak("one", types("june", "elsewhere"));
+    expect(typists[ALPHA.id]).toEqual({ channel: ["sam"], thread: ["june"] });
+    expect(typists[BETA.id]).toEqual({ channel: [], thread: [] });
+    await act(async () => on("one")?.onclose?.({ code: 1006 }));
+    expect(typists[ALPHA.id]).toEqual({ channel: [], thread: [] });
   });
 
   it("closes every socket and clears every roster in the background, with no call, and only there", async () => {
