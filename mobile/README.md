@@ -596,8 +596,10 @@ import a screen; the screens themselves live in `src/screens`, so
   Its room is kept whether or not anyone types, so nothing moves when
   someone starts or stops. With the keyboard down it is just over the
   home indicator, or over Android's buttons, and with it up between the
-  composer and the keys (`composerPlace.ts`). Names too long for the
-  line are cut at its end.
+  composer and the keys (`composerPlace.ts`), where the screen's surface
+  is drawn behind it and fades out behind the composer, so rows scrolled
+  under it don't show through the words (`TypingBacking.tsx`). Names too
+  long for the line are cut at its end.
   A message being quoted (Quote in reply, below) is the card's first line
   under any files (below), the reply strip: a small accent reply arrow,
   "Replying to NAME · " and the first words of the message

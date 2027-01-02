@@ -11,6 +11,7 @@ import { COMPOSER_OVER_KEYS, composerPlace } from "./composerPlace";
 import EdgeBlur from "./EdgeBlur";
 import EdgeFade from "./EdgeFade";
 import KeyboardDown from "./KeyboardDown";
+import TypingBacking from "./TypingBacking";
 import type { Notice } from "./useMessageActions";
 
 // A list of messages with the composer floating over its foot, riding
@@ -30,7 +31,7 @@ import type { Notice } from "./useMessageActions";
 // the avoiding view's (react-native-keyboard-controller): it pads its
 // bottom frame by frame with the keyboard, a dragged one too, off the
 // JavaScript thread, and nothing here is drawn again for it but the
-// foot's edge.
+// foot's edge and the typing line's backing.
 export default function ComposerDock({
   list,
   composer,
@@ -69,7 +70,8 @@ export default function ComposerDock({
   const { line: lineBottom, composer: composerBottom } = composerPlace(insets.bottom);
   // The foot's edge is for the home indicator, which the keyboard covers:
   // over the keyboard its solid end met the keys as a line, so it goes
-  // while they are up. It is never resized (the glass does not survive
+  // while they are up, and the typing line has a backing of its own
+  // (TypingBacking). It is never resized (the glass does not survive
   // that), only shown or not.
   const footEdge = composerBottom + PILL + FADE_IN;
 
@@ -99,6 +101,7 @@ export default function ComposerDock({
           <KeyboardDown>
             <Edge edge="bottom" height={footEdge} />
           </KeyboardDown>
+          <TypingBacking composerBottom={composerBottom} />
           <View
             style={[styles.composer, { bottom: composerBottom }]}
             onLayout={(event) => setComposerHeight(event.nativeEvent.layout.height)}
