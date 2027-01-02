@@ -952,14 +952,18 @@ import a screen; the screens themselves live in `src/screens`, so
   it lands; one that won't load becomes a card saying "Couldn't load ·
   tap to retry" (in a grid, the tile says so), and a tap tries again.
   A tap on a card downloads the file into the app's cache, counting
-  what has arrived in its size's place over an accent line, and opens
-  the system share sheet on it (`src/api/downloads.ts`, with
-  `expo-file-system` and `expo-sharing`; the server's file id must be a
-  UUID and the name is made safe and short, `api/fileNames.ts`, and the
-  file is written beside its place and moved in whole); a failure says "Couldn't
-  download" there until the next tap. A Share button at the card's right
-  edge does the same, and is a button of its own for a screen reader; the
-  card of a video or audio file has none. Signing out or removing a server,
+  what has arrived in its size's place over an accent line, and opens it
+  for looking at: the system's preview on an iPhone, the app that opens
+  its type on Android (`File.preview` of `expo-file-system`, in
+  `src/api/downloads.ts`). A file the phone has nothing to show with
+  gets the system share sheet instead (`expo-sharing`), and so does the
+  card of a video or audio file, and a file named `.apk` on Android
+  (`Attachments/opening.ts`). A Share button at the card's right edge
+  opens the share sheet on a file the tap opens, and is a button of its
+  own for a screen reader. The server's file id must be a UUID and the
+  name is made safe and short (`api/fileNames.ts`), and the file is
+  written beside its place and moved in whole; a failure says "Couldn't
+  download" there until the next tap. Signing out or removing a server,
   or signing in over a session saved for it, forgets every cached picture
   and downloaded file, for every server. Each file is its own
   element for a screen reader, named by its kind and name ("Image 2 of

@@ -10,8 +10,8 @@ import { clearPosters } from "./posters";
 // A received file handed to the system: GET /files/<id> with the
 // session as a bearer token, into the app's cache under the file's own
 // name (a folder per file id, so two files of one name don't meet),
-// then the share sheet on it, which reaches Files, other apps, AirDrop
-// and Print. One already there whole isn't downloaded again, nor is a
+// then opened for looking at, or the share sheet on it, which reaches
+// Files, other apps, AirDrop and Print. One already there whole isn't downloaded again, nor is a
 // picture expo-image already holds as it came (the viewer's). The id and
 // the name come from the server, so they are made safe first
 // (api/fileNames).
@@ -108,6 +108,17 @@ const trimmed = (uri: string) => uri.replace(/\/+$/, "");
 // Resolves once the sheet has gone, whatever was picked.
 export function shareDownloaded(uri: string, attachment: Attachment): Promise<void> {
   return shareAsync(uri, { mimeType: attachment.contentType, dialogTitle: attachment.name });
+}
+
+// The file opened for looking at: the system's preview on an iPhone, the
+// app that opens its type on Android, which both go by the name's
+// extension (the server's type is what it read from the bytes, and an
+// office document reads as a zip). One the phone can't show goes to the
+// share sheet instead.
+export async function openDownloaded(uri: string, attachment: Attachment): Promise<void> {
+  const file = new File(uri);
+  if (await file.canPreview()) await file.preview({ title: attachment.name });
+  else await shareDownloaded(uri, attachment);
 }
 
 // Signing out of any server, or signing in over a session saved for it,
