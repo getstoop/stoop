@@ -195,7 +195,7 @@ subscription:
 | `SpaceDeleted` | Same. |
 | `ChannelDeleted` | Clear anyone the gateway believed was in that voice channel. Someone taken out of a private channel hears the same event while the channel lives on; then only they are cleared. |
 
-So joining a space mid-session starts delivering its events on the same
+So joining or creating a space mid-session starts delivering its events on the same
 socket, and being kicked stops it — with no reconnect and no separate
 control channel. The event stream is its own control plane.
 
@@ -256,10 +256,10 @@ the server side.
 | 31 | `space_muted` | user | Same, for a whole space's mute. |
 | 33 | `do_not_disturb_changed` | user | Do not disturb set on any device, so every other device holds alerts alike. Also how the gateway learns of it. |
 | 20 | `channel_read` | user | Same, for the read marker, moved by a read or by the person's own post from the app. A post's comes before its `message_created`, so a device holds the marker when the post lands and shows it read by the marker. Only a session moves a marker ([messaging.md](messaging.md#reads-and-unreads)). |
-| 13 | `space_joined` | user | Also the gateway's cue to subscribe. |
+| 13 | `space_joined` | user | To someone who joined a space, was added to one or created one. Also the gateway's cue to subscribe. |
 | 16 | `space_updated` | space | |
 | 17 | `space_deleted` | space | |
-| 18 | `member_joined` | space | Through an invite, while the space welcomes new members, the landing channel's "welcome" row follows. |
+| 18 | `member_joined` | space | Follows every `space_joined`. Through an invite, while the space welcomes new members, the landing channel's "welcome" row follows. |
 | 14 | `member_role_changed` | space | |
 | 15 | `member_removed` | space | Kick, leave, or ban. Each private channel the person was in has already had its `channel_member_left` and then its "left" row, to the people who remain there. |
 | 37 | `channel_member_joined` | user | Someone joined a private channel; to the people in it, the joiner included, who also gets `channel_created` first; the channel's "added" row follows. |

@@ -1,6 +1,10 @@
 package app_test
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"time"
+)
 
 // Who can create spaces, over HTTP: server admins always; with the
 // setting on server and space admins, also whoever owns or administers a
@@ -46,4 +50,30 @@ func TestE2ESpaceCreation(t *testing.T) {
 
 	// The withdrawn choice is refused.
 	server.rpc(casey, instanceService+"UpdateSettings", map[string]any{"spaceCreation": 2}).expect(t, "invalid_argument")
+}
+
+// Every socket the creator has open when they create a space hears of it,
+// and then what happens in it, without reconnecting.
+func TestE2ESpaceCreatedWhileConnected(t *testing.T) {
+	server := newHarness(t)
+	casey := server.person("casey") // the admin
+	sockets := []func() string{server.listen(casey), server.listen(casey)}
+	hear := func(text string) {
+		t.Helper()
+		for index, frames := range sockets {
+			deadline := time.Now().Add(2 * time.Second)
+			for !strings.Contains(frames(), text) {
+				if time.Now().After(deadline) {
+					t.Errorf("socket %d never heard %q", index, text)
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
+	}
+
+	_, general := server.space(casey, "Maple Street")
+	hear("Maple Street")
+	server.send(casey, general, "first post").expect(t, "ok")
+	hear("first post")
 }
