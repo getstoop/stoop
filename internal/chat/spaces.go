@@ -65,8 +65,10 @@ func (s *Service) CreateSpace(ctx context.Context, req *connect.Request[chatv1.C
 		return nil, err
 	}
 
+	viewer := memberActor(RoleOwner, authctx.IsAdmin(ctx))
+	s.publishSpaceJoined(userID, space, viewer)
 	return connect.NewResponse(&chatv1.CreateSpaceResponse{
-		Space:          toProtoSpace(space, memberActor(RoleOwner, authctx.IsAdmin(ctx)), callerCredential(ctx)),
+		Space:          toProtoSpace(space, viewer, callerCredential(ctx)),
 		DefaultChannel: toProtoChannel(channel),
 	}), nil
 }

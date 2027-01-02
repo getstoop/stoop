@@ -8,10 +8,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 
 	chatv1 "github.com/getstoop/stoop/gen/stoop/chat/v1"
 	"github.com/getstoop/stoop/internal/apierr/apierrtest"
 	"github.com/getstoop/stoop/internal/authctx"
+	"github.com/getstoop/stoop/internal/events"
 )
 
 func ptr[T any](value T) *T { return &value }
@@ -67,6 +69,24 @@ func TestSpaceNames(t *testing.T) {
 	for _, name := range []string{"", " ", "\u200b", strings.Repeat("x", 51)} {
 		_, err := rename(name)
 		apierrtest.ExpectCode(t, err, connect.CodeInvalidArgument, fmt.Sprintf("rename %q", name))
+	}
+}
+
+// Creating a space tells the creator's connections of it as joining one
+// does, with the standing the response gives them.
+func TestCreateSpaceTellsTheCreator(t *testing.T) {
+	pool, bus, svc := newTestService(t)
+	for name, role := range map[string]authctx.Role{"ada": authctx.RoleAdmin, "bea": authctx.RoleMember} {
+		creator := newUser(t, pool, name, role)
+		sub := bus.Subscribe(events.UserTopic(authctx.UserID(creator)))
+		defer sub.Close()
+		res, err := svc.CreateSpace(creator, connect.NewRequest(&chatv1.CreateSpaceRequest{Name: "Porch"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := nextEvent(t, sub).GetSpaceJoined().GetSpace(); !proto.Equal(got, res.Msg.Space) {
+			t.Errorf("%s: told of %v, want %v", name, got, res.Msg.Space)
+		}
 	}
 }
 
