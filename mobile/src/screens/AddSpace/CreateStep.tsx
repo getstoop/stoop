@@ -1,6 +1,7 @@
 import type { Space } from "@stoop/gen/stoop/chat/v1/space_pb";
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, BackHandler, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { sentence, stopped } from "../../api/invites";
 import { hostOf } from "../../api/probe";
 import { sessionToken } from "../../api/servers";
@@ -8,7 +9,7 @@ import { createSpace, loadSpaces } from "../../api/spaces";
 import type { SavedServer } from "../../servers";
 import { useTheme } from "../../theme";
 import InviteNotice from "../Invite/InviteNotice";
-import { createdSpace } from "./createRules";
+import { createOnce } from "./createOnce";
 import { makeStyles } from "./styles";
 
 // The server's limit (cleanSpaceName in internal/chat/spaces.go), which
@@ -17,13 +18,12 @@ const MAX_SPACE_NAME = 50;
 
 // Add a space's second step: a new space on this server, by its name
 // alone. The button says "Creating…" until the sheet closes on the
-// space. A create that gets no answer may still have made it, so the
-// account's spaces are looked at again before it is called a failure: a
-// second try would otherwise make a second space, which the app can't
-// delete.
+// space. A create that gets no answer is not tried again blindly
+// (createOnce.ts): a second space is one the app can't delete.
 export default function CreateStep({
   server,
   before,
+  unsure,
   onBack,
   onCreated,
   onEnded,
@@ -31,6 +31,9 @@ export default function CreateStep({
   server: SavedServer;
   // The account's spaces as the sheet opened, to tell a new one by.
   before: readonly Space[];
+  // Whether the last create may have made its space (createOnce.ts),
+  // kept by the sheet so that it outlasts going Back.
+  unsure: RefObject<boolean>;
   onBack: () => void;
   onCreated: (spaceId: string) => void;
   // The sign-in turned out to have ended.
@@ -54,6 +57,19 @@ export default function CreateStep({
     };
   }, []);
 
+  // Android's own back goes to the first step, as Back does; while a
+  // create is out it closes the sheet, as a swipe down does on iOS.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (creatingNow.current) return false;
+        onBack();
+        return true;
+      });
+      return () => sub.remove();
+    }, [onBack]),
+  );
+
   const wanted = name.trim();
 
   const create = async () => {
@@ -64,16 +80,15 @@ export default function CreateStep({
     const token = await sessionToken(server.id).catch(() => null);
     if (!open.current) return;
     if (!token) return onEnded();
-    const outcome = await createSpace(server.origin, token, wanted);
+    const outcome = await createOnce({
+      create: () => createSpace(server.origin, token, wanted),
+      load: () => loadSpaces(server.origin, token),
+      before,
+      unsure,
+    });
     if (!open.current) return;
     if (outcome.kind === "created") return onCreated(outcome.spaceId);
     if (outcome.kind === "ended") return onEnded();
-    if (outcome.kind === "unreachable") {
-      const after = await loadSpaces(server.origin, token).catch(() => []);
-      if (!open.current) return;
-      const made = createdSpace(before, after);
-      if (made) return onCreated(made);
-    }
     creatingNow.current = false;
     setCreating(false);
     setRefusal(

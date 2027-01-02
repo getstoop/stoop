@@ -345,7 +345,11 @@ import a screen; the screens themselves live in `src/screens`, so
   loaded, and for a sheet opened with a link. When a create gets no
   answer, the account's spaces are loaded again before anything is said:
   a space it owns that wasn't there when the sheet opened is taken for
-  the new one and landed on (`createRules.ts`).
+  the new one and landed on (`createRules.ts`). If they can't be loaded
+  either, the next Create looks for the space first, and creates only
+  once it knows there is none (`createOnce.ts`). Android's system back
+  returns to the first step, as Back does, or closes the sheet while a
+  create is out.
   A channel (`s/[id]/space/[spaceId]/channel/[channelId]`) pushes over the
   tabs, as a conversation does in the system's own apps, leaving
   the bottom of the screen for its composer; back returns to the tab.
@@ -4318,8 +4322,9 @@ the email step's `email/gateRules.ts` (which of the step, the screens
 and the spinner an answer gives, when it asks again and when it
 retries) and `screens/EmailGate/steps.ts` (which face shows, when Send
 link is offered, when the server switcher row shows),
-Add a space's `pasted.ts`, `landed.ts` and `createRules.ts`, the New
-invite sheet's `inviteFormRules.ts`, and the terms gate's
+Add a space's `pasted.ts`, `landed.ts`, `createRules.ts` and
+`createOnce.ts`, the New invite sheet's `inviteFormRules.ts`, and the
+terms gate's
 `terms/gateRules.ts` (which of the gate, the screens and the spinner an
 answer gives) and `api/terms.ts` (what an Accept came to)) has unit tests beside it (`*.test.ts`), run by web's Vitest with web's
 own (`make test`, `web/vitest.config.ts`).
