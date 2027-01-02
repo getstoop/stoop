@@ -6,7 +6,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -22,12 +21,16 @@ import { usePushOnce } from "../../hooks/usePushOnce";
 import { useLastSpaceStore } from "../../lastSpace/LastSpaceProvider";
 import { type SavedServer, useServers } from "../../servers";
 import { type ServerNavigation, swapServer } from "../../servers/swapServer";
-import { type Theme, tokens, useTheme } from "../../theme";
+import { useTheme } from "../../theme";
 import type { Check } from "../Invite";
 import InviteCard from "../Invite/InviteCard";
 import InviteNotice from "../Invite/InviteNotice";
+import CreateStep from "./CreateStep";
+import { offersCreate } from "./createRules";
 import { landOn, withdraw } from "./landed";
 import { inviteLink, pasted } from "./pasted";
+import { makeStyles } from "./styles";
+import { useSpaceCreation } from "./useSpaceCreation";
 
 // Add a space, a sheet over the Spaces tab: joining a space with an
 // invite link, as an account already signed in. The link is checked as
@@ -47,6 +50,10 @@ import { inviteLink, pasted } from "./pasted";
 // account. The web's open-in-app page hands an invite to a saved server
 // here too (`initialLink`, links/OpenInviteHere.tsx), already in the
 // field and checked at once.
+//
+// With nothing in the field, an account that may create spaces here is
+// offered that too, which swaps the sheet to its second step
+// (CreateStep.tsx); the new space is landed on as a joined one is.
 
 // As the Invite screen: long enough not to ask about a half-pasted link.
 const SETTLE_MS = 600;
@@ -82,6 +89,11 @@ export default function AddSpace({ server, initialLink = "" }: { server: SavedSe
   // The server whose sign-in turned out to have ended, and the invite
   // that was being used on it, for signing in again to carry.
   const [ended, setEnded] = useState<{ server: SavedServer; code?: string } | null>(null);
+  const creation = useSpaceCreation(server, !initialLink);
+  // Whether the sheet is on its second step, creating a space.
+  const [creating, setCreating] = useState(false);
+  // Whether the last create there got no answer (createOnce.ts).
+  const unsure = useRef(false);
   // Whether a join is out (a ref, so a second tap before the redraw
   // sends nothing), and whether the sheet is still up: closed while one
   // is out (Cancel, a swipe down, Android's back), the join still
@@ -190,7 +202,7 @@ export default function AddSpace({ server, initialLink = "" }: { server: SavedSe
   }, [spaceName, member, action]);
 
   // The tab is asked for the space and the sheet closes on it: after a
-  // join, or for a space the account was already in.
+  // join or a create, or for a space the account was already in.
   const land = async (spaceId: string) => {
     landing.current = spaceId;
     const how = await landOn(store, server.id, spaceId, LAND_MS);
@@ -238,19 +250,34 @@ export default function AddSpace({ server, initialLink = "" }: { server: SavedSe
   const canAct = !!found && !joining;
   const waiting = joining && !member;
 
+  const frame = [
+    styles.screen,
+    { paddingBottom: (keyboard || insets.bottom) + 8 },
+    // iOS draws the sheet as a card, below the status bar; Android's
+    // is the whole window, and starts under it.
+    Platform.OS === "android" && { paddingTop: insets.top + 8 },
+  ];
+
+  if (creating && creation && !ended) {
+    return (
+      <View style={frame}>
+        <CreateStep
+          server={server}
+          before={creation.spaces}
+          unsure={unsure}
+          onBack={() => setCreating(false)}
+          onCreated={land}
+          onEnded={() => setEnded({ server })}
+        />
+      </View>
+    );
+  }
+
   return (
-    <View
-      style={[
-        styles.screen,
-        { paddingBottom: (keyboard || insets.bottom) + 8 },
-        // iOS draws the sheet as a card, below the status bar; Android's
-        // is the whole window, and starts under it.
-        Platform.OS === "android" && { paddingTop: insets.top + 8 },
-      ]}
-    >
+    <View style={frame}>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" onPress={() => router.dismiss()} style={styles.headerButton}>
-          <Text style={styles.cancel}>Cancel</Text>
+          <Text style={styles.headerLabel}>Cancel</Text>
         </Pressable>
         <Text style={styles.title} accessibilityRole="header">
           Add a space
@@ -314,6 +341,17 @@ export default function AddSpace({ server, initialLink = "" }: { server: SavedSe
             {refusal && <InviteNotice heading="Couldn't join the space" body={refusal} />}
           </ScrollView>
           <View style={styles.footer}>
+            {/* Over Join, so Join stays put when typing takes the row away. */}
+            {offersCreate(creation, text) && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setCreating(true)}
+                testID="add-space-create"
+                style={({ pressed }) => [styles.createRow, pressed && styles.pressed]}
+              >
+                <Text style={styles.createLabel}>Create a new space</Text>
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={waiting ? "Joining" : action === "Join" ? "Join space" : action}
@@ -333,91 +371,4 @@ export default function AddSpace({ server, initialLink = "" }: { server: SavedSe
       )}
     </View>
   );
-}
-
-function makeStyles(theme: Theme) {
-  return StyleSheet.create({
-    screen: {
-      flex: 1,
-      paddingTop: 8,
-      backgroundColor: theme.surface,
-    },
-    // As New message's: Cancel, the title, and Cancel's width again so
-    // the title sits in the middle.
-    header: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      height: 44,
-      paddingHorizontal: 8,
-    },
-    headerButton: {
-      minWidth: 60,
-      height: 44,
-      paddingHorizontal: 8,
-      justifyContent: "center",
-    },
-    cancel: {
-      color: theme.accent,
-      fontSize: tokens.textBody,
-    },
-    title: {
-      color: theme.text,
-      fontSize: 17,
-      fontWeight: "700",
-    },
-    main: {
-      gap: 18,
-      paddingTop: 16,
-      paddingHorizontal: 24,
-      paddingBottom: 24,
-    },
-    field: {
-      gap: 6,
-    },
-    label: {
-      color: theme.textMuted,
-      fontSize: tokens.textUi,
-      fontWeight: "600",
-    },
-    input: {
-      height: 48,
-      paddingHorizontal: 12,
-      borderRadius: tokens.radiusMd,
-      borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.panel,
-      color: theme.text,
-      fontSize: tokens.textBody,
-    },
-    inputFocused: {
-      borderColor: theme.accent,
-    },
-    footer: {
-      paddingHorizontal: 24,
-    },
-    button: {
-      flexDirection: "row",
-      gap: 10,
-      height: 50,
-      borderRadius: tokens.radiusMd,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: theme.accent,
-    },
-    disabled: {
-      opacity: tokens.disabled,
-    },
-    pressed: {
-      opacity: 0.85,
-    },
-    // Shrinks, so a long space or server name is cut short inside the
-    // button and not run past its edges.
-    buttonLabel: {
-      flexShrink: 1,
-      color: theme.onAccent,
-      fontSize: tokens.textBody,
-      fontWeight: "600",
-    },
-  });
 }

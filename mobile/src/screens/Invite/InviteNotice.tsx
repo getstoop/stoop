@@ -2,11 +2,11 @@ import { useEffect } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
 import { type Theme, tokens, useTheme } from "../../theme";
 
-// A card that says why an invite can't be used, or couldn't be: what
-// went wrong over what to do about it. Read out as it appears, and as
-// its words change: the alert role alone says nothing while the focus
-// is on the field or the button, so Android gets a live region and iOS
-// is told.
+// A card that says why an invite can't be used, or couldn't be, or why a
+// space couldn't be created: what went wrong over what to do about it.
+// Read out as it appears, and as its words change: the alert role alone
+// says nothing while the focus is on the field or the button, so Android
+// gets a live region and iOS is told.
 export default function InviteNotice({ heading, body }: { heading: string; body: string }) {
   const styles = makeStyles(useTheme());
   useEffect(() => {
