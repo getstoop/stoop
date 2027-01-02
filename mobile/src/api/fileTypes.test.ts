@@ -18,8 +18,12 @@ describe("viewType", () => {
     expect(viewType(file("old.xls", "application/octet-stream"))).toBe("application/vnd.ms-excel");
   });
 
+  it("is a zip's by its name too", () => {
+    expect(viewType(file("John's archive.zip", "application/zip"))).toBe("application/zip");
+  });
+
   it("is nothing for any other file the server could not tell", () => {
-    expect(viewType(file("archive.zip", "application/zip"))).toBeUndefined();
     expect(viewType(file("data.xyz", "application/octet-stream"))).toBeUndefined();
+    expect(viewType(file("data.constructor", "application/octet-stream"))).toBeUndefined();
   });
 });
