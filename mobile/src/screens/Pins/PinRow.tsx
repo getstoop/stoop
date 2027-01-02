@@ -64,7 +64,9 @@ export default memo(function PinRow({
   const brief = poll ?? event ?? reminder;
   // Read aloud: the words with a spoiler covered, as the body draws it,
   // then the files' names, or those alone when there are no words.
-  const spoken = useSpokenPreview(message.content);
+  // A poll, event or reminder is read as its own line, so its words are
+  // not looked up.
+  const spoken = useSpokenPreview(brief === null ? message.content : "");
   const words = brief ?? spoken;
   const said = words && files.length > 0 ? `${words}, files: ${files.join(", ")}` : words || files.join(", ");
   // The words' three lines, at the system's text size.

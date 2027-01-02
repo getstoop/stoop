@@ -64,7 +64,9 @@ export default memo(function ResultRow({
   const reminder = reminderPreview(message);
   const event = eventCardPreview(message);
   const brief = poll ?? event ?? reminder;
-  const spoken = useSpokenPreview(message.content);
+  // A poll, event or reminder is read as its own line, so its words are
+  // not looked up.
+  const spoken = useSpokenPreview(brief === null ? message.content : "");
   const words = brief ?? spoken;
   const said = words && files.length > 0 ? `${words}, files: ${files.join(", ")}` : words || files.join(", ");
   return (
