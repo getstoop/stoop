@@ -1,9 +1,11 @@
 import { canManageChannels } from "@stoop/core/permissions";
 import type { Message } from "@stoop/gen/stoop/chat/v1/message_pb";
 import { useIsFocused, useRouter } from "expo-router";
-import { type ReactNode, useCallback, useRef } from "react";
+import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { FlatList, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useServerStatus } from "../../api/instance";
+import { MessageLinksContext } from "../../components/MessageBody/messageLinks";
 import { usePushOnce } from "../../hooks/usePushOnce";
 import type { SavedServer } from "../../servers";
 import { type Theme, tokens, useTheme } from "../../theme";
@@ -51,6 +53,8 @@ export default function Pins({
   const router = useRouter();
   const focused = useIsFocused();
   const pushOnce = usePushOnce();
+  const { origins } = useServerStatus(server.origin);
+  const messageLinks = useMemo(() => ({ serverId: server.id, origins }), [server.id, origins]);
   const { state, engine } = useChannelLog(server, spaceId, channelId);
   const { header, outcome, token } = state;
   const { load, retry } = usePins(server, outcome ? "" : token, channelId, focused);
@@ -114,7 +118,7 @@ export default function Pins({
 
   return (
     <View style={styles.screen}>
-      {body}
+      <MessageLinksContext.Provider value={messageLinks}>{body}</MessageLinksContext.Provider>
       <EdgeFade edge="top" height={insets.top + 20} />
       <ScreenHeader title={<PinsTitle channel={header?.channel} />} />
     </View>

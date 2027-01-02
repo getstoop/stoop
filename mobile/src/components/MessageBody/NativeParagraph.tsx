@@ -2,10 +2,10 @@ import { useCallback, useContext, useMemo, useState } from "react";
 import { Linking, useWindowDimensions } from "react-native";
 import type { richText } from "../../../modules/stoop-rich-text";
 import { useTheme } from "../../theme";
-import { LinkPreviewsContext } from "../LinkPreviews/context";
 import { ChannelLinksContext } from "./channelLinks";
 import { COVER, type ParagraphProps } from "./context";
 import { paragraphWidth } from "./insets";
+import { MessageLinksContext } from "./messageLinks";
 import { buildDoc, MESSAGE_LINK } from "./native";
 import { useMessageLinks } from "./useMessageLinks";
 import { useParagraphEmoji } from "./useParagraphEmoji";
@@ -29,7 +29,8 @@ export default function NativeParagraph({
 }: ParagraphProps & { native: NonNullable<typeof richText> }) {
   const theme = useTheme();
   const links = useContext(ChannelLinksContext);
-  const openMessage = useContext(LinkPreviewsContext)?.openMessage;
+  const openMessage = useContext(MessageLinksContext)?.openMessage;
+  const opensMessages = !!openMessage;
   const window = useWindowDimensions();
   const { compact, shown, reveal, onLinkFailed } = body;
   const isCovered = useCallback((path: string) => compact || !shown.has(path), [compact, shown]);
@@ -51,6 +52,7 @@ export default function NativeParagraph({
         mentionsHere: body.mentionsHere,
         links,
         messageLinks,
+        opensMessages,
         emoji,
         compact,
         edited,
@@ -69,6 +71,7 @@ export default function NativeParagraph({
       body.mentionsHere,
       links,
       messageLinks,
+      opensMessages,
       emoji,
       compact,
       edited,

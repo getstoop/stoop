@@ -76,6 +76,9 @@ export type BuildInput = {
   mentionsHere: boolean;
   links: ChannelLinks | null;
   messageLinks: MessageLinks;
+  // Whether those links go to their message: where nothing opens one,
+  // its words are no link and a tap on them is the row's.
+  opensMessages: boolean;
   emoji: EmojiLookup;
   compact: boolean;
   edited: boolean;
@@ -203,7 +206,7 @@ export function buildDoc(input: BuildInput): { doc: RichDoc; spoilers: string[] 
           if (message) {
             const inner: Context = {
               ...context,
-              link: compact ? undefined : { id: linkId(at), url: `${MESSAGE_LINK}${node.href}`, hidden: false },
+              link: compact || !input.opensMessages ? undefined : { id: linkId(at), url: `${MESSAGE_LINK}${node.href}`, hidden: false },
             };
             const color = theme[markdown.linkColor];
             push(GLYPH, inner, { color, glyph: "message" });

@@ -3780,7 +3780,9 @@ copies its cards show, so a link and its card ask for the message once.
 A tap on the words goes where a tap on the card does, and a screen
 reader finds them as a link; the speech bubble is not read. The row is
 measured again when the words replace the address, as its card arrives.
-Search and pins show the address.
+Search results and pins read it the same way, with no card, in the words
+and in the row's label. There the words are not a link of their own: a
+tap on them is the row's, which opens the channel at the result or the pin.
 
 The phone draws the same cards by the same rules
 (`mobile/src/components/LinkedMessages/`), over the message's preview
