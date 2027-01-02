@@ -31,8 +31,8 @@ export default function CreateStep({
   server: SavedServer;
   // The account's spaces as the sheet opened, to tell a new one by.
   before: readonly Space[];
-  // Whether the last create may have made its space (createOnce.ts),
-  // kept by the sheet so that it outlasts going Back.
+  // Whether the last create got no answer (createOnce.ts), kept by the
+  // sheet so that it outlasts going Back.
   unsure: RefObject<boolean>;
   onBack: () => void;
   onCreated: (spaceId: string) => void;

@@ -345,11 +345,11 @@ import a screen; the screens themselves live in `src/screens`, so
   loaded, and for a sheet opened with a link. When a create gets no
   answer, the account's spaces are loaded again before anything is said:
   a space it owns that wasn't there when the sheet opened is taken for
-  the new one and landed on (`createRules.ts`). If they can't be loaded
-  either, the next Create looks for the space first, and creates only
-  once it knows there is none (`createOnce.ts`). Android's system back
-  returns to the first step, as Back does, or closes the sheet while a
-  create is out.
+  the new one and landed on (`createRules.ts`). If there is none, or
+  they can't be loaded either, the next Create looks again first, and
+  creates only once the list has loaded without one (`createOnce.ts`).
+  Android's system back returns to the first step, as Back does, or
+  closes the sheet while a create is out.
   A channel (`s/[id]/space/[spaceId]/channel/[channelId]`) pushes over the
   tabs, as a conversation does in the system's own apps, leaving
   the bottom of the screen for its composer; back returns to the tab.

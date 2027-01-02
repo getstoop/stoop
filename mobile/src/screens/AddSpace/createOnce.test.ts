@@ -30,22 +30,20 @@ describe("createOnce", () => {
   it("finds the space a create made though its answer was lost", async () => {
     const unsure = { current: false };
     expect(await createOnce({ create: answers(unreachable), load: lists(made), before, unsure })).toEqual(garden);
-    expect(unsure.current).toBe(false);
   });
 
-  it("is free to create again once the list shows no new space", async () => {
+  it("looks again before the next create, for a space made since the last look", async () => {
     const unsure = { current: false };
-    expect(await createOnce({ create: answers(unreachable), load: lists(before), before, unsure })).toEqual(
-      unreachable,
-    );
-    expect(unsure.current).toBe(false);
+    const create = answers(unreachable);
+    expect(await createOnce({ create, load: lists(before), before, unsure })).toEqual(unreachable);
+    expect(await createOnce({ create, load: lists(made), before, unsure })).toEqual(garden);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it("looks before creating again when the list couldn't be loaded", async () => {
     const unsure = { current: false };
     const create = answers(unreachable);
     expect(await createOnce({ create, load: fails(offline), before, unsure })).toEqual(unreachable);
-    expect(unsure.current).toBe(true);
     // Still offline: nothing is sent.
     expect(await createOnce({ create, load: fails(offline), before, unsure })).toEqual(unreachable);
     expect(create).toHaveBeenCalledTimes(1);

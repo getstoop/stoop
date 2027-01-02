@@ -92,7 +92,7 @@ export default function AddSpace({ server, initialLink = "" }: { server: SavedSe
   const creation = useSpaceCreation(server, !initialLink);
   // Whether the sheet is on its second step, creating a space.
   const [creating, setCreating] = useState(false);
-  // Whether the last create there may have made its space (createOnce.ts).
+  // Whether the last create there got no answer (createOnce.ts).
   const unsure = useRef(false);
   // Whether a join is out (a ref, so a second tap before the redraw
   // sends nothing), and whether the sheet is still up: closed while one

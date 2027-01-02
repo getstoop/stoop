@@ -3,11 +3,11 @@ import { joinFailure } from "../../api/invites";
 import type { CreateOutcome } from "../../api/spaces";
 import { createdSpace } from "./createRules";
 
-// Creates a space without making it twice. A create that gets no answer
-// may still have made it, so the account's spaces are loaded to see.
-// When they can't be loaded either (the phone lost its connection),
-// `unsure` keeps that for the next try, which looks for the space first
-// and creates only once it knows there is none.
+// Creates a space, taking care not to make it twice. A create that gets
+// no answer may still have made it, so the account's spaces are loaded
+// to see. `unsure` keeps that there was no answer for the next try, which
+// looks again before it creates: the list may not have loaded either (the
+// phone lost its connection), or the space may have been made since.
 export async function createOnce({
   create,
   load,
@@ -24,10 +24,8 @@ export async function createOnce({
   const look = async (): Promise<CreateOutcome | null> => {
     try {
       const spaceId = createdSpace(before, await load());
-      unsure.current = false;
       return spaceId ? { kind: "created", spaceId } : null;
     } catch (err) {
-      unsure.current = true;
       return joinFailure(err);
     }
   };
@@ -36,6 +34,7 @@ export async function createOnce({
     if (found) return found;
   }
   const outcome = await create();
-  if (outcome.kind !== "unreachable") return outcome;
+  unsure.current = outcome.kind === "unreachable";
+  if (!unsure.current) return outcome;
   return (await look()) ?? outcome;
 }
